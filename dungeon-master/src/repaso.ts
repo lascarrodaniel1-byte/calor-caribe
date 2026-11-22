@@ -90,6 +90,41 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
   return pistas;
 }
 
+// ---- Defensas contra la «doble tirada» (una acción de un jugador que enseña dos tiradas 🎲/⚔ en pantalla)
+
+/** Lo único que el REPASO puede ejecutar: registrar lo narrado (hora, lugar, PNJ, ficha, objetos, oro, heridas, condiciones, trama, notas).
+ *  Todo lo que tira dados visibles, ataca, daña o resuelve el combate queda fuera: eso ya se resolvió en el turno. */
+const REPASO_PERMITIDAS = new Set([
+  "tiempo", "pasar_tiempo", "descanso", "sustento", "clima", "ubicacion", "plano", "pnj", "saber", "trama", "anotar_mundo", "crear_objeto", "examinar_objeto",
+  "modificar_personaje", "guardar_personaje", "infligir_herida", "tratar_herida", "condicion", "experiencia", "subir_nivel", "eleccion_nivel",
+  "buscados", "idioma", "dote", "montura", "empunar", "mascota", "estilo_combate", "papeles", "terminar_combate", "usar_recurso",
+]);
+
+/** Si el repaso no puede ejecutar esta acción, el mensaje que se le devuelve (null = vale). `modificar_personaje {tipo_dano}` tira la salvación del estado: tampoco. */
+export function rechazoDeRepaso(accion: string, datos: unknown): string | null {
+  const conTipoDano = accion === "modificar_personaje" && !!(datos as { tipo_dano?: unknown } | null)?.tipo_dano;
+  if (REPASO_PERMITIDAS.has(accion) && !conTipoDano) return null;
+  return `El repaso no tira dados ni resuelve ataques, daño o combate (${accion}${conTipoDano ? " con tipo_dano" : ""}): lo que pasó ya se resolvió en el turno. Si algo narrado no quedó registrado, anótalo con las herramientas de registro (ficha, lugar, hora, PNJ, trama, notas); si no, responde «ok».`;
+}
+
+const REPETIBLES = new Set(["tirar_dados", "prueba", "atacar"]);
+const forma = (v: unknown): unknown => typeof v === "string" ? v.trim().toLowerCase().replace(/\s+/g, " ") : Array.isArray(v) ? v.map(forma) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, forma(x)])) : v;
+
+/** Clave de una tirada que, repetida idéntica en el mismo turno, casi seguro es un duplicado del modelo (misma acción y mismos datos): tirar_dados, prueba y,
+ *  fuera de combate, atacar (en combate la economía del asalto ya rechaza el ataque de más: los ataques múltiples son legítimos). Null = no se vigila:
+ *  otras acciones, `repetir: true` (el DM pide expresamente otra) o datos que no son un objeto. Otro motivo, otro personaje u otra CD dan otra clave. */
+export function claveDeTirada(accion: string, datos: unknown, enCombate: boolean): string | null {
+  if (!REPETIBLES.has(accion) || !datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+  if (accion === "atacar" && enCombate) return null;
+  const { repetir, ...resto } = datos as Record<string, unknown>;
+  if (repetir === true) return null;
+  return `${accion}|${JSON.stringify(forma(resto))}`;
+}
+
+/** Lo que recibe el DM cuando pide por segunda vez la misma tirada en el turno: el resultado anterior, sin tirar ni avisar en pantalla. */
+export const avisoYaTirado = (anterior: string): string =>
+  `YA TIRADO en este turno (misma acción y mismos datos): no se vuelve a tirar. Usa este resultado: ${anterior}\nSi de verdad quieres OTRA tirada idéntica (otro golpe del mismo tipo), repite la llamada con repetir: true.`;
+
 /** El texto de la segunda pasada: solo registrar, sin narrar. */
 /** Si el DM resolvió las tiradas pero terminó sin escribir la narración, se le pide una segunda vez, sin herramientas. */
 export function promptNarrar(d: { acciones: string; resultados: string; estado: string }): string {

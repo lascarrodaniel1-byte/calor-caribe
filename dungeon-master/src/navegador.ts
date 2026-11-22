@@ -7,7 +7,7 @@ import { sustentoVisible, textoSustento } from "./sustento.js";
 import { textoTrampas } from "./trampas.js";
 import { textoSal } from "./sal.js";
 import { textoGuaridas } from "./guarida.js";
-import { pistasDeRepaso, promptNarrar, promptRepaso, textoSucesos } from "./repaso.js";
+import { avisoYaTirado, claveDeTirada, pistasDeRepaso, promptNarrar, promptRepaso, rechazoDeRepaso, textoSucesos } from "./repaso.js";
 import { textoIdiomas } from "./idiomas.js";
 import { textoEnfermedades } from "./enfermedades.js";
 import { textoAgua } from "./agua.js";
@@ -195,7 +195,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[]): st
 export { clima };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
-export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, narrativa, secuencia, turnos };
+export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, claveDeTirada, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, narrativa, secuencia, turnos };
 /** ¿Hay artes marciales en juego? Algún personaje con estilo (o Flagelante) o una criatura en escena que los domina. */
 export function hayArtes(p: Partida): boolean {
   return Object.values(p.personajes ?? {}).some((x) => artesDe(x).length > 0) ||

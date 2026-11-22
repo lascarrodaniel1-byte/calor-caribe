@@ -25,14 +25,24 @@
     window.__llamadas.push(opts.repaso ? "repaso" : "turno");
     (window.__tiers = window.__tiers || []).push({ tier: opts.modelTier, repaso: !!opts.repaso, narrar: !opts.tools && !opts.repaso });
     if (!opts.repaso) { (window.__entradas = window.__entradas || []).push(typeof entrada === "string" ? entrada : JSON.stringify(entrada)); }
-    if (opts.repaso) { window.__repasos.push(entrada); if (window.__colgarRepaso) return new Promise(() => {}); return { text: "ok", truncated: false }; }
+    if (opts.repaso) {
+      window.__repasos.push(entrada); if (window.__colgarRepaso) return new Promise(() => {});
+      // Un repaso que llama a `motor` (p. ej. uno que vuelve a tirar lo que el DM ya tiró): window.__accionesRepaso = [acciones]
+      if (window.__accionesRepaso && opts.tools) (window.__resultadosRepaso = window.__resultadosRepaso || []).push(await opts.tools[0].execute({ acciones: window.__accionesRepaso }));
+      return { text: "ok", truncated: false };
+    }
     if (window.__colgarDM) return new Promise(() => {});
     if (!opts.tools) { window.__llamadas.push("narrar"); const t2 = window.__textoNarrar ?? ""; opts.onText?.({ text: t2 }); return { text: t2, truncated: false }; }
     const motor = opts.tools[0];
     opts.onText?.({ text: "Narración. " });
+    // Un intento que se corta y cuyas herramientas siguen llamando después (window.__zombi = { acciones, espera }): se consume en el primer intento
+    if (window.__zombi) { const z = window.__zombi; window.__zombi = null; opts.signal?.addEventListener("abort", () => setTimeout(() => { try { Promise.resolve(motor.execute({ acciones: z.acciones })).then((r) => { window.__zombiResultado = r; }, () => {}); } catch { /* la página lo rechaza */ } }, z.espera)); return new Promise(() => {}); }
+    if (window.__retrasoDM) await new Promise((r) => setTimeout(r, window.__retrasoDM));
     if (window.__accionesDM) (window.__resultadosMotor = window.__resultadosMotor || []).push(await motor.execute({ acciones: window.__accionesDM }));
     // Varias vueltas de herramientas, una llamada a `motor` por vuelta (un DM que no agrupa): window.__vueltasDM = [[acciones de la vuelta 1], [vuelta 2], …]
     if (window.__vueltasDM) for (const v of window.__vueltasDM) (window.__resultadosMotor = window.__resultadosMotor || []).push(await motor.execute({ acciones: v }));
+    // Algo ocurre mientras el DM narra (otro jugador guarda…): window.__trasMotor = async () => {…}; se consume en el primer intento
+    if (window.__trasMotor) { const f = window.__trasMotor; window.__trasMotor = null; await f(); }
     const texto = window.__sinTexto ? "" : (window.__textoDM || "La posada huele a cerveza.");
     opts.onText?.({ text: texto });
     return { text: texto, truncated: false };

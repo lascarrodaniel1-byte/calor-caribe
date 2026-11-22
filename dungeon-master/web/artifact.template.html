@@ -870,6 +870,7 @@
   let forzarReinicio = false;
   let ultimaActividad = Date.now();
   let repasoCerrado = false;
+  let dadosDescartados = null; // las tiradas que ya se vieron en un intento descartado: la re-narración de las mismas acciones las repite (no una tirada nueva)
   let cortadoPor = ""; // "usuario" o "sin_respuesta": por qué se cortó el turno
   const privados = [];      // respuestas de comandos que solo ve este jugador
   // Los avisos de fallo también quedan en la bitácora de errores (ver registrarError).
@@ -968,7 +969,9 @@
       fila.append(btn);
       frag.append(fila);
     }
-    if (turnoVivo) {
+    // Quien no narra puede ver el turno ya guardado y, unos instantes, la caja «en vivo» aún sin cerrar con las mismas tiradas: no se dibuja dos veces.
+    const vivoGuardado = !!turnoVivo?.ids?.length && turnoVivo.ids.every((id) => turnos.some((t) => (t.ids || []).includes(id)));
+    if (turnoVivo && !vivoGuardado) {
       const caja = document.createElement("div");
       caja.className = "dinamico turno";
       if (turnos.length) { const hr = document.createElement("hr"); hr.className = "separador"; caja.append(hr); }
@@ -2204,6 +2207,9 @@
     const consumo = { entrada: 0, salida: 0, repaso: false, sinNarracion: false, uso: {}, vueltas: 0, acc: 0, partes: null }; // para registrarConsumo (vueltas = llamadas a `motor` de la narración; acc = acciones que llevaron)
     let enRepaso = false;
     const avisos = [];
+    let intentoAbierto = true; // false al acabar o descartarse: ni las herramientas de un intento ya cortado ni sus escrituras «en vivo» pisan el siguiente
+    const tiradasHechas = new Map(); // tirada idéntica ya hecha en este turno → su resultado (ver V.claveDeTirada)
+    const claveIds = cola.map((a) => a.id).sort().join("|");
     const vivo = { narrando: true, por: infoTurno?.actuante || nombre, ids: cola.map((a) => a.id), acciones, texto: "", avisos: [], latido: Date.now() };
     enCadenaVivo(() => ref.set(vivo)); // no se espera: el modelo empieza ya
     // Copia para poder deshacer el turno: se guarda mientras el modelo piensa, así no añade espera al final.
@@ -2214,11 +2220,12 @@
       : Promise.resolve(false);
     let ultimaEscritura = 0, pendienteEscritura = null, vivoSucio = false, vivoEscribiendo = false;
     const bombearVivo = () => {
-      if (vivoEscribiendo || !vivoSucio) return;
+      if (vivoEscribiendo || !vivoSucio || !intentoAbierto) return;
       vivoEscribiendo = true; vivoSucio = false;
       enCadenaVivo(() => ref.update({ texto, avisos, latido: Date.now() })).finally(() => { vivoEscribiendo = false; bombearVivo(); });
     };
     const publicarVivo = (forzar) => {
+      if (!intentoAbierto) return;
       const ahora = Date.now();
       if (!forzar && ahora - ultimaEscritura < 1500) {
         clearTimeout(pendienteEscritura);
@@ -2250,6 +2257,7 @@
         required: ["acciones"],
       },
       execute(input) {
+        if (!intentoAbierto) throw new Error("Este turno ya terminó o se cortó: no se ejecuta nada más.");
         const lista = Array.isArray(input?.acciones) ? input.acciones : [];
         if (!lista.length) throw new Error("Pasa al menos una acción en 'acciones'.");
         if (!enRepaso) { consumo.vueltas++; consumo.acc += lista.length; }
@@ -2265,10 +2273,18 @@
             return { accion, resultado: "Crónica actualizada." };
           }
           if (repasoCerrado) return { accion, resultado: "El repaso ya terminó: no se registra nada más.", error: true };
+          // El repaso solo registra: ni tiradas, ni ataques, ni daño (volvería a tirar lo que el DM ya tiró).
+          const noRepaso = enRepaso ? V.rechazoDeRepaso(String(accion), datos) : null;
+          if (noRepaso) return { accion, resultado: noRepaso, error: true };
+          // La misma tirada idéntica dos veces en un turno (dentro de un lote o en otra vuelta): se devuelve la anterior sin tirar ni avisar.
+          if (accion === "reabrir_tiradas") tiradasHechas.clear();
+          const claveT = V.claveDeTirada(String(accion), datos, !!copia.combate);
+          if (claveT && tiradasHechas.has(claveT)) return { accion, resultado: V.avisoYaTirado(tiradasHechas.get(claveT)) };
           ultimaActividad = Date.now();
           llamadasTurno.push(String(accion));
           if (accion === "guardar_personaje" && datos && !datos.jugador) datos.jugador = infoTurno?.actuante || nombre; // la ficha queda ligada a quien la juega
           const r = V.ejecutar(String(accion), datos ?? {}, copia);
+          if (claveT && !r.error) tiradasHechas.set(claveT, r.contenido);
           if (accion === "ubicacion" || accion === "tiempo" || accion === "clima") pintarMapa(copia);
           if (accion === "trama") pintarObjetivo(copia);
           if (r.aviso) {
@@ -2283,7 +2299,8 @@
     };
 
     // Al repetir un turno corregido, los dados que ya salieron vuelven a salir igual (salvo que el DM los reabra con motivo).
-    V.dados.iniciarRegistroDados(correccion?.tiradas);
+    const dadosVistos = dadosDescartados && dadosDescartados.clave === claveIds && Date.now() - dadosDescartados.ts < 600000 ? dadosDescartados.tiradas : null;
+    V.dados.iniciarRegistroDados(dadosVistos || correccion?.tiradas); // un intento descartado ya enseñó sus tiradas: se repiten tal cual al narrar las mismas acciones
     V.activarCalendario(copia); // estaciones y clima: se activan solas la primera vez que hay reloj (idempotente)
     const relojAntes = copia.reloj?.segundos; // si el DM no lo mueve, el programa suma 3 minutos de escena al final del turno (propuesta a confirmar; 0 en combate y en la creación de personajes)
     const creandoAntes = sinFichaAhora().length > 0 || !Object.keys(copia.personajes || {}).length; // fase previa: alguien aún sin ficha
@@ -2411,6 +2428,7 @@
       cronicaDM = cronicaNueva;
       versionEstado = version;
       turnos = [...turnos, { _id: turnoId, ...turnoDoc }];
+      dadosDescartados = null;
       cola.forEach((a) => idsNarradas.add(a.id)); // aunque la base de datos tarde en mostrar el turno, esta página no repite la acción
       if (siguienteOrden) orden = { ...orden, ...siguienteOrden };
       turnoVivo = null;
@@ -2418,7 +2436,9 @@
       await completarPendiente(pendiente).catch(() => {}); // si falla, lo completa el siguiente al sincronizar
       return true;
     } catch (e) {
+      intentoAbierto = false;
       clearTimeout(pendienteEscritura);
+      { const vistas = V.dados.registroDados(); if (vistas.length) dadosDescartados = { clave: claveIds, tiradas: vistas, ts: Date.now() }; }
       turnoVivo = null;
       try { pintarFichas(); } catch { /* la barra de objetivo y el mapa vuelven a lo guardado */ }
       if (e?.code === "conflicto") {
@@ -2446,6 +2466,7 @@
       if (e?.code !== "cancelled") privados.push(MENSAJES_ERROR[e?.code] || "El DM se interrumpió (fallo de conexión). Las acciones siguen en cola: pulsa «Que el DM responda» para reintentar.");
       return false;
     } finally {
+      intentoAbierto = false;
       clearInterval(vigilante);
       V.fijarAccionesDelTurno(null);
       V.dados.liberarDados(); // los dados fijados valen solo para este turno: nada que tire después (fichas, tiradas propias) los consume
