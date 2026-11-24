@@ -33,6 +33,7 @@ import { estadoDelAsalto } from "./combate.js";
 import { catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
 import { nivelEfectivo } from "./nivel.js";
+import * as linea from "./linea.js";
 
 import { lineaClimaFicha, textoEstacion } from "./clima.js";
 import * as clima from "./clima.js";
@@ -79,10 +80,12 @@ export function textoFase(p: Partida, sinFicha?: string[]): string {
   return "";
 }
 
-export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[]): string {
+export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], config?: { linea?: unknown } | null): string {
   const partes: string[] = [];
   const fase = textoFase(p, sinFicha);
-  if (fase) partes.push(fase);
+  // La línea del dueño viaja dentro de «Fase de la mesa» y solo mientras no hay ningún arco (la fase vacía = historia ya empezada).
+  const sugerencia = fase ? linea.textoLineaDM(config, p) : "";
+  if (fase) partes.push(sugerencia ? fase + "\n" + sugerencia : fase);
   const tab = secuencia.tablero(p);
   if (tab) partes.push(tab);
   const variedad = encuentros.textoVariedad(p);
@@ -192,7 +195,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[]): st
   return partes.join("\n\n");
 }
 
-export { clima };
+export { clima, linea };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
 export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, claveDeTirada, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, narrativa, secuencia, turnos };

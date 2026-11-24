@@ -352,9 +352,17 @@
   .barra .boton.compacto { font-size: 15px; padding: 6px 11px; }
   .menu-panel { position: absolute; right: 12px; top: calc(100% + 6px); z-index: 25; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 230px; max-width: min(92vw, 320px); padding: 12px; background: linear-gradient(180deg, #5a3a24, #3b2616); border: 2px solid var(--nogal); border-radius: 6px; box-shadow: 0 10px 28px #000c; }
   .menu-panel[hidden] { display: none; }
+  #menu-panel { max-height: calc(100dvh - 70px); overflow-y: auto; }
   .menu-panel .control { justify-content: space-between; font-size: 16px; }
   .menu-panel .nota-nivel { margin-top: -4px; font-size: 13px; color: var(--apagado); }
   .menu-panel .boton { text-align: left; }
+  .linea-mesa { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+  .linea-mesa[hidden] { display: none; }
+  .linea-mesa textarea { font-size: 15px; min-height: 84px; max-height: 140px; width: 100%; box-sizing: border-box; resize: vertical; }
+  .linea-mesa textarea::placeholder { font-size: 14px; }
+  .linea-mesa .fila-linea { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .linea-mesa .fila-linea small { margin-left: auto; color: var(--apagado); }
+  .linea-mesa .nota-linea { color: var(--apagado); font-size: 13px; }
   .menu-panel.arriba { top: auto; bottom: calc(100% + 6px); right: auto; left: 0; min-width: 200px; }
   .atajos { position: relative; }
   .fila-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -508,6 +516,16 @@
         </select>
       </label>
       <small class="nota-nivel" id="nota-nivel" hidden></small>
+      <div class="linea-mesa" id="linea-mesa" hidden>
+        <label for="linea-txt">📝 Línea de la historia (opcional)</label>
+        <textarea id="linea-txt" rows="4" maxlength="500" placeholder="p. ej.: un regreso a casa que descubre que su familia es investigada por la Llama Gris"></textarea>
+        <div class="fila-linea">
+          <button class="boton sobrio compacto" id="linea-guardar" type="button" data-abierto>Guardar</button>
+          <button class="boton sobrio compacto" id="linea-borrar" type="button" data-abierto>Borrar</button>
+          <small id="linea-cuenta">0 / 500</small>
+        </div>
+        <small class="nota-linea" id="linea-nota"></small>
+      </div>
       <label class="control" for="repaso" title="Tras cada turno, el DM repasa si registró lo que narró y lo que el programa detecta que falta, y completa lo que falte. Gasta un poco más.">Repaso <input type="checkbox" id="repaso" checked></label>
       <button class="boton sobrio" id="ver-tutorial" type="button">Cómo jugar</button>
       <button class="boton sobrio" id="ver-consumo" type="button" hidden title="Cuánto cuesta el DM: herramientas por turno, las más llamadas y de qué se compone lo que se le envía (solo lectura)">📊 Consumo del DM</button>
@@ -848,6 +866,7 @@
   let narrandoYo = false;
   let nivelMesa = null;     // nivel del DM fijado por el dueño para toda la mesa (documento «mesa/config»); null = sin fijar: vale el selector local
   let puedeFijarNivel = false; // puede cambiar el nivel de la mesa (el mismo permiso que Reiniciar e Importar)
+  let lineaPintada = "";     // último texto de la línea de la historia que se puso en la caja (para no pisar lo que el dueño está escribiendo)
   let ultimoNivel = null;   // {nivel, origen} de la última llamada al DM (para el consumo y la bitácora de errores)
   let soloLectura = false;  // este visitante puede mirar pero no escribir en la partida compartida
   let versionEstado = 0;    // «actualizado» del estado que leímos al empezar a narrar: si cambia, alguien más guardó
@@ -1056,6 +1075,33 @@
     sel.disabled = ef.origen === "mesa" && !fijar;
     const txt = ef.origen === "mesa" ? (fijar ? "Vale para toda la mesa" : "Lo fija el dueño de la mesa") : (fijar ? "Fíjalo aquí para toda la mesa" : "");
     nota.textContent = txt; nota.hidden = !txt;
+    pintarLinea();
+  }
+  // ---- línea de la historia (campo `linea` de «mesa/config»: { texto, por, ts }): solo la escribe el dueño y solo antes de abrir ningún arco
+  function pintarLinea() {
+    const caja = $("linea-mesa"), txt = $("linea-txt");
+    if (!caja || !txt) return;
+    const guardada = V.linea.textoGuardado(nivelMesa), abierta = V.linea.puedeEditarLinea(partida);
+    const dueno = puedeFijarNivel && !soloLectura && !!db;
+    caja.hidden = !(dueno && (abierta || guardada));
+    if (caja.hidden) return;
+    if (document.activeElement !== txt || txt.value === lineaPintada) { txt.value = guardada; lineaPintada = guardada; }
+    txt.readOnly = !abierta;
+    $("linea-guardar").hidden = $("linea-borrar").hidden = !abierta;
+    $("linea-borrar").disabled = !guardada;
+    $("linea-cuenta").textContent = txt.value.length + " / " + V.linea.LINEA_MAX;
+    $("linea-cuenta").hidden = !abierta;
+    $("linea-nota").textContent = abierta ? (guardada ? "Guardada: el DM la usará al abrir el primer arco. Los demás no la ven." : "Opcional. Solo la ves tú; el DM la usará para la introducción y el primer arco.") : "Ya empezó la historia: el DM la usó para el primer arco y no la recibe más.";
+  }
+  /** Escribe campos de «mesa/config» sin tocar los demás (nivel, línea…): lee, mezcla y guarda. */
+  async function guardarConfig(parcial) {
+    let actual = nivelMesa || {};
+    try { const s = await db.doc("mesa/config").get(); actual = s.exists ? s.data() : {}; } catch { /* sin red: vale la caché */ }
+    const nuevo = { ...actual, ...parcial };
+    for (const k of Object.keys(nuevo)) if (nuevo[k] === undefined) delete nuevo[k];
+    nivelMesa = nuevo;
+    pintarNivel();
+    await reintentar(() => db.doc("mesa/config").set(nuevo));
   }
   /** Nivel con el que se va a narrar, leído de la base justo antes de llamar al modelo (la caché de esta pestaña puede ir por detrás). Nunca falla. */
   async function nivelAhora() {
@@ -1653,7 +1699,7 @@
       (detalles.length ? `# DETALLES MENORES (nombres, precios, objetos, aspecto, frases; respétalos)\n${detalles.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
       (aventurasPrevias.length ? `${V.aventuras.textoAventurasPrevias(aventurasPrevias)}\n\n` : "") +
       `# CRÓNICA (tus notas privadas de DM)\n${cronicaDM || "(vacía)"}\n\n`;
-    const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora())}\n\n`;
+    const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa)}\n\n`;
     const final = memoriaTxt + estadoTxt +
       (() => {
         const f = frasesDichas();
@@ -1967,6 +2013,7 @@
     cronicaDM = String(d?.cronica || "");
     versionEstado = Number(d?.actualizado || 0);
     estadoListo = true;
+    pintarLinea();
   }
 
   // La memoria (diario, anales, detalles) vive aparte: la escribe solo la compactación, en segundo plano,
@@ -2313,11 +2360,11 @@
     try {
       // Guardas del motor: sin combate, heridas y saltos de 6 h o más solo valen si citan lo que los jugadores escribieron en este turno (el repaso es el mismo turno).
       V.fijarAccionesDelTurno(acciones.map((a) => a.nombre + ": " + a.texto));
+      const nivelT = await nivelAhora(); // lee mesa/config fresco (nivel y línea de la historia) antes de armar la entrada
       const entradaDM = construirEntrada(acciones, infoTurno, correccion);
       if (copia.combate) delete copia.combate.avisoAsalto; // el aviso del asalto anterior ya le llegó al DM en esta entrada
       consumo.entrada = tamanoEntrada(entradaDM);
       consumo.partes = desgloseEntrada;
-      const nivelT = await nivelAhora();
       const res = await conCorte(sample(entradaDM, {
         tools: [motor],
         modelTier: nivelT.nivel,
@@ -2703,7 +2750,7 @@
     const b = $(bt), p = $(pn);
     const poner = (abierto) => { p.hidden = !abierto; b.setAttribute("aria-expanded", String(abierto)); };
     b.addEventListener("click", (e) => { e.stopPropagation(); poner(p.hidden); });
-    p.addEventListener("click", (e) => { if (e.target.closest("button")) setTimeout(() => poner(false), 0); });
+    p.addEventListener("click", (e) => { if (e.target.closest("button:not([data-abierto])")) setTimeout(() => poner(false), 0); });
     document.addEventListener("click", (e) => { if (!p.hidden && !p.contains(e.target)) poner(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !p.hidden) { poner(false); b.focus(); } });
   });
@@ -2851,12 +2898,20 @@
     anotar("velmora-nivel", $("nivel").value);
     if (fijo) {
       // El dueño cambia el nivel de TODA la mesa: se guarda en la base y cualquier pestaña lo lee antes de su siguiente turno.
-      nivelMesa = { nivel: $("nivel").value, por: nombre || "", ts: Date.now() };
-      pintarNivel();
-      reintentar(() => db.doc("mesa/config").set(nivelMesa)).catch(() => {});
+      guardarConfig({ nivel: $("nivel").value, por: nombre || "", ts: Date.now() }).catch(() => {}); // conserva el resto del documento (la línea de la historia)
     }
   };
   pintarNivel();
+  $("linea-txt").oninput = () => { $("linea-cuenta").textContent = $("linea-txt").value.length + " / " + V.linea.LINEA_MAX; };
+  async function guardarLinea(texto) {
+    if (!(puedeFijarNivel && !soloLectura && db) || !V.linea.puedeEditarLinea(partida)) return;
+    const t = V.linea.sanearLinea(texto);
+    try { await guardarConfig({ linea: t ? { texto: t, por: nombre || "", ts: Date.now() } : undefined }); }
+    catch { privados.push("No se pudo guardar la línea de la historia. Inténtalo de nuevo."); pintar(); }
+    lineaPintada = V.linea.textoGuardado(nivelMesa); $("linea-txt").value = lineaPintada; pintarLinea();
+  }
+  $("linea-guardar").onclick = () => guardarLinea($("linea-txt").value);
+  $("linea-borrar").onclick = () => guardarLinea("");
   $("repaso").checked = leer("velmora-repaso") !== "0";
   $("repaso").onchange = () => anotar("velmora-repaso", $("repaso").checked ? "1" : "0");
 
@@ -3065,6 +3120,8 @@
         }
       } catch { /* si no se puede archivar, se reinicia igualmente */ }
       await vaciarMesa();
+      // Una partida nueva por «Reiniciar» es una historia nueva: la línea de la anterior se vacía (el nivel y lo demás de mesa/config se conservan).
+      if (V.linea.textoGuardado(nivelMesa)) { try { await guardarConfig({ linea: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
       $("velo-reinicio").hidden = true;
       pintarFichas();
       pintar();
