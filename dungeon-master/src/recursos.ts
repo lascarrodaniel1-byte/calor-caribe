@@ -12,6 +12,7 @@ import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
 import { subespecieDe, USO_AGUIJON, USO_DESCARGA, USO_DESTELLO } from "./subespecies.js";
+import { USO_ALIENTO } from "./draconiano.js";
 
 export interface DefRecurso {
   nombre: string;
@@ -61,12 +62,15 @@ export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
   ],
 };
 
+/** Aliento de ácido del Draconiano: 1 por descanso corto, desde el nivel 1 (BALANCE §24). Lo resuelve `usar_recurso` con `objetivos` (estados.ts: alientoDeAcido). */
+const ALIENTO_ACIDO: DefRecurso = { nombre: USO_ALIENTO, desde: 1, max: () => 1, recarga: "corto", efecto: (p) => `${p.nombre} toma aire y expulsa ácido. Di a quiénes alcanza con usar_recurso {recurso: «${USO_ALIENTO}», objetivos: [...]}.` };
 /** Rasgos raciales con usos limitados. */
 export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
   Varg: [{
     nombre: "Furia de la luna", desde: 1, max: () => 1, recarga: "largo",
     efecto: (p) => { p.luna = 10; return `${p.nombre} aúlla a la luna: +2 al daño de sus ataques cuerpo a cuerpo durante 1 minuto (10 asaltos). El programa lo aplica solo.`; },
   }],
+  "Draconiano de Hollín": [ALIENTO_ACIDO],
   "Nacido Pálido": [
     { nombre: "Mordisco vampírico", desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {arma: «Mordisco vampírico»}", efecto: (p) => `${p.nombre} muestra los colmillos. No hace falta gastarlo aquí: ataca con atacar {arma: «Mordisco vampírico»}; el programa gasta el uso, tira 1d4 + CON y le devuelve los PV que hiera.` },
     { nombre: "Andar de araña", desde: 1, max: () => 1, recarga: "largo", efecto: (p) => { agregarCondicion(p.condiciones, "andar de araña"); return `${p.nombre} trepa por paredes y techos sin pruebas durante 1 minuto (condición «andar de araña»; se retira al descansar).`; } },
@@ -114,7 +118,7 @@ function personaje(partida: Partida, quien: string): Personaje {
   return p;
 }
 
-export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; objetivo?: string; alTerminar?: (p: Personaje) => string; /** Efecto con objetivo que vive fuera de este módulo (Destello): si falla, no se gasta el uso. */ conObjetivo?: (p: Personaje, recurso: string, objetivo?: string) => string | undefined }): string {
+export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; objetivo?: string; objetivos?: string[]; alTerminar?: (p: Personaje) => string; /** Efecto con objetivo(s) que vive fuera de este módulo (Destello, Aliento de ácido): si falla, no se gasta el uso. */ conObjetivo?: (p: Personaje, recurso: string, objetivo?: string, objetivos?: string[]) => string | undefined }): string {
   const p = personaje(partida, d.quien);
   const lista = recursosDe(p);
   if (d.accion === "terminar") {
@@ -139,7 +143,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
     turno = partida.combate.turnos[clave] ??= {};
     if (turno.adicional) throw new Error(`${p.nombre} ya usó su acción adicional este asalto (${turno.adicional}): ${r.def.nombre} es una acción adicional.`);
   }
-  const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo);
+  const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo, d.objetivos);
   const efecto = extra ?? r.def.efecto(p, partida);
   if (turno) turno.adicional = r.def.nombre; // si falla (p. ej. ya está en furia), no se gasta el uso
   (p.gastados ??= {})[r.def.nombre] = r.gastados + 1;

@@ -73,6 +73,23 @@ export const RAZAS: Raza[] = [
     notaCuracion: "Inmune a la Podre, pero −2 en las tiradas de recuperación.",
   },
   {
+    nombre: "Draconiano de Hollín",
+    descripcion:
+      "Humanoides de talla mediana con escamas oscuras como el hollín, cuernos cortos y una cola larga, como los kobolds. Viven en los bordes quemados y junto a las fumarolas de las Ciénagas de Hollín, donde el hollín los marca. Tienen fama de negociadores implacables y de cumplir su palabra de dragón: en un trato, nadie les gana el precio.",
+    atributos: "+2 CAR, +1 DES",
+    rasgos: [
+      "Talla mediana, velocidad 9 m",
+      "Cuernos: Cabezazo 1d6 + FUE contundente, sin arma",
+      "Cola: ventaja para no ser derribado y Golpe de cola 1d4 + FUE contundente como acción adicional (una vez por asalto)",
+      "Aliento de ácido: una vez por descanso corto, línea de 4,5 m, 2d6 de ácido (3d6 al nivel 5, 4d6 al 9, 5d6 al 13); salvación de DES contra CD 8 + competencia + CON, mitad si la supera",
+      "Escamas de hollín: resistencia al daño de ácido",
+      "Palabra de dragón: ventaja en Persuasión al negociar tratos y precios",
+      "Clima: bien con el calor y con el frío, mal con la humedad (sin resistencia al daño de fuego ni de frío)",
+    ],
+    curacion: CURACION_NORMAL,
+    notaCuracion: "Curación normal, sin extras.",
+  },
+  {
     nombre: "Varg",
     descripcion:
       "Humanos marcados por la Maldición del Lobo: ojos amarillos, colmillos, vello espeso. La Inquisición los quema si los atrapa; la Compañía del Cuervo los contrata sin preguntar.",

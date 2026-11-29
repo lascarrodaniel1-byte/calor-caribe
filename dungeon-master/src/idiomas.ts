@@ -13,7 +13,7 @@ export const IDIOMAS: Idioma[] = [
   { id: "comun", nombre: "Común", quienes: "todo el mundo", nota: "La lengua de Aldenmar y de las rutas: la entiende casi todo el que no es una bestia." },
   { id: "karak", nombre: "Lengua de Karak", quienes: "enanos de Karak-Dûm", nota: "Gutural y exacta, hecha para gritar entre túneles; cada palabra tiene su sitio en la piedra." },
   { id: "marchito", nombre: "Susurro marchito", quienes: "elfos marchitos", nota: "Casi sin consonantes fuertes: parece un suspiro. Los marchitos la hablan bajo, aun a gritos." },
-  { id: "hollin", nombre: "Jerga de Hollín", quienes: "la gente de las ciénagas", nota: "Mezcla de refranes y trueques; todo es una oferta." },
+  { id: "hollin", nombre: "Jerga de Hollín", quienes: "draconianos de Hollín y la gente de las ciénagas", nota: "Mezcla de refranes y trueques; todo es una oferta." },
   { id: "varg", nombre: "Aullido varg", quienes: "vargs", nota: "Más gestos, olores y aullidos que palabras: el que no la conoce solo capta el humor." },
   { id: "palido", nombre: "Lengua pálida", quienes: "nacidos pálidos y la Corte Pálida", nota: "Antigua y cortés: la de los salones de Vel Morhal." },
   { id: "ceniza", nombre: "Habla de ceniza", quienes: "cenizos", nota: "Frases cortas y calmas, con silencios que dicen más que las palabras." },

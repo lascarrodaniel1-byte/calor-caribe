@@ -5,6 +5,7 @@ import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type Res
 import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM } from "./subespecies.js";
+import { AUTO_DRACONIANO, DM_DRACONIANO, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -23,13 +24,14 @@ export const desviaProyectiles = (p: Personaje): boolean => p.clase === "Flagela
 /** Sentido del peligro (Berserker, base nivel 2): ventaja en salvaciones de DES. */
 export const sentidoDelPeligro = (p: Personaje): boolean => p.clase === "Berserker de Ceniza" && p.nivel >= nvl(2);
 
-/** Lo que resiste un personaje, como datos: raciales (Enano/veneno, Tritón/frío, Cenizo/fuego), Furia (todo el daño físico) y el voto de Luz
+/** Lo que resiste un personaje, como datos: raciales (Enano/veneno, Tritón/frío, Cenizo/fuego, Draconiano/ácido), Furia (todo el daño físico) y el voto de Luz
  *  del Caballero Juramentado (necrótico, desde el nivel 5 y mientras el juramento no esté roto). El orden de aplicación está en `aplicarDano`. */
 export function perfilDePersonaje(p: Personaje): PerfilDano {
   const resiste: ReglaDano[] = [];
   if (p.raza === "Enano de Karak-Dûm") resiste.push({ tipo: "veneno", motivo: "Resistencia enana al veneno" });
   if (p.raza === "Tritón de las Mareas") resiste.push({ tipo: "frío", motivo: "Resistencia al frío del Tritón" });
   if (p.raza === "Cenizo") resiste.push({ tipo: "fuego", motivo: "Resistencia al fuego del Cenizo" });
+  if (esDraconiano(p)) resiste.push({ tipo: "ácido", motivo: "Escamas de hollín: resistencia al ácido del Draconiano" });
   if (esSubespecie(p, "anguila")) resiste.push({ tipo: "eléctrico", motivo: "Resistencia eléctrica de la Anguila" });
   if (p.furia?.activa) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: "Furia: resiste el daño físico" });
   if (juramentoActivo(p) && p.nivel >= nvl(3) && p.juramento!.votos.includes("luz")) resiste.push({ tipo: "necrótico", motivo: "Voto de Luz: resiste el daño necrótico" });
@@ -56,6 +58,7 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
   if (MIEDO.test(contra)) {
     if (p.raza === "Humano del Faro") return "Obstinación";
   }
+  if (ventajaContraDerribo(p, contra)) return "Cola";
   if (HECHIZO.test(contra) && p.raza === "Elfo Marchito") return "Ventaja contra ser hechizado";
   if (VENENO.test(contra) && p.raza === "Enano de Karak-Dûm") return "Resistencia al veneno";
   return null;
@@ -63,6 +66,8 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
 
 /** Lo que de su subespecie NO aplica el motor y debe narrar o decidir el DM (va en la ficha, no entre los rasgos automáticos). */
 export const subespecieParaElDM = (p: Personaje): string[] => paraElDM(p);
+/** Lo que de su raza NO aplica el motor y debe narrar o decidir el DM (hoy, solo el Draconiano de Hollín). */
+export const razaParaElDM = (p: Personaje): string[] => (esDraconiano(p) ? DM_DRACONIANO : []);
 
 /** Lo que el motor aplica por sí solo a este personaje (se lo dice al DM para que no lo repita ni lo olvide). */
 export function rasgosAutomaticos(p: Personaje): string[] {
@@ -80,6 +85,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\"), Brasa interior (1 por descanso largo, la gasta tratar_herida cauterizar) y Llama sagrada (atacar con arma «Llama sagrada»)");
   if (p.raza === "Varg") l.push("Mordisco (atacar con arma «Mordisco»: 1d6 + FUE sin pasar dano), Olfato de lobo (ventaja en Percepción si el motivo habla de olfato/rastro) y Furia de la luna (usar_recurso: +2 al daño cuerpo a cuerpo 10 asaltos)");
   if (p.raza === "Nacido Pálido") l.push("Mordisco vampírico (atacar con arma «Mordisco vampírico»: 1d4 + CON y se cura lo que hiere; 1 por descanso corto) y Andar de araña (usar_recurso)");
+  if (esDraconiano(p)) l.push(...AUTO_DRACONIANO);
   if (p.raza === "Humano del Faro" && p.habilidad_extra) l.push(`Competencia extra en ${p.habilidad_extra}`);
   return l;
 }

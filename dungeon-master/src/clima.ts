@@ -434,6 +434,7 @@ export type Nivel = "inmune" | "bien" | "mal";
 export interface Adaptacion { frio?: Nivel; calor?: Nivel; humedad?: "bien" | "mal"; nota: string }
 export const ADAPTACION_RAZA: Record<string, Adaptacion> = {
   "Enano de Karak-Dûm": { frio: "bien", calor: "mal", nota: "hijo de la piedra fría" },
+  "Draconiano de Hollín": { frio: "bien", calor: "bien", humedad: "mal", nota: "escamas curtidas por las fumarolas, pero el cieno y la lluvia las apagan" },
   "Varg": { frio: "bien", calor: "mal", nota: "sangre de lobo" },
   "Nacido Pálido": { frio: "bien", calor: "mal", nota: "sangre fría" },
   "Tritón de las Mareas": { frio: "bien", humedad: "bien", calor: "mal", nota: "piel que pide agua" },

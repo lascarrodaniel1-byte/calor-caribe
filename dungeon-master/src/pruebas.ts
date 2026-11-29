@@ -10,6 +10,7 @@ import { bonoClima } from "./clima.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
 import { estaEnAgua, estaSumergido } from "./agua.js";
 import { ventajaPrueba } from "./subespecies.js";
+import { ventajaPruebaDraconiana } from "./draconiano.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
   atletismo: { nombre: "Atletismo", atributo: "fue" },
@@ -120,7 +121,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
   const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
-  const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones)); // subespecie del Tritón: Olfato de sangre, Aplanarse, Ecolocalización
+  const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
   const ventajaDote = ventajaRaza || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));

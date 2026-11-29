@@ -4,17 +4,18 @@
 import { describir, tirar } from "./dados.js";
 import { condicionInmune, mismaCondicion, reconocer } from "./condiciones.js";
 import { esFisico, ventajaDeEstado, type FuenteDano, type PerfilDano, type TipoDano } from "./danos.js";
-import { aplicarCondicion, condsDe, localizar, retirarCaido, type Combatiente } from "./combate.js";
+import { aplicarCondicion, condsDe, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
 import { danarConTipo, inmunidadesCondicionDe, perfilDeJefe, perfilDePnj, type EstadoJefe, type Habilidad } from "./bestiario.js";
 import { aplicarDanoAPersonaje, perfilDePersonaje } from "./rasgos.js";
 import { ventajaRacial } from "./rasgos.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
-import { danoEnSuelo } from "./muerte.js";
-import { aplicarDano } from "./danos.js";
+import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
+import { aplicarDano, notaDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
 import { distanciaPlano } from "./espacio.js";
 import { ALCANCE_DESTELLO } from "./subespecies.js";
+import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
 
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
 type Duracion = number | "breve" | "descanso";
@@ -212,6 +213,59 @@ export function destello(partida: Partida, p: Personaje, objetivo: string | unde
   if (dist && dist.metros > ALCANCE_DESTELLO + 0.05) throw new Error(`${ob.nombre} está a ${Math.round(dist.metros * 10) / 10} m de ${p.nombre}: el Destello llega a ${ALCANCE_DESTELLO} m.`);
   const e = estadoPorDano({ partida, objetivo: ob, atacante: { tipo: "pj", nombre: p.nombre, p }, tipo: "radiante", final: 0, cd, efecto: `el Destello de ${p.nombre}` });
   return `💡 Destello de ${p.nombre} sobre ${ob.nombre} (CON, CD ${cd}):\n${e.lineas.join("\n") || `${ob.nombre} no sufre efecto.`}`;
+}
+
+// ------------------------------------------------------------------ Aliento de ácido del Draconiano de Hollín
+
+/** Aliento de ácido (BALANCE §24, PROPUESTA A CONFIRMAR): línea de 4,5 m; cada víctima salva DES contra `cd` (8 + competencia + CON). Una sola tirada de 2d6 de ácido (3d6 al nivel 5,
+ *  4d6 al 9, 5d6 al 13, todo con `nvl()`) para todos: mitad si supera la salvación; luego resistencia o vulnerabilidad al ácido de cada ficha. Quien falla y sigue en pie sufre el estado del ácido
+ *  (corroído, con su propia salvación). Valida a todos ANTES de tirar: si alguien no vale (no está, cae fuera de 4,5 m con plano, ya no está en pie), no se gasta nada. */
+export function alientoDeAcido(partida: Partida, p: Personaje, objetivos: string[] | undefined, cd: number): string {
+  const nombres = [...new Set((objetivos ?? []).map((x) => x.trim()).filter(Boolean))];
+  if (!nombres.length) throw new Error(`Aliento de ácido: di a quiénes alcanza (objetivos: [nombres]): los que están en su línea de 4,5 m.`);
+  const yo = localizar(partida, p.nombre);
+  const largo = String(LARGO_ALIENTO).replace(".", ",");
+  const blancos: Combatiente[] = [];
+  for (const n of nombres) {
+    const c = localizar(partida, n);
+    if (c.nombre === p.nombre) throw new Error(`${p.nombre} no puede alcanzarse con su propio aliento: elige a los demás.`);
+    if (!vivo(c)) throw new Error(`${c.nombre} ya no está en pie: el aliento no lo alcanza.`);
+    const dist = distanciaPlano(partida, p.nombre, c.nombre);
+    if (dist && dist.metros > LARGO_ALIENTO + 0.05) throw new Error(`${c.nombre} está a ${Math.round(dist.metros * 10) / 10} m de ${p.nombre}: la línea del Aliento de ácido llega a ${largo} m.`);
+    blancos.push(c);
+  }
+  const dados = dadosAliento(p.nivel);
+  const t = tirar(`${dados}d6`);
+  const log: string[] = [`🧪 Aliento de ácido de ${p.nombre}: línea de ${largo} m (salvación de DES, CD ${cd}). Daño: ${describir(t)} de ácido.`];
+  for (const c of blancos) {
+    const esquiva = !!partida.combate && !!turnoDe(partida, c.nombre).esquiva;
+    const s = salvar(c, "des", cd, { motivo: esquiva ? "esquiva" : undefined, contra: "aliento de ácido" });
+    const falla = !s.exito;
+    log.push(`· ${c.nombre}: ${s.texto}${falla ? "" : " (mitad de daño)"}`);
+    let final = 0;
+    if (c.tipo === "pj") {
+      const q = c.p, suelo = q.pv <= 0, antes = q.pv;
+      const res = aplicarDanoAPersonaje(q, t.total, "ácido", { mitadSalvacion: !falla });
+      final = res.final; q.pv = Math.max(0, q.pv - final);
+      if (res.detalle.length) log.push(`  ${notaDano(res.detalle).trim()}`);
+      if (suelo && final > 0) { const x = danoEnSuelo(q, final, false); if (x) log.push(`  ${x}`); } else { const mi = muerteInstantanea(q, antes, final); if (mi) log.push(`  ${mi}`); }
+      log.push(`  Recibe ${final} de daño (PV ${q.pv}/${q.pv_max}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
+    } else if (c.tipo === "criatura") {
+      const dt = danarConTipo(c.j, falla ? t.total : Math.floor(t.total / 2), "ácido", undefined, ronda(partida));
+      final = dt.final; log.push(`  ${dt.texto}`);
+      if (c.j.pv <= 0) { const dev = retirarCaido(partida, c.j); if (dev.length) log.push(`  Al morir, lo robado vuelve a sus dueños: ${dev.join(" ")}`); }
+    } else {
+      const res = aplicarDano({ objetivo: perfilDePnj(c.n), cantidad: t.total, tipo: "ácido", mitadSalvacion: !falla });
+      final = res.final;
+      if (c.n.pv !== undefined) { c.n.pv = Math.max(0, c.n.pv - final); log.push(`  ${c.nombre}: −${final} PV → ${c.n.pv}/${c.n.pv_max ?? "?"}${c.n.pv === 0 ? " — CAE." : ""}`); }
+      else log.push(`  ${c.nombre} recibe ${final} de daño (lleva tú sus PV).`);
+    }
+    if (falla && final > 0 && vivo(c) && !(c.tipo === "criatura" && c.j.definicion.sinEstados)) {
+      const e = estadoPorDano({ partida, objetivo: c, atacante: yo, tipo: "ácido", final, cd });
+      for (const l of e.lineas) log.push(`  ${l.split("\n").join("\n  ")}`);
+    }
+  }
+  return log.join("\n");
 }
 
 // ------------------------------------------------------------------ gancho para habilidades y trampas (usarHabilidad)

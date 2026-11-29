@@ -62,6 +62,7 @@ export const ARMAS: Arma[] = [
   { nombre: "martillo de guerra", patron: /martillo/i, tipo: "contundente", penetracion: 2, brutal: 2 },
   { nombre: "maza", patron: /maza|lucero|mangual|mayal|clava/i, tipo: "contundente", penetracion: 1, brutal: 2 },
   { nombre: "garrote", patron: /garrote|porra|bast[oó]n|cayado|pu[ñn]o|patada|cabezazo|culatazo/i, tipo: "contundente", penetracion: 0, brutal: 1 },
+  { nombre: "golpe de cola", patron: /^golpe de cola$/i, tipo: "contundente", penetracion: 0, brutal: 1 }, // la cola del Draconiano (las criaturas con «Cola» siguen siendo golpe de gigante)
   { nombre: "golpe de gigante", patron: /roca|pisot|cola|aplast|embest|coletazo|pu[ñn]o de hueso/i, tipo: "contundente", penetracion: 2, brutal: 2 },
   { nombre: "sierra de huesos", patron: /sierra de huesos/i, tipo: "corte", penetracion: 0 },
   { nombre: "daga o cuchillo", patron: /daga|cuchill|pu[ñn]al|navaja|cuchilla|estilete|kunai/i, tipo: "punta", penetracion: -1 },

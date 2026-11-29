@@ -28,6 +28,7 @@ import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
 import { ESTADO_DESCARGA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
 import { CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
@@ -95,6 +96,7 @@ export const TEMPLES: Record<string, Temple> = {
   Varg: { deteccion: 2, iniciativa: 1, cuerpo: 1, distancia: -1, torpeza: 0, nota: "instinto de lobo: +1 iniciativa y cuerpo a cuerpo, −1 a distancia; su olfato da +2 para notar emboscadas" },
   "Nacido Pálido": { deteccion: 1, iniciativa: 2, cuerpo: 0, distancia: 0, torpeza: 0, nota: "reflejos de depredador (+2 iniciativa)" },
   Cenizo: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "serenos: sin ventajas ni vicios" },
+  "Draconiano de Hollín": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "fríos y calculadores: sin ventajas ni vicios" },
   "Tritón de las Mareas": { deteccion: 1, iniciativa: 0, cuerpo: 0, distancia: 1, torpeza: 0, nota: "pacientes y atentos a la corriente (+1 para notar emboscadas), certeros con arpón y jabalina (+1 a distancia)" },
   "no-muerto torpe": { deteccion: -2, sinNervios: true, iniciativa: -3, cuerpo: 0, distancia: -2, torpeza: 1, nota: "carne muerta sin mente: −3 iniciativa, una torpeza más, sin nervios, −2 para notar emboscadas" },
   constructo: { sinNervios: true, deteccion: -1, iniciativa: -2, cuerpo: 0, distancia: 0, torpeza: 0, nota: "hecho, no nacido: −2 iniciativa, sin nervios, obedece sin dudar" },
@@ -743,9 +745,11 @@ export interface DatosAtaque {
   rasgo?: "descarga" | "embestida" | "manada";
   /** CD fija del estado que deja este golpe (la pone el motor: Aguijón de la Raya). */
   cd_estado?: number;
+  /** Ataque natural que es una ACCIÓN ADICIONAL (Golpe de cola del Draconiano): la pone el motor; gasta la acción adicional del asalto. */
+  adicional_racial?: string;
 }
 
-/** CD de los rasgos de subespecie con salvación (Aguijón, Descarga, Destello): 8 + competencia + CON. */
+/** CD de los rasgos de subespecie y raza con salvación (Aguijón, Descarga, Destello, Aliento de ácido): 8 + competencia + CON. */
 export const cdSubespecie = (p: Personaje): number => 8 + competencia(p) + mod(valor(p, "con"));
 
 /** Embestida del Pez espada: ¿el último movimiento sobre el plano fue de 6 m o más en línea recta hacia el objetivo? Sin movimiento registrado, solo si el DM lo afirma (rasgo «embestida»). */
@@ -817,7 +821,7 @@ function tirarDano(expr: string, repetirBajos = false): { total: number; texto: 
 }
 
 
-/** Mordisco, Mordisco vampírico y Llama sagrada: ataques de raza con daño propio. Devuelve los datos completados, o null si no es uno de ellos. */
+/** Mordisco, Mordisco vampírico, Aguijón, Cabezazo, Golpe de cola y Llama sagrada: ataques de raza con daño propio. Devuelve los datos completados, o null si no es uno de ellos. */
 function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
   const arma = (d.arma ?? "").toLowerCase().trim();
   if (!arma) return null;
@@ -838,6 +842,14 @@ function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
   if (/^mordisco$/.test(arma)) {
     if (p.raza !== "Varg" && p.raza !== "Nacido Pálido" && !esSubespecie(p, "tiburon")) return null;
     return { ...d, dano: d.dano ?? `1d6${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "perforante", a_distancia: false };
+  }
+  if (/^cabezazo$/.test(arma)) { // Cuernos del Draconiano: ataque natural, cuenta como un ataque de la acción de Atacar
+    if (!esDraconiano(p)) throw new Error(`${p.nombre} no es un Draconiano de Hollín: no tiene cuernos para un Cabezazo.`);
+    return { ...d, dano: d.dano ?? `${DANO_CABEZAZO}${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "contundente", a_distancia: false };
+  }
+  if (/^(golpe de )?cola$/.test(arma)) { // Cola del Draconiano: acción adicional, una vez por asalto; no cuenta como ataque de la acción de Atacar
+    if (!esDraconiano(p)) throw new Error(`${p.nombre} no es un Draconiano de Hollín: no tiene cola para un Golpe de cola.`);
+    return { ...d, arma: ARMA_COLA, dano: d.dano ?? `${DANO_COLA}${COLA_SUMA_FUE ? signo(mod(valor(p, "fue"))) : ""}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "contundente", a_distancia: false, sin_contar: true, adicional_racial: ARMA_COLA };
   }
   if (/^llama sagrada$/.test(arma)) {
     if (p.raza !== "Cenizo") throw new Error(`${p.nombre} no es un Cenizo: no conoce el truco Llama sagrada.`);
@@ -900,6 +912,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (d.dano && !/^[0-9dD+\-\s]+$/.test(d.dano)) throw new Error(`Daño no válido «${d.dano}»: usa solo dados y números, como «1d8+3» o «2d6+4+1d6» (el tipo de daño va en tipo_dano, no en el texto).`);
   const at = localizar(partida, d.atacante);
   exigirAccionDisponible(partida, d, at); // antes de cualquier efecto (la Muralla gasta reacciones): si se excede, se rechaza sin tocar nada
+  if (d.adicional_racial && partida.combate) { const ya = turnoDe(partida, at.nombre).adicional; if (ya) throw new Error(`${at.nombre} ya usó su acción adicional este asalto (${ya}): el ${d.adicional_racial} es una acción adicional, una vez por asalto.`); }
   let ob = localizar(partida, d.objetivo);
   const redir = redirigirAtaque(partida, d, at, ob);
   let notaRedir = "";
@@ -1125,6 +1138,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     else if (d.reaccion) { tAt.reaccionAtaques = (tAt.reaccionAtaques ?? 0) + 1; tAt.reaccion = true; }
     else tAt.ataques = (tAt.ataques ?? 0) + 1;
   }
+  if (d.adicional_racial && combate) tAt.adicional = d.adicional_racial; // el Golpe de cola gasta la acción adicional del asalto (acierte o no)
   // Embestida (Pez espada): el PRIMER ataque cuerpo a cuerpo del asalto (acierte o no) gasta la oportunidad; si hubo carrera recta de 6 m, +1d6 al daño.
   let embestida = "", embestidaNota = "";
   if (at.tipo === "pj" && esSubespecie(at.p, "pez_espada") && !distancia && !d.reaccion && !d.mano_secundaria && !(combate && tAt.embestida === combate.ronda)) {
@@ -1424,7 +1438,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   // El aviso que ve la mesa lleva la tirada (d20, bonificador, total) y la de daño; la CA solo se enseña si el aviso ya la enseñaba (no la de las criaturas).
   const caras = t.descartados.length ? `${t.dados.join(", ")} | ${t.descartados.join(", ")}` : t.dados.join(", ");
   const d20 = `d20${modo !== "normal" ? ` ${modo}` : ""} [${caras}]${t.modificador ? (t.modificador > 0 ? `+${t.modificador}` : `${t.modificador}`) : ""} = ${t.total}`;
-  const marcas = [d.reaccion ? "reacción" : "", d.legendaria ? "legendaria" : "", d.mano_secundaria ? "mano secundaria" : "", !d.reaccion && !d.legendaria && !d.mano_secundaria && !d.sin_contar && combate && (tAt.ataques ?? 0) > 1 ? `${tAt.ataques}.º ataque` : ""].filter(Boolean);
+  const marcas = [d.reaccion ? "reacción" : "", d.legendaria ? "legendaria" : "", d.mano_secundaria ? "mano secundaria" : "", d.adicional_racial ? "acción adicional" : "", !d.reaccion && !d.legendaria && !d.mano_secundaria && !d.sin_contar && combate && (tAt.ataques ?? 0) > 1 ? `${tAt.ataques}.º ataque` : ""].filter(Boolean);
   const etiquetaRes = resultado === "critico" ? `¡crítico! (${natural} natural)` : resultado === "torpeza" ? `torpeza (${natural} natural)` : resultado;
   const tiradaAviso = `🎲 ${d20}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`} → ${etiquetaRes}`;
   const danoAviso = dano ? ` · daño ${danoTirado}${dano !== danoVisible ? ` → ${dano} efectivos` : ""}` : d.dano && (resultado === "impacto" || resultado === "critico") ? ` · daño ${danoTirado}, la armadura aguanta` : "";

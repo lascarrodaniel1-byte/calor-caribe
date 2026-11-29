@@ -15,6 +15,7 @@ import { danarConTipo, perfilDePnj } from "./bestiario.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
 import { aplicarDano, notaDano } from "./danos.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
+import { esDraconiano } from "./draconiano.js";
 import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./reglas.js";
 
 function atributoCriatura(texto: string, a: "FUE" | "DES" | "CON"): number {
@@ -140,11 +141,12 @@ export function maniobra(partida: Partida, d: DatosManiobra): string {
   const modoA = hayV && !hayD ? "ventaja" : hayD && !hayV ? "desventaja" : "normal";
   const ta = tirar(`1d20${signo(aA.bono)}`, modoA);
   const incapObjetivo = efO.incapacitado;
-  const ventajaDef = (presaOb && d.tipo === "escapar") || (piedraOb && (d.tipo === "empujar" || d.tipo === "lanzar"));
+  const colaOb = ob.tipo === "pj" && esDraconiano(ob.p) && ((d.tipo === "empujar" && d.efecto === "derribar") || (d.tipo === "lanzar" && (d.lance ?? "cadera") === "cadera")); // Cola: ventaja para no ser derribado
+  const ventajaDef = (presaOb && d.tipo === "escapar") || (piedraOb && (d.tipo === "empujar" || d.tipo === "lanzar")) || colaOb;
   const modoD = efO.pruebas === "desventaja" && !ventajaDef ? "desventaja" : ventajaDef && efO.pruebas !== "desventaja" ? "ventaja" : "normal";
   const td = tirar(`1d20${signo(def.bono)}`, modoD);
   const gana = !incapObjetivo && ta.total > td.total || (incapObjetivo && ta.total >= 0);
-  const cabecera = `${at.nombre} (${aA.hab} ${describir(ta)}${modoA !== "normal" ? `, ${modoA}` : ""}) contra ${ob.nombre} (${def.hab} ${describir(td)}${modoD !== "normal" ? `, ${modoD}` : ""})${incapObjetivo ? " — está incapacitado: no se resiste" : ""}`;
+  const cabecera = `${at.nombre} (${aA.hab} ${describir(ta)}${modoA !== "normal" ? `, ${modoA}` : ""}) contra ${ob.nombre} (${def.hab} ${describir(td)}${modoD !== "normal" ? `, ${modoD}${colaOb && modoD === "ventaja" ? ": Cola" : ""}` : ""})${incapObjetivo ? " — está incapacitado: no se resiste" : ""}`;
   if (!gana) return `${cabecera} → FALLA${ta.total === td.total ? " (empate: todo sigue igual)" : ""}.`;
 
   if (d.tipo === "palanca") {
