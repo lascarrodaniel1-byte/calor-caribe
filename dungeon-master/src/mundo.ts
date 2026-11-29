@@ -80,7 +80,7 @@ export const RAZAS: Raza[] = [
     rasgos: [
       "Talla mediana, velocidad 9 m",
       "Cuernos: Cabezazo 1d6 + FUE contundente, sin arma",
-      "Cola: ventaja para no ser derribado y Golpe de cola 1d4 + FUE contundente como acción adicional (una vez por asalto)",
+      "Cola: ventaja para no ser derribado y Golpe de cola 1d4 contundente (sin FUE) como acción adicional (una vez por asalto)",
       "Aliento de ácido: una vez por descanso corto, línea de 4,5 m, 2d6 de ácido (3d6 al nivel 5, 4d6 al 9, 5d6 al 13); salvación de DES contra CD 8 + competencia + CON, mitad si la supera",
       "Escamas de hollín: resistencia al daño de ácido",
       "Palabra de dragón: ventaja en Persuasión al negociar tratos y precios",

@@ -91,12 +91,12 @@ t(!R.rasgos.some((x) => /(?<!sin )resistencia al daño de (fuego|frío)/i.test(x
   t(!/ERROR/.test(rc), "con dano explícito también funciona (el DM manda)", rc.slice(0, 60));
 }
 
-// ---- 4. Golpe de cola: 1d4 + FUE contundente, acción adicional, una vez por asalto
+// ---- 4. Golpe de cola: 1d4 contundente (sin FUE), acción adicional, una vez por asalto
 {
   const m = mk();
   fijar(dado(20, 15, 10, 5), dado(4, 3));
   const r = lanza(() => m.E("atacar", { atacante: "Drako", objetivo: m.j.nombre, arma: "Golpe de cola", ca: 10 })); liberarDados();
-  t(/IMPACTO/.test(r) && /1d4\[3\] \+ 3 = 6/.test(r) && /contundente/.test(r) && /acción adicional/.test(r), "Golpe de cola: 1d4 + FUE contundente, marcado como acción adicional", r.split("\n").find((l) => /Daño/.test(l)) ?? r.slice(0, 140));
+  t(/IMPACTO/.test(r) && /1d4\[3\] = 3/.test(r) && !/1d4\[3\] \+/.test(r) && /contundente/.test(r) && /acción adicional/.test(r), "Golpe de cola: 1d4 contundente SIN sumar FUE, marcado como acción adicional", r.split("\n").find((l) => /Daño/.test(l)) ?? r.slice(0, 140));
   t(turnoDe(m.p, "Drako").adicional === "Golpe de cola", "gasta la acción adicional del asalto");
   const r2 = lanza(() => m.E("atacar", { atacante: "Drako", objetivo: m.j.nombre, arma: "cola", ca: 10 }));
   t(/ERROR/.test(r2) && /acción adicional/.test(r2), "no hay un segundo golpe de cola en el mismo asalto", r2.slice(0, 120));

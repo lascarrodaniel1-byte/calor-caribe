@@ -14,8 +14,8 @@ export const LARGO_ALIENTO = 4.5;
 /** Dados del Cabezazo (+ FUE, contundente) y del Golpe de cola (+ FUE, contundente, acción adicional una vez por asalto). */
 export const DANO_CABEZAZO = "1d6";
 export const DANO_COLA = "1d4";
-/** El Golpe de cola suma FUE al daño (propuesta del dueño). Medido en BALANCE §24: así da ≈ +15-19 de daño por combate de 4 asaltos (el triple que cualquier otro rasgo racial); con `false`, como la pelea con dos armas, ≈ +5-7. PROPUESTA A CONFIRMAR. */
-export const COLA_SUMA_FUE = true;
+/** El Golpe de cola NO suma FUE al daño (decisión del director tras medirlo, BALANCE §24): con FUE daba ≈ +14-19 de daño por combate de 4 asaltos (el triple que cualquier otro rasgo racial); sin FUE, como la pelea con dos armas, ≈ +5-7. */
+export const COLA_SUMA_FUE = false;
 
 /** Niveles BASE en los que sube el aliento (se desplazan con `nvl()` al usarlos): 2d6 → 3d6 (5) → 4d6 (9) → 5d6 (13). */
 export const NIVELES_ALIENTO = [5, 9, 13] as const;
@@ -39,7 +39,7 @@ export const ventajaContraDerribo = (p: { raza: string }, contra?: string): bool
 /** Lo que el MOTOR aplica solo (para el bloque «rasgos que el motor aplica» del DM) y lo que NO se automatiza y narra o decide el DM. */
 export const AUTO_DRACONIANO: string[] = [
   "Cabezazo (atacar con arma «Cabezazo»: 1d6 + FUE contundente, sin empuñar ni pasar dano)",
-  "Golpe de cola (atacar con arma «Golpe de cola»: 1d4 + FUE contundente; es su acción adicional, una vez por asalto, y no cuenta como ataque de la acción de Atacar)",
+  "Golpe de cola (atacar con arma «Golpe de cola»: 1d4 contundente, sin sumar FUE; es su acción adicional, una vez por asalto, y no cuenta como ataque de la acción de Atacar)",
   "Cola: ventaja en las salvaciones y pruebas de Atletismo o Acrobacias para NO ser derribado (por el motivo: «derribar», «zancadilla», «seguir en pie»; también al empujarlo o lanzarlo con maniobra)",
   "Aliento de ácido (usar_recurso {recurso: «Aliento de ácido», objetivos: [...]}: salvación de DES de cada víctima contra CD 8 + competencia + CON, 2d6 de ácido (más dados con el nivel), mitad si la supera; el motor gasta el uso, 1 por descanso corto, y deja «corroído» a quien falla)",
   "Escamas de hollín (resistencia al daño de ácido: mitad; en modificar_personaje pasa tipo_dano: «ácido»)",
