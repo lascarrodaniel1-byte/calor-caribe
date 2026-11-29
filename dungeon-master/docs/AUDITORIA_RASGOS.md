@@ -21,8 +21,6 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 | Elfo Marchito | Ventaja contra ser hechizado | **AUTO** (motivo con hechizo/encantar/dominar) |
 | | Temple (+2 iniciativa, +1 distancia, +1 emboscadas) | **AUTO** |
 | | Visión en la oscuridad, Trance (4 h = dormir) | Informativo |
-| Mediano de Hollín | Afortunado (repite el 1 natural al atacar) y Valiente (ventaja contra el miedo) | **AUTO** |
-| | Sigilo natural | **AUTO** (ventaja en Sigilo si el motivo dice que se esconde tras una criatura mayor) |
 | Varg | Temple (+1 iniciativa y cuerpo a cuerpo, −1 distancia, olfato +2 emboscadas) | **AUTO** |
 | | Olfato de lobo | **AUTO** (ventaja en Percepción si el motivo habla de olfato/rastro/olor) |
 | | Mordisco | **AUTO**: `atacar {arma: "Mordisco"}` sin `dano` tira 1d6 + FUE punta; no hay que empuñarlo |

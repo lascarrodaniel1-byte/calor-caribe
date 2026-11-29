@@ -96,7 +96,7 @@ El dueño pidió: «Que los daños de los ataques puedan dar estados. Por ejempl
 - **El agua apaga el fuego:** `agua {sumergir|entrar}` quita «quemado» (y su registro); «sumergido resiste el fuego» es ya un dato de `perfilDePersonaje`.
 - **`modificar_personaje {pv_cambio < 0, tipo_dano}` sobre un PJ da estado** con los mismos parámetros que `danar_criatura` (`cd_estado`, `atributo`, `sin_estado`): simetría PJ/criatura. Ya no es un caso «no cubierto».
 - **Solo cuenta el daño del arma:** el Castigo radiante no dispara el estado del tipo del arma (un arma de fuego con daño propio 0 no quema por el Castigo).
-- **Ventajas raciales en la salvación del estado** (`contra`: miedo para asustado, veneno para envenenado…): Obstinación, Valiente, Elfo y Enano cuentan, y la tirada dice de dónde viene la ventaja.
+- **Ventajas raciales en la salvación del estado** (`contra`: miedo para asustado, veneno para envenenado…): Obstinación, Elfo y Enano cuentan, y la tirada dice de dónde viene la ventaja.
 - **Quemado a 0 PV:** un PJ caído que sigue quemado recibe el fuego como daño en el suelo (un fallo de salvación contra muerte por asalto): el código (`danoEnSuelo`) existía pero no se alcanzaba. Coherente con la regla de los caídos del proyecto (todo daño a 0 PV es un fallo).
 - **Hiel de Víbora Gris** pasa por el registro: «envenenado (Hiel: 1 hora)» = 3600 s y «paralizado (Hiel: 1 minuto)» = 60 s, por reloj y con `persiste` (sobreviven al fin del combate); no duplica con un «envenenado» manual.
 - **Avance automático de la mesa:** además de «⚔ Asalto N», los avisos de pantalla llevan las quemaduras («🔥 … arde») y las caducidades («⏱ …») para que se vea por qué bajan los PV.

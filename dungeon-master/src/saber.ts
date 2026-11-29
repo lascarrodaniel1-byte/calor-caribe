@@ -111,8 +111,8 @@ export const TEMAS: TemaSaber[] = [
     restringido: "El puesto de mariscal solo se ocupa por renuncia o muerte de quien lo tiene, y se concursa entre Alas Mayores.",
   },
   {
-    id: "razas", nombre: "Razas: nacidos pálidos, cenizos y demás", claves: ["nacido pálido", "nacidos pálidos", "cenizo", "enano", "elfo marchito", "mediano"],
-    publico: "Humanos, enanos de Karak-Dûm, elfos marchitos, medianos de Hollín, varg, nacidos pálidos y cenizos: cada raza lleva a cuestas su reputación.",
+    id: "razas", nombre: "Razas: nacidos pálidos, cenizos y demás", claves: ["nacido pálido", "nacidos pálidos", "cenizo", "enano", "elfo marchito"],
+    publico: "Humanos, enanos de Karak-Dûm, elfos marchitos, varg, nacidos pálidos y cenizos: cada raza lleva a cuestas su reputación.",
     rumor: "Se cuenta que los nacidos pálidos llevan sangre de la Corte y que los cenizos tienen fuego en las venas.",
     erudito: "Los nacidos pálidos nacen con la sed de sangre de un linaje vampírico lejano; los cenizos descienden de quienes sobrevivieron a la furia del fuego viejo.",
   },

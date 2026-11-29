@@ -148,8 +148,6 @@ const reg = (m: ReturnType<typeof mk>) => (m.p.estadosDano ?? []) as any[];
   const m = mk("Humano del Faro", "Ogro");
   const r = R(() => m.E("modificar_personaje", { nombre: "Aldo", pv_cambio: -10, tipo_dano: "psíquico", cd_estado: 30 }), d(20, 1, 2));
   t(/ventaja: Obstinación/.test(txt(r)), "psíquico → asustado: el Humano del Faro tira con ventaja (Obstinación) y la tirada lo dice", txt(r).slice(-260));
-  const n = mk("Mediano de Hollín"); const r2 = R(() => n.E("modificar_personaje", { nombre: "Aldo", pv_cambio: -10, tipo_dano: "psíquico", cd_estado: 30 }), d(20, 1, 2));
-  t(/ventaja: Valiente/.test(txt(r2)), "el Mediano: Valiente");
   const e = mk("Enano de Karak-Dûm"); const r3 = R(() => e.E("modificar_personaje", { nombre: "Aldo", pv_cambio: -10, tipo_dano: "veneno", cd_estado: 30 }), d(20, 1, 2));
   t(/ventaja/.test(txt(r3)), "veneno: el Enano tira con ventaja");
   const o = mk("Humano del Faro"); const r4 = R(() => o.E("modificar_personaje", { nombre: "Aldo", pv_cambio: -10, tipo_dano: "fuego", cd_estado: 30 }), d(20, 1, 2));

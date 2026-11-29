@@ -80,7 +80,6 @@ interface Temple {
   distancia: number;
   /** Se suma al rango de torpeza. */
   torpeza: number;
-  repiteUno?: boolean;
   /** Sentidos para notar emboscadas. */
   deteccion?: number;
   /** Sin mente o sin miedo: no sufre nervios. */
@@ -93,7 +92,6 @@ export const TEMPLES: Record<string, Temple> = {
   "Humano del Faro": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "tozudos y versátiles: sin ventajas ni vicios" },
   "Enano de Karak-Dûm": { iniciativa: -1, cuerpo: 1, distancia: 0, torpeza: 0, nota: "lentos en arrancar, implacables cuerpo a cuerpo (+1)" },
   "Elfo Marchito": { deteccion: 1, iniciativa: 2, cuerpo: 0, distancia: 1, torpeza: 0, nota: "reflejos de siglos (+2 iniciativa, +1 para notar emboscadas), certeros a distancia (+1)" },
-  "Mediano de Hollín": { iniciativa: 1, cuerpo: 0, distancia: 1, torpeza: 0, repiteUno: true, nota: "rápidos y afortunados: repiten el 1 natural, +1 a distancia" },
   Varg: { deteccion: 2, iniciativa: 1, cuerpo: 1, distancia: -1, torpeza: 0, nota: "instinto de lobo: +1 iniciativa y cuerpo a cuerpo, −1 a distancia; su olfato da +2 para notar emboscadas" },
   "Nacido Pálido": { deteccion: 1, iniciativa: 2, cuerpo: 0, distancia: 0, torpeza: 0, nota: "reflejos de depredador (+2 iniciativa)" },
   Cenizo: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "serenos: sin ventajas ni vicios" },
@@ -1137,7 +1135,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (at.tipo === "pj") { const bc = bonoClima(partida, at.p); if (bc.bono) { bono += bc.bono; desglose.push(bc.texto); } } // lluvia (Tritón, con estaciones)
   let t = tirar(`1d20${signo(bono)}`, modo);
   let repetido = "";
-  if (t.dados[0] === 1 && (of.repiteUno && at.tipo !== "criatura" || tp.repiteUno)) {
+  if (t.dados[0] === 1 && (of.repiteUno && at.tipo !== "criatura")) {
     const antes = describir(t);
     t = tirar(`1d20${signo(bono)}`, "normal");
     repetido = ` (repite el 1: ${antes})`;

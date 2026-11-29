@@ -280,15 +280,10 @@ export function ajustarAtaque(partida: Partida, d: { atacante: string; arma?: st
   } else if (enCombate && !d.reaccion && !d.a_distancia && props?.ligera && t) {
     t.atacoLigero = true; // habilita el segundo ataque con la acción adicional
   }
-  // 3. Armas pesadas y pequeños.
-  if (props?.pesada && /mediano/i.test(p.raza)) {
-    res.desventaja = true;
-    notas.push(`${p.nombre} es de talla pequeña: desventaja con un arma pesada.`);
-  }
-  // 4. Arrojadizas: alcance normal y largo.
-  // 5. Daño versátil a dos manos.
+  // 3. Arrojadizas: alcance normal y largo.
+  // 4. Daño versátil a dos manos.
   if (props?.versatil && m?.dosManos && contiene(arma ?? "", m.principal)) notas.push(`Arma versátil a dos manos: daño ${props.versatil}.`);
-  // 6. Rigidez de heridas: −1 con armas a dos manos.
+  // 5. Rigidez de heridas: −1 con armas a dos manos.
   if (dosManosAhora && p.heridas.some((h) => /rigidez/i.test(`${h.descripcion} ${h.estructura}`))) { res.bono_arma = (res.bono_arma ?? 0) - 1; notas.push("Rigidez por una herida: −1 con armas a dos manos."); }
   // 7. Estilos de lucha.
   if (p.estilo === "arqueria" && d.a_distancia && props?.municion) { res.bono_arma = (res.bono_arma ?? 0) + 2; notas.push("Estilo Arquería: +2 al ataque."); }
@@ -304,5 +299,5 @@ export const REGLAS_MANOS = `## Manos, armas de dos manos y dos armas (como el l
 - Cada arma tiene sus propiedades: ligera, pesada, sutil, versátil, a dos manos, arrojadiza, alcance, munición. Empuña con empuñar (principal, secundaria, a_dos_manos); el programa lo guarda, lo muestra en la ficha («Empuña: …») y lo comprueba al atacar: no se ataca con un arma que no se tiene en la mano. Al empezar un combate, quien no lo dijo recibe lo más lógico de su inventario.
 - Un arma a dos manos (o una versátil empuñada con las dos) ocupa las dos manos: sin escudo ni segunda arma. El escudo da +2 a la CA mientras está en la mano; con un arma a dos manos, o sin él, la CA baja 2 (el programa la calcula). Ponerse o quitarse el escudo cuesta una acción; sacar o envainar un arma es una interacción gratuita por turno, y la segunda gasta la acción.
 - Pelea con dos armas (exige DES 13 o más, regla de la casa): tras atacar con una arma ligera, la acción adicional ataca con otra arma ligera en la otra mano (atacar {mano_secundaria: true}). No suma el modificador de característica al daño (el programa se lo quita de dano; ponlo como siempre), salvo que sea negativo o tenga el estilo de lucha con dos armas. Una sola acción adicional por asalto: Segundo aliento, la furia y este ataque compiten por ella. Idea de fondo: el arma a dos manos pega más fuerte (dados mayores), el arma de una mano deja la otra libre para lo que se quiera (escudo, antorcha, mano vacía…) y las dos armas pegan menos cada una pero dan más versatilidad.
-- Armas pesadas: desventaja para los de talla pequeña (los Medianos). Versátiles a dos manos: daño mayor. Rigidez de una herida: −1 con armas a dos manos.
+- Versátiles a dos manos: daño mayor. Rigidez de una herida: −1 con armas a dos manos.
 - Estilo de lucha (estilo_combate; Mercenario, Caballero desde nv. 4, Cazador desde nv. 4): arquería, defensa, duelo, lucha con arma a dos manos, protección o lucha con dos armas.`;

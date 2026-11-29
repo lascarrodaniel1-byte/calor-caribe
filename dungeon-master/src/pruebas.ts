@@ -119,7 +119,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const hayD = !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)); // huesos que crujen (Segador, Deuda 5+)
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
-  const ventajaRaza = (hab === "sigilo" && pj.raza === "Mediano de Hollín" && /(tras|detras|entre|bajo la sombra de)[^.]*(criatura|ogro|gigante|caballo|bestia|grande|mas alt)/.test(motivoT)) || (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Sigilo natural, Olfato de lobo
+  const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
   const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones)); // subespecie del Tritón: Olfato de sangre, Aplanarse, Ecolocalización
   const ventajaDote = ventajaRaza || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";

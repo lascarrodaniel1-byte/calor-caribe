@@ -110,7 +110,6 @@ Ejemplos propuestos (a confirmar):
 | Raza o clase | Frío | Calor | Humedad | Nota |
 |---|---|---|---|---|
 | Enano de Karak-Dûm | bien | mal | — | hijo de la piedra fría |
-| Mediano de Hollín | mal | — | bien | criado en las ciénagas |
 | Varg | bien | mal | — | sangre de lobo |
 | Nacido Pálido | bien | mal | — | sangre fría |
 | Tritón de las Mareas | bien | mal | bien | piel que pide agua |

@@ -158,7 +158,7 @@ const f = (
 
 export const BUSCADOS: Buscado[] = [
   f("B01", "Tomás Orlev", "el Mudo", "contrabando", "cienagas", "los embarcaderos de Hollín", 1, 40, 25, 20,
-    "Mediano barquero, menudo, de cara ancha y una cicatriz en la ceja; no habla y se hace entender con las manos.",
+    "Barquero menudo, de cara ancha y una cicatriz en la ceja; no habla y se hace entender con las manos.",
     { pnj: { bono_ataque: 3, ca: 12, pv: 9, veterania: "recluta" } },
     ["Dicen en las tabernas del muelle que cobra en sal y que nunca pasa dos noches bajo el mismo pilote.", "Un barquero jura que su barca va hundida de peso y sin remos a la vista, con una pértiga larga de cieno.", "El registro de tasas de la Casa de Registros anota sus barcas en tres canales; la última vez, en un depósito de sal sin sello a las afueras del embarcadero."]),
   f("B02", "Marga Veyl", "la Dama de las Velas", "culto_prohibido", "aldenmar", "las fosas comunes extramuros", 1, 50, 30, 15,

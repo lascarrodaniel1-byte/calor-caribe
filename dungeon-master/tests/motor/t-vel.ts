@@ -40,7 +40,7 @@ const pos = (p: any, n: string) => p.plano.puntos[n];
 { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("plano", { escena: "calle", poner: [{ nombre: "Ana" }] }); const r = txt(E("plano", { mover: [{ nombre: "Ana", direccion: "N", metros: 50 }] })); t(/se mueve/.test(r), "sin combate, sin límite", r.slice(0, 80)); }
 // 8. velocidad por raza
-for (const [raza, v] of [["Enano de Karak-Dûm", 7.5], ["Mediano de Hollín", 7.5], ["Varg", 10.5], ["Humano del Faro", 9]] as const) {
+for (const [raza, v] of [["Enano de Karak-Dûm", 7.5], ["Varg", 10.5], ["Humano del Faro", 9]] as const) {
   const { p, E } = mk(raza); const r = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] }));
   const hecho = Math.hypot(p.plano.puntos.Pj.x, p.plano.puntos.Pj.y);
   t(Math.abs(hecho - Math.min(12, v)) < 0.11, `${raza}: se mueve ${v} m por asalto`, `recorrido ${hecho.toFixed(1)} m`);

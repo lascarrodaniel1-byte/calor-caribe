@@ -268,7 +268,6 @@ export const AFINIDAD: Record<string, AfinidadRaza> = {
   "Humano del Faro": { bono: 0, nota: "sin afinidad especial" },
   "Enano de Karak-Dûm": { bono: -2, escuelas: { proteccion: 3 }, nota: "−2 a lanzar, pero +1 en protección (runas)" },
   "Elfo Marchito": { bono: 2, descuento: { cordura: 1 }, nota: "+2 a lanzar; la magia de la mente le cuesta 1 de cordura menos" },
-  "Mediano de Hollín": { bono: 0, nota: "sin afinidad; su suerte también vale para lanzar" },
   Varg: { bono: -2, descuento: { calor: -1 }, nota: "−2 a lanzar; la magia le hierve la sangre (+1 de calor)" },
   "Nacido Pálido": { bono: 1, escuelas: { necromancia: 2 }, anios: 0.5, nota: "+1 a lanzar, +2 en necromancia; envejece la mitad" },
   "Tritón de las Mareas": { bono: 0, escuelas: { elemental: 1 }, nota: "+1 en elemental (agua y frío)" },

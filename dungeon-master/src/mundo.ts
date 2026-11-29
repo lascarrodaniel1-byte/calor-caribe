@@ -73,16 +73,6 @@ export const RAZAS: Raza[] = [
     notaCuracion: "Inmune a la Podre, pero −2 en las tiradas de recuperación.",
   },
   {
-    nombre: "Mediano de Hollín",
-    descripcion:
-      "Viven en aldeas sobre pilotes en las Ciénagas de Hollín. Contrabandistas, barqueros y ladrones de cadáveres; nadie conoce mejor los caminos del lodo.",
-    atributos: "+2 DES, +1 CON",
-    velocidad: 7.5,
-    rasgos: ["Velocidad 7,5 m (talla pequeña)", "Afortunado: repite los 1 naturales en d20 (una vez por tirada)", "Sigilo natural: puede esconderse tras criaturas más grandes", "Valiente: ventaja contra quedar asustado"],
-    curacion: { ...CURACION_NORMAL, infeccion: 1 },
-    notaCuracion: "+1 en salvaciones contra infección (criados en el fango).",
-  },
-  {
     nombre: "Varg",
     descripcion:
       "Humanos marcados por la Maldición del Lobo: ojos amarillos, colmillos, vello espeso. La Inquisición los quema si los atrapa; la Compañía del Cuervo los contrata sin preguntar.",

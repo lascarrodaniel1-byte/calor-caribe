@@ -298,7 +298,7 @@ export const BESTIARIO: Criatura[] = [
     pv: "13d10+39",
     velocidad: "6 m, volar 24 m",
     atributos: "FUE 19 DES 10 CON 16 INT 5 SAB 12 CAR 6",
-    ataques: ["Mordisco: +7, 2d6+4 perforante", "Garras: +7, 2d8+4 cortante; puede llevarse volando a un objetivo Mediano apresado"],
+    ataques: ["Mordisco: +7, 2d6+4 perforante", "Garras: +7, 2d8+4 cortante; puede llevarse volando a un objetivo de talla mediana apresado"],
     rasgos: ["Ataque en picado: si vuela al menos 9 m en línea recta, +2d6 al primer ataque"],
     habilidades: [
       { nombre: "Aguijón venenoso", descripcion: "Ataque de cola (+7, 2d6+4 perforante) y veneno.", salvacion: "con", cd: 15, dano: "7d6", tipo_dano: "veneno", mitad_si_exito: true, muerte_si_falla_por: 10, condicion: "envenenado" },

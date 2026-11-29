@@ -123,7 +123,7 @@ function horas(p: any, nombre: string, h = 12) {
 {
   const gel = (() => { const { p } = mesa([["Ana", "Humano del Faro", "Mercenario del Cuervo"]], { region: AGU }); return buscar(p, AGU, (c) => c.temperatura === "helada"); })();
   const tor = (() => { const { p } = mesa([["Ana", "Humano del Faro", "Mercenario del Cuervo"]], { region: CIE }); return buscar(p, CIE, (c) => c.temperatura === "tórrida" && c.clima !== "calima" && !C.CLIMAS_AGUA.includes(c.clima)); })();
-  const grupo: [string, string, string][] = [["Hum", "Humano del Faro", "Mercenario del Cuervo"], ["Ber", "Humano del Faro", "Berserker de Ceniza"], ["EnB", "Enano de Karak-Dûm", "Berserker de Ceniza"], ["Enano", "Enano de Karak-Dûm", "Mercenario del Cuervo"], ["Cen", "Cenizo", "Mercenario del Cuervo"], ["Med", "Mediano de Hollín", "Mercenario del Cuervo"]];
+  const grupo: [string, string, string][] = [["Hum", "Humano del Faro", "Mercenario del Cuervo"], ["Ber", "Humano del Faro", "Berserker de Ceniza"], ["EnB", "Enano de Karak-Dûm", "Berserker de Ceniza"], ["Enano", "Enano de Karak-Dûm", "Mercenario del Cuervo"], ["Cen", "Cenizo", "Mercenario del Cuervo"], ["Caz", "Humano del Faro", "Cazador de Brujas"]];
   let m = mesa(grupo, { region: AGU, dia: gel });
   revisarSustento(m.p); m.p.reloj.segundos += 12 * 3600; revisarSustento(m.p);
   const hh = (n: string) => sustentoVisible(m.p, m.p.personajes[n])!.hambre.horas;
@@ -131,7 +131,7 @@ function horas(p: any, nombre: string, h = 12) {
   t(hh("Ber") === 12, "Berserker: el frío no le acelera el hambre (inmune, factor 1)", String(hh("Ber")));
   t(hh("EnB") === 12, "Enano Berserker: inmune por la clase aunque la raza sea solo «bien»");
   t(hh("Enano") === 13, "Enano (frío bien): la mitad del exceso (12 → 13 h)", String(hh("Enano")));
-  t(hh("Med") === 15, "Mediano (frío mal): +25 % del exceso (15 h)", String(hh("Med")));
+  t(hh("Cen") === 15, "Cenizo (frío mal): +25 % del exceso (15 h)", String(hh("Cen")));
   m = mesa(grupo, { region: CIE, dia: tor });
   revisarSustento(m.p); m.p.reloj.segundos += 12 * 3600; revisarSustento(m.p);
   const ss = (n: string) => sustentoVisible(m.p, m.p.personajes[n])!.sed.horas;
@@ -149,18 +149,17 @@ function horas(p: any, nombre: string, h = 12) {
   // viaje: el grupo viaja al ritmo del peor adaptado; el Cazador reduce a la mitad el freno
   const dn = buscar(m.p, AGU, (c) => c.clima === "nieve");
   const cNieve = C.condicionesDe(m.p, AGU, dn)!;
-  const pj = (r: string, c: string) => m.p.personajes[r === "Humano del Faro" && c === "Mercenario del Cuervo" ? "Hum" : r === "Mediano de Hollín" ? "Med" : "Ber"];
   const FV = (...ps: any[]) => C.factorViajeGrupo(cNieve, ps).factor;
   t(cNieve.factorViaje === 0.75, "nieve: el viaje rinde ×0,75 de km", String(cNieve.factorViaje));
   t(FV(m.p.personajes.Hum) === 0.75 && FV(m.p.personajes.Hum, m.p.personajes.Ber) === 0.75, "el grupo viaja al ritmo del peor adaptado");
-  t(FV(m.p.personajes.Med) < 0.75 && FV(m.p.personajes.Hum, m.p.personajes.Med) < 0.75, "con un Mediano (frío mal) en la nieve el grupo frena más", String(FV(m.p.personajes.Med)));
+  t(FV(m.p.personajes.Cen) < 0.75 && FV(m.p.personajes.Hum, m.p.personajes.Cen) < 0.75, "con un Cenizo (frío mal) en la nieve el grupo frena más", String(FV(m.p.personajes.Cen)));
   t(FV(m.p.personajes.Ber) === 1, "solo Berserkers: la nieve no los frena");
   const cz = mesa([["Caz", "Humano del Faro", "Cazador de Brujas"], ["Hum", "Humano del Faro", "Mercenario del Cuervo"]]);
   t(FV(cz.p.personajes.Hum, cz.p.personajes.Caz) === 0.88 && FV(cz.p.personajes.Hum, cz.p.personajes.Caz) > FV(cz.p.personajes.Hum), "el Cazador de Brujas reduce a la mitad el freno de todos", String(FV(cz.p.personajes.Hum, cz.p.personajes.Caz)));
   const dt = buscar(m.p, CIE, (c) => c.clima === "tormenta");
   const cT = C.condicionesDe(m.p, CIE, dt)!;
-  t(cT.factorViaje === 0.6 && C.factorViajeGrupo(cT, [m.p.personajes.Med]).factor === 1, "tormenta en la ciénaga: ×0,6 en general, pero el Mediano (humedad bien) no frena", String(cT.factorViaje));
-  t(C.factorViajeGrupo(cT, [m.p.personajes.Hum, m.p.personajes.Med]).factor === 0.6, "el Humano del grupo sí frena en la tormenta");
+  t(cT.factorViaje === 0.6 && C.factorViajeGrupo(cT, [m.p.personajes.Caz]).factor === 1, "tormenta en la ciénaga: ×0,6 en general, pero el Cazador de Brujas (humedad bien) no frena", String(cT.factorViaje));
+  t(C.factorViajeGrupo(cT, [m.p.personajes.Hum, m.p.personajes.Cen]).factor === 0.6, "el Humano del grupo sí frena en la tormenta");
   // viajar de verdad: km con y sin calendario
   const v1 = mesa([["Hum", "Humano del Faro", "Mercenario del Cuervo"]], { region: AGU, dia: dn });
   const k1 = txt(v1.E("viajar", { horas: 5, ritmo: "normal", terreno: "camino" }));
