@@ -218,6 +218,9 @@ export interface EstadoTurno {
   /** Asalto en el que corrió (el doble de velocidad solo vale ese asalto) y metros que lleva recorridos en el asalto actual. */
   corrioRonda?: number;
   movido?: number;
+  /** Pez espada: el último movimiento sobre el plano (un tramo recto) y el asalto en que ya hizo su Embestida. */
+  tramo?: { x0: number; y0: number; x1: number; y1: number };
+  embestida?: number;
   /** Contracorriente (Maestro, Remolino): a quién ha desviado ya en este asalto (una vez por rival). */
   remolino?: string[];
   /** Alguien lo ayudó: su próximo ataque (contra `contra`, si se dice) tiene ventaja. */

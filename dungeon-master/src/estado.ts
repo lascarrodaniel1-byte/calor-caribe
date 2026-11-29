@@ -15,6 +15,7 @@ import { textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
+import { lineaFicha, razaConSubespecie } from "./subespecies.js";
 import { textoProgresion } from "./progresion.js";
 import { textoMuerte } from "./muerte.js";
 import { efectos, textoEfectos } from "./condiciones.js";
@@ -70,6 +71,8 @@ export interface Personaje {
   /** La nave en la que va a bordo (ver naves.ts). */
   nave?: string;
   raza: string;
+  /** Solo el Tritón de las Mareas: id de su subespecie (tiburon, raya, pez_espada, anguila, orca, pez_linterna; ver subespecies.ts). Sin ella, el Tritón de siempre. */
+  subespecie?: string;
   clase: string;
   nivel: number;
   /** Años de oficio en combate; si falta, se deduce del nivel. */
@@ -282,9 +285,10 @@ export function fichaTexto(p: Personaje): string {
   };
   const maxEf = pvMaxEfectivo(p);
   return [
-    `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""}${p.genero ? ` [${p.genero}]` : " [género sin definir]"} — ${p.raza} ${p.clase} nv. ${p.nivel}, ${veteraniaDe(p)}${p.veterania ? "" : " (por nivel)"}${p.personalidad?.length ? `, ${p.personalidad.join(" y ")}` : ""}`,
+    `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""}${p.genero ? ` [${p.genero}]` : " [género sin definir]"} — ${razaConSubespecie(p)} ${p.clase} nv. ${p.nivel}, ${veteraniaDe(p)}${p.veterania ? "" : " (por nivel)"}${p.personalidad?.length ? `, ${p.personalidad.join(" y ")}` : ""}`,
     `  PV ${p.pv}/${maxEf}${maxEf < p.pv_max ? ` (máx. ${p.pv_max} sin heridas)` : ""} · CA ${caTexto(p)} · Oro ${p.oro}`,
     p.enfermedades?.some((e) => e.etapa !== "incubando") ? `  Enfermo: ${p.enfermedades.filter((e) => e.etapa !== "incubando").map((e) => `${e.id.replace(/_/g, " ")} (${e.etapa})`).join(", ")}` : "",
+    lineaFicha(p),
     p.idiomas?.length ? `  Idiomas: ${p.idiomas.map((i) => IDIOMAS_NOMBRES[i] ?? i).join(", ")}` : "",
     p.dotes?.length ? `  Dotes: ${p.dotes.map(rotuloDote).join(", ")}` : "",
     p.don === "fisico" ? "  Don arcano FÍSICO: competencia +1 y FUE, DES y CON hasta 28" : p.don === "magico" ? "  Don arcano MÁGICO" : "",

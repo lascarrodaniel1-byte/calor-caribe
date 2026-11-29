@@ -13,6 +13,8 @@ import { danoEnSuelo } from "./muerte.js";
 import { aplicarDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
+import { distanciaPlano } from "./espacio.js";
+import { ALCANCE_DESTELLO } from "./subespecies.js";
 
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
 type Duracion = number | "breve" | "descanso";
@@ -70,7 +72,8 @@ export function cdDeEstado(atacante: Combatiente | undefined, atributo?: string)
 
 // ------------------------------------------------------------------ aplicación
 
-const perfilDe = (partida: Partida, c: Combatiente): PerfilDano => (c.tipo === "pj" ? perfilDePersonaje(c.p) : c.tipo === "criatura" ? perfilDeJefe(c.j, ronda(partida)) : perfilDePnj(c.n));
+/** Defensas por tipo de un combatiente (personaje, criatura o PNJ con ficha). */
+export const perfilDe = (partida: Partida, c: Combatiente): PerfilDano => (c.tipo === "pj" ? perfilDePersonaje(c.p) : c.tipo === "criatura" ? perfilDeJefe(c.j, ronda(partida)) : perfilDePnj(c.n));
 const vivo = (c: Combatiente): boolean => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : c.n.pv === undefined || c.n.pv > 0);
 
 /** Salvación del estado. `motivo`: por qué hay ventaja (resiste el tipo…); `contra`: contra qué es (miedo, veneno, hechizo…) para las ventajas raciales. El texto dice siempre de dónde viene la ventaja. */
@@ -128,6 +131,8 @@ export interface DatosEstadoDano {
   critico?: boolean;
   /** true: este golpe no da estado. Un texto: da ESE estado (condición del catálogo) en lugar del de siempre. */
   sin?: boolean | string;
+  /** Efecto SIN daño (el Destello del Pez linterna): no hace falta daño final > 0 y el texto dice «por {efecto}» en lugar de «por el daño de {tipo}». El tipo da el estado y la salvación (radiante → cegado, con CON). */
+  efecto?: string;
 }
 export interface ResultadoEstado { lineas: string[]; aviso: string | null }
 
@@ -135,7 +140,7 @@ export interface ResultadoEstado { lineas: string[]; aviso: string | null }
 export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   const nada: ResultadoEstado = { lineas: [], aviso: null };
   const def = d.tipo ? ESTADOS_POR_DANO[d.tipo] : undefined;
-  if (!d.tipo || esFisico(d.tipo) || !def || d.final <= 0 || d.sin === true || !vivo(d.objetivo)) return nada;
+  if (!d.tipo || esFisico(d.tipo) || !def || (d.final <= 0 && !d.efecto) || d.sin === true || !vivo(d.objetivo)) return nada;
   const { partida, objetivo: ob } = d;
   const nombre = ob.nombre;
   const tipo = d.tipo;
@@ -163,12 +168,12 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   }
   // Salvación contra la CD fija; resistir el tipo da ventaja.
   const cd = d.cd ?? cdDeEstado(d.atacante, d.atributo);
-  const motivo = ventajaDeEstado(perfilDe(partida, ob), tipo, d.fuente); // resistir el tipo o la protección leve del equipo: ventaja (una sola vez)
+  const motivo = d.efecto ? undefined : ventajaDeEstado(perfilDe(partida, ob), tipo, d.fuente); // resistir el tipo o la protección leve del equipo: ventaja (una sola vez)
   const s = salvar(ob, def.salva, cd, { motivo, contra: primero.condicion });
-  if (s.exito) return { lineas: [`${def.emoji} ${nombre} aguanta el efecto de ${tipo}: ${s.texto}.`], aviso: null };
+  if (s.exito) return { lineas: [`${def.emoji} ${nombre} aguanta ${d.efecto ? d.efecto : `el efecto de ${tipo}`}: ${s.texto}.`], aviso: null };
   const fuerte = !!def.fuerte && !sobre && (s.margen <= -5 || !!d.critico);
   const aplicar = fuerte ? def.fuerte! : pasos;
-  const lineas: string[] = [`${def.emoji} ${nombre} sufre un estado por el daño de ${tipo}: ${s.texto}${fuerte ? " (fallo grave: efecto mayor)" : ""}.`];
+  const lineas: string[] = [`${def.emoji} ${nombre} sufre un estado por ${d.efecto ?? `el daño de ${tipo}`}: ${s.texto}${fuerte ? " (fallo grave: efecto mayor)" : ""}.`];
   const puestos: Paso[] = [];
   for (const paso of aplicar) {
     const id = reconocer(paso.condicion)?.id ?? paso.condicion;
@@ -177,7 +182,7 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
     if (yaEsta || (prev?.inmuneHasta !== undefined && prev.inmuneHasta >= ronda(partida)) || condicionInmune(inmunes, paso.condicion)) continue;
     const hasta = hastaDe(partida, paso.duracion, d.atacante, ob);
     const seg = segDe(partida, paso.duracion);
-    const texto = `${paso.condicion} (${tipo}: ${textoDuracion(paso.duracion)})`;
+    const texto = `${paso.condicion} (${d.efecto ? "deslumbrado" : tipo}: ${textoDuracion(paso.duracion)})`;
     const r = aplicarCondicion(partida, { objetivo: nombre, accion: "aplicar", condicion: texto });
     if (/es inmune a la condición/.test(r)) continue;
     const i = reg.findIndex((x) => x.nombre === nombre && x.id === id);
@@ -189,6 +194,20 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   if (!puestos.length) return { lineas, aviso: null };
   lineas.push(`  (Estado por tipo de daño: la salvación fue contra CD ${cd}; no lo apliques tú otra vez. Termina solo; si se aplica de nuevo antes, solo se renueva.)`);
   return { lineas, aviso: `${def.emoji} ${nombre}: ${puestos.map(ETIQUETA_CORTA).join(" + ")}` };
+}
+
+// ------------------------------------------------------------------ Destello del Pez linterna
+
+/** Destello: deslumbra a un enemigo a 9 m que lo vea; salvación de CON contra `cd` (8 + competencia + CON de quien lo lanza) o «cegado» hasta el final de su siguiente turno (el estado de la luz). Sin daño. */
+export function destello(partida: Partida, p: Personaje, objetivo: string | undefined, cd: number): string {
+  if (!objetivo) throw new Error("Destello: di a quién deslumbra (objetivo): un enemigo a 9 m que lo vea.");
+  const ob = localizar(partida, objetivo);
+  if (ob.nombre === p.nombre) throw new Error(`${p.nombre} no puede deslumbrarse a sí mismo: elige a un enemigo.`);
+  if (!vivo(ob)) throw new Error(`${ob.nombre} ya no está en pie: no hay nadie a quien deslumbrar.`);
+  const dist = distanciaPlano(partida, p.nombre, ob.nombre);
+  if (dist && dist.metros > ALCANCE_DESTELLO + 0.05) throw new Error(`${ob.nombre} está a ${Math.round(dist.metros * 10) / 10} m de ${p.nombre}: el Destello llega a ${ALCANCE_DESTELLO} m.`);
+  const e = estadoPorDano({ partida, objetivo: ob, atacante: { tipo: "pj", nombre: p.nombre, p }, tipo: "radiante", final: 0, cd, efecto: `el Destello de ${p.nombre}` });
+  return `💡 Destello de ${p.nombre} sobre ${ob.nombre} (CON, CD ${cd}):\n${e.lineas.join("\n") || `${ob.nombre} no sufre efecto.`}`;
 }
 
 // ------------------------------------------------------------------ gancho para habilidades y trampas (usarHabilidad)

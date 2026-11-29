@@ -19,6 +19,7 @@ import { IDIOMAS } from "./idiomas.js";
 import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
 import { artesDe, ESTILOS, maestria, NOMBRE_MAESTRIA } from "./estilos.js";
 import { nvl } from "./niveles.js";
+import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
 
 export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo";
 export interface Segmento { t: string; k?: { tipo: TipoAyuda; nombre: string } }
@@ -31,7 +32,7 @@ const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 export function fichaClicable(p: Personaje): Segmento[][] {
   const fichas: { texto: string; k: Segmento["k"] }[] = [];
   const poner = (texto: string, tipo: TipoAyuda, nombre = texto) => { if (texto && texto.length > 1) fichas.push({ texto, k: { tipo, nombre } }); };
-  poner(p.raza, "raza"); poner(p.clase, "clase");
+  poner(razaConSubespecie(p), "raza", p.raza); poner(p.clase, "clase"); // «Tritón de las Mareas (Tiburón)»: un solo trozo, con la ayuda de la raza y de la subespecie
   for (const o of p.inventario) poner(o, "objeto");
   for (const h of p.magia?.hechizos ?? []) poner(h, "hechizo");
   for (const d of p.dotes ?? []) poner(rotuloDote(d), "dote", d.split(":")[0]);
@@ -175,7 +176,8 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     case "clase": return ayudaClase(p);
     case "raza": {
       const r = RAZAS.find((x) => x.nombre === nombre);
-      return r ? { titulo: r.nombre, cuerpo: [r.descripcion, `Atributos: ${r.atributos}.`, ...r.rasgos.map((x) => `· ${x}`), r.notaCuracion, textoAdaptacion(ADAPTACION_RAZA[r.nombre])] } : { titulo: nombre, cuerpo: ["Raza sin descripción."] };
+      const sub = r && r.nombre === p.raza ? subespecieDe(p) : undefined;
+      return r ? { titulo: sub ? `${r.nombre} (${sub.nombre})` : r.nombre, cuerpo: [r.descripcion, `Atributos: ${r.atributos}.`, ...r.rasgos.map((x) => `· ${x}`), ...(sub ? [`Tu subespecie: ${textoSubespecie(sub)}`] : []), r.notaCuracion, textoAdaptacion(ADAPTACION_RAZA[r.nombre])] } : { titulo: nombre, cuerpo: ["Raza sin descripción."] };
     }
     case "objeto": return ayudaObjeto(partida, p, nombre);
     case "hechizo": {

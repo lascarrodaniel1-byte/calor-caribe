@@ -5,6 +5,7 @@ import { nivelAgotamiento, efectos } from "./condiciones.js";
 import { condsDe, localizar, turnoDe, type Combatiente } from "./combate.js";
 import { esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
 import { RAZAS } from "./mundo.js";
+import { esSubespecie, NADA_PEZ_ESPADA } from "./subespecies.js";
 
 const BASE = 9; // metros por asalto de un personaje o PNJ sin dato (los personajes, según su raza)
 
@@ -20,7 +21,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
   let v = BASE;
   let nada: number | undefined;
   let soloAgua = false;
-  if (c.tipo === "pj") { v = RAZAS.find((r) => r.nombre === c.p.raza)?.velocidad ?? BASE; if (v !== BASE) motivos.push(`velocidad de su raza: ${v} m`); }
+  if (c.tipo === "pj") { v = RAZAS.find((r) => r.nombre === c.p.raza)?.velocidad ?? BASE; if (v !== BASE) motivos.push(`velocidad de su raza: ${v} m`); if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; } // Pez espada: nada 12 m en el agua
   if (c.tipo === "criatura") {
     const txt = c.j.definicion.velocidad;
     const buena = (n: number | undefined): number | undefined => (n !== undefined && Number.isFinite(n) && n > 0 ? n : undefined);
@@ -80,6 +81,7 @@ export function limitarMovimiento(partida: Partida, nombres: string[], antes: Re
       avisos.push(`⏱ ${c.nombre} se queda corto: se mueve a ${vel} m por asalto${motivos.length ? ` (${motivos.join(", ")})` : ""}${t.movido ? ` y ya había recorrido ${Math.round(t.movido * 10) / 10} m` : ""}, así que solo avanza ${Math.round(hecho * 10) / 10} de los ${Math.round(metros * 10) / 10} m pedidos y se detiene en el camino.${t.corrioRonda === partida.combate.ronda ? "" : " (Si corre, accion_combate correr, mueve el doble.)"}`);
     }
     t.movido = (t.movido ?? 0) + hecho;
+    if (c.tipo === "pj" && esSubespecie(c.p, "pez_espada")) t.tramo = { x0: a.x, y0: a.y, x1: d.x, y1: d.y }; // para la Embestida: el último movimiento en línea recta
   }
   return avisos;
 }

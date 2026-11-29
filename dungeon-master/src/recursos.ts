@@ -11,6 +11,7 @@ import { recuperarAgotamiento } from "./sustento.js";
 import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
+import { subespecieDe, USO_AGUIJON, USO_DESCARGA, USO_DESTELLO } from "./subespecies.js";
 
 export interface DefRecurso {
   nombre: string;
@@ -75,6 +76,13 @@ export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
     efecto: (p) => `${p.nombre} reúne la brasa: cauteriza una herida con la mano sin sufrir daño. Hazlo con tratar_herida {método: cauterizar}: es esa herramienta la que gasta el uso, no esta.`,
   }],
 };
+/** Rasgos de subespecie del Tritón con usos por descanso corto (por id de subespecie). Aguijón y Descarga los gasta el motor al impactar con atacar; el Destello se usa aquí. */
+export const RECURSOS_SUBESPECIE: Record<string, DefRecurso[]> = {
+  raya: [{ nombre: USO_AGUIJON, desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {arma: «Aguijón de cola»}", efecto: (p) => `${p.nombre} alza la cola. No hace falta gastarlo aquí: ataca con atacar {arma: «Aguijón de cola»}; el programa gasta el uso al impactar, tira 1d4 + FUE de veneno y la salvación de CON del envenenado.` }],
+  anguila: [{ nombre: USO_DESCARGA, desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {rasgo: «descarga»}", efecto: (p) => `${p.nombre} carga la piel. No hace falta gastarlo aquí: en un ataque cuerpo a cuerpo usa atacar {rasgo: «descarga»}; el programa gasta el uso al impactar y suma 1d6 eléctrico con la salvación de CON del paralizado.` }],
+  pez_linterna: [{ nombre: USO_DESTELLO, desde: 1, max: () => 1, recarga: "corto", efecto: (p) => `${p.nombre} enciende el bulbo de la frente de golpe (acción o reacción).` }],
+};
+
 ALDESCANSAR.push((p) => { delete p.luna; const i = p.condiciones.indexOf("andar de araña"); if (i >= 0) p.condiciones.splice(i, 1); });
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -88,7 +96,7 @@ const ALIENTO_LEYENDA: DefRecurso = {
 };
 
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
-  return [...(RECURSOS_CLASE[p.clase] ?? []), ...(RECURSOS_RAZA[p.raza] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
+  return [...(RECURSOS_CLASE[p.clase] ?? []), ...(RECURSOS_RAZA[p.raza] ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
     .filter((d) => p.nivel >= nvl(d.desde))
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.nombre] ?? 0) }));
 }
@@ -106,7 +114,7 @@ function personaje(partida: Partida, quien: string): Personaje {
   return p;
 }
 
-export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; alTerminar?: (p: Personaje) => string }): string {
+export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; objetivo?: string; alTerminar?: (p: Personaje) => string; /** Efecto con objetivo que vive fuera de este módulo (Destello): si falla, no se gasta el uso. */ conObjetivo?: (p: Personaje, recurso: string, objetivo?: string) => string | undefined }): string {
   const p = personaje(partida, d.quien);
   const lista = recursosDe(p);
   if (d.accion === "terminar") {
@@ -131,7 +139,8 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
     turno = partida.combate.turnos[clave] ??= {};
     if (turno.adicional) throw new Error(`${p.nombre} ya usó su acción adicional este asalto (${turno.adicional}): ${r.def.nombre} es una acción adicional.`);
   }
-  const efecto = r.def.efecto(p, partida);
+  const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo);
+  const efecto = extra ?? r.def.efecto(p, partida);
   if (turno) turno.adicional = r.def.nombre; // si falla (p. ej. ya está en furia), no se gasta el uso
   (p.gastados ??= {})[r.def.nombre] = r.gastados + 1;
   return `${efecto} Quedan ${r.max - r.gastados - 1}/${r.max}.`;

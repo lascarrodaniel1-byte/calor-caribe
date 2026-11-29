@@ -4,6 +4,7 @@ import type { Personaje } from "./estado.js";
 import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type ResultadoDano, type TipoDano } from "./danos.js";
 import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
+import { autoSubespecie, esSubespecie, paraElDM } from "./subespecies.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -29,6 +30,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.raza === "Enano de Karak-Dûm") resiste.push({ tipo: "veneno", motivo: "Resistencia enana al veneno" });
   if (p.raza === "Tritón de las Mareas") resiste.push({ tipo: "frío", motivo: "Resistencia al frío del Tritón" });
   if (p.raza === "Cenizo") resiste.push({ tipo: "fuego", motivo: "Resistencia al fuego del Cenizo" });
+  if (esSubespecie(p, "anguila")) resiste.push({ tipo: "eléctrico", motivo: "Resistencia eléctrica de la Anguila" });
   if (p.furia?.activa) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: "Furia: resiste el daño físico" });
   if (juramentoActivo(p) && p.nivel >= nvl(3) && p.juramento!.votos.includes("luz")) resiste.push({ tipo: "necrótico", motivo: "Voto de Luz: resiste el daño necrótico" });
   if (p.condiciones?.some((x) => /^sumergido/i.test(x))) resiste.push({ tipo: "fuego", motivo: "Sumergido: el agua amortigua el fuego" });
@@ -60,6 +62,9 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
   return null;
 }
 
+/** Lo que de su subespecie NO aplica el motor y debe narrar o decidir el DM (va en la ficha, no entre los rasgos automáticos). */
+export const subespecieParaElDM = (p: Personaje): string[] => paraElDM(p);
+
 /** Lo que el motor aplica por sí solo a este personaje (se lo dice al DM para que no lo repita ni lo olvide). */
 export function rasgosAutomaticos(p: Personaje): string[] {
   const l: string[] = [];
@@ -73,6 +78,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (p.raza === "Elfo Marchito") l.push("Ventaja en salvaciones contra ser hechizado");
   if (p.raza === "Enano de Karak-Dûm") l.push("Ventaja en salvaciones contra veneno y mitad de daño de veneno (en modificar_personaje pasa tipo_dano: \"veneno\")");
   if (p.raza === "Tritón de las Mareas") l.push("Anfibio (agua sumergir: no se ahoga ni gasta aire y nada de verdad, sin desventaja al luchar), Resistencia al frío (mitad de daño; en modificar_personaje pasa tipo_dano: \"frío\") y Piel que pide agua (en tierra la sed corre al doble y tras un día sin mojarse sale «piel reseca»: lo lleva el reloj, no lo repitas)");
+  l.push(...autoSubespecie(p));
   if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\"), Brasa interior (1 por descanso largo, la gasta tratar_herida cauterizar) y Llama sagrada (atacar con arma «Llama sagrada»)");
   if (p.raza === "Varg") l.push("Mordisco (atacar con arma «Mordisco»: 1d6 + FUE sin pasar dano), Olfato de lobo (ventaja en Percepción si el motivo habla de olfato/rastro) y Furia de la luna (usar_recurso: +2 al daño cuerpo a cuerpo 10 asaltos)");
   if (p.raza === "Nacido Pálido") l.push("Mordisco vampírico (atacar con arma «Mordisco vampírico»: 1d4 + CON y se cura lo que hiere; 1 por descanso corto) y Andar de araña (usar_recurso)");

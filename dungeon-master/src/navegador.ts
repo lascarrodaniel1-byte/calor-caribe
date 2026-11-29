@@ -37,7 +37,7 @@ import * as linea from "./linea.js";
 
 import { lineaClimaFicha, textoEstacion } from "./clima.js";
 import * as clima from "./clima.js";
-import { rasgosAutomaticos } from "./rasgos.js";
+import { rasgosAutomaticos, subespecieParaElDM } from "./rasgos.js";
 import { bestiarioGrupo } from "./codice.js";
 import * as buscadosMotor from "./buscados.js";
 import { lineaBuscados } from "./buscados.js";
@@ -114,6 +114,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   // Lo que el motor aplica solo: así el DM no lo repite ni lo da por olvidado.
   const auto = (conFoco ? pjs.filter(esFoco) : pjs).map((x) => { const r = rasgosAutomaticos(x); return r.length ? `- ${x.nombre}: ${r.join("; ")}` : ""; }).filter(Boolean);
   if (auto.length) partes.push(`## Rasgos que el MOTOR aplica solo (no los apliques a mano ni los repitas: ya cuentan en las tiradas)\n${auto.join("\n")}`);
+  const aNarrar = (conFoco ? pjs.filter(esFoco) : pjs).flatMap((x) => subespecieParaElDM(x).map((r) => `- ${x.nombre}: ${r}`));
+  if (aNarrar.length) partes.push(`## Rasgos de subespecie que decides y narras tú (el motor no los aplica)\n${aNarrar.join("\n")}`);
   const sust = pjs.map((x) => textoSustento(x, p).trim()).map((t, i) => (t ? `${pjs[i].nombre}: ${t.replace(/^Sustento: /, "")}` : "")).filter(Boolean);
   if (sust.length) partes.push(`## Sustento\n${sust.join("\n")}`);
   const idm = textoIdiomas(p);
