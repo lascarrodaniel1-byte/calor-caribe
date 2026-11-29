@@ -37,7 +37,7 @@ console.log(`${ok} ok, ${mal} fallas`);
   const mk = (n: string, raza: string) => ejecutar("guardar_personaje", { don_arcano: false, nombre: n, jugador: n, raza, clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: { fue: 14, des: 12, con: 14, int: 10, sab: 10, car: 10 }, inventario: ["Espada larga"], dote: "Terco" }, Q);
   ejecutar("tiempo", { fijar: { dia: 1, hora: 8, minuto: 0 } }, Q);
   mk("Nerea", "Tritón de las Mareas"); mk("Hugo", "Humano del Faro");
-  const r = RAZAS.find((x) => x.nombre === "Tritón de las Mareas")!; t(r.atributos === "+2 CON, +1 FUE", "bonus de FUE y no de CAR", r.atributos);
+  const r = RAZAS.find((x) => x.nombre === "Tritón de las Mareas")!; t(r.atributos === "+2 CON, +2 FUE, −1 CAR", "bonus +2 CON, +2 FUE y −1 CAR", r.atributos);
   for (let i = 0; i < 7; i++) ejecutar("tiempo", { avanzar: { horas: 1 } }, Q); // 7 h en tierra
   const c = (n: string) => Q.personajes[n].condiciones.join();
   t(/con sed/.test(c("Nerea")) && !/con sed/.test(c("Hugo")), "a las 7 h, el Tritón ya tiene sed y el humano no", c("Nerea") + " | " + c("Hugo"));
@@ -87,5 +87,32 @@ console.log(`${ok} ok, ${mal} fallas`);
   t(!rn.error && /doble/.test(rn.contenido) && c0 - Q.naves.Gaviota.casco === 10, "nave danar «llama»: doble (fuego) y prende", rn.contenido.slice(0, 120));
   const rh = E("nave", { accion: "danar", nave: "Gaviota", cantidad: 1, tipo_dano: "hielo" });
   t(!rh.error && !/doble/.test(rh.contenido), "nave danar «hielo»: no es fuego");
+}
+console.log(`${ok} ok, ${mal} fallas`);
+// ---- Tritón: +2 CON, +2 FUE, −1 CAR (trasfondo de discriminación; solo creación nueva)
+{
+  const { bonosDeRaza, finales, textoFicha, DATOS_FORMULARIO } = await import("../../src/formulario.ts");
+  const { sistemaWeb } = await import("../../src/navegador.ts");
+  const { ayuda } = await import("../../src/ayuda.ts");
+  const r = RAZAS.find((x) => x.nombre === "Tritón de las Mareas")!;
+  const b = bonosDeRaza(r.atributos);
+  t(b.con === 2 && b.fue === 2 && b.car === -1 && b.des === 0 && b.int === 0 && b.sab === 0, "bonosDeRaza del Tritón: +2 CON, +2 FUE, −1 CAR", JSON.stringify(b));
+  const bm = bonosDeRaza("+2 CON, −1 CAR"), ba = bonosDeRaza("+2 CON, -1 CAR");
+  t(bm.car === -1 && ba.car === -1 && bonosDeRaza("−1 a todos los atributos").fue === -1, "el parseo admite el menos tipográfico y el ASCII");
+  const f: any = { nombre: "Brunilda", jugador: "Ana", genero: "Femenino", raza: "Tritón de las Mareas", clase: "Mercenario del Cuervo", veterania: "curtido", personalidad: ["temerario"], base: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, metodo: "tirada", tipo: "", linaje: "", trasfondo: "x", extra: "" };
+  const fin = finales(f);
+  t(fin.fue === 17 && fin.con === 15 && fin.car === 7 && fin.des === 14, "creación con tiradas conocidas: FUE 17, CON 15, CAR 7", JSON.stringify(fin));
+  t(finales({ ...f, base: { ...f.base, car: 3 } }).car === 2 && finales({ ...f, base: { ...f.base, car: 1 } }).car === 1 && finales({ ...f, base: { ...f.base, car: 0 } }).car === 1, "CAR nunca baja de 1");
+  t(/FUE 17 \(\+3\).*CON 15 \(\+2\).*CAR 7 \([−-]2\)/.test(textoFicha(f)) && /\(\+2 CON, \+2 FUE, −1 CAR\)/.test(textoFicha(f)), "el mensaje de la ficha muestra los valores y el bono", "");
+  const df = DATOS_FORMULARIO.razas.find((x) => x.nombre === r.nombre)!;
+  t(df.bonos === "+2 CON, +2 FUE, −1 CAR" && df.valores.car === -1 && df.valores.fue === 2, "el formulario de la página recibe el bono y los valores");
+  t(/Tritón de las Mareas \(\+2 CON, \+2 FUE, −1 CAR\)/.test(sistemaWeb()) || /\+2 CON, \+2 FUE, −1 CAR/.test(sistemaWeb()), "el prompt del DM lleva el bono nuevo");
+  t(/Humanos del Faro/.test(r.descripcion) && /Elfos Marchitos/.test(r.descripcion) && /desprecio/.test(r.descripcion) && /más fuertes/.test(r.descripcion) && /caracolas/.test(r.descripcion) && /sirenas/.test(r.descripcion) && /ahogados/.test(r.descripcion), "la descripción lleva el trasfondo y conserva lo anterior");
+  // partida antigua: un Tritón con los atributos de antes no se recalcula al cargar
+  const P = nuevaPartida(); normalizarPartida(P);
+  ejecutar("guardar_personaje", { don_arcano: false, nombre: "Viejo", jugador: "V", raza: "Tritón de las Mareas", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: { fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 }, inventario: ["Espada larga"] }, P);
+  const ay = ayuda(P, "Viejo", "raza", "Tritón de las Mareas"); t(/\+2 CON, \+2 FUE, −1 CAR/.test(ay.cuerpo.join(" ")) && /desprecio/.test(ay.cuerpo.join(" ")), "la ayuda de razas muestra bono y trasfondo");
+  const copia = JSON.parse(JSON.stringify(P)); normalizarPartida(copia);
+  t(JSON.stringify(copia.personajes.Viejo.atributos) === JSON.stringify({ fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 }), "partida antigua: el Tritón conserva sus atributos al cargar", JSON.stringify(copia.personajes.Viejo.atributos));
 }
 console.log(`${ok} ok, ${mal} fallas`);

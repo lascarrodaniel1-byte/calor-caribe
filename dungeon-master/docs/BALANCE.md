@@ -706,3 +706,7 @@ La plantilla `ulfhedinn` tenía `cuantos [1, 2]`: con unos 360 PV equivalentes c
 | 8 | 14000 | 4200 | 4 |
 
 Un arco menor da 45 PX a nivel 1 y un arco épico 240; los PX de combate y las misiones menores aceleran la subida. El simulador de combate no usa arcos y no cambia.
+
+## 22. Tritón de las Mareas: +2 CON, +2 FUE, −1 CAR (propuesta a confirmar)
+
+El dueño pidió «+2 CON, +2 FUE y −1 CAR» (antes +2 CON, +1 FUE), con trasfondo de discriminación por parte de Humanos del Faro y Elfos Marchitos y fama de ser de los más fuertes del reino. Efecto: **+1 FUE extra** (≈ +0,5 al daño de FUE en cuerpo a cuerpo y +1 al ataque cada dos puntos de FUE pares; un Tritón guerrero gana ≈ +0,5 de daño por golpe y +0,5 de acierto de media según el nivel) frente a **−1 CAR** (solo pesa en persuasión, engaño, intimidación y presencia; un Tritón sin CAR alta apenas lo nota en combate). Solo cambia la creación nueva: las fichas ya guardadas conservan sus atributos. El simulador de equilibrio **no usa razas** (los PJ salen de las 7 razas de tierra, sin Tritón, salvo en la comparación de agua, que usa plantillas) y su salida no cambia.

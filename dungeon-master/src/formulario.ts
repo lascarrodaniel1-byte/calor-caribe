@@ -14,15 +14,15 @@ export const MAX_ACCION = 2000;
 export const mod = (v: number) => Math.floor((v - 10) / 2);
 const firma = (v: number) => (v >= 0 ? `+${v}` : `${v}`);
 
-/** "+2 CON, +1 FUE" o "+1 a todos los atributos" → bono por atributo. */
+/** "+2 CON, +2 FUE, −1 CAR" (también con «-» ASCII) o "+1 a todos los atributos" → bono por atributo. */
 export function bonosDeRaza(texto: string): Record<Atributo, number> {
   const b = { fue: 0, des: 0, con: 0, int: 0, sab: 0, car: 0 };
   if (/todos los atributos/i.test(texto)) {
-    const n = Number(/([+-]\d+)/.exec(texto)?.[1] ?? 0);
+    const n = Number((/([+\-−]\d+)/.exec(texto)?.[1] ?? "0").replace("−", "-"));
     for (const a of ATRIBUTOS) b[a] = n;
     return b;
   }
-  for (const m of texto.matchAll(/([+-]\d+)\s*(FUE|DES|CON|INT|SAB|CAR)/gi)) b[m[2].toLowerCase() as Atributo] += Number(m[1]);
+  for (const m of texto.matchAll(/([+\-−]\d+)\s*(FUE|DES|CON|INT|SAB|CAR)/gi)) b[m[2].toLowerCase() as Atributo] += Number(m[1].replace("−", "-"));
   return b;
 }
 
@@ -92,7 +92,7 @@ export interface DatosFicha {
 export function finales(f: DatosFicha): Record<Atributo, number> {
   const r = RAZAS.find((x) => x.nombre === f.raza);
   const b = r ? bonosDeRaza(r.atributos) : bonosDeRaza("");
-  return Object.fromEntries(ATRIBUTOS.map((a) => [a, f.base[a] + b[a]])) as Record<Atributo, number>;
+  return Object.fromEntries(ATRIBUTOS.map((a) => [a, Math.max(1, f.base[a] + b[a])])) as Record<Atributo, number>;
 }
 
 export function pvIniciales(f: DatosFicha): number {

@@ -39,7 +39,7 @@ Todo se ejecuta desde `dungeon-master/`. No hay dependencias nuevas: motor y aud
   - `t-dote-triton` — la dote gratis al crear es exclusiva del Humano del Faro: el Tritón de las Mareas y las demás razas no la tienen (ni `dote {elegir}` ni el formulario la piden); el Humano, igual que siempre.
   - `t-monstruos` — conjuros y ataques de monstruos, PX y consulta de reglas.
   - `t-control` — control de personajes ausentes (quién lleva a quién) y bloque de turnos.
-  - `t-triton` — raza Tritón, plantillas de encuentro, resistencias y rasgos automáticos.
+  - `t-triton` — raza Tritón (+2 CON, +2 FUE, −1 CAR: parseo, creación, CAR mínimo 1, formulario, prompt, ayuda, partida antigua intacta), plantillas de encuentro, resistencias y rasgos automáticos.
   - `t-genero` — género del personaje en ficha, formulario y prompt del DM.
   - `t-agua` — movimiento, aire y penalizaciones en el agua.
   - `t-don` — Don Arcano y competencias recordadas en las tiradas.

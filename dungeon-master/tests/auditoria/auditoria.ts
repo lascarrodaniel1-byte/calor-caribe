@@ -22,7 +22,7 @@ for (const k of esq) { P(des.includes(k), `herramienta sin descripción: ${k}`);
 for (const k of des) P(esq.includes(k), `descripción sin esquema: ${k}`);
 console.log(`herramientas: ${esq.length}`);
 // razas
-for (const r of RAZAS) { P(r.nombre in TEMPLES, `raza sin TEMPLE: ${r.nombre}`); P(r.nombre in AFINIDAD, `raza sin AFINIDAD: ${r.nombre}`); P(/^(\+\d [A-Z]{3}(, )?)+$|todos los atributos/.test(r.atributos), `bonos de raza raros: ${r.nombre} ${r.atributos}`); }
+for (const r of RAZAS) { P(r.nombre in TEMPLES, `raza sin TEMPLE: ${r.nombre}`); P(r.nombre in AFINIDAD, `raza sin AFINIDAD: ${r.nombre}`); P(/^([+−-]\d [A-Z]{3}(, )?)+$|todos los atributos/.test(r.atributos), `bonos de raza raros: ${r.nombre} ${r.atributos}`); }
 const idi = readFileSync(RAIZ + "src/idiomas_base.ts", "utf8");
 for (const r of RAZAS) if (r.nombre !== "Humano del Faro") P(idi.includes(`"${r.nombre}"`) || new RegExp(`\\b${r.nombre}:`).test(idi), `raza sin idioma: ${r.nombre}`);
 // bestiario
