@@ -43,12 +43,13 @@ for (const [i, f] of FICHAS.entries()) {
   await pg.fill("#pj-nombre", f.n);
   await pg.selectOption("#pj-genero", f.genero).catch(() => {});
   await pg.selectOption("#pj-raza", f.raza); await pg.selectOption("#pj-clase", f.clase);
+  if (f.raza === "Tritón de las Mareas") await pg.selectOption("#pj-subespecie", "raya"); // el Tritón elige subespecie (obligatoria en el formulario)
   await pg.selectOption("#pj-vet", "curtido"); await pg.selectOption("#pj-per1", { index: 1 });
   for (const [k, a] of ["fue", "des", "con", "int", "sab", "car"].entries()) await pg.selectOption("#pj-a-" + a, String([15, 14, 13, 12, 10, 8][k])).catch(() => {});
   await pg.fill("#pj-trasfondo", `${f.n} llegó a la Marca buscando un oficio y un motivo para quedarse: sabe pelear, sabe callar y debe una vida a un desconocido.`);
   await pg.selectOption("#pj-dote", { index: 1 }).catch(() => {});
   const antes = await turnosN();
-  const ficha = { don_arcano: false, nombre: f.n, jugador: f.n, genero: f.genero, raza: f.raza, clase: f.clase, nivel: 3, pv_max: 30, ca: 13, atributos: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, inventario: ["Espada larga", "Raciones de viaje (5)", "Odre de agua (2)"], dote: "Terco" };
+  const ficha = { don_arcano: false, nombre: f.n, jugador: f.n, genero: f.genero, raza: f.raza, ...(f.raza === "Tritón de las Mareas" ? { subespecie: "raya" } : {}), clase: f.clase, nivel: 3, pv_max: 30, ca: 13, atributos: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, inventario: ["Espada larga", "Raciones de viaje (5)", "Odre de agua (2)"], dote: "Terco" };
   await dm([...(i === 0 ? [{ accion: "tiempo", datos: { fijar: { dia: 1, hora: 8 } } }] : []), { accion: "guardar_personaje", datos: ficha }], `${f.n} queda anotado en la Marca.`);
   await pg.evaluate(() => { const fm = document.getElementById("form-personaje"); fm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); });
   await esperarTurno(antes);
