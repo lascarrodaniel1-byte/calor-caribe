@@ -54,6 +54,7 @@ import { gastarReserva, imponerManos, juramento, romperJuramento } from "./juram
 import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
+import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO } from "./subespecies.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
 import { dote, tomarDote } from "./dotes.js";
@@ -80,12 +81,12 @@ import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
-import { localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
+import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
 import { ATRIBUTOS, competencia, signo } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
 import { aplicarDanoAPersonaje } from "./rasgos.js";
-import { caducarEstadosFuera, estadoPorDano, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
+import { caducarEstadosFuera, destello, estadoPorDano, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
 import { notaDano, tipoDanoSchema } from "./danos.js";
 import { accionSaber } from "./saber.js";
 import { nvl } from "./niveles.js";
@@ -169,6 +170,7 @@ const esquemas = {
     idiomas: z.array(z.string()).optional().describe("Idiomas extra (hasta el modificador de INT, uno más el Humano del Faro): comun, karak, marchito, hollin, varg, palido, ceniza, solar, cuervo o bajos"),
     dote: z.string().optional().describe("Solo Humano del Faro: su dote gratis (dote {accion: lista})"),
     opcion_dote: z.string().optional().describe("Opción de esa dote (Lengua de plata: persuasion o intimidacion)"),
+    subespecie: z.enum(IDS_SUBESPECIE).optional().describe("Solo Tritón de las Mareas: la subespecie que eligió en el formulario (tiburon, raya, pez_espada, anguila, orca o pez_linterna); no cambia los atributos. Los Tritones sin ella siguen valiendo"),
     habilidad_extra: z.string().optional().describe("Solo Humano del Faro: la habilidad en la que tiene competencia adicional (p. ej. percepcion, sigilo, persuasion)"),
     don_arcano: z.union([z.boolean(), z.enum(["fisico", "magico"])]).optional().describe("Solo si la historia lo exige (trasfondo pactado): fuerza el don (true = mágico). Si se omite, vale el que tiró el DM con tirar_don_arcano antes de crear al personaje"),
   }),
@@ -507,6 +509,7 @@ const esquemas = {
     quien: z.string(),
     recurso: z.string().optional().describe("Segundo aliento, Acción súbita… (omítelo con accion ver para listar)"),
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
+    objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra"),
   }),
   descanso: z.object({
     tipo: z.enum(["corto", "largo"]).describe("corto: 1 hora; largo: 8 horas"),
@@ -704,6 +707,7 @@ const esquemas = {
     mano_secundaria: z.boolean().optional().describe("Pelea con dos armas: ataca con el arma ligera de la mano secundaria usando la acción adicional (tras atacar con una arma ligera en la principal). No suma su modificador al daño"),
     castigo: z.boolean().optional().describe("Castigo divino del Caballero Juramentado (nivel 4+): gasta 5 PV de su reserva y suma dados de daño radiante"),
     sin_estado: z.boolean().optional().describe("true: este golpe elemental NO deja estado (fuego → quemado, eléctrico → paralizado…; consultar_reglas estados)"),
+    rasgo: z.enum(["descarga", "embestida", "manada"]).optional().describe("Subespecie del Tritón: descarga (Anguila: +1d6 eléctrico y paralizado, 1 por descanso corto), embestida (Pez espada, si hubo carrera recta de 6 m sin plano) o manada (Orca: hay un aliado junto al objetivo sin plano)"),
     bono: z.number().int().optional().describe("Criaturas y PNJ: sustituye su bonificador base"),
     ventaja: z.boolean().optional(),
     desventaja: z.boolean().optional(),
@@ -1398,6 +1402,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
             consumirDon = () => consumirTirada(partida, jugadorDon, e.nombre);
           }
         }
+        // Subespecie: solo el Tritón la tiene. Volver a guardar la ficha sin ella conserva la que tenía (más abajo).
+        if (e.subespecie && e.raza !== RAZA_CON_SUBESPECIE) throw new Error(`La subespecie es solo del ${RAZA_CON_SUBESPECIE}: ${e.nombre} es ${e.raza}. Quita «subespecie».`);
         const don = tipoDon === "magico";
         // Las escuelas de hechicería solo admiten a nobles y ricos; el don arcano lo incluye por fuerza mayor.
         if (e.clase === "Hechicero" && nuevoEnClase && !don && e.linaje !== "noble" && e.linaje !== "rico")
@@ -1428,7 +1434,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         partida.personajes[p.nombre] = p;
         consumirDon?.();
@@ -1436,6 +1442,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         delete (p as unknown as Record<string, unknown>).dote;
         delete (p as unknown as Record<string, unknown>).opcion_dote;
         let dote_txt = "";
+        if (p.raza !== RAZA_CON_SUBESPECIE) delete p.subespecie;
+        else if (nuevoPj && !p.subespecie) dote_txt += `\n🐟 Tritón de las Mareas sin subespecie: el formulario la pide (tiburon, raya, pez_espada, anguila, orca o pez_linterna). Pregunta al jugador cuál y guárdala volviendo a guardar la ficha con subespecie; no cambia los atributos.`;
         if (p.raza === "Humano del Faro" && e.habilidad_extra) p.habilidad_extra = e.habilidad_extra;
         if (nuevoPj && p.raza === "Humano del Faro" && !p.habilidad_extra) dote_txt += `\n🎓 Humano del Faro: tiene UNA competencia de habilidad adicional. Pregunta al jugador cuál y guárdala volviendo a guardar la ficha con habilidad_extra (percepcion, sigilo, persuasion…).`;
         if (nuevoEnClase && p.raza === "Humano del Faro" && !previo?.dote_humano) {
@@ -1924,7 +1932,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya") });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : undefined) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "descanso": {

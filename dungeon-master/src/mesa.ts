@@ -4,6 +4,7 @@ import { fichaTexto, type Partida } from "./estado.js";
 import { AMBIENTACION, textoRazasYClases } from "./mundo.js";
 import { VIALES } from "./viales.js";
 import { textoCatalogoArtes } from "./estilos.js";
+import { textoSubespecies } from "./subespecies.js";
 
 export const AYUDA = `Comandos:
   /fichas          fichas de los personajes (con heridas y secuelas)
@@ -28,7 +29,7 @@ export function comando(partida: Partida, texto: string, jugador?: string): { te
     case "/mundo":
       return { texto: AMBIENTACION.replace(/\*\*/g, ""), publico: false };
     case "/razas":
-      return { texto: textoRazasYClases().replace(/\*\*/g, ""), publico: false };
+      return { texto: `${textoRazasYClases()}\n\n${textoSubespecies()}`.replace(/\*\*/g, ""), publico: false };
     case "/viales":
       return { texto: Object.entries(VIALES).map(([n, v]) => `- ${n} (${v.tipo}): ${v.descripcion}`).join("\n"), publico: false };
     case "/artes": {

@@ -46,6 +46,7 @@ import { REGLAS_CONDICIONES } from "./condiciones.js";
 import { REGLAS_REGENTES } from "./regentes.js";
 import { REGLAS_PRUEBAS } from "./pruebas.js";
 import { AMBIENTACION, CLASES, RAZAS, textoRazasYClases } from "./mundo.js";
+import { textoSubespecies } from "./subespecies.js";
 import { REGLAS_VIALES } from "./viales.js";
 import { REGLAS_CLIMA } from "./clima.js";
 
@@ -209,7 +210,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "ambientacion":
       return AMBIENTACION;
     case "razas_clases":
-      return textoRazasYClases();
+      return `${textoRazasYClases()}\n\n${textoSubespecies()}`;
     case "heridas":
       return REGLAS_HERIDAS;
     case "combate":

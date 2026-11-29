@@ -5,6 +5,7 @@ import { PERSONALIDADES, VETERANIAS } from "./combate.js";
 import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { ESTILOS } from "./estilos.js";
+import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
 
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 export type Atributo = (typeof ATRIBUTOS)[number];
@@ -53,6 +54,8 @@ export const DATOS_FORMULARIO = {
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
+  /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
+  subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
   linajes: [
     { id: "noble", nombre: "Noble" },
     { id: "rico", nombre: "Rico (mercader, banquero, familia acomodada)" },
@@ -84,6 +87,8 @@ export interface DatosFicha {
   extra: string;
   /** Opcional: id del estilo de artes marciales que ofrece la clase (vacío o ausente = ninguno por ahora). */
   estilo?: string;
+  /** Solo el Tritón de las Mareas: id de su subespecie (obligatoria al elegir Tritón). */
+  subespecie?: string;
   /** Solo el Humano del Faro: su dote gratis y la opción que lleve. */
   dote?: string;
   opcion_dote?: string;
@@ -129,6 +134,7 @@ export function validarFicha(f: DatosFicha): string[] {
     else if (!d.requisito.atributos.some((a) => fin[a] >= d.requisito.minimo)) e.push(`${d.nombre} pide ${d.requisito.atributos.map((a) => a.toUpperCase()).join(" o ")} ${d.requisito.minimo} (con tus atributos finales).`);
     else if (d.opciones && !d.opciones.includes(f.opcion_dote ?? "")) e.push(`${d.nombre}: elige ${d.opciones.join(" o ")}.`);
   }
+  if (f.raza === RAZA_CON_SUBESPECIE && !buscarSubespecie(f.subespecie)) e.push("El Tritón de las Mareas elige una subespecie (Tiburón, Raya, Pez espada, Anguila, Orca o Pez linterna): cambia su fisonomía y le da un rasgo de combate y otro de utilidad, pero no los atributos.");
   if (f.estilo && !estilosDeClase(f.clase).some((x) => x.id === f.estilo)) e.push("Ese estilo de artes marciales no lo ofrece tu clase: elige otro o ninguno.");
   if (f.trasfondo.trim().length < 20) e.push("Cuenta en unas líneas quién fue tu personaje y qué busca.");
   if (textoFicha(f).length > MAX_ACCION) e.push("El texto es demasiado largo: acorta el trasfondo o el equipo extra.");
@@ -140,18 +146,20 @@ export function textoFicha(f: DatosFicha): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
   const fin = finales(f);
   const r = RAZAS.find((x) => x.nombre === f.raza);
+  const subsp = f.raza === RAZA_CON_SUBESPECIE ? buscarSubespecie(f.subespecie) : undefined;
   const attrs = ATRIBUTOS.map((a) => `${a.toUpperCase()} ${fin[a]} (${firma(mod(fin[a]))})`).join(", ");
   return [
     `FICHA DE PERSONAJE (formulario completo de ${f.jugador}). Guárdala YA con guardar_personaje, con jugador «${f.jugador}», sin pedir ningún dato más ni confirmar nada: usa exactamente estos valores.`,
     `Nombre: ${f.nombre.trim()}`,
     `Género: ${f.genero.trim()} (guárdalo con guardar_personaje {genero: «${f.genero.trim()}»}; en la narración úsalo para el trato: ${pronombresDe(f.genero.trim())})`,
-    `Raza: ${f.raza} (${r?.atributos ?? ""}) · Clase: ${f.clase} (d${c?.dadoGolpe}) · Nivel 1 · Veteranía: ${f.veterania}`,
+    `Raza: ${f.raza}${subsp ? ` (subespecie ${subsp.nombre})` : ""} (${r?.atributos ?? ""}) · Clase: ${f.clase} (d${c?.dadoGolpe}) · Nivel 1 · Veteranía: ${f.veterania}`,
     `Personalidad: ${f.personalidad.join(" y ")}`,
     `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial ya sumado): ${attrs}`,
     `PV: ${pvIniciales(f)} (dado de golpe máximo + mod. CON)`,
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${c?.equipo})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,
+    subsp ? `Subespecie: ${subsp.nombre} (guárdala con guardar_personaje {subespecie: «${subsp.id}»}; no cambia los atributos, que ya llevan el bono racial). Aspecto: ${subsp.aspecto}` : "",
     f.raza === "Humano del Faro" ? `Dote gratis del Humano del Faro: «${f.dote}»${f.opcion_dote ? ` (opción ${f.opcion_dote})` : ""} (pásala a guardar_personaje como dote${f.opcion_dote ? " y opcion_dote" : ""}).` : "",
     f.estilo ? `Estilo marcial: ${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo} (guárdalo con arte_marcial {accion: aprender, quien: «${f.nombre.trim()}», arte: «${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo}», via: «clase»} justo después de guardar_personaje)` : "",
     f.clase === "Cazador de Brujas" ? "Mascota: si el jugador nombró un halcón o un ratón (en el trasfondo o en el equipo extra), ese; si no, elige tú según su trasfondo, y guárdala con mascota {accion: elegir} justo después de guardar la ficha." : "",

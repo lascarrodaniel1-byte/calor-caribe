@@ -8,6 +8,7 @@ import { esDegollador } from "./degollador_base.js";
 import { condsDe, igual, localizar, puedeActuar, turnoDe, type Combatiente, type DatosAtaque } from "./combate.js";
 import { reconocer } from "./condiciones.js";
 import { olvidarEstado } from "./estados_base.js";
+import { esSubespecie } from "./subespecies.js";
 
 export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar", "esconderse", "usar_objeto", "apagarse", "otra"] as const;
 export type AccionCombate = (typeof ACCIONES)[number];
@@ -63,7 +64,10 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
       const a = localizar(partida, d.objetivo);
       const ta = turnoDe(partida, a.nombre);
       ta.ayuda = { por: c.nombre, ...(d.contra ? { contra: d.contra } : {}) };
-      return `${c.nombre} ayuda a ${a.nombre}${d.contra ? ` contra ${d.contra}` : ""}: su próximo ataque (o prueba que ${c.nombre} pueda ayudar) tiene ventaja. Se gasta en cuanto lo usa.`;
+      // Cazador de manada (Orca): ayudar a un aliado es una acción adicional suya (una vez por asalto), así que aún puede atacar con su acción.
+      const manada = c.tipo === "pj" && esSubespecie(c.p, "orca") && !t.adicional;
+      if (manada) t.adicional = "ayudar";
+      return `${manada ? "🐋 Cazador de manada (Orca): ayudar es su acción adicional, aún tiene su acción. " : ""}${c.nombre} ayuda a ${a.nombre}${d.contra ? ` contra ${d.contra}` : ""}: su próximo ataque (o prueba que ${c.nombre} pueda ayudar) tiene ventaja. Se gasta en cuanto lo usa.`;
     }
     case "preparar": {
       if (!d.disparador || !d.detalle) throw new Error("preparar: di el disparador («cuando el bandido abra la puerta») y qué hará (detalle).");

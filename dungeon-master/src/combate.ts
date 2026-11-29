@@ -27,7 +27,8 @@ import { ajusteMar, ventajaNaval } from "./naves.js";
 import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
-import { estadoPorDano } from "./estados.js";
+import { estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
 import { nvl } from "./niveles.js";
@@ -740,6 +741,30 @@ export interface DatosAtaque {
   duelo?: boolean;
   /** true: este golpe elemental no deja estado (fuego → quemado, eléctrico → paralizado…; ver estados.ts). */
   sin_estado?: boolean;
+  /** Subespecie del Tritón: descarga (Anguila), embestida (Pez espada, sin plano) o manada (Orca, sin plano). */
+  rasgo?: "descarga" | "embestida" | "manada";
+  /** CD fija del estado que deja este golpe (la pone el motor: Aguijón de la Raya). */
+  cd_estado?: number;
+}
+
+/** CD de los rasgos de subespecie con salvación (Aguijón, Descarga, Destello): 8 + competencia + CON. */
+export const cdSubespecie = (p: Personaje): number => 8 + competencia(p) + mod(valor(p, "con"));
+
+/** Embestida del Pez espada: ¿el último movimiento sobre el plano fue de 6 m o más en línea recta hacia el objetivo? Sin movimiento registrado, solo si el DM lo afirma (rasgo «embestida»). */
+function embestidaValida(partida: Partida, ob: Combatiente, t: EstadoTurno, explicita: boolean): { aplica: boolean; nota: string } {
+  const tr = t.tramo;
+  if (tr) {
+    const largo = Math.hypot(tr.x1 - tr.x0, tr.y1 - tr.y0);
+    if (largo < CARRERA_EMBESTIDA - 0.05) return { aplica: false, nota: `su último movimiento fue de ${Math.round(largo * 10) / 10} m y hacen falta ${CARRERA_EMBESTIDA}` };
+    const k = Object.keys(partida.plano?.puntos ?? {}).find((x) => x.toLowerCase() === ob.nombre.toLowerCase());
+    const dest = k ? partida.plano!.puntos[k] : undefined;
+    if (dest) {
+      const wx = dest.x - tr.x0, wy = dest.y - tr.y0, w = Math.hypot(wx, wy);
+      if (w > 0.05 && ((tr.x1 - tr.x0) * wx + (tr.y1 - tr.y0) * wy) / (largo * w) < 0.9) return { aplica: false, nota: "no corrió en línea recta hacia el objetivo" };
+    }
+    return { aplica: true, nota: `${Math.round(largo * 10) / 10} m en línea recta` };
+  }
+  return explicita ? { aplica: true, nota: "carrera de 6 m confirmada por el DM" } : { aplica: false, nota: "" };
 }
 
 
@@ -806,8 +831,13 @@ function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
     if ((p.gastados?.["Mordisco vampírico"] ?? 0) >= 1) throw new Error(`${p.nombre} ya usó su Mordisco vampírico (1 por descanso corto).`);
     return { ...d, dano: d.dano ?? `1d4${signo(mod(valor(p, "con")))}`, atributo: d.atributo ?? (valor(p, "fue") >= valor(p, "des") ? "fue" : "des"), tipo_dano: d.tipo_dano ?? "perforante", a_distancia: false };
   }
+  if (/^aguij[oó]n( de cola)?$/.test(arma)) {
+    if (!esSubespecie(p, "raya")) throw new Error(`${p.nombre} no es un Tritón de la subespecie Raya: no tiene Aguijón de cola.`);
+    if ((p.gastados?.[USO_AGUIJON] ?? 0) >= 1) throw new Error(`${p.nombre} ya usó su Aguijón de cola (1 por descanso corto).`);
+    return { ...d, dano: d.dano ?? `1d4${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "veneno", a_distancia: false, cd_estado: d.cd_estado ?? cdSubespecie(p) };
+  }
   if (/^mordisco$/.test(arma)) {
-    if (p.raza !== "Varg" && p.raza !== "Nacido Pálido") return null;
+    if (p.raza !== "Varg" && p.raza !== "Nacido Pálido" && !esSubespecie(p, "tiburon")) return null;
     return { ...d, dano: d.dano ?? `1d6${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "perforante", a_distancia: false };
   }
   if (/^llama sagrada$/.test(arma)) {
@@ -949,6 +979,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     aliadosCuervo = aliadosJuntoA(partida, at, ob).length;
     if (aliadosCuervo) { const b = Math.min(2, aliadosCuervo); bono += b; desglose.push(`Filo del Cuervo ${signo(b)} (${aliadosCuervo} aliado(s) junto al objetivo)`); }
   }
+  // Cazador de manada (Orca): +1 al ataque si un aliado ya está junto al objetivo (sobre el plano, o el DM lo afirma con rasgo «manada»).
+  if (at.tipo === "pj" && esSubespecie(at.p, "orca") && (d.rasgo === "manada" || aliadosJuntoA(partida, at, ob).length > 0)) { bono += 1; desglose.push("Cazador de manada +1 (un aliado junto al objetivo)"); }
   // Ventaja y desventaja
   let ventaja = !!d.ventaja;
   if (aliadosCuervo && maestriaDe(at) >= 2) { ventaja = true; }
@@ -966,6 +998,14 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (!juramentoActivo(at.p)) throw new Error(`${at.nombre} no tiene poder: ${at.p.juramento ? "su juramento está roto o perdido" : "aún no ha jurado"}.`);
     if ((at.p.juramento?.reserva ?? 0) < 5) throw new Error(`${at.nombre} no tiene 5 PV en su reserva de imposición de manos para el castigo divino.`);
   }
+  if (d.rasgo === "descarga") {
+    if (at.tipo !== "pj" || !esSubespecie(at.p, "anguila")) throw new Error("La Descarga es solo del Tritón de la subespecie Anguila.");
+    if (distancia) throw new Error("La Descarga va en un ataque cuerpo a cuerpo.");
+    if (!d.dano) throw new Error("La Descarga suma 1d6 eléctrico al daño del ataque: pasa dano.");
+    if ((at.p.gastados?.[USO_DESCARGA] ?? 0) >= 1) throw new Error(`${at.nombre} ya usó su Descarga (1 por descanso corto).`);
+  }
+  if (d.rasgo === "embestida" && (at.tipo !== "pj" || !esSubespecie(at.p, "pez_espada"))) throw new Error("La Embestida es solo del Tritón de la subespecie Pez espada.");
+  if (d.rasgo === "manada" && (at.tipo !== "pj" || !esSubespecie(at.p, "orca"))) throw new Error("Cazador de manada es solo del Tritón de la subespecie Orca.");
   const noPuede = puedeActuar(at);
   if (noPuede) throw new Error(`${noPuede}: no puede atacar.`);
   if (sorprendido(at.nombre)) throw new Error(`${at.nombre} está sorprendido: no puede actuar en el primer asalto. Cuando empiece el siguiente, usa siguiente_asalto.`);
@@ -1086,6 +1126,13 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     else if (d.reaccion) { tAt.reaccionAtaques = (tAt.reaccionAtaques ?? 0) + 1; tAt.reaccion = true; }
     else tAt.ataques = (tAt.ataques ?? 0) + 1;
   }
+  // Embestida (Pez espada): el PRIMER ataque cuerpo a cuerpo del asalto (acierte o no) gasta la oportunidad; si hubo carrera recta de 6 m, +1d6 al daño.
+  let embestida = "", embestidaNota = "";
+  if (at.tipo === "pj" && esSubespecie(at.p, "pez_espada") && !distancia && !d.reaccion && !d.mano_secundaria && !(combate && tAt.embestida === combate.ronda)) {
+    const ev = embestidaValida(partida, ob, tAt, d.rasgo === "embestida");
+    if (combate) tAt.embestida = combate.ronda;
+    if (ev.aplica) embestida = ev.nota; else embestidaNota = d.rasgo === "embestida" && ev.nota ? `Embestida (Pez espada) sin efecto: ${ev.nota}.` : "";
+  }
   if (at.tipo === "pj") { const bc = bonoClima(partida, at.p); if (bc.bono) { bono += bc.bono; desglose.push(bc.texto); } } // lluvia (Tritón, con estaciones)
   let t = tirar(`1d20${signo(bono)}`, modo);
   let repetido = "";
@@ -1172,7 +1219,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const herido = ob.tipo === "criatura" ? ob.j.pv < ob.j.pv_max : ob.tipo === "pnj" ? ob.n.pv !== undefined && ob.n.pv_max !== undefined && ob.n.pv < ob.n.pv_max : ob.p.pv < ob.p.pv_max;
       if (herido) { presaStr = "+1d8"; tAt.presa = true; lineas.push("🎯 Presa marcada: +1d8 contra una criatura ya herida."); }
     }
-    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr) : d.dano + presaStr) + (furiaMas ? `+${furiaMas}` : ""), !!d.repetir_bajos);
+    const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
+    if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
+    else if (embestidaNota) lineas.push(`🔱 ${embestidaNota}`);
+    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr) : d.dano + presaStr + embStr) + (furiaMas ? `+${furiaMas}` : ""), !!d.repetir_bajos);
     // El radiante del Castigo NO es físico: se tira aparte y se suma al final, sin pasar por la armadura ni la resistencia de la Furia.
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;
     let radFinal = rad ? (resultado === "roce" ? Math.floor(rad.total / 2) : rad.total) : 0;
@@ -1283,6 +1333,18 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     const danoArma = dano; // el daño del tipo del arma, sin el Castigo radiante: solo ese cuenta para el estado
     if (radFinal > 0) { dano += radFinal; lineas.push(`☀ Radiante: ${rad!.texto}${resultado === "roce" ? ` → la mitad, ${radFinal}` : ""}; no es daño físico: ni la armadura ni la Furia lo frenan.`); }
+    // Descarga (Anguila): +1d6 eléctrico (no físico: la armadura no lo frena; sí las resistencias), con paralizado si falla la salvación; gasta el uso por descanso corto.
+    let descargaFinal = 0;
+    if (d.rasgo === "descarga" && at.tipo === "pj") {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(DANO_DESCARGA) : DANO_DESCARGA);
+      descargaFinal = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: descargaFinal, tipo: "eléctrico", fuente });
+      if (rd.detalle.length) { descargaFinal = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      (at.p.gastados ??= {})[USO_DESCARGA] = 1;
+      dano += descargaFinal; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} eléctrico`;
+      lineas.push(`⚡ Descarga (Anguila): +${ex.texto} eléctrico${resultado === "roce" ? " (la mitad)" : ""} → ${descargaFinal}. Gasta su uso (vuelve con el descanso corto).`);
+    }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.
     if (dano > 0) {
@@ -1297,6 +1359,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const cura = Math.max(0, Math.min(at.p.pv_max - at.p.pv, dano));
       at.p.pv += cura;
       lineas.push(`🩸 Mordisco vampírico: ${at.nombre} recupera ${cura} PV (${at.p.pv}/${at.p.pv_max}). Gasta su uso (vuelve con el descanso corto).`);
+    }
+    // Aguijón de cola (Raya): gasta su uso al herir.
+    if (at.tipo === "pj" && /^aguij[oó]n( de cola)?$/i.test((d.arma ?? "").trim())) {
+      (at.p.gastados ??= {})[USO_AGUIJON] = 1;
+      lineas.push(`🦂 Aguijón de cola: ${at.nombre} gasta su uso (vuelve con el descanso corto).`);
     }
     if (ob.tipo === "criatura") {
       if (dano) lineas.push(danar(ob.j, dano));
@@ -1340,9 +1407,14 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     // Estado por tipo de daño (fuego → quemado, eléctrico → paralizado…): solo si el golpe causó daño final > 0 de ese tipo y el objetivo sigue en pie.
     if (danoArma > 0 && tipoCanon && !d.sin_estado && !(at.tipo === "criatura" && at.j.definicion.sinEstados)) {
-      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: tipoCanon, final: danoArma, fuente, atributo: d.atributo, critico: resultado === "critico" });
+      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: tipoCanon, final: danoArma, fuente, atributo: d.atributo, critico: resultado === "critico", cd: d.cd_estado });
       lineas.push(...e.lineas);
       if (e.aviso) avisoEstado = e.aviso;
+    }
+    if (descargaFinal > 0 && at.tipo === "pj" && !d.sin_estado) { // el paralizado de la Descarga: salvación de CON contra 8 + competencia + CON
+      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: "eléctrico", final: descargaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p) });
+      lineas.push(...e.lineas);
+      if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
     }
   } else if (resultado === "critico" && ob.tipo === "pj") {
     lineas.push(`Si el golpe hace daño, usa infligir_herida con causa "critico" para ${ob.nombre}.`);

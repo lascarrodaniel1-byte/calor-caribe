@@ -3177,6 +3177,9 @@
       campo("pj-clase", "Clase", select("pj-clase", DF.clases.map((c) => [c.nombre, c.nombre]), "Elige…"), true),
     );
     raiz.append(fila1);
+    // Subespecie (solo el Tritón de las Mareas; obligatoria si lo elige): cambia la fisonomía y da un rasgo de combate y otro de utilidad, no los atributos.
+    raiz.append(campo("pj-subespecie", "Subespecie del Tritón", select("pj-subespecie", DF.subespecies.lista.map((x) => [x.id, x.nombre]), "Elige…"), true));
+    $("pj-subespecie").parentElement.hidden = true;
     // Estilo de artes marciales (opcional): lo que ofrece la clase elegida; se rellena en actualizar().
     raiz.append(campo("pj-estilo", "Estilo de artes marciales (opcional)", select("pj-estilo", [], null), true));
     const fila2 = document.createElement("div"); fila2.className = "fila";
@@ -3246,6 +3249,10 @@
       const raza = DF.razas.find((r) => r.nombre === $("pj-raza").value);
       const clase = DF.clases.find((c) => c.nombre === $("pj-clase").value);
       $("pj-raza-ayuda").textContent = raza ? raza.descripcion : "";
+      const esTriton = $("pj-raza").value === DF.subespecies.raza;
+      $("pj-subespecie").parentElement.hidden = !esTriton;
+      const sub = esTriton ? DF.subespecies.lista.find((x) => x.id === $("pj-subespecie").value) : null;
+      $("pj-subespecie-ayuda").textContent = !esTriton ? "" : sub ? `${sub.aspecto} Combate: ${sub.combate} Utilidad: ${sub.utilidad}` : "Obligatoria: elige tu subespecie. No cambia los atributos; da un cambio de fisonomía, un rasgo de combate y otro de utilidad.";
       $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${clase.equipo}` : "";
       // El estilo depende de la clase: al cambiarla se rehace la lista (el Flagelante lleva el Haemajitsu fijo).
       const selE = $("pj-estilo");
@@ -3337,7 +3344,7 @@
     ATR.forEach((a) => (base[a] = Number($("pj-a-" + a).value) || 0));
     const datos = {
       nombre: $("pj-nombre").value, jugador: nombre, genero: $("pj-genero").value === "__otro" ? $("pj-genero-otro").value.trim() : $("pj-genero").value, raza: $("pj-raza").value, clase: $("pj-clase").value, veterania: $("pj-vet").value,
-      personalidad: per, base, metodo: form.metodo, tipo: $("pj-tipo").value, linaje: $("pj-linaje").value, dote: $("pj-raza").value === "Humano del Faro" ? $("pj-dote").value : undefined, opcion_dote: $("pj-dote-opcion").value || undefined,
+      personalidad: per, base, metodo: form.metodo, tipo: $("pj-tipo").value, linaje: $("pj-linaje").value, subespecie: $("pj-raza").value === DF.subespecies.raza ? $("pj-subespecie").value || undefined : undefined, dote: $("pj-raza").value === "Humano del Faro" ? $("pj-dote").value : undefined, opcion_dote: $("pj-dote-opcion").value || undefined,
       trasfondo: $("pj-trasfondo").value, extra: $("pj-extra").value, estilo: $("pj-estilo").value || undefined,
     };
     const errores = FM.validarFicha(datos);

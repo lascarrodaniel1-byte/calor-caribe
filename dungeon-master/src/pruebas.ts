@@ -8,6 +8,8 @@ import type { Partida, Personaje } from "./estado.js";
 import { efectos } from "./condiciones.js";
 import { bonoClima } from "./clima.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
+import { estaEnAgua, estaSumergido } from "./agua.js";
+import { ventajaPrueba } from "./subespecies.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
   atletismo: { nombre: "Atletismo", atributo: "fue" },
@@ -118,7 +120,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
   const ventajaRaza = (hab === "sigilo" && pj.raza === "Mediano de Hollín" && /(tras|detras|entre|bajo la sombra de)[^.]*(criatura|ogro|gigante|caballo|bestia|grande|mas alt)/.test(motivoT)) || (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Sigilo natural, Olfato de lobo
-  const ventajaDote = ventajaRaza || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
+  const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones)); // subespecie del Tritón: Olfato de sangre, Aplanarse, Ecolocalización
+  const ventajaDote = ventajaRaza || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);
@@ -133,7 +136,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const natural = t.dados[0];
   const exito = natural === 20 || (natural !== 1 && t.total >= d.cd);
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia ? " (pericia)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${ventajaSub && modoP === "ventaja" ? `: ${ventajaSub}` : ""})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */
