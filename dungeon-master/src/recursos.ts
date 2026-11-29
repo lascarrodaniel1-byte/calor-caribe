@@ -79,7 +79,7 @@ export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
 /** Rasgos de subespecie del Tritón con usos por descanso corto (por id de subespecie). Aguijón y Descarga los gasta el motor al impactar con atacar; el Destello se usa aquí. */
 export const RECURSOS_SUBESPECIE: Record<string, DefRecurso[]> = {
   raya: [{ nombre: USO_AGUIJON, desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {arma: «Aguijón de cola»}", efecto: (p) => `${p.nombre} alza la cola. No hace falta gastarlo aquí: ataca con atacar {arma: «Aguijón de cola»}; el programa gasta el uso al impactar, tira 1d4 + FUE de veneno y la salvación de CON del envenenado.` }],
-  anguila: [{ nombre: USO_DESCARGA, desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {rasgo: «descarga»}", efecto: (p) => `${p.nombre} carga la piel. No hace falta gastarlo aquí: en un ataque cuerpo a cuerpo usa atacar {rasgo: «descarga»}; el programa gasta el uso al impactar y suma 1d6 eléctrico con la salvación de CON del paralizado.` }],
+  anguila: [{ nombre: USO_DESCARGA, desde: 1, max: () => 1, recarga: "corto", automatico: "atacar {rasgo: «descarga»}", efecto: (p) => `${p.nombre} carga la piel. No hace falta gastarlo aquí: en un ataque cuerpo a cuerpo usa atacar {rasgo: «descarga»}; el programa gasta el uso al impactar y suma 1d6 eléctrico con la salvación de CON (ralentizado; paralizado si falla por 5 o más).` }],
   pez_linterna: [{ nombre: USO_DESTELLO, desde: 1, max: () => 1, recarga: "corto", efecto: (p) => `${p.nombre} enciende el bulbo de la frente de golpe (acción o reacción).` }],
 };
 

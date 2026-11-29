@@ -707,7 +707,7 @@ const esquemas = {
     mano_secundaria: z.boolean().optional().describe("Pelea con dos armas: ataca con el arma ligera de la mano secundaria usando la acción adicional (tras atacar con una arma ligera en la principal). No suma su modificador al daño"),
     castigo: z.boolean().optional().describe("Castigo divino del Caballero Juramentado (nivel 4+): gasta 5 PV de su reserva y suma dados de daño radiante"),
     sin_estado: z.boolean().optional().describe("true: este golpe elemental NO deja estado (fuego → quemado, eléctrico → paralizado…; consultar_reglas estados)"),
-    rasgo: z.enum(["descarga", "embestida", "manada"]).optional().describe("Subespecie del Tritón: descarga (Anguila: +1d6 eléctrico y paralizado, 1 por descanso corto), embestida (Pez espada, si hubo carrera recta de 6 m sin plano) o manada (Orca: hay un aliado junto al objetivo sin plano)"),
+    rasgo: z.enum(["descarga", "embestida", "manada"]).optional().describe("Subespecie del Tritón: descarga (Anguila: +1d6 eléctrico y ralentizado o paralizado, 1 por descanso corto), embestida (Pez espada, si hubo carrera recta de 6 m sin plano) o manada (Orca: hay un aliado junto al objetivo sin plano)"),
     bono: z.number().int().optional().describe("Criaturas y PNJ: sustituye su bonificador base"),
     ventaja: z.boolean().optional(),
     desventaja: z.boolean().optional(),

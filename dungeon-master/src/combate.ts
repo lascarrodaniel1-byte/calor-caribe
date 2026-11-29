@@ -27,7 +27,7 @@ import { ajusteMar, ventajaNaval } from "./naves.js";
 import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
-import { estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { ESTADO_DESCARGA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
@@ -755,6 +755,7 @@ function embestidaValida(partida: Partida, ob: Combatiente, t: EstadoTurno, expl
   const tr = t.tramo;
   if (tr) {
     const largo = Math.hypot(tr.x1 - tr.x0, tr.y1 - tr.y0);
+    if ((t.movido ?? 0) - largo > 1) return { aplica: false, nota: "antes de la carrera se movió en este mismo asalto (apartarse y volver no cuenta: la carrera es todo su movimiento)" };
     if (largo < CARRERA_EMBESTIDA - 0.05) return { aplica: false, nota: `su último movimiento fue de ${Math.round(largo * 10) / 10} m y hacen falta ${CARRERA_EMBESTIDA}` };
     const k = Object.keys(partida.plano?.puntos ?? {}).find((x) => x.toLowerCase() === ob.nombre.toLowerCase());
     const dest = k ? partida.plano!.puntos[k] : undefined;
@@ -1412,7 +1413,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       if (e.aviso) avisoEstado = e.aviso;
     }
     if (descargaFinal > 0 && at.tipo === "pj" && !d.sin_estado) { // el paralizado de la Descarga: salvación de CON contra 8 + competencia + CON
-      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: "eléctrico", final: descargaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p) });
+      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: "eléctrico", final: descargaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p), def: ESTADO_DESCARGA });
       lineas.push(...e.lineas);
       if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
     }

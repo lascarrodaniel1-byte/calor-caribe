@@ -8,6 +8,7 @@ import { normalizarTipo as _nt, notaDano as _nd } from "../../src/danos.ts";
 const danoConResistencia = (p: any, dano: number, tipo?: string) => { const r = aplicarDanoAPersonaje(p, dano, _nt(tipo)); return { dano: r.final, nota: _nd(r.detalle) }; }; // atajo de prueba: el tipo llega como texto libre
 import { rasgosAutomaticos } from "../../src/rasgos.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
+const razas_nombres = (r: { nombre: string }[]) => r.map((x) => x.nombre);
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
 const P = nuevaPartida(); normalizarPartida(P);
@@ -114,5 +115,18 @@ console.log(`${ok} ok, ${mal} fallas`);
   const ay = ayuda(P, "Viejo", "raza", "Tritón de las Mareas"); t(/\+2 CON, \+2 FUE, −1 CAR/.test(ay.cuerpo.join(" ")) && /desprecio/.test(ay.cuerpo.join(" ")), "la ayuda de razas muestra bono y trasfondo");
   const copia = JSON.parse(JSON.stringify(P)); normalizarPartida(copia);
   t(JSON.stringify(copia.personajes.Viejo.atributos) === JSON.stringify({ fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 }), "partida antigua: el Tritón conserva sus atributos al cargar", JSON.stringify(copia.personajes.Viejo.atributos));
+}
+// ---- subespecies (src/subespecies.ts; BALANCE §23): una raza, los mismos atributos y rasgos comunes; el detalle de cada subespecie está en t-subespecies
+{
+  const raza = RAZAS.find((x) => x.nombre === "Tritón de las Mareas")!;
+  t(raza.atributos === "+2 CON, +2 FUE, −1 CAR" && /Anfibio/.test(raza.rasgos[0]) && raza.rasgos.some((x) => /Nada 9 m/.test(x)) && raza.rasgos.some((x) => /18 m/.test(x)) && raza.rasgos.some((x) => /Resistencia al daño de frío/.test(x)) && raza.rasgos.some((x) => /Piel que pide agua/.test(x)), "el Tritón sigue siendo UNA raza con los mismos atributos y rasgos comunes", raza.atributos);
+  t(!/Tiburón|Raya|Pez espada|Anguila|Orca|Pez linterna/.test(raza.descripcion + raza.rasgos.join(" ")) && razas_nombres(RAZAS).filter((n) => /Tritón/.test(n)).length === 1, "la descripción de la raza común no se alarga ni hay seis razas");
+  const S = nuevaPartida(); normalizarPartida(S);
+  const con = (sub?: string) => txt(ejecutar("guardar_personaje", { don_arcano: false, nombre: "Sub" + (sub ?? "Nada"), jugador: "S", raza: "Tritón de las Mareas", ...(sub ? { subespecie: sub } : {}), clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: { fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 } }, S));
+  const a = con("tiburon"), b = con();
+  t(/Tritón de las Mareas \(Tiburón\)/.test(a) && /Ficha guardada/.test(b) && !/Tritón de las Mareas \(/.test(b), "con subespecie la ficha dice «Tritón de las Mareas (Tiburón)»; sin ella, la de siempre");
+  t(S.personajes.SubNada.subespecie === undefined && S.personajes.Subtiburon.subespecie === "tiburon" && JSON.stringify(S.personajes.Subtiburon.atributos) === JSON.stringify(S.personajes.SubNada.atributos), "el Tritón antiguo no recibe subespecie y la subespecie no cambia los atributos");
+  const rasgos = (n: string) => rasgosAutomaticos(S.personajes[n]).join(" ");
+  t(/Anfibio/.test(rasgos("Subtiburon")) && /Anfibio/.test(rasgos("SubNada")) && /Tiburón: Mordisco/.test(rasgos("Subtiburon")) && !/Tiburón/.test(rasgos("SubNada")), "los rasgos comunes siguen en las dos; el de subespecie solo en la suya");
 }
 console.log(`${ok} ok, ${mal} fallas`);

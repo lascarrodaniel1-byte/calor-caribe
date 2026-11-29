@@ -19,7 +19,7 @@ import { ALCANCE_DESTELLO } from "./subespecies.js";
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
 type Duracion = number | "breve" | "descanso";
 interface Paso { condicion: string; duracion: Duracion }
-interface DefEstado {
+export interface DefEstado {
   emoji: string;
   /** Salvación del objetivo. */
   salva: Atributo;
@@ -42,6 +42,8 @@ export const ESTADOS_POR_DANO: Partial<Record<TipoDano, DefEstado>> = {
   psíquico: { emoji: "🧠", salva: "sab", normal: [{ condicion: "asustado", duracion: 2 }], fuerte: [{ condicion: "aturdido", duracion: "breve" }] },
   fuerza: { emoji: "💫", salva: "fue", normal: [{ condicion: "derribado", duracion: 1 }] },
 };
+/** La Descarga de la Anguila (BALANCE §23, atenuada): como el frío, fallo normal → ralentizado; fallo por 5 o más o golpe crítico → paralizado breve. */
+export const ESTADO_DESCARGA: DefEstado = { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 3 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] };
 /** Condiciones de control fuerte: si ya las sufre, otro golpe NO las alarga (el resto solo se renueva). */
 const CONTROL = new Set(["paralizado", "aturdido", "cegado"]);
 
@@ -133,13 +135,15 @@ export interface DatosEstadoDano {
   sin?: boolean | string;
   /** Efecto SIN daño (el Destello del Pez linterna): no hace falta daño final > 0 y el texto dice «por {efecto}» en lugar de «por el daño de {tipo}». El tipo da el estado y la salvación (radiante → cegado, con CON). */
   efecto?: string;
+  /** Otro mapa de estado en lugar del del tipo (la Descarga de la Anguila). */
+  def?: DefEstado;
 }
 export interface ResultadoEstado { lineas: string[]; aviso: string | null }
 
 /** Si el golpe deja un estado: comprueba las reglas, tira la salvación y aplica la condición (con su duración). Devuelve líneas para el DM y el aviso compacto. */
 export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   const nada: ResultadoEstado = { lineas: [], aviso: null };
-  const def = d.tipo ? ESTADOS_POR_DANO[d.tipo] : undefined;
+  const def = d.def ?? (d.tipo ? ESTADOS_POR_DANO[d.tipo] : undefined);
   if (!d.tipo || esFisico(d.tipo) || !def || (d.final <= 0 && !d.efecto) || d.sin === true || !vivo(d.objetivo)) return nada;
   const { partida, objetivo: ob } = d;
   const nombre = ob.nombre;

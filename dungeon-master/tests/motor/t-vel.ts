@@ -56,4 +56,11 @@ for (const [bicho, v] of [["Grifo", 24], ["Wyverno", 24]] as const) {
 {   const malos: string[] = [];
   for (const c of BESTIARIO) { const { p } = mk("Humano del Faro", c.nombre); let v: number; try { v = velocidadDe(p, localizar(p, c.nombre)).metros; } catch (e) { malos.push(`${c.nombre}: error`); continue; } if (!Number.isFinite(v) || (v <= 0 && !(c.solo_mar && /^0 m/.test(c.velocidad)))) malos.push(`${c.nombre}: ${v} (${c.velocidad})`); }
   t(malos.length === 0, `las ${BESTIARIO.length} criaturas tienen velocidad finita > 0 (salvo la que solo vive en el mar: 0 m en tierra)`, malos.join("; ")); }
+// 11. Tritón de subespecie Pez espada: nada 12 m (el resto del Tritón, 9 m)
+{ const { p, E } = mk("Tritón de las Mareas"); p.personajes.Pj.subespecie = "pez_espada"; E("agua", { accion: "entrar", quienes: ["Pj"] });
+  const r = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] })); t(/se mueve/.test(r) && !/se queda corto/.test(r), "el Pez espada nada a 12 m por asalto", r.slice(0, 80));
+  const r2 = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 2 }] })); t(/se queda corto/.test(r2), "y no pasa de 12", r2.slice(0, 80));
+  const o = mk("Tritón de las Mareas"); o.E("agua", { accion: "entrar", quienes: ["Pj"] }); const r3 = txt(o.E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] }));
+  t(/se queda corto/.test(r3) && /solo avanza 9 de los 12/.test(r3), "el Tritón sin subespecie sigue a 9 m", r3.slice(0, 120));
+  const tierra = mk("Tritón de las Mareas"); tierra.p.personajes.Pj.subespecie = "pez_espada"; t(velocidadDe(tierra.p, localizar(tierra.p, "Pj")).metros === 9, "en tierra, 9 m"); }
 console.log(`${ok} ok, ${mal} fallas`);

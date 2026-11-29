@@ -4,8 +4,7 @@
 // sin crear ciclos. La mecánica que aplica el motor vive en cada módulo; aquí solo el texto, los ids y las constantes.
 
 export const RAZA_CON_SUBESPECIE = "Tritón de las Mareas";
-/** Metros por asalto que nada el Tritón (el del Pez espada nada más). */
-export const NADA_TRITON = 9;
+/** Metros por asalto que nada el Pez espada en vez de los 9 m del Tritón (velocidad.ts). */
 export const NADA_PEZ_ESPADA = 12;
 /** Alcance del Destello del Pez linterna y metros de carrera de la Embestida del Pez espada. */
 export const ALCANCE_DESTELLO = 9;
@@ -52,7 +51,7 @@ export const SUBESPECIES: Subespecie[] = [
   {
     id: "pez_espada", nombre: "Pez espada",
     aspecto: "Rostro alargado y afilado, en forma de lanza, con la nariz que casi parece una punta.",
-    combate: "Embestida: tras moverse al menos 6 m en línea recta hacia el objetivo (en agua o tierra), su primer ataque cuerpo a cuerpo del asalto hace +1d6 de daño perforante. Una vez por asalto.",
+    combate: "Embestida: tras moverse al menos 6 m en línea recta hacia el objetivo (en agua o tierra; la carrera es todo su movimiento del asalto), su primer ataque cuerpo a cuerpo del asalto hace +1d6 de daño perforante. Una vez por asalto.",
     utilidad: "Nada 12 m por asalto en vez de 9.",
     auto: ["Nada 12 m por asalto (velocidad de combate)", "Embestida (+1d6 al primer ataque cuerpo a cuerpo del asalto si el último movimiento sobre el plano fue de 6 m o más en línea recta hacia el objetivo; sin plano, atacar con rasgo «embestida»)"],
     dm: ["Embestida: sin plano, el DM decide si hubo carrera recta de 6 m. El dado extra es del tipo del arma (perforante si no empuña nada)"],
@@ -60,9 +59,9 @@ export const SUBESPECIES: Subespecie[] = [
   {
     id: "anguila", nombre: "Anguila",
     aspecto: "Piel lisa y brillante, como aceitada, y ojos pequeños y oscuros.",
-    combate: "Descarga: una vez por descanso corto, un ataque cuerpo a cuerpo hace +1d6 eléctrico; el objetivo salva CON (CD 8 + competencia + CON) o queda paralizado un turno.",
+    combate: "Descarga: una vez por descanso corto, un ataque cuerpo a cuerpo hace +1d6 eléctrico; el objetivo salva CON (CD 8 + competencia + CON) o queda ralentizado, y paralizado un turno si falla por 5 o más (o el golpe es crítico).",
     utilidad: "Resistencia al daño eléctrico (mitad).",
-    auto: ["Resistencia al daño eléctrico (mitad; el aviso lo dice)", "Descarga (atacar {rasgo: «descarga»} en un cuerpo a cuerpo: +1d6 eléctrico y paralizado breve con la salvación de CON; el motor gasta el uso, 1 por descanso corto)"],
+    auto: ["Resistencia al daño eléctrico (mitad; el aviso lo dice)", "Descarga (atacar {rasgo: «descarga»} en un cuerpo a cuerpo: +1d6 eléctrico y, con la salvación de CON, ralentizado o paralizado breve si falla por 5 o más; el motor gasta el uso, 1 por descanso corto)"],
     dm: [],
   },
   {
@@ -99,8 +98,6 @@ export const subespecieDe = (p: ConSub): Subespecie | undefined => (p.raza === R
 export const esSubespecie = (p: ConSub, id: string): boolean => subespecieDe(p)?.id === id;
 /** «Tritón de las Mareas (Tiburón)»; sin subespecie, la raza a secas. */
 export const razaConSubespecie = (p: ConSub): string => { const s = subespecieDe(p); return s ? `${p.raza} (${s.nombre})` : p.raza; };
-/** Metros por asalto que nada un Tritón: 9, o 12 el Pez espada. */
-export const nadaDe = (p: ConSub): number => (esSubespecie(p, "pez_espada") ? NADA_PEZ_ESPADA : NADA_TRITON);
 
 /** Línea de la ficha: aspecto aparte; aquí el rasgo de combate y el de utilidad. */
 export function lineaFicha(p: ConSub): string {
