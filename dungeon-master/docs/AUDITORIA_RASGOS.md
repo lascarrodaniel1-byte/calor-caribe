@@ -21,6 +21,8 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 | Elfo Marchito | Ventaja contra ser hechizado | **AUTO** (motivo con hechizo/encantar/dominar) |
 | | Temple (+2 iniciativa, +1 distancia, +1 emboscadas) | **AUTO** |
 | | Visión en la oscuridad, Trance (4 h = dormir) | Informativo |
+| Draconiano de Hollín | Cabezazo y Golpe de cola (ataques naturales; la cola, acción adicional), Aliento de ácido (1 por descanso corto, `usar_recurso` con `objetivos`), Escamas (resistencia al ácido), Cola (ventaja para no ser derribado) y Palabra de dragón (ventaja en Persuasión al negociar) | **AUTO** |
+| | Quién queda en la línea del aliento, qué cuenta como negociar, aspecto | **DM** (narrativo; ver BALANCE §24) |
 | Varg | Temple (+1 iniciativa y cuerpo a cuerpo, −1 distancia, olfato +2 emboscadas) | **AUTO** |
 | | Olfato de lobo | **AUTO** (ventaja en Percepción si el motivo habla de olfato/rastro/olor) |
 | | Mordisco | **AUTO**: `atacar {arma: "Mordisco"}` sin `dano` tira 1d6 + FUE punta; no hay que empuñarlo |

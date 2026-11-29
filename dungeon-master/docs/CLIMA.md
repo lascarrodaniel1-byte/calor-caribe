@@ -110,6 +110,7 @@ Ejemplos propuestos (a confirmar):
 | Raza o clase | Frío | Calor | Humedad | Nota |
 |---|---|---|---|---|
 | Enano de Karak-Dûm | bien | mal | — | hijo de la piedra fría |
+| Draconiano de Hollín | bien | bien | mal | escamas curtidas por las fumarolas, pero el cieno y la lluvia las apagan |
 | Varg | bien | mal | — | sangre de lobo |
 | Nacido Pálido | bien | mal | — | sangre fría |
 | Tritón de las Mareas | bien | mal | bien | piel que pide agua |
@@ -118,6 +119,8 @@ Ejemplos propuestos (a confirmar):
 | Cazador de Brujas | bien | — | bien | explorador nato |
 | Caballero Juramentado | — | mal | — | el hierro pesa al sol |
 | Flagelante | bien | — | — | el dolor lo curte |
+
+El **Draconiano de Hollín** es «bien» con el calor y con el frío (la mitad del exceso, no inmune) y «mal» con la humedad: su propia región natal frena al grupo bajo la lluvia, la niebla y la ciénaga si él es el peor adaptado (propuesta del dueño; ver `docs/BALANCE.md` §24).
 
 Todos los demás (Humano del Faro, Elfo Marchito, Mercenario del Cuervo, Degollador, Segador, Hechicero, Barbero-Cirujano) son neutrales. El Caballero Juramentado «mal con el calor» se aplica solo por la clase (no se comprueba el blindaje de la ficha).
 
