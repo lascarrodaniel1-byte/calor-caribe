@@ -58,7 +58,7 @@ export const DATOS_FORMULARIO = {
   /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
   subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
   /** Aviso al elegir Draconiano de Hollín (raza, texto): sin don mágico y debilidad a la magia. */
-  avisoDraconiano: { raza: RAZA_DRACONIANO, texto: "⚠ Draconiano de Hollín: fuerte de cuerpo y frágil ante la magia. Desventaja en las salvaciones contra hechizos y efectos mágicos; no puede recibir el don arcano MÁGICO (si tu tirada fue 20, queda sin don; el físico sí vale) y por eso no puede ser Hechicero." },
+  avisoDraconiano: { raza: RAZA_DRACONIANO, texto: "⚠ Draconiano de Hollín: fuerte de cuerpo y frágil ante la magia. Debilidad a la magia: desventaja en las salvaciones contra hechizos y efectos mágicos; no puede recibir el don arcano MÁGICO (si tu tirada fue 20, queda sin don; el físico sí vale) y por eso no puede ser Hechicero." },
   linajes: [
     { id: "noble", nombre: "Noble" },
     { id: "rico", nombre: "Rico (mercader, banquero, familia acomodada)" },

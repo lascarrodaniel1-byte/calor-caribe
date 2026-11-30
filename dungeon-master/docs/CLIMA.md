@@ -110,7 +110,7 @@ Ejemplos propuestos (a confirmar):
 | Raza o clase | Frío | Calor | Humedad | Nota |
 |---|---|---|---|---|
 | Enano de Karak-Dûm | bien | mal | — | hijo de la piedra fría |
-| Draconiano de Hollín | bien | bien | mal | escamas curtidas por las fumarolas, pero el cieno y la lluvia las apagan |
+| Draconiano de Hollín | bien | bien | bien | escamas curtidas por las fumarolas y por el cieno de las Ciénagas: aguantan también la humedad (ya no tiene debilidad climática; corrección del dueño) |
 | Varg | bien | mal | — | sangre de lobo |
 | Nacido Pálido | bien | mal | — | sangre fría |
 | Tritón de las Mareas | bien | mal | bien | piel que pide agua |

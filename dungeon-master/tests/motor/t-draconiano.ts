@@ -237,7 +237,7 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
 // ---- 9. Clima: bien con calor y frío, mal con humedad (solo clima)
 {
   const A = C.ADAPTACION_RAZA[DRA];
-  t(A.frio === "bien" && A.calor === "bien" && A.humedad === "mal" && !A.frio?.includes("inmune"), "ADAPTACION_RAZA: frío bien, calor bien, humedad mal", JSON.stringify(A));
+  t(A.frio === "bien" && A.calor === "bien" && A.humedad === "bien" && !A.frio?.includes("inmune"), "ADAPTACION_RAZA: frío bien, calor bien, humedad bien (sin debilidad climática)", JSON.stringify(A));
   const gel = (() => { const { p } = clima([["Ana", DRA, "Mercenario del Cuervo"]], { region: AGU }); return buscar(p, AGU, (c) => c.temperatura === "helada"); })();
   const tor = (() => { const { p } = clima([["Ana", DRA, "Mercenario del Cuervo"]], { region: CIE }); return buscar(p, CIE, (c) => c.temperatura === "tórrida" && c.clima !== "calima" && !C.CLIMAS_AGUA.includes(c.clima)); })();
   const grupo: [string, string, string][] = [["Hum", "Humano del Faro", "Mercenario del Cuervo"], ["Dra", DRA, "Mercenario del Cuervo"], ["Ene", "Enano de Karak-Dûm", "Mercenario del Cuervo"], ["Ber", "Humano del Faro", "Berserker de Ceniza"]];
@@ -256,17 +256,17 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
   const dt = buscar(m.p, CIE, (c) => c.clima === "tormenta");
   const cT = C.condicionesDe(m.p, CIE, dt)!;
   const FT = (...ps: any[]) => C.factorViajeGrupo(cT, ps).factor;
-  t(cT.factorViaje === 0.6 && FT(m.p.personajes.Hum) === 0.6 && FT(m.p.personajes.Dra) === 0.5, "tormenta en la ciénaga: humedad «mal» (+25 % del exceso): 0,5 frente al 0,6 del Humano", `${FT(m.p.personajes.Hum)}/${FT(m.p.personajes.Dra)}`);
-  t(FT(m.p.personajes.Hum, m.p.personajes.Dra) === 0.5, "el grupo viaja al ritmo del peor adaptado: el Draconiano frena en la humedad");
+  t(cT.factorViaje === 0.6 && FT(m.p.personajes.Hum) === 0.6 && FT(m.p.personajes.Dra) === 1, "tormenta en la ciénaga: humedad «bien»: el Draconiano no se frena (1) frente al 0,6 del Humano", `${FT(m.p.personajes.Hum)}/${FT(m.p.personajes.Dra)}`);
+  t(FT(m.p.personajes.Hum, m.p.personajes.Dra) === 0.6, "el grupo con un Draconiano viaja igual en la humedad (ya no frena)");
   const caz = clima([["Caz", "Humano del Faro", "Cazador de Brujas"], ["Dra", DRA, "Mercenario del Cuervo"]]);
-  t(C.factorViajeGrupo(cT, [caz.p.personajes.Dra, caz.p.personajes.Caz]).factor === 0.75 && C.factorViajeGrupo(cT, [caz.p.personajes.Dra, caz.p.personajes.Caz]).notas.some((x) => /Cazador de Brujas/.test(x)), "con un Cazador de Brujas en el grupo se reduce a la mitad el freno de todos (0,75)");
+  t(C.factorViajeGrupo(cT, [caz.p.personajes.Dra, caz.p.personajes.Caz]).factor === 1, "el Draconiano con un Cazador de Brujas viaja sin freno en la tormenta (1)");
   const dc = clima([["DrC", DRA, "Cazador de Brujas"]]); const ad = C.adaptacionDe(dc.p.personajes.DrC);
   t(ad.humedad === "bien" && ad.frio === "bien" && ad.calor === "bien" && ad.fuentes.humedad === "Cazador de Brujas", "raza y clase se combinan: un Draconiano Cazador de Brujas es «bien» también con la humedad", JSON.stringify(ad));
   const ber = clima([["DrB", DRA, "Berserker de Ceniza"]]); const ab = C.adaptacionDe(ber.p.personajes.DrB);
-  t(ab.frio === "inmune" && ab.calor === "bien" && ab.humedad === "mal", "Draconiano Berserker: frío inmune por la clase, calor bien, humedad mal (la clase no compensa lo que no trata)", JSON.stringify(ab));
-  t(/Clima: bien con el frío \(Draconiano de Hollín\), bien con el calor \(Draconiano de Hollín\), mal con la humedad \(Draconiano de Hollín\)/.test(C.lineaClimaFicha(m.p.personajes.Dra, m.p)), "línea de clima de la ficha del DM", C.lineaClimaFicha(m.p.personajes.Dra, m.p));
+  t(ab.frio === "inmune" && ab.calor === "bien" && ab.humedad === "bien", "Draconiano Berserker: frío inmune por la clase, calor y humedad bien por la raza", JSON.stringify(ab));
+  t(/Clima: bien con el frío \(Draconiano de Hollín\), bien con el calor \(Draconiano de Hollín\), bien con la humedad \(Draconiano de Hollín\)/.test(C.lineaClimaFicha(m.p.personajes.Dra, m.p)), "línea de clima de la ficha del DM", C.lineaClimaFicha(m.p.personajes.Dra, m.p));
   t(!C.lineaClimaFicha(m.p.personajes.Dra, { ...m.p, calendario: undefined } as any), "sin calendario, nada cambia");
-  t(/Draconiano de Hollín: frío bien, calor bien, humedad mal/.test(consultarReglas("clima")), "consultar_reglas clima lista la adaptación");
+  t(/Draconiano de Hollín: frío bien, calor bien, humedad bien/.test(consultarReglas("clima")), "consultar_reglas clima lista la adaptación");
 }
 
 // ---- 10. Catálogo visible, ayuda, prompt y estado del DM
@@ -280,7 +280,7 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
   t(p1.length <= 67600 && p1.length < 67278, "el prompt completo sigue ≤ 67.600 y no supera los 67.278 de antes", String(p1.length));
   const ay = ayuda(m.p, "Drako", "raza", DRA);
   const cuerpo = ay.cuerpo.join(" ");
-  t(ay.titulo === DRA && /\+2 CAR, \+1 DES/.test(cuerpo) && /Aliento de ácido/.test(cuerpo) && /Escamas/.test(cuerpo) && /Palabra de dragón/.test(cuerpo) && /frío bien/.test(cuerpo) && /calor bien/.test(cuerpo) && /humedad mal/.test(cuerpo), "ayuda de la raza (pulsable): bono, aliento, escamas, palabra y clima", cuerpo.slice(0, 100));
+  t(ay.titulo === DRA && /\+2 CAR, \+1 DES/.test(cuerpo) && /Aliento de ácido/.test(cuerpo) && /Escamas/.test(cuerpo) && /Palabra de dragón/.test(cuerpo) && /frío bien/.test(cuerpo) && /calor bien/.test(cuerpo) && /humedad bien/.test(cuerpo) && /Debilidad a la magia/.test(cuerpo), "ayuda de la raza (pulsable): bono, aliento, escamas, palabra y clima", cuerpo.slice(0, 100));
   const chips = fichaClicable(m.drako()).flat();
   t(chips.some((x: any) => x.k?.tipo === "raza" && /Draconiano de Hollín/.test(x.t)) && chips.some((x: any) => x.k?.tipo === "recurso" && /Aliento de ácido/.test(x.t)), "en la ficha pulsable, la raza y el Aliento de ácido son botones con su ayuda");
   const ar = ayuda(m.p, "Drako", "recurso", "Aliento de ácido"); t(/1 de 1 usos/.test(ar.cuerpo.join(" ")), "el recurso también tiene su ayuda", ar.cuerpo.join(" ").slice(0, 100));
@@ -291,6 +291,39 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
   t(/Rasgos de raza que decides y narras tú/.test(est) && /línea de 4,5 m lo decide el DM/.test(est) && /negociación/.test(est), "y lo que decide y narra él (línea del aliento, qué es negociar, aspecto)");
   t(!/Rasgos de raza que decides/.test(estadoParaDM(mk({ combate: false }).p.personajes.Hugo ? (() => { const h = nuevaPartida(); normalizarPartida(h); ejecutar("guardar_personaje", { don_arcano: false, nombre: "Solo", jugador: "S", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: ATRS, inventario: [], dote: "Terco" }, h); return h; })() : m.p)), "sin Draconianos en la mesa, el bloque no sale");
   t(!rasgosAutomaticos(m.hugo()).some((x) => /Cabezazo|Aliento|Palabra de dragón/.test(x)), "los demás no lo reciben");
+}
+
+// ---- Bloque 0: debilidad a la magia y sin don mágico (el físico sí; sin don mágico no hay Hechicero)
+{
+  const m = mk({ combate: false });
+  const pr = (quien: string, motivo: string, d20: number) => { fijar(dado(20, d20, d20)); const r = lanza(() => m.E("prueba", { quien, tipo: "salvacion", atributo: "sab", cd: 5, motivo })); liberarDados(); return r; };
+  const a = pr("Drako", "resistir el hechizo Sueño profundo", 10), b = pr("Drako", "esquivar la caída de un árbol", 10), c = pr("Hugo", "resistir el hechizo Sueño profundo", 10);
+  t(/desventaja: Debilidad a la magia/.test(a), "salvación contra un hechizo del catálogo y la palabra «hechizo»: desventaja (Debilidad a la magia)", a.slice(0, 160));
+  t(!/desventaja/.test(b) && !/desventaja/.test(c), "sin motivo mágico, o en otra raza, nada cambia");
+  for (const mot of ["un conjuro de la bruja", "magia negra", "efecto mágico del amuleto", "Eclipse del Bakunawa"]) t(/desventaja: Debilidad a la magia/.test(pr("Drako", mot, 10)), `«${mot}» también cuenta`);
+  t(/Debilidad a la magia/.test(estadoParaDM(m.p)) && /Debilidad a la magia/.test(rasgosAutomaticos(m.drako()).join("|")), "el DM la ve entre los rasgos automáticos");
+  t(/Debilidad a la magia/.test(R.rasgos.join("|")) && /Debilidad/.test(ayuda(m.p, "Drako", "raza", DRA).cuerpo.join(" ")), "descripción y ayuda de la raza la dicen");
+  // Don: el 20 se convierte en «sin don» con motivo; el 19 da el físico
+  const q = nuevaPartida(); normalizarPartida(q); const Q = (n: string, d: object): any => ejecutar(n, d, q);
+  fijar(dado(20, 20)); const t20 = lanza(() => Q("tirar_don_arcano", { jugador: "Ana", raza: DRA })); liberarDados();
+  t(/SIN DON MÁGICO/.test(t20) && q.tiradas_don![0].tipo === "ninguno", "tirar_don_arcano con raza Draconiano: el 20 da «sin don» y dice el motivo", t20.slice(0, 120));
+  fijar(dado(20, 19)); const t19 = lanza(() => Q("tirar_don_arcano", { jugador: "Bea", raza: DRA })); liberarDados();
+  t(q.tiradas_don![1].tipo === "fisico", "el 19 le da el don físico", t19.slice(0, 80));
+  fijar(dado(20, 20)); Q("tirar_don_arcano", { jugador: "Cai" }); liberarDados();
+  const base = { jugador: "Cai", nombre: "Cai", raza: DRA, clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: ATRS, inventario: [] };
+  const g = lanza(() => Q("guardar_personaje", base));
+  t(!q.personajes.Cai.don && /SIN don|no puede recibir el don arcano MÁGICO/.test(g) && /⚠/.test(g), "tirada de don mágico sin raza y ficha de Draconiano: queda sin don y el DM lo ve", g.split("\n").slice(-2).join(" ").slice(0, 120));
+  t(/ERROR/.test(lanza(() => Q("guardar_personaje", { ...base, nombre: "Dan", jugador: "Dan", don_arcano: "magico" }))), "guardar_personaje rechaza don_arcano mágico en un Draconiano");
+  t(/ERROR/.test(lanza(() => Q("guardar_personaje", { ...base, nombre: "Eva", jugador: "Eva", don_arcano: true }))), "…y también don_arcano: true");
+  Q("guardar_personaje", { ...base, nombre: "Fil", jugador: "Fil", don_arcano: "fisico" });
+  t(q.personajes.Fil.don === "fisico", "el físico sí lo acepta");
+  const h = lanza(() => Q("guardar_personaje", { ...base, nombre: "Gus", jugador: "Gus", clase: "Hechicero", tipos_magia: ["fuego"], linaje: "noble", don_arcano: false }));
+  t(/ERROR/.test(h) && /no puede ser Hechicero/.test(h), "un Draconiano no puede ser Hechicero (ni con linaje noble)", h.slice(0, 100));
+  t(!!validarFicha({ nombre: "Gus", jugador: "G", genero: "Masculino", raza: DRA, clase: "Hechicero", veterania: "curtido", personalidad: ["Prudente"], base: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, metodo: "estandar", tipo: "fuego", linaje: "noble", trasfondo: "Un negociante de las ciénagas que busca a su clan perdido.", extra: "" } as DatosFicha).some((x) => /no puede ser Hechicero/.test(x)), "el formulario también lo rechaza");
+  t(/Debilidad a la magia/.test(DATOS_FORMULARIO.avisoDraconiano.texto) && /MÁGICO/.test(DATOS_FORMULARIO.avisoDraconiano.texto), "el formulario trae el aviso del Draconiano");
+  // partida antigua: un Draconiano ya guardado sigue cargando y salvando igual
+  const antiguo = JSON.parse(JSON.stringify(m.p)); normalizarPartida(antiguo);
+  t(antiguo.personajes.Drako.raza === DRA, "una partida guardada sigue cargando");
 }
 
 // ---- helpers de clima (como t-clima)

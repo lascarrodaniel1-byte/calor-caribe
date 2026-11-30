@@ -33,6 +33,8 @@ const fin = async (a) => (await pg.textContent("#pj-f-" + a)) || "";
 t(/8 \+ 2 = 10/.test(await fin("car")) && /14 \+ 1 = 15/.test(await fin("des")) && !/\+ /.test(await fin("fue")), "los atributos finales suman +2 CAR (8 → 10) y +1 DES (14 → 15)", `${await fin("car")} | ${await fin("des")} | ${await fin("fue")}`);
 t(!(await subvisible()), "no pide subespecie");
 t(await pg.evaluate(() => document.getElementById("pj-dotes").hidden), "ni la dote gratis del Humano");
+const av = await pg.evaluate(() => { const e = document.getElementById("pj-aviso-draco"); return e && !e.hidden ? e.innerText : ""; });
+t(/Debilidad a la magia/.test(av) && /MÁGICO/.test(av), "al elegir Draconiano aparece el aviso (debilidad a la magia y sin don mágico)", av.slice(0, 80));
 t(await sinDesborde(), "390 px: sin desbordes con el formulario");
 await pg.locator("#pj-raza").scrollIntoViewIfNeeded();
 await pg.screenshot({ path: salida("draconiano-formulario-390.png") });
@@ -57,7 +59,7 @@ t(/Draconiano de Hollín Mercenario/.test(ficha) && /Aliento de ácido 1\/1/.tes
 await pg.evaluate(() => document.querySelector('#lista-fichas .chip[data-nombre="Draconiano de Hollín"][data-pj="Cinder"]')?.click());
 await pg.waitForTimeout(400);
 const pop = await pg.evaluate(() => (document.querySelector(".ayuda-pop:not([hidden])") || { innerText: "" }).innerText);
-t(/Aliento de ácido/.test(pop) && /Escamas de hollín/.test(pop) && /Palabra de dragón/.test(pop) && /frío bien/.test(pop) && /humedad mal/.test(pop), "pulsar la raza enseña aliento, escamas, palabra de dragón y clima", pop.slice(0, 90).replace(/\n/g, " "));
+t(/Aliento de ácido/.test(pop) && /Escamas de hollín/.test(pop) && /Palabra de dragón/.test(pop) && /frío bien/.test(pop) && /humedad bien/.test(pop), "pulsar la raza enseña aliento, escamas, palabra de dragón y clima", pop.slice(0, 90).replace(/\n/g, " "));
 await pg.keyboard.press("Escape");
 t(await sinDesborde(), "390 px: sin desbordes con la ficha");
 await pg.evaluate(() => document.querySelector("#lista-fichas .ficha")?.scrollIntoView());

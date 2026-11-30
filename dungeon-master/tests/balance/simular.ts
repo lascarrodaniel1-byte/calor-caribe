@@ -121,7 +121,10 @@ function montarGrupo(o: OpcionesGrupo): Escena {
   const pjs: string[] = [], plantillas: Record<string, Plantilla> = {};
   comp.forEach((cl, j) => {
     const t = PLANTILLAS[cl];
-    const raza = o.razas?.[j] ?? RAZAS_TIERRA[(o.indice * 3 + j * 2) % RAZAS_TIERRA.length];
+    let ir = o.indice * 3 + j * 2;
+    // El Draconiano de Hollín no puede ser Hechicero (sin don mágico no hay Hechicero): en la rotación, el Hechicero salta a la raza siguiente.
+    if (!o.razas?.[j] && cl === "Hechicero" && RAZAS_TIERRA[ir % RAZAS_TIERRA.length] === "Draconiano de Hollín") ir++;
+    const raza = o.razas?.[j] ?? RAZAS_TIERRA[ir % RAZAS_TIERRA.length];
     const atr = { ...t.serie } as Record<Atr, number>;
     for (const [k, v] of Object.entries(bonosRaza(raza))) atr[k as Atr] += v as number;
     // Aumentos de característica de los niveles 4, 8, 12 (+2 al principal hasta 20; el resto a CON).
