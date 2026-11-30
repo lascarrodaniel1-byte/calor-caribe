@@ -336,13 +336,17 @@ export function textoMapa(m: EstadoMapa): string {
     : pos
       ? `En ${pos.nombre} (${pos.region}).`
       : "Sin ubicación todavía: fíjala con la acción ubicacion en cuanto empiece la escena.";
-  const lugares = Object.values(m.lugares)
+  const todos = Object.values(m.lugares);
+  // La descripción entera, solo del lugar actual y de los 5 últimos que se añadieron; las demás, recortadas (el detalle: consultar_reglas {tema: "lugar", nombre}).
+  const recientes = new Set(todos.slice(-5).map((l) => l.id));
+  const desc = (l: Lugar) => (!l.descripcion ? "" : l.id === m.posicion || recientes.has(l.id) || l.descripcion.length <= 60 ? l.descripcion : l.descripcion.slice(0, 59).trimEnd() + "…");
+  const lugares = todos
     .map((l) => {
       // Rumbo desde el grupo (si hay posición): así «ve al norte» se dice con la dirección real.
       const dom = territorioEn(l.x, l.y);
       const rumbo0 = dom ? ` [${dom.nombre}]` : "";
       const rumbo = rumbo0 + (pos && pos.id !== l.id ? ` → desde el grupo: ${rumboEntre(pos, l).texto}` : "");
-      return `- ${l.nombre} (${l.tipo}, ${l.region})${rumbo}${l.descripcion ? `: ${l.descripcion}` : ""}`;
+      return `- ${l.nombre} (${l.tipo}, ${l.region})${rumbo}${desc(l) ? `: ${desc(l)}` : ""}`;
     })
     .join("\n");
   const terrAqui = pos ? territorioEn(pos.x, pos.y) : undefined;

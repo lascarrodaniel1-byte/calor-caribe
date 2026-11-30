@@ -47,9 +47,11 @@ export function sucesoDeHerramienta(partida: Partida, nombre: string, entrada: u
   }
 }
 
-export function textoSucesos(partida: Partida, n = 20): string {
-  const l = (partida.sucesos ?? []).slice(-n);
-  return l.length ? `## Libro de sucesos (lo que ya has registrado, en orden; los últimos ${l.length})\n${l.map((x) => `- ${x}`).join("\n")}` : "";
+export function textoSucesos(partida: Partida, n = 12): string {
+  // Los 📖 (arcos y pistas) ya están en la trama; el resto, recortado: lo largo (diálogos, actitudes) vive en PNJ y secuencia.
+  const l = (partida.sucesos ?? []).filter((x) => !/^📖|: 📖/.test(x)).slice(-n);
+  const corto = (x: string) => (x.length > 150 ? x.slice(0, 149).trimEnd() + "…" : x);
+  return l.length ? `## Libro de sucesos (lo que ya has registrado, en orden; los últimos ${l.length})\n${l.map((x) => `- ${corto(x)}`).join("\n")}` : "";
 }
 
 const sinMarca = (t: string) => t.split("<<secuencia")[0];
@@ -102,9 +104,12 @@ const REPASO_PERMITIDAS = new Set([
 
 /** Si el repaso no puede ejecutar esta acción, el mensaje que se le devuelve (null = vale). `modificar_personaje {tipo_dano}` tira la salvación del estado: tampoco. */
 export function rechazoDeRepaso(accion: string, datos: unknown): string | null {
-  const conTipoDano = accion === "modificar_personaje" && !!(datos as { tipo_dano?: unknown } | null)?.tipo_dano;
-  if (REPASO_PERMITIDAS.has(accion) && !conTipoDano) return null;
-  return `El repaso no tira dados ni resuelve ataques, daño o combate (${accion}${conTipoDano ? " con tipo_dano" : ""}): lo que pasó ya se resolvió en el turno. Si algo narrado no quedó registrado, anótalo con las herramientas de registro (ficha, lugar, hora, PNJ, trama, notas); si no, responde «ok».`;
+  const d = (datos ?? {}) as { tipo_dano?: unknown; objetivo?: unknown; objetivos?: unknown };
+  const conTipoDano = accion === "modificar_personaje" && !!d.tipo_dano;
+  // usar_recurso con objetivos (Aliento de ácido, Pulso, Destello) tira salvaciones y daño: eso se resuelve en el turno, no en el repaso.
+  const conObjetivos = accion === "usar_recurso" && (!!d.objetivo || (Array.isArray(d.objetivos) && d.objetivos.length > 0));
+  if (REPASO_PERMITIDAS.has(accion) && !conTipoDano && !conObjetivos) return null;
+  return `El repaso no tira dados ni resuelve ataques, daño o combate (${accion}${conTipoDano ? " con tipo_dano" : conObjetivos ? " con objetivos" : ""}): lo que pasó ya se resolvió en el turno. Si algo narrado no quedó registrado, anótalo con las herramientas de registro (ficha, lugar, hora, PNJ, trama, notas); si no, responde «ok».`;
 }
 
 const REPETIBLES = new Set(["tirar_dados", "prueba", "atacar"]);

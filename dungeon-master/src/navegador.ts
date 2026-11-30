@@ -20,7 +20,7 @@ import { accionesDelTurno, cerrarAsalto, ejecutar, fijarAccionesDelTurno, herram
 import { ALTO, ANCHO, REGIONES, TERRITORIOS, territorioEn, textoMapa } from "./mapa.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
-import { textoPnj, textoPnjsFuera, textoTrama } from "./narrativa.js";
+import { textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
 import * as turnos from "./turnos.js";
 import * as ayudaFicha from "./ayuda.js";
 import * as formulario from "./formulario.js";
@@ -78,6 +78,35 @@ export function textoFase(p: Partida, sinFicha?: string[]): string {
       "2) Después, sin cortar el ritmo, abre el primer arco (trama abrir_arco con su premisa) y un PNJ con agenda propia, y da la palabra al primer jugador.",
     ].join("\n");
   return "";
+}
+
+/** Notas de campaña: las 20 últimas enteras (hasta 400 caracteres cada una) y las anteriores recortadas a 120; todas, con consultar_reglas {tema: "notas"}. */
+const NOTAS_ENTERAS = 20;
+function textoNotas(p: Partida): string {
+  const n = p.notas_mundo ?? [];
+  if (!n.length) return "";
+  const corta = (x: string, m: number) => (x.length > m ? x.slice(0, m - 1).trimEnd() + "…" : x);
+  const viejas = Math.max(0, n.length - NOTAS_ENTERAS);
+  return `## Notas de campaña (vigentes; si una cambia, corrígela con anotar_mundo reemplaza/olvidar)${viejas ? `\n(Las ${viejas} más antiguas van recortadas: el texto entero, con consultar_reglas {tema: "notas"})` : ""}\n${n.map((x, i) => `- ${corta(x, i < viejas ? 120 : 400)}`).join("\n")}`;
+}
+
+/** consultar_reglas con la partida delante: ficha (personaje), pnj, lugar y notas. Devuelve null si el tema no es de estos (lo resuelve entonces `consultarReglas`). */
+export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): string | null {
+  const t = String(tema ?? "").toLowerCase().trim();
+  const n = String(nombre ?? "").toLowerCase().trim();
+  if (t === "ficha") return fichaPorNombre(p, String(nombre ?? ""));
+  if (t === "notas") return p.notas_mundo.length ? p.notas_mundo.map((x) => `- ${x}`).join("\n") : "Sin notas todavía.";
+  if (t === "pnj") {
+    const l = Object.values(p.pnjs ?? {});
+    const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
+    return x ? textoPnj(x) : `No hay ningún PNJ "${nombre}". PNJ: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+  }
+  if (t === "lugar") {
+    const l = Object.values(p.mapa.lugares);
+    const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
+    return x ? `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}` : `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+  }
+  return null;
 }
 
 export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], config?: { linea?: unknown } | null): string {
@@ -140,15 +169,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
     const enredo = pend > 5 ? `\n⚠ [INTERNO, solo para ti: no se lo menciones a los jugadores ni a sus personajes] hay ${pend} asuntos pendientes. Simplifica en silencio: no abras nada nuevo, resuelve o descarta pendientes con la propia narración y deja el objetivo y el próximo paso claros.` : "";
     partes.push(`## Trama\n${textoTrama(p.trama)}${enredo}`);
   }
-  const pnjs = Object.values(p.pnjs ?? {});
-  if (pnjs.length) {
-    const escena = pnjs.filter((x) => x.en_escena);
-    const otros = pnjs.filter((x) => !x.en_escena);
-    partes.push(
-      `## PNJ${escena.length ? `\nEn escena (habla con SU voz y no repitas lo que ya dijo):\n${escena.map((x) => `- ${textoPnj(x)}`).join("\n")}` : ""}` +
-        (otros.length ? `\nFuera de escena (siguen con su vida; si llevan turnos parados, que muevan ficha y su eco llegue a los protagonistas):\n${textoPnjsFuera(otros)}` : ""),
-    );
-  }
+  const bloquePnj = textoBloquePnj(p);
+  if (bloquePnj) partes.push(bloquePnj);
   if (p.combate) {
     const pnj = Object.values(p.combate.pnj);
     partes.push(
@@ -162,8 +184,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
         })(),
     );
   }
-  if (p.notas_mundo.length)
-    partes.push(`## Notas de campaña (vigentes; si una cambia, corrígela con anotar_mundo reemplaza/olvidar)\n${p.notas_mundo.map((n) => `- ${n}`).join("\n")}`);
+  const notas = textoNotas(p);
+  if (notas) partes.push(notas);
   const jefes = Object.values(p.jefes);
   if (jefes.length) {
     const sinDescripcion = jefes.some((j) => !describirEnEscena(p, j));

@@ -1752,7 +1752,7 @@
     return partes.join("\n");
   }
 
-  const LIMITE_ANALES = 9000;       // caracteres; por encima, los capítulos más viejos se funden
+  const LIMITE_ANALES = 6500;       // caracteres; por encima, los capítulos más viejos se funden (antes 9000: la partida real pesaba ≈ 10.000 solo en anales)
 
   // Divide la respuesta del cronista en sus secciones («=== NOMBRE ===»); sin marcas, todo es la situación.
   function partirSecciones(txt) {
@@ -1798,7 +1798,7 @@
         detalles = detalles.filter((x) => { const xl = x.toLowerCase(); return !(xl === ol || (ol.length > 12 && xl.length > 12 && (xl.includes(ol) || ol.includes(xl)))); });
       }
       const vistos = new Set(detalles.map((x) => x.toLowerCase()));
-      for (const x of partes.detalles.slice(0, 20)) if (!vistos.has(x.toLowerCase())) { detalles.push(x.slice(0, 220)); vistos.add(x.toLowerCase()); }
+      for (const x of partes.detalles.slice(0, 20)) if (!vistos.has(x.toLowerCase())) { detalles.push(x.slice(0, 180)); vistos.add(x.toLowerCase()); }
       await fundirAnales();
       await fundirDetalles();
       compactadoHasta = lote[lote.length - 1].ts;
@@ -1812,7 +1812,7 @@
   }
 
   // Los detalles se guardan sueltos; si son demasiados, los más viejos se agrupan sin perder nombres ni objetos.
-  const LIMITE_DETALLES = 120;
+  const LIMITE_DETALLES = 80;       // antes 120: hasta 26.000 caracteres de detalles en una partida larga
   async function fundirDetalles() {
     if (detalles.length <= LIMITE_DETALLES) return;
     const viejos = detalles.slice(0, 50);
@@ -2311,12 +2311,13 @@
         return lista.map(({ accion, datos }) => {
           try { const k = String(accion).slice(0, 30); consumo.uso[k] = (consumo.uso[k] || 0) + 1; } catch { /* medición: nunca rompe el turno */ }
           if (accion === "consultar_reglas") {
-            if (String(datos?.tema).toLowerCase() === "ficha") return { accion, resultado: V.fichaPorNombre(copia, datos?.nombre) };
+            const deEstado = V.consultaDeEstado(copia, datos?.tema, datos?.nombre); // ficha, pnj, lugar, notas: salen de la partida
+            if (deEstado !== null) return { accion, resultado: deEstado };
             try { return { accion, resultado: V.consultarReglas(datos?.tema, datos?.nombre) }; }
             catch (err) { return { accion, resultado: String(err?.message || err), error: true }; }
           }
           if (accion === "actualizar_cronica") {
-            cronicaNueva = String(datos?.texto ?? "").slice(0, 5000);
+            cronicaNueva = String(datos?.texto ?? "").slice(0, 3200); // las instrucciones piden < 2500
             return { accion, resultado: "Crónica actualizada." };
           }
           if (repasoCerrado) return { accion, resultado: "El repaso ya terminó: no se registra nada más.", error: true };

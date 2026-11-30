@@ -43,6 +43,8 @@ export interface Secuencia {
 }
 
 export const MAX_PASOS = 30;
+/** Pasos de la secuencia que ve el DM (el resto está en el diario y en las notas). */
+const PASOS_VISIBLES = 8;
 const MAX_PENDIENTES = 12;
 
 export const secuenciaVacia = (): Secuencia => ({ pasos: [], pendientes: [], situacion: {}, total: 0 });
@@ -177,7 +179,7 @@ export function tablero(partida: Partida): string {
     const sit = s?.situacion?.[p.nombre];
     const partes = [
       `${p.nombre}${p.jugador ? ` (lo juega ${p.jugador})` : ""}: ${p.raza} ${p.clase}${p.pv < p.pv_max / 2 ? ", malherido" : ""}${p.condiciones.length ? `, ${p.condiciones.join("/")}` : ""}`,
-      ultimo ? `ACABA DE: ${ultimo.accion} → ${ultimo.resultado}` : "ACABA DE: nada aún",
+      ultimo ? `ACABA DE: ${ultimo.accion.length > 90 ? ultimo.accion.slice(0, 89).trimEnd() + "…" : ultimo.accion} → ${ultimo.resultado.length > 200 ? ultimo.resultado.slice(0, 199).trimEnd() + "…" : ultimo.resultado}` : "ACABA DE: nada aún",
       sit?.antes ? `ANTES: ${sit.antes}` : "",
       `AHORA: ${sit?.ahora ?? (lugar ? `en ${lugar} (sin más detalle)` : "sin ubicar")}${sit && (s?.total ?? 0) - sit.paso >= 2 ? ` (anotado hace ${(s?.total ?? 0) - sit.paso} turnos: puede haber cambiado, confírmalo)` : ""}`,
       sit?.rumbo ? `RUMBO: ${sit.rumbo}` : "",
@@ -199,8 +201,13 @@ export function tablero(partida: Partida): string {
 /** Lo que se le enseña al DM: los turnos recientes en orden y los asuntos abiertos. */
 export function textoSecuencia(s: Secuencia | undefined, rondaActual?: number): string {
   if (!s || (!s.pasos.length && !s.pendientes.length)) return "";
-  const recientes = rondaActual === undefined ? s.pasos.slice(-12) : s.pasos.filter((p) => p.ronda >= rondaActual - 1).slice(-20);
-  const lineas = recientes.map((p, i) => `${i + 1}. [ronda ${p.ronda}${p.hora ? ` · ${p.hora}` : ""}] ${p.jugador}: ${p.accion} → ${p.resultado}${p.auto ? " (anotado por el programa)" : ""}`);
+  const recientes = rondaActual === undefined ? s.pasos.slice(-PASOS_VISIBLES) : s.pasos.filter((p) => p.ronda >= rondaActual - 1).slice(-20);
+  // Los 4 últimos, enteros; los anteriores (que el diario recoge), recortados.
+  const corto = (x: string, n: number) => (x.length > n ? x.slice(0, n - 1).trimEnd() + "…" : x);
+  const lineas = recientes.map((p, i) => {
+    const viejo = rondaActual === undefined && i < recientes.length - 4;
+    return `${i + 1}. [ronda ${p.ronda}${p.hora ? ` · ${p.hora}` : ""}] ${p.jugador}: ${viejo ? corto(p.accion, 70) : p.accion} → ${viejo ? corto(p.resultado, 170) : p.resultado}${p.auto ? " (anotado por el programa)" : ""}`;
+  });
   return [
     "## Secuencia de turnos (lo ocurrido, en orden; es canon)",
     lineas.join("\n") || "(aún sin turnos)",

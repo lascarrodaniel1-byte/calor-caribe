@@ -23,6 +23,8 @@ export interface Pnj {
   arco?: string;
   /** Turnos seguidos fuera de escena sin moverse (lo lleva la página). */
   fuera_turnos?: number;
+  /** Último turno (`secuencia.total`) en que el DM lo tocó con `pnj`: sirve para compactarlo en el estado si lleva tiempo sin aparecer. */
+  visto?: number;
   /** Lo que ya ha revelado, prometido o dicho de importante (lo más reciente al final). */
   dicho: string[];
 }
@@ -134,6 +136,7 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   }
   // Mover ficha (agenda, estado, volver a escena) cuenta como haber actuado: se reinicia su cuenta de turnos parado.
   if (d.agenda !== undefined || d.estado !== undefined || d.en_escena === true) p.fuera_turnos = 0;
+  p.visto = partida.secuencia?.total ?? 0;
   if (d.dijo && !p.dicho.some((x) => igual(x, d.dijo!.slice(0, 200)))) {
     p.dicho.push(d.dijo.slice(0, 200));
     if (p.dicho.length > MAX_DICHO) p.dicho.splice(0, p.dicho.length - MAX_DICHO);
@@ -148,13 +151,13 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   return `${previo ? "PNJ actualizado" : "PNJ nuevo"}: ${textoPnj(p)}`;
 }
 
-export function textoPnj(p: Pnj, corto = false): string {
+export function textoPnj(p: Pnj, corto = false, dichos = MAX_DICHO): string {
   if (corto) return `${p.nombre} (${p.rol}${p.estado ? `, ${p.estado}` : ""}${p.actitud ? `, ${p.actitud}` : ""})`;
   return (
     `${p.nombre} — ${p.rol || "?"} (saber: ${rangoDe(p.rol, p.saber)}). Estado: ${p.estado || "vivo"}. Voz: ${p.voz || "?"}. Quiere: ${p.quiere || "?"}. Actitud: ${p.actitud || "?"}.` +
     (p.agenda ? ` Agenda: ${p.agenda}.` : "") +
     (p.arco ? ` Arco: ${p.arco}.` : "") +
-    (p.dicho.length ? ` Ya ha dicho: ${p.dicho.map((x) => `«${x}»`).join(" ")}` : "")
+    (p.dicho.length ? ` Ya ha dicho: ${p.dicho.slice(-dichos).map((x) => `«${x}»`).join(" ")}` : "")
   );
 }
 
@@ -311,6 +314,21 @@ function avisoArco(a: Arco): string {
   return "";
 }
 
+/** Arcos cerrados: los dos últimos con su desenlace (recortado) y los anteriores solo por el nombre (no se reabren). */
+function resueltos(t: Trama): string {
+  const c = (t.cerrados ?? []).slice(-6);
+  if (!c.length) return "";
+  const corta = (x: string) => (x.length > 320 ? x.slice(0, 319).trimEnd() + "…" : x);
+  const viejos = c.slice(0, -2).map((x) => x.nombre);
+  return `Arcos ya resueltos (no los reabras ni los repitas): ${[...(viejos.length ? [`antes: ${viejos.join(", ")}`] : []), ...c.slice(-2).map((x) => `${x.nombre} → ${corta(x.desenlace)}`)].join(" | ")}`;
+}
+
+/** Pistas reveladas (las 8 últimas) sin las que solo repiten el desenlace de uno de los dos últimos arcos cerrados (ya va entero en «Arcos ya resueltos»). */
+function pistasVisibles(t: Trama): string[] {
+  const copia = new Set((t.cerrados ?? []).slice(-2).filter((c) => c.desenlace.length <= 320).map((c) => `${c.nombre}: ${c.desenlace}`));
+  return t.pistas.filter((x) => !copia.has(x)).slice(-8).map((x) => (x.length > 220 ? x.slice(0, 219).trimEnd() + "…" : x));
+}
+
 export function textoTrama(t: Trama): string {
   normalizarTrama(t);
   const arcos = t.arcos ?? [];
@@ -329,13 +347,53 @@ export function textoTrama(t: Trama): string {
             (avisoArco(a) ? `\n  ${avisoArco(a)}` : ""),
         )
       : ["  ninguno" + (t.objetivo ? " ⚠ abre un arco (abrir_arco) para el siguiente tramo de la historia: la historia necesita siempre su próximo inicio, nudo y desenlace" : "")]),
-    t.cerrados?.length ? `Arcos ya resueltos (no los reabras ni los repitas): ${t.cerrados.slice(-5).map((c) => `${c.nombre} → ${c.desenlace}`).join(" | ")}` : "",
-    t.pistas.length ? `Ya revelado (no lo contradigas ni lo vuelvas a esconder): ${t.pistas.slice(-10).join(" | ")}` : "",
+    resueltos(t),
+    pistasVisibles(t).length ? `Ya revelado (no lo contradigas ni lo vuelvas a esconder): ${pistasVisibles(t).join(" | ")}` : "",
     t.amenaza ? `Amenaza: ${t.amenaza} — reloj ${t.reloj}/6` : "",
     t.sin_avance >= 3 ? `⚠ Llevas ${t.sin_avance} turnos sin que la trama avance: en este turno haz avanzar un arco (nudo, desenlace), revela una pista o haz avanzar la amenaza.` : "",
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** Turnos sin tocar a un PNJ «en escena» a partir de los cuales el estado del DM lo resume en una línea (el detalle: consultar_reglas {tema: "pnj", nombre}). */
+export const PNJ_QUIETO = 6;
+const plano = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s*\(.*?\)\s*/g, " ").trim();
+const mismo = (a: string, b: string) => { const x = plano(a), y = plano(b); return x === y || (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))); };
+
+/** ¿Está este PNJ de verdad en la escena ahora? Lo tocó el DM hace poco, está en el plano o el combate, tiene situación reciente o sale en los últimos turnos. */
+export function pnjActivo(partida: Partida, p: Pnj): boolean {
+  const total = partida.secuencia?.total ?? 0;
+  if (p.visto !== undefined && total - p.visto <= PNJ_QUIETO) return true;
+  if (Object.keys(partida.plano?.puntos ?? {}).some((n) => mismo(n, p.nombre))) return true;
+  if (partida.combate && (Object.values(partida.combate.pnj ?? {}).some((n) => mismo(n.nombre, p.nombre)) || partida.combate.orden.some((o) => mismo(o.nombre, p.nombre)))) return true;
+  const sit = Object.entries(partida.secuencia?.situacion ?? {}).find(([k]) => mismo(k, p.nombre));
+  if (sit && total - sit[1].paso <= PNJ_QUIETO) return true;
+  const claves = [plano(p.nombre), plano(p.nombre).split(" ")[0]].filter((x) => x.length >= 4);
+  return (partida.secuencia?.pasos ?? []).slice(-3).some((x) => { const t = plano(`${x.accion} ${x.resultado}`); return claves.some((c) => t.includes(c)); });
+}
+
+/** Bloque «PNJ» del estado del DM: el detalle (voz, lo que quiere, lo ya dicho) solo de los que están activos; el resto, en una línea. */
+export function textoBloquePnj(partida: Partida): string {
+  const pnjs = Object.values(partida.pnjs ?? {});
+  if (!pnjs.length) return "";
+  const vivo = (x: Pnj) => !MUERTO.test(x.estado ?? "");
+  const activos = pnjs.filter((x) => x.en_escena && pnjActivo(partida, x));
+  const quietos = pnjs.filter((x) => x.en_escena && !activos.includes(x));
+  const otros = pnjs.filter((x) => !x.en_escena);
+  // Los que llevan mucho fuera y no tienen agenda no piden nada: una sola línea con su rol.
+  const olvidados = otros.filter((x) => vivo(x) && !x.agenda && (x.fuera_turnos ?? 0) >= 12);
+  const fuera = otros.filter((x) => !olvidados.includes(x));
+  const corto = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+  const resumen = (x: Pnj) => `${x.nombre} (${corto(x.rol || "?", 60)}${x.estado ? `, ${corto(x.estado, 40)}` : ""})`;
+  const lineasQuietos = quietos.map((x) => `- ${resumen(x)}${x.quiere ? ` · quiere: ${corto(x.quiere, 70)}` : ""}`);
+  return (
+    "## PNJ" +
+    (activos.length ? `\nEn escena (habla con SU voz y no repitas lo que ya dijo):\n${activos.map((x) => `- ${textoPnj(x, false, 4)}`).join("\n")}` : "") +
+    (quietos.length ? `\nMarcados en escena pero sin aparecer hace ${PNJ_QUIETO}+ turnos (resumen; su voz y lo ya dicho: consultar_reglas {tema: "pnj", nombre}; si vuelven a hablar, llama a pnj y se detalla otra vez):\n${lineasQuietos.join("\n")}` : "") +
+    (fuera.length ? `\nFuera de escena (siguen con su vida; si llevan turnos parados, que muevan ficha y su eco llegue a los protagonistas):\n${textoPnjsFuera(fuera)}` : "") +
+    (olvidados.length ? `\nSin moverse desde hace tiempo y sin agenda (detalle: consultar_reglas {tema: "pnj", nombre}): ${olvidados.map(resumen).join("; ")}` : "")
+  );
 }
 
 /** PNJ vivos fuera de escena: qué hacen mientras tanto y cuáles tienen que mover ficha ya. */
