@@ -123,9 +123,9 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Nacidos durante el Eclipse Eterno, con brasas en los ojos y la piel veteada de gris. Muchos creen que llevan dentro una chispa de los dioses muertos.",
     atributos: "+2 CON, +1 SAB",
-    rasgos: ["Resistencia al daño de fuego", "Brasa interior: una vez por descanso largo puede cauterizar una herida con la mano sin sufrir daño adicional", "Conoce el truco Llama sagrada (SAB)"],
+    rasgos: ["Resistencia al daño de fuego", "Corazón de brasa: inmune al estado «quemado» (además de resistir el fuego)", "Ojos de brasa: visión en la oscuridad (18 m); el humo y la ceniza no limitan su vista", "Brasa interior: una vez por descanso corto y otra por descanso largo puede cauterizar la herida de un aliado (o la suya) con la mano sin sufrir daño adicional", "Chispa divina: conoce el truco Llama sagrada (SAB, daño radiante, +1 dado en los niveles 7, 11 y 15; con un fallo grave de la salvación puede dejar «quemado»)"],
     curacion: CURACION_NORMAL,
-    notaCuracion: "Cauterio sin dolor una vez por descanso largo.",
+    notaCuracion: "Cauterio sin dolor una vez por descanso corto y otra por descanso largo.",
   },
 ];
 

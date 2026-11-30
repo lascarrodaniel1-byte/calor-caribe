@@ -9,6 +9,7 @@ import { raza, type RasgosCuracion } from "./mundo.js";
 import { marcarMuerto, salvacion, valor } from "./reglas.js";
 
 import { nvl } from "./niveles.js";
+import { USO_BRASA_CORTA } from "./razas_buffs.js";
 export const GRAVEDADES = ["leve", "moderada", "grave", "critica"] as const;
 export const TIPOS = ["corte", "perforacion", "contusion", "quemadura", "mordedura", "necrotica"] as const;
 export const UBICACIONES = ["cabeza", "cuello", "torso", "abdomen", "brazo izquierdo", "brazo derecho", "pierna izquierda", "pierna derecha"] as const;
@@ -504,14 +505,15 @@ export function tratar(p: Personaje, h: Herida, d: DatosTratamiento): string {
     }
 
     case "cauterizar": {
-      const brasaGastada = (d.sanador?.gastados?.["Brasa interior"] ?? 0) >= 1;
+      const largaGastada = (d.sanador?.gastados?.["Brasa interior"] ?? 0) >= 1, cortaGastada = (d.sanador?.gastados?.[USO_BRASA_CORTA] ?? 0) >= 1;
+      const brasaGastada = largaGastada && cortaGastada; // Brasa interior ampliada: 1 por descanso largo Y 1 por descanso corto
       const conMano = d.sanador?.raza === "Cenizo" && (!brasaGastada || !d.recursos.includes("hierro candente"));
       const conBrasa = !conMano && !d.recursos.includes("hierro candente") && !!d.sanador?.magia?.hechizos.includes("Brasa cauterizadora") && esBarbero(d.sanador);
       if (!conMano && !conBrasa && !d.recursos.includes("hierro candente")) return "Para cauterizar hace falta hierro candente (o un Cenizo con su Brasa interior, o un Barbero-Cirujano con su Brasa cauterizadora).";
-      if (conMano && brasaGastada) return `${d.nombre_sanador} ya usó su Brasa interior (1 por descanso largo). Con hierro candente sí puede cauterizar.`;
+      if (conMano && brasaGastada) return `${d.nombre_sanador} ya gastó su Brasa interior (1 por descanso largo y 1 por descanso corto). Con hierro candente sí puede cauterizar.`;
       const usaBrasa = conMano && !brasaGastada;
       const rc = cauterizarHerida(p, h, conMano ? "cenizo" : conBrasa ? "brasa" : "hierro", d.nombre_sanador);
-      if (usaBrasa && !/^No se puede/.test(rc)) (d.sanador!.gastados ??= {})["Brasa interior"] = 1;
+      if (usaBrasa && !/^No se puede/.test(rc)) (d.sanador!.gastados ??= {})[largaGastada ? USO_BRASA_CORTA : "Brasa interior"] = 1; // gasta primero el de descanso largo y, si no queda, el de descanso corto
       return rc;
     }
 

@@ -27,9 +27,9 @@ import { ajusteMar, ventajaNaval } from "./naves.js";
 import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
-import { ESTADO_DESCARGA, ESTADOS_RUNA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { ESTADO_DESCARGA, ESTADO_LLAMA, ESTADOS_RUNA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
-import { BONO_DISPARO_CERTERO, esArco, RAZA_ELFO } from "./razas_buffs.js";
+import { BONO_DISPARO_CERTERO, dadosLlama, esArco, esCegueraDeHumo, RAZA_CENIZO, RAZA_ELFO } from "./razas_buffs.js";
 import { buscarRuna, DADO_RUNA, runaDeArma, SOLO_GRAVE_RUNA, UNA_PRUEBA_RUNA } from "./runas_forja_base.js";
 import { VE_EN_OSCURIDAD_MAGICA, ARMA_MORDISCO, CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_MORDISCO, MORDISCO_SUMA_FUE, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
@@ -254,7 +254,7 @@ export interface EstadoTurno {
 
 export interface EstadoCombate {
   ronda: number;
-  /** Runas de forja del Enano que ya probaron su estado en este combate («Durin|fuego|Ogro»: una sola prueba por runa y víctima y combate; BALANCE §25). */
+  /** Runas de forja del Enano y Llama sagrada del Cenizo que ya probaron su estado en este combate («Durin|fuego|Ogro» o «Cin|llama|Ogro»: una sola prueba por víctima y combate; BALANCE §25). */
   runas_probadas?: string[];
   /** Elfo Marchito: personajes que ya hicieron su primer ataque a distancia de este combate (Disparo certero). */
   certero?: string[];
@@ -642,6 +642,10 @@ export function aplicarCondicion(
   if (inmune) return `${c.nombre} es inmune a la condición ${inmune} (su ficha): no se aplica «${d.condicion}». No lo narres como efecto.`;
   if (c.tipo === "pj" && esSubespecie(c.p, "pez_linterna") && VE_EN_OSCURIDAD_MAGICA.test(`${d.condicion} ${d.nota ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) // Ojos de abismo: la oscuridad mágica de área no le da desventaja ni le oculta
     return `${c.nombre} es un Pez linterna: ve a través de la oscuridad mágica (Ojos de abismo) y no sufre «${d.condicion}». No se aplica; no lo narres como efecto (la ceguera por salvación fallada de Tinta negra, Cegar o Noche cerrada sí se aplica).`;
+  if (c.tipo === "pj" && c.p.raza === RAZA_CENIZO) { // Corazón de brasa y Ojos de brasa
+    if (/quemad/i.test(d.condicion)) return `${c.nombre} es Cenizo: su Corazón de brasa lo hace INMUNE a «quemado». No se aplica; no lo narres como efecto (el daño de fuego sí lo resiste a la mitad).`;
+    if (esCegueraDeHumo(`${d.condicion} ${d.nota ?? ""}`)) return `${c.nombre} es Cenizo: sus Ojos de brasa ven a través del humo y la ceniza (visión en la oscuridad de 18 m). No se aplica «${d.condicion}»; no lo narres como efecto.`;
+  }
   const cat = reconocer(d.condicion);
   const esAgot = /agotamiento/i.test(d.condicion);
   let texto = d.condicion;
@@ -864,8 +868,8 @@ function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
   }
   if (/^llama sagrada$/.test(arma)) {
     if (p.raza !== "Cenizo") throw new Error(`${p.nombre} no es un Cenizo: no conoce el truco Llama sagrada.`);
-    const dados = 1 + (p.nivel >= 5 ? 1 : 0) + (p.nivel >= 11 ? 1 : 0) + (p.nivel >= 17 ? 1 : 0);
-    return { ...d, dano: d.dano ?? `${dados}d8`, atributo: "sab", a_distancia: true, sin_contar: true };
+    // Chispa divina (BALANCE §25.3): +1 dado radiante en los niveles nvl(5), nvl(9) y nvl(13); antes subía en el 5, 11 y 17 sin desplazar.
+    return { ...d, dano: d.dano ?? `${dadosLlama(p.nivel)}d8`, tipo_dano: d.tipo_dano ?? "radiante", atributo: "sab", a_distancia: true, sin_contar: true };
   }
   return null;
 }
@@ -1447,7 +1451,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     // Estado por tipo de daño (fuego → quemado, eléctrico → paralizado…): solo si el golpe causó daño final > 0 de ese tipo y el objetivo sigue en pie.
     if (danoArma > 0 && tipoCanon && !d.sin_estado && !(at.tipo === "criatura" && at.j.definicion.sinEstados)) {
-      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: tipoCanon, final: danoArma, fuente, atributo: d.atributo, critico: resultado === "critico", cd: d.cd_estado });
+      const llama = at.tipo === "pj" && /^llama sagrada$/i.test((d.arma ?? "").trim()); // Chispa divina: no deja «cegado»; solo «quemado», con un fallo grave y una sola prueba por víctima y combate
+      const claveLlama = `${at.nombre}|llama|${ob.nombre}`.toLowerCase();
+      const probada = llama && !!combate && (combate.runas_probadas ?? []).includes(claveLlama);
+      if (llama && combate && !probada) (combate.runas_probadas ??= []).push(claveLlama);
+      const e = probada ? { lineas: [], aviso: null } : estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: tipoCanon, final: danoArma, fuente, atributo: d.atributo, critico: resultado === "critico", cd: d.cd_estado, ...(llama ? { def: ESTADO_LLAMA, soloGrave: true } : {}) });
       lineas.push(...e.lineas);
       if (e.aviso) avisoEstado = e.aviso;
     }

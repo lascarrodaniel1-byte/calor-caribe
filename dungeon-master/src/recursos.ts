@@ -13,6 +13,7 @@ import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
 import { ALCANCE_PULSO, NIVEL_PULSO, objetivosPulso, subespecieDe, USO_AGUIJON, USO_DESCARGA, USO_DESTELLO, USO_PULSO, usosPulso } from "./subespecies.js";
 import { USO_ALIENTO } from "./draconiano.js";
+import { USO_BRASA_CORTA } from "./razas_buffs.js";
 
 export interface DefRecurso {
   nombre: string;
@@ -76,6 +77,9 @@ export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
     { nombre: "Andar de araña", desde: 1, max: () => 1, recarga: "largo", efecto: (p) => { agregarCondicion(p.condiciones, "andar de araña"); return `${p.nombre} trepa por paredes y techos sin pruebas durante 1 minuto (condición «andar de araña»; se retira al descansar).`; } },
   ],
   Cenizo: [{
+    nombre: USO_BRASA_CORTA, desde: 1, max: () => 1, recarga: "corto", automatico: "tratar_herida {metodo: cauterizar}",
+    efecto: (p) => `${p.nombre} reúne la brasa (uso de descanso corto): cauteriza la herida de un aliado, o la suya, con la mano sin daño adicional. Hazlo con tratar_herida {método: cauterizar}: es esa herramienta la que gasta el uso.`,
+  }, {
     nombre: "Brasa interior", desde: 1, max: () => 1, recarga: "largo", automatico: "tratar_herida {metodo: cauterizar}",
     efecto: (p) => `${p.nombre} reúne la brasa: cauteriza una herida con la mano sin sufrir daño. Hazlo con tratar_herida {método: cauterizar}: es esa herramienta la que gasta el uso, no esta.`,
   }],

@@ -824,3 +824,24 @@ Ver la fila «Debilidad a la magia» de §24. El Draconiano sigue fuerte de cuer
 | Disparo certero | **+1** a los ataques a distancia con arco y **ventaja** en el primer ataque a distancia de cada combate | **Motor:** `atacar {a_distancia: true, arma: «Arco…»}`; el +1 sale en el desglose y la ventaja se anota en `combate.certero` (por personaje; se borra con `terminar_combate`). La ventaja se gasta con el primer ataque a distancia aunque no sea con arco; el +1, solo con arco. |
 
 **Medido** (`npx tsx tests/balance/elfo.ts --n 300`, Ogro, 4 asaltos, mismos atributos): daño de los dos aliados al Ogro, Elfo frente al Humano arquero: **+1,8 (nivel 3) · +0,8 (nivel 7) · +0,1 (nivel 11)** (dentro del ruido a partir del 7): el rasgo es pequeño a propósito; sin atenuar. La resistencia al necrótico no se mide en combate (depende del enemigo: no-muertos, Corte Pálida). **Propuestas a confirmar:** la marca de arco por `cerrados.length`; que la ventaja del primer disparo se gaste con cualquier ataque a distancia.
+
+### 25.3 Cenizo: Corazón de brasa, Ojos de brasa, Chispa divina y Brasa interior ampliada
+
+| Rasgo | Qué hace | Aplica el motor / narra el DM |
+|---|---|---|
+| Corazón de brasa | **Inmune al estado «quemado»** (además de resistir el fuego a la mitad) | **Motor:** `estadoPorDano` (cualquier fuente de estado por daño) y `condicion`/`aplicarCondicion` lo rechazan con aviso («Cenizo: Corazón de brasa»); el daño de fuego sigue a la mitad. |
+| Ojos de brasa | Visión en la oscuridad **18 m**; el humo y la ceniza no lo ciegan | **Motor:** el clima de Velmora (`clima.ts`) **no modela el humo ni la ceniza como visión reducida** (solo texto), así que no hay condición que eximir: `aplicarCondicion` rechaza una ceguera o desventaja de vista «por humo» o «por ceniza» a un Cenizo. **DM:** describe la escena sabiendo que él ve (estado del DM, «rasgos de raza que decides y narras tú»). |
+| Chispa divina | **Llama sagrada** escala: 1d8 radiante, **+1 dado en `nvl(5)`, `nvl(9)` y `nvl(13)`** (niveles reales 7, 11 y 15); con la salvación de **DES** fallada **por 5 o más o crítico**, **quemado** | **Motor:** `atacar {arma: «Llama sagrada»}` (ahora con `tipo_dano: radiante`: no lo frena la armadura, lo resisten los resistentes al radiante). **Mezcla con el estado del radiante («cegado»):** la Llama **no deja «cegado»** (control demasiado fuerte para un truco); solo «quemado», con `ESTADO_LLAMA` y `soloGrave`, **1 asalto** y **una sola prueba por víctima y combate** (atenuado, ver abajo). El CD es 8 + competencia + SAB. |
+| Brasa interior ampliada | Una vez por descanso **corto** ADEMÁS de la larga, cauteriza la herida de un aliado (o la suya) sin daño adicional | **Motor:** recurso «Brasa interior (corta)» (`recursos.ts`); `tratar_herida {metodo: cauterizar}` gasta primero el largo y, si no queda, el corto; con los dos gastados exige hierro candente. La ficha enseña los dos usos. |
+
+**Cambio de escala a confirmar.** La Llama sagrada ya escalaba (+1 dado en los niveles 5, 11 y 17 *sin desplazar*). Con `nvl()` pasa a 7, 11 y 15: **retrasa el segundo dado (5 → 7) y adelanta el cuarto (17 → 15)**; el tercero no cambia (11).
+
+**Medido** (`npx tsx tests/balance/cenizo.ts --n 300`, Ogro, 4 asaltos; el martial humano hace 2 golpes por acción de Atacar desde el nivel 4 con ballesta ligera 1d8+3; el Cenizo lanza una Llama; mismos atributos, SAB 16). Daño total de los dos aliados al Ogro, Cenizo frente al Humano:
+
+| Nivel | 3 | 5 | 7 | 11 | 15 |
+|---|---|---|---|---|---|
+| Cenizo − Humano (Llama sagrada con la atenuación elegida) | −10,0 | −38,1 | −21,1 | −4,1 | **+16,2** |
+| «Quemado» visto en algún asalto | 47 % | 53 % | 47 % | 60 % | 63 % |
+| (Llama sin atenuar: quemado 3 asaltos en cada golpe, solo un dato de la primera medición) | 3d8-4d8 a 11/15 | | | | |
+
+**Lectura.** Con una sola Llama por asalto el Cenizo rinde menos que un martial hasta el nivel 11 y pasa por delante solo en el 15 (+16: 4d8 = 18 frente a 2 × 7,5 = 15, más el quemado); sin atenuar el estado (quemado 3 asaltos en cada golpe) a 11/15 sumaba +27/+46 frente a un solo golpe, que es lo que se atenuó. Las bandas del simulador no cambian. **Propuestas a confirmar:** (a) Llama sin «cegado»; (b) quemado solo con fallo grave, 1 asalto y una sola prueba por víctima y combate; (c) el cambio de escala 5/11/17 → 7/11/15; (d) la Brasa gasta primero el uso largo.

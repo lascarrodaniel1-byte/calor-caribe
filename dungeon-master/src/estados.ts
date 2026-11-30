@@ -14,6 +14,7 @@ import { aplicarDano, notaDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
 import { distanciaPlano } from "./espacio.js";
+import { RAZA_CENIZO } from "./razas_buffs.js";
 import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
 import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
 
@@ -45,6 +46,8 @@ export const ESTADOS_POR_DANO: Partial<Record<TipoDano, DefEstado>> = {
 };
 /** La Descarga de la Anguila (BALANCE §23, atenuada): como el frío, fallo normal → ralentizado; fallo por 5 o más o golpe crítico → paralizado breve. */
 export const ESTADO_DESCARGA: DefEstado = { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 3 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] };
+/** La Chispa divina del Cenizo (BALANCE §25.3): la Llama sagrada es daño radiante, pero NO deja el «cegado» del mapa de estados; solo «quemado» (salvación de DES), y únicamente con un fallo GRAVE (por 5 o más o crítico: `soloGrave`). */
+export const ESTADO_LLAMA: DefEstado = { emoji: "🔥", salva: "des", normal: [{ condicion: "quemado", duracion: 1 }], fuerte: [{ condicion: "quemado", duracion: 1 }] };
 /** Estados de las runas de forja del Enano (BALANCE §25, ATENUADOS tras medirlos: solo un fallo grave —por 5 o más o crítico— los deja; ver `soloGrave`). El normal y el fuerte son el mismo estado. */
 export const ESTADO_PIEDRA: DefEstado = { emoji: "🪨", salva: "fue", normal: [{ condicion: "derribado", duracion: 1 }], fuerte: [{ condicion: "derribado", duracion: 1 }] };
 export const ESTADOS_RUNA: Record<string, DefEstado> = {
@@ -171,6 +174,7 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   const primero = pasos[0];
   const inmune = condicionInmune(inmunes, primero.condicion);
   if (inmune) return { lineas: [`${def.emoji} ${nombre} es inmune a la condición ${inmune} (su ficha): el golpe de ${tipo} no le deja estado.`], aviso: null };
+  if (ob.tipo === "pj" && ob.p.raza === RAZA_CENIZO && /quemad/i.test(primero.condicion)) return { lineas: [`${def.emoji} ${nombre} es Cenizo: su Corazón de brasa lo hace INMUNE a «quemado» (el fuego no le deja estado; el daño de fuego lo sigue resistiendo a la mitad). No lo narres como efecto.`], aviso: null };
   const idPrimero = reconocer(primero.condicion)?.id ?? primero.condicion;
   const reg = registro(partida);
   const previo = reg.find((x) => x.nombre === nombre && x.id === idPrimero);

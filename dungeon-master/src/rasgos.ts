@@ -6,6 +6,7 @@ import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
+import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
@@ -74,7 +75,12 @@ export const desventajaRacial = (p: Personaje, contra?: string): string | null =
 /** Lo que de su subespecie NO aplica el motor y debe narrar o decidir el DM (va en la ficha, no entre los rasgos automáticos). */
 export const subespecieParaElDM = (p: Personaje): string[] => paraElDM(p);
 /** Lo que de su raza NO aplica el motor y debe narrar o decidir el DM (hoy, solo el Draconiano de Hollín). */
-export const razaParaElDM = (p: Personaje): string[] => (esDraconiano(p) ? DM_DRACONIANO : []);
+export const razaParaElDM = (p: Personaje): string[] =>
+  esDraconiano(p) ? DM_DRACONIANO
+  : p.raza === "Cenizo" ? ["Ojos de brasa: visión en la oscuridad de 18 m y el humo o la ceniza no limitan su vista; el motor no modela el humo como condición, así que lo describes tú (y rechaza aplicar una ceguera «por humo» o «por ceniza» a un Cenizo)", "Corazón de brasa: ya no sufre «quemado» de ninguna fuente; el fuego sigue dañándolo a la mitad"]
+  : p.raza === "Enano de Karak-Dûm" ? ["Runas de forja: si hay forja o kit a mano para grabar lo decides tú; el motor cobra 1 hora de reloj y 1 mena de hierro"]
+  : p.raza === "Elfo Marchito" ? ["Memoria larguísima: qué recuerda del pasado de un tema lo narras tú a partir de la capa erudito; el motor da la ventaja por el motivo de la prueba y gasta el uso por arco"]
+  : [];
 
 /** Lo que el motor aplica por sí solo a este personaje (se lo dice al DM para que no lo repita ni lo olvide). */
 export function rasgosAutomaticos(p: Personaje): string[] {
@@ -89,7 +95,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (p.raza === "Enano de Karak-Dûm") l.push("Ventaja en salvaciones contra veneno y mitad de daño de veneno (en modificar_personaje pasa tipo_dano: \"veneno\")", "Ojo de minero: ventaja en Percepción y en Sigilo (siempre)", `Runas de forja (grabar_runa {quien, objeto, runa: fuego|frio|rayo|piedra}: 1 h y 1 «${MATERIAL_RUNA}»; ${runasMax(1) || "1"} runa activa desde el nivel ${nvl(NIVEL_RUNA_1)} y 2 desde el ${nvl(NIVEL_RUNA_2)}; en arma, +1d4 de su tipo por golpe con su estado por daño; en armadura, protección leve −2 y ventaja contra el estado; el motor lo aplica solo al atacar y al recibir daño)`);
   if (p.raza === "Tritón de las Mareas") l.push("Anfibio (agua sumergir: no se ahoga ni gasta aire y nada de verdad, sin desventaja al luchar), Resistencia al frío (mitad de daño; en modificar_personaje pasa tipo_dano: \"frío\") y Piel que pide agua (en tierra la sed corre al doble y tras un día sin mojarse sale «piel reseca»: lo lleva el reloj, no lo repitas)");
   l.push(...autoSubespecie(p));
-  if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\"), Brasa interior (1 por descanso largo, la gasta tratar_herida cauterizar) y Llama sagrada (atacar con arma «Llama sagrada»)");
+  if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\")", "Corazón de brasa (INMUNE al estado «quemado»: el motor no lo aplica y lo avisa)", "Brasa interior ampliada (1 por descanso corto además de 1 por descanso largo; la gasta tratar_herida cauterizar, en una herida propia o de un aliado, sin daño adicional)", `Chispa divina: Llama sagrada (atacar con arma «Llama sagrada»: ${dadosLlama(p.nivel)}d8 radiante, +1 dado en los niveles ${nvl(5)}, ${nvl(9)} y ${nvl(13)}; con la salvación de DES fallada por 5 o más o crítico deja «quemado»; no deja «cegado»)`);
   if (p.raza === "Varg") l.push("Mordisco (atacar con arma «Mordisco»: 1d6 + FUE sin pasar dano), Olfato de lobo (ventaja en Percepción si el motivo habla de olfato/rastro) y Furia de la luna (usar_recurso: +2 al daño cuerpo a cuerpo 10 asaltos)");
   if (p.raza === "Nacido Pálido") l.push("Mordisco vampírico (atacar con arma «Mordisco vampírico»: 1d4 + CON y se cura lo que hiere; 1 por descanso corto) y Andar de araña (usar_recurso)");
   if (esDraconiano(p)) l.push(...AUTO_DRACONIANO);
