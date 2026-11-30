@@ -751,7 +751,7 @@ const esquemas = {
     saber: z.enum(["vulgo", "letrado", "alto"]).optional().describe("Cuánto sabe del mundo: vulgo (rumores), letrado (escribas, eruditos, sacerdotes, médicos: lo documentado) o alto (altos cargos: los asuntos de su facción). Si no lo pones sale de su rol"),
   }),
   saber: z.object({
-    accion: z.enum(["consultar", "revelar", "descubrir", "lista"]).describe("consultar: qué sabe un PNJ de un tema · revelar: un secreto ya es público · descubrir: el GRUPO averigua algo de una criatura (sale en su bestiario) · lista: los temas"),
+    accion: z.enum(["consultar", "revelar", "descubrir", "lista", "memoria"]).describe("memoria: Elfo Marchito, una vez por arco, la pista erudita de un tema sin tirada (quien = el elfo) · consultar: qué sabe un PNJ de un tema · revelar: un secreto ya es público · descubrir: el GRUPO averigua algo de una criatura (sale en su bestiario) · lista: los temas"),
     tema: z.string().optional().describe("Un jefe, raza, facción o secreto (Juez Sin Ojos, Ysolde, varg, Falange…)"),
     quien: z.string().optional().describe("El PNJ que habla (su rango sale de su rol) o, si no está registrado, su oficio"),
     rango: z.enum(["vulgo", "letrado", "alto"]).optional().describe("Fuerza el rango de saber"),
@@ -1467,7 +1467,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         partida.personajes[p.nombre] = p;
         consumirDon?.();

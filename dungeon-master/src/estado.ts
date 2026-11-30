@@ -110,6 +110,8 @@ export interface Personaje {
   /** Salvaciones contra muerte mientras está a 0 PV (ver muerte.ts). */
   /** Puntos de experiencia (si falta, los del umbral de su nivel). */
   px?: number;
+  /** Elfo Marchito: marca del arco en que ya usó su Memoria larguísima (se reinicia al cerrar el arco; ver razas_buffs.ts). Opcional. */
+  erudito_arco?: string;
   /** Enano de Karak-Dûm: runas de forja grabadas en sus armas y armaduras (ver runas_forja_base.ts). Opcional. */
   runas_forja?: import("./runas_forja_base.js").RunaGrabada[];
   /** Usos gastados de rasgos con usos limitados (ver recursos.ts). */

@@ -4,6 +4,7 @@
 // (solo el DM y los implicados). Los PNJ tienen un RANGO de saber (vulgo, letrado, alto) que sale de su rol.
 import { BESTIARIO } from "./bestiario.js";
 import type { Partida } from "./estado.js";
+import { marcaDeArco, RAZA_ELFO } from "./razas_buffs.js";
 
 export const RANGOS = ["vulgo", "letrado", "alto"] as const;
 export type Rango = (typeof RANGOS)[number];
@@ -202,7 +203,7 @@ export function fugasDeSaber(p: Partida, texto: string): TemaSaber[] {
 }
 
 export interface DatosSaber {
-  accion: "consultar" | "revelar" | "descubrir" | "lista";
+  accion: "consultar" | "revelar" | "descubrir" | "lista" | "memoria";
   tema?: string;
   quien?: string;
   rango?: Rango;
@@ -216,6 +217,15 @@ export function accionSaber(p: Partida, d: DatosSaber): string {
   }
   const tema = buscarTema(d.tema);
   if (!tema) throw new Error(`No hay un tema «${d.tema}». Usa saber {accion: lista} para ver los que hay; si es nuevo (un secreto de tu campaña), trátalo como secreto hasta que la historia lo revele.`);
+  if (d.accion === "memoria") {
+    // Memoria larguísima (Elfo Marchito): una vez por arco, la pista de la capa erudito sin tirada.
+    const el = Object.values(p.personajes).find((x) => x.raza === RAZA_ELFO && d.quien && (norm(x.nombre) === norm(d.quien) || (x.jugador && norm(x.jugador) === norm(d.quien))));
+    if (!el) throw new Error(`La memoria larguísima es del Elfo Marchito: pasa «quien» con el nombre del personaje élfico.${d.quien ? ` «${d.quien}» no lo es.` : ""}`);
+    const marca = marcaDeArco(p.trama?.cerrados);
+    if (el.erudito_arco === marca) throw new Error(`${el.nombre} ya usó su memoria larguísima en este arco: vuelve al cerrar el arco (trama {cerrar_arco}).`);
+    el.erudito_arco = marca;
+    return `Memoria larguísima de ${el.nombre} (una vez por arco, sin tirada):\n${textoSaber(p, tema, "letrado", "", el.nombre)}`;
+  }
   if (d.accion === "revelar") {
     const capa: Capa = d.capa && d.capa !== "publico" ? d.capa : "secreto";
     p.saber ??= { reveladas: {} };

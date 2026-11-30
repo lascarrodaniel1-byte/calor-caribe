@@ -18,8 +18,8 @@ const ayuda = async (raza) => { await pg.selectOption("#pj-raza", raza); await p
 
 let a = await ayuda("Enano de Karak-Dûm");
 t(/Ojo de minero/.test(a) && /Runas de forja/.test(a), "Enano: Ojo de minero y Runas de forja en la ayuda", a.slice(-120).replace(/\n/g, " "));
-//BLOQUE2 a = await ayuda("Elfo Marchito");
-//BLOQUE2 t(/Memoria larguísima/.test(a) && /Savia marchita/.test(a) && /Disparo certero/.test(a), "Elfo: Memoria larguísima, Savia marchita y Disparo certero", a.slice(-120).replace(/\n/g, " "));
+a = await ayuda("Elfo Marchito");
+t(/Memoria larguísima/.test(a) && /Savia marchita/.test(a) && /Disparo certero/.test(a), "Elfo: Memoria larguísima, Savia marchita y Disparo certero", a.slice(-120).replace(/\n/g, " "));
 //BLOQUE3 a = await ayuda("Cenizo");
 //BLOQUE3 t(/Corazón de brasa/.test(a) && /Ojos de brasa/.test(a) && /Chispa divina/.test(a) && /Brasa interior/.test(a), "Cenizo: corazón, ojos, chispa y brasa", a.slice(-120).replace(/\n/g, " "));
 a = await ayuda("Draconiano de Hollín");

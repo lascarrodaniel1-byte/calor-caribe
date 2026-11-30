@@ -29,6 +29,7 @@ import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, 
 import { liberarTragados } from "./tragado.js";
 import { ESTADO_DESCARGA, ESTADOS_RUNA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
+import { BONO_DISPARO_CERTERO, esArco, RAZA_ELFO } from "./razas_buffs.js";
 import { buscarRuna, DADO_RUNA, runaDeArma, SOLO_GRAVE_RUNA, UNA_PRUEBA_RUNA } from "./runas_forja_base.js";
 import { VE_EN_OSCURIDAD_MAGICA, ARMA_MORDISCO, CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_MORDISCO, MORDISCO_SUMA_FUE, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
@@ -1083,6 +1084,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (aguaAj.desventaja) { desventaja = true; motivos.push(aguaAj.desventaja); }
   const monta = ventajaMontada(partida, at.nombre, ob.nombre, distancia);
   if (monta) { ventaja = true; motivos.push(monta); }
+  // Disparo certero (Elfo Marchito): +1 a los ataques con arco y ventaja en su primer ataque a distancia de cada combate.
+  if (at.tipo === "pj" && at.p.raza === RAZA_ELFO && distancia) {
+    if (esArco(d.arma ?? at.p.manos?.principal)) { bono += BONO_DISPARO_CERTERO; desglose.push(`Disparo certero ${signo(BONO_DISPARO_CERTERO)}`); }
+    if (combate && !combate.certero?.some((x) => igual(x, at.nombre))) { ventaja = true; (combate.certero ??= []).push(at.nombre); motivos.push("ventaja: Disparo certero (primer ataque a distancia del combate)"); }
+  }
   if (d.duelo && at.tipo === "pj" && tiene(at.p, "esgrimista") && !distancia) {
     const usados = (combate ? (combate.duelos ??= []) : []);
     if (!usados.some((x) => igual(x, at.nombre))) { ventaja = true; usados.push(at.nombre); motivos.push("ventaja: duelo (Esgrimista, primer ataque)"); }

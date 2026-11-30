@@ -16,3 +16,9 @@ export function ventajaPruebaRacial(p: ConRaza, habilidad: string | undefined, m
   if (p.raza === RAZA_ELFO && (habilidad === "historia" || (HAB_SABER.has(habilidad) && SABER_PASADO.test(sinTildes(motivo))))) return "Memoria larguísima";
   return null;
 }
+
+// ---- Elfo Marchito: Disparo certero (+1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate)
+export const BONO_DISPARO_CERTERO = 1;
+export const esArco = (arma: string | undefined): boolean => !!arma && /\barcos?\b/.test(sinTildes(arma));
+/** Memoria larguísima: «una vez por arco» recibe una pista de la capa erudito sin tirada. La marca del arco en curso (cambia al cerrar uno). */
+export const marcaDeArco = (cerrados: { nombre: string }[] | undefined): string => `${cerrados?.length ?? 0}|${cerrados?.[cerrados.length - 1]?.nombre ?? ""}`;

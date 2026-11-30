@@ -68,7 +68,7 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Sus bosques murieron con los dioses. Su piel es grisácea, su memoria larguísima y su carne apenas se renueva: un elfo herido arrastra la herida durante meses.",
     atributos: "+2 DES, +1 SAB",
-    rasgos: ["Visión en la oscuridad (18 m)", "Trance: 4 h de meditación equivalen a dormir", "Ventaja contra ser hechizado"],
+    rasgos: ["Visión en la oscuridad (18 m)", "Trance: 4 h de meditación equivalen a dormir", "Ventaja contra ser hechizado", "Memoria larguísima: ventaja en Historia y en pruebas de saber o de recordar el pasado; una vez por arco recibe una pista erudita sin tirada", "Savia marchita: resistencia al daño necrótico", "Disparo certero: +1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate"],
     curacion: { ...CURACION_NORMAL, inmunePodre: true, recuperacion: -2 },
     notaCuracion: "Inmune a la Podre, pero −2 en las tiradas de recuperación.",
   },
