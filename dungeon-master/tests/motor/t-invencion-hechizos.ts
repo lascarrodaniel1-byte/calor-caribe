@@ -1,8 +1,9 @@
-// Magia del Hechicero (docs/MAGIA_HECHICERO.md): inventar hechizos de su primer tipo (maestro y archimago). Niveles reales: maestro = nvl(5) = 7, archimago = nvl(9) = 11.
+// Magia del Hechicero (docs/MAGIA_HECHICERO.md): inventar hechizos de su primer tipo (maestro y archimago) y estudiar el segundo y el tercer tipo
+// sin maestro (8 h de reloj, con cita). Niveles reales: maestro = nvl(5) = 7, archimago = nvl(9) = 11.
 import { nuevaPartida, normalizarPartida, fichaTexto } from "../../src/estado.ts";
 import { ejecutar, fijarAccionesDelTurno } from "../../src/herramientas.ts";
 import { estadoParaDM } from "../../src/navegador.ts";
-import { ajustarMaestriaHechicero } from "../../src/magia.ts";
+import { ajustarMaestriaHechicero, tiposMax } from "../../src/magia.ts";
 import { catalogoCompacto, consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
@@ -65,7 +66,7 @@ t(nvl(5) === 7 && nvl(9) === 11, "maestro = nivel real 7 y archimago = nivel rea
 
 // ---- solo el PRIMER tipo
 { const { E, p } = mesa(11, { tipos_magia: ["hielo"] });
-  p.magia.tipos.push("fuego");
+  E("aprender_tipo", { quien: "Mag", tipo: "fuego" });
   t(p.magia.tipos.join() === "hielo,fuego", "domina hielo (primero) y fuego (segundo)", p.magia.tipos.join());
   const r = inv(E, { nombre: "Cárcel blanca", circulo: 3, dano: "8d6", tipo_dano: "frío" });
   const h = p.magia.inventados?.[0];
@@ -223,6 +224,74 @@ t(!/"tipo"/.test(JSON.stringify((await import("../../src/herramientas.ts")).herr
   t(!s.error || /Bola de fuego/.test(txt(s)), "el catálogo sigue funcionando junto a lo inventado");
 }
 
+// ---- B) aprender_tipo sin maestro: 8 horas de reloj y cita
+const seg = (P: any) => P.reloj.segundos;
+{ const { P, E, p } = mesa(7);
+  t(/Capítulos por estudiar/.test(fichaTexto(p)) && /hielo/.test(fichaTexto(p).split("Capítulos por estudiar")[1] ?? "") && /magia negra, sin licencia: sombra, necromancia/.test(fichaTexto(p)), "nivel 7 con un tipo: el grimorio lista los capítulos por estudiar (con la magia negra aparte)", fichaTexto(p).split("\n").filter((l) => /Capítulos/.test(l)).join("|"));
+  t(!/fuego/.test((fichaTexto(p).split("Capítulos por estudiar")[1] ?? "").split("\n")[0]), "no lista el tipo que ya domina (fuego)");
+  t(/Capítulos por estudiar/.test(estadoParaDM(P)), "el estado del DM también lista los capítulos");
+  const antes = seg(P);
+  fijarAccionesDelTurno(["Mag: Me encierro a estudiar el capítulo de hielo del grimorio"]);
+  let r = E("aprender_tipo", { quien: "Mag", tipo: "hielo" });
+  t(!!r.error && /No avances el reloj por tu cuenta/.test(txt(r)) && seg(P) === antes && p.magia.tipos.length === 1, "sin cita: error, ni reloj ni tipo cambian", txt(r).slice(0, 140));
+  r = E("aprender_tipo", { quien: "Mag", tipo: "hielo", cita: "algo que nadie dijo" });
+  t(!!r.error && seg(P) === antes && p.magia.tipos.length === 1, "cita falsa: error, nada cambia");
+  r = E("aprender_tipo", { quien: "Mag", tipo: "hielo", cita: "encierro a estudiar el capítulo de hielo" });
+  t(!r.error && p.magia.tipos.join() === "fuego,hielo", "con cita: estudia el segundo tipo (sin maestro)", txt(r).slice(0, 200));
+  t(seg(P) === antes + 8 * 3600, "el reloj avanza exactamente 8 horas", String(seg(P) - antes));
+  t(/8 horas/.test(txt(r)) && /comer y beber corren/.test(txt(r)), "el texto dice las 8 horas y recuerda el sustento");
+  t(p.magia.licencias?.includes("hielo") && /licencia de la Inquisición/.test(txt(r)), "hielo, licenciado: la escuela le da su licencia (sabor)");
+  t(p.magia.hechizos.includes("Escarcha") && p.magia.hechizos.includes("Lanza de hielo"), "el grimorio gana los hechizos del tipo nuevo");
+  t(!/Capítulos por estudiar/.test(fichaTexto(p)), "sin hueco, ya no hay capítulos pendientes en la ficha");
+  r = E("aprender_tipo", { quien: "Mag", tipo: "hielo", cita: "encierro a estudiar el capítulo de hielo" });
+  t(!!r.error && /ya domina/.test(txt(r)) && seg(P) === antes + 8 * 3600, "un tipo que ya domina no se estudia otra vez (ni gasta reloj)", txt(r).slice(0, 100));
+  r = E("aprender_tipo", { quien: "Mag", tipo: "luz", cita: "encierro a estudiar el capítulo de hielo" });
+  t(!!r.error && /no tiene hueco/.test(txt(r)) && p.magia.tipos.length === 2 && seg(P) === antes + 8 * 3600, "sin hueco de tipo (nivel 7: dos): rechazo y el reloj no se mueve", txt(r).slice(0, 160));
+  fijarAccionesDelTurno(null);
+}
+{ const { P, E, p } = mesa(6);
+  t(!/Capítulos por estudiar/.test(fichaTexto(p)), "nivel 6 (un solo hueco, ya ocupado): no hay capítulos pendientes");
+  const antes = seg(P);
+  const r = E("aprender_tipo", { quien: "Mag", tipo: "hielo" });
+  t(!!r.error && /nivel 7/.test(txt(r)) && seg(P) === antes && p.magia.tipos.length === 1, "nivel 6: el segundo tipo aún no llega (rechazo, sin reloj)", txt(r).slice(0, 140));
+  sube(p, 7);
+  t(/Capítulos por estudiar/.test(fichaTexto(p)), "al subir al nivel 7 aparece el capítulo en el grimorio");
+}
+{ const { P, E, p } = mesa(7);
+  const antes = seg(P);
+  const r = E("aprender_tipo", { quien: "Mag", tipo: "sombra", maestro: "una bruja del páramo" });
+  t(!r.error && /ignora/.test(txt(r)) && p.magia.tipos.includes("sombra") && seg(P) === antes + 8 * 3600, "llamada antigua con «maestro» y sin cita (sin contexto de turno): funciona, avisa de que se ignora y gasta 8 h", txt(r).slice(0, 220));
+  t(/magia negra/.test(txt(r)) && !(p.magia.licencias ?? []).includes("sombra"), "la magia negra no tiene licencia (aviso, no requisito)");
+}
+{ const { P, E, p } = mesa(11);
+  const antes = seg(P);
+  t(/Capítulos por estudiar \(hueco de tipo 1\/3/.test(fichaTexto(p)), "nivel 11 con un tipo: hueco 1/3", fichaTexto(p).split("\n").filter((l) => /Capítulos/.test(l)).join("|").slice(0, 120));
+  E("aprender_tipo", { quien: "Mag", tipo: "rayo" });
+  t(p.magia.tipos.length === 2 && /Capítulos por estudiar \(hueco de tipo 2\/3/.test(fichaTexto(p)), "el segundo deja el tercer capítulo pendiente", fichaTexto(p).split("\n").filter((l) => /Capítulos/.test(l)).join("|").slice(0, 120));
+  fijarAccionesDelTurno(["Mag: Estudio el tercer capítulo, el de viento"]);
+  const r = E("aprender_tipo", { quien: "Mag", tipo: "viento", cita: "Estudio el tercer capítulo" });
+  t(!r.error && p.magia.tipos.join() === "fuego,rayo,viento" && seg(P) === antes + 16 * 3600, "el tercer tipo también sin maestro (otras 8 h: 16 h en total)", txt(r).slice(0, 160));
+  fijarAccionesDelTurno(null);
+  t(!/Capítulos por estudiar/.test(fichaTexto(p)), "con tres tipos no quedan capítulos");
+  const s = E("aprender_tipo", { quien: "Mag", tipo: "luz" });
+  t(!!s.error && /no tiene hueco/.test(txt(s)) && p.magia.tipos.length === 3 && seg(P) === antes + 16 * 3600, "un cuarto tipo: rechazo");
+}
+{ const { P, E, p } = mesa(7, { don_arcano: "magico" });
+  const antes = seg(P);
+  fijarAccionesDelTurno(["Mag: Descanso un rato"]);
+  const r = E("aprender_tipo", { quien: "Mag", tipo: "hielo" });
+  t(!r.error && /ya domina todos los tipos/.test(txt(r)) && seg(P) === antes, "el don arcano ya los domina todos: ni cita ni reloj", txt(r).slice(0, 120));
+  t(!/Capítulos por estudiar/.test(fichaTexto(p)), "el del don no tiene capítulos pendientes");
+  fijarAccionesDelTurno(null);
+}
+{ const { P, E, p } = mesa(7, { dote: "Discípulo de escuela", atributos: { fue: 8, des: 14, con: 14, int: 15, sab: 10, car: 10 } });
+  p.dotes = [...(p.dotes ?? []), "discipulo_de_escuela"];
+  t(tiposMax(6, false, 1) === 2 && tiposMax(7, false, 1) === 3, "tiposMax con Discípulo de escuela suma un hueco");
+  const hecho = (p.dotes ?? []).some((d: any) => (typeof d === "string" ? d : d.id) === "discipulo_de_escuela");
+  E("aprender_tipo", { quien: "Mag", tipo: "rayo" }); const r = E("aprender_tipo", { quien: "Mag", tipo: "luz" });
+  t(hecho && !r.error && p.magia.tipos.length === 3 && !/Capítulos/.test(fichaTexto(p)), "con Discípulo de escuela, el nivel 7 tiene hueco para un tercer tipo", txt(r).slice(0, 140)); void P;
+}
+
 // ---- partida antigua intacta
 { const { P, E, p } = mesa(7);
   const vieja = JSON.parse(JSON.stringify(P)); delete vieja.personajes.Mag.magia.inventados; normalizarPartida(vieja);
@@ -239,10 +308,11 @@ t(!/"tipo"/.test(JSON.stringify((await import("../../src/herramientas.ts")).herr
 
 // ---- documentación para el DM y tamaño del prompt
 { const reglas = consultarReglas("magia");
-  t(/inventar_hechizo/.test(reglas) && /1d6/.test(reglas) && /2d10/.test(reglas) && /4d8/.test(reglas) && /8d6/.test(reglas) && /10d8/.test(reglas), "consultar_reglas magia describe la invención y la tabla de daño por círculo");
+  t(/inventar_hechizo/.test(reglas) && /1d6/.test(reglas) && /2d10/.test(reglas) && /4d8/.test(reglas) && /8d6/.test(reglas) && /10d8/.test(reglas) && /Capítulos por estudiar/.test(reglas) && /sin maestro/.test(reglas), "consultar_reglas magia describe la invención, la tabla por círculo y el estudio sin maestro");
   t(/- inventar_hechizo\(/.test(catalogoCompacto()) && /- inventar_hechizo\(/.test(catalogoCompacto(["Mercenario del Cuervo"])), "el catálogo compacto anuncia la herramienta (con y sin Hechicero en la mesa)");
   t(!sistemaWeb().includes("inventar_hechizo(") && !sistemaWeb().includes("## Acciones del motor"), "la firma de la herramienta no va en sistemaWeb (solo una alusión en la regla del Hechicero)");
   const s = sistemaWeb();
   t(s.length <= 67600, "prompt fijo ≤ 67.600", String(s.length));
+  t(!/con un maestro o una escuela/.test(s) && /sin maestro/.test(s), "la regla fija ya no pide maestro");
 }
 console.log(`${ok} ok, ${mal} fallas`);

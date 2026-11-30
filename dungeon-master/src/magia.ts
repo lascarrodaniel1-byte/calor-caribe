@@ -265,6 +265,14 @@ export function buscarHechizoDe(p: Personaje, nombre: string): Hechizo | undefin
   return p.magia?.inventados?.find((h) => h.nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") === n) ?? buscarHechizo(nombre);
 }
 
+/** Tipos de magia que un Hechicero de escuela aún puede estudiar (con hueco libre), o [] si no hay hueco o tiene el don (ya los domina todos). */
+export function capitulosPorEstudiar(p: Personaje): string[] {
+  const m = p.magia;
+  if (p.clase !== "Hechicero" || !m || m.don || !m.tipos) return [];
+  if (m.tipos.length >= tiposMax(p.nivel, false, tiene(p, "discipulo_de_escuela") ? 1 : 0)) return [];
+  return TIPOS_MAGIA.map((t) => t.id).filter((id) => !m.tipos!.includes(id));
+}
+
 // ---------------------------------------------------------------- razas y clases
 
 export interface AfinidadRaza {
@@ -410,14 +418,18 @@ export function despertarMagia(clase: string, m: MagiaPersonaje) {
   m.atributo = base.atributo;
 }
 
-export function textoMagia(m: MagiaPersonaje | undefined): string {
+export function textoMagia(m: MagiaPersonaje | undefined, p?: Personaje): string {
   if (!m || m.maestria === "profano") return "";
   const tributos = [m.calor && `calor ${m.calor}`, m.aliento && `aliento ${m.aliento}`, m.cordura && `cordura ${m.cordura}`, m.anios_perdidos && `${m.anios_perdidos} años perdidos`]
     .filter(Boolean)
     .join(" · ");
   const hechicero = m.tipos ? `\n  Tipos de magia: ${m.don ? "todos (don arcano)" : m.tipos.join(", ")}${m.origen ? ` · origen ${m.origen}` : ""} · licencia de la Inquisición: ${m.don ? "todos los tipos licenciados (tutela por el don arcano)" : m.licencias?.length ? m.licencias.map((t) => nombreEscuelaHechiceria(t)).join(", ") : "ninguna (hereje si lo descubren)"}` : "";
   const inventados = m.inventados?.length ? `\n  Hechizos inventados (${m.inventados.length}/2): ${m.inventados.map((h) => `${h.nombre} (círculo ${h.circulo})`).join(", ")}` : "";
-  return `  Magia: ${m.maestria} (${m.don && m.tipos ? "todas las escuelas" : m.escuelas.join(", ")}) · ${m.hechizos.join(", ") || "sin hechizos"}${hechicero}${inventados}${tributos ? `\n  Tributos: ${tributos}` : ""}`;
+  const pend = p ? capitulosPorEstudiar(p) : [];
+  const capitulos = pend.length
+    ? `\n  Capítulos por estudiar (hueco de tipo ${m.tipos!.length}/${tiposMax(p!.nivel, false, tiene(p!, "discipulo_de_escuela") ? 1 : 0)}; aprender_tipo {quien, tipo, cita}, 8 h de estudio): ${pend.filter((id) => buscarTipo(id)!.licenciado).join(", ")} · magia negra, sin licencia: ${pend.filter((id) => !buscarTipo(id)!.licenciado).join(", ") || "ninguna"}`
+    : "";
+  return `  Magia: ${m.maestria} (${m.don && m.tipos ? "todas las escuelas" : m.escuelas.join(", ")}) · ${m.hechizos.join(", ") || "sin hechizos"}${hechicero}${inventados}${capitulos}${tributos ? `\n  Tributos: ${tributos}` : ""}`;
 }
 
 // ---------------------------------------------------------------- catalizadores
@@ -748,9 +760,9 @@ export function descansar(p: Personaje, dias: number, calidad: string) {
 }
 
 export const REGLAS_HECHICERO = `## Hechicero (el sujeto más poderoso posible)
-- Escuelas de hechicería: solo los nobles o los ricos entran en ellas; quien nace con el don arcano es la excepción y lo incluyen por fuerza mayor. Cada escuela enseña UN tipo de magia —fuego, rayo, hielo, viento, agua, tierra, oscuridad, luz, curación, protección, mente o adivinación— y todas tienen licencia de la Inquisición; la sombra y la necromancia son magia negra, sin licencia, y quien las practica es un hereje. El Hechicero (guardar_personaje con tipos_magia y linaje) empieza dominando un tipo, y con el nivel domina más: dos desde el 7, tres desde el 11 (aprender_tipo, con un maestro o una escuela). Cuanto más nivel y más círculos domina, más hechizos conoce de sus tipos; de maestro (7) en adelante inventa hasta 2 hechizos de su primer tipo (inventar_hechizo; consultar_reglas magia). Su maestría sube con el nivel: adepto (círculo 2), maestro (5, círculo 3) y archimago (9, círculo 4).
+- Escuelas de hechicería: solo los nobles o los ricos entran en ellas; quien nace con el don arcano es la excepción y lo incluyen por fuerza mayor. Cada escuela enseña UN tipo de magia —fuego, rayo, hielo, viento, agua, tierra, oscuridad, luz, curación, protección, mente o adivinación— y todas tienen licencia de la Inquisición; la sombra y la necromancia son magia negra, sin licencia, y quien las practica es un hereje. El Hechicero (guardar_personaje con tipos_magia y linaje) empieza dominando un tipo, y con el nivel domina más: dos desde el 7, tres desde el 11: cada tipo nuevo es un capítulo de su grimorio que estudia él solo, sin maestro, con aprender_tipo (8 h de reloj; exige cita). Con el nivel conoce más hechizos de sus tipos; de maestro (7) en adelante inventa hasta 2 hechizos de su primer tipo (inventar_hechizo; consultar_reglas magia). Su maestría sube con el nivel: adepto (círculo 2), maestro (5, círculo 3) y archimago (9, círculo 4).
 - Comprensión: cualquier Hechicero comprende cómo funciona cada tipo de magia y cada hechizo (comprender_magia), cuánto cuesta y cómo se canaliza, aunque no lo domine: comprender no es poder lanzar. Para lanzar un tipo hay que estudiarlo.
-- El don arcano MÁGICO (el DM lo tira antes de crear al personaje: d20, 20 = mágico, 19 = físico; el Hechicero que lo tiene es la excepción de linaje) hace del Hechicero el sujeto más poderoso posible, en potencia desde el primer día y en acto con los niveles: domina TODOS los tipos de magia con las mismas reglas y los mismos precios que los demás, comprende cómo se canaliza cada hechizo solo con verlo (comprender_magia con visto=true: lo aprende al instante hasta el círculo que domina), su maestría llega a ascendido (círculo 5, +8) en el nivel 15 y su INT, a 24. A nivel 15 ninguna criatura, regente, leyenda ni héroe de otra clase lo iguala en poder puro (pueden tener más recursos, aliados o ventaja de terreno, no más poder). Los poderosos lo saben: la Inquisición, la Corte Pálida y los regentes lo temen, lo cazan o intentan atraerlo, aunque sea de nivel 1. El Hechicero de escuela es poderoso pero tiene techo (archimago, tres tipos).
+- El don arcano MÁGICO (el DM lo tira antes de crear al personaje: d20, 20 = mágico, 19 = físico; el Hechicero que lo tiene es la excepción de linaje) hace del Hechicero el sujeto más poderoso posible, domina TODOS los tipos de magia con las mismas reglas y los mismos precios que los demás, comprende cómo se canaliza cada hechizo solo con verlo (comprender_magia con visto=true: lo aprende al instante hasta el círculo que domina), su maestría llega a ascendido (círculo 5, +8) en el nivel 15 y su INT, a 24. A nivel 15 nadie lo iguala en poder puro (puede haber más recursos, aliados o terreno, no más poder). Los poderosos lo saben: la Inquisición, la Corte Pálida y los regentes lo temen, lo cazan o intentan atraerlo, aunque sea de nivel 1. El Hechicero de escuela es poderoso pero tiene techo (archimago, tres tipos).
 - Dominio de lo menor: sin catalizador, un hechizo dos círculos por debajo de su círculo máximo no le cuesta nada y uno de un círculo por debajo cuesta la mitad. El programa lo aplica solo. Con catalizador no hay descuento (el catalizador ya absorbe el precio).
 - Su bastón es catalizador permanente (pásalo en catalizador: «Bastón»): absorbe calor, aliento o cordura (1 + 1 cada 4 niveles); no sirve contra la sangre ni los años de vida.
 - Recuperación arcana (usar_recurso): en cualquier momento (sin descansar) recupera calor o aliento gastado igual a la mitad de su nivel; una vez al día (dos desde el nivel 11).`;
@@ -765,6 +777,7 @@ La magia es rara y temida. La Inquisición persigue a los magos sin licencia y l
 - Afinidad de las razas: ${Object.entries(AFINIDAD).map(([r, a]) => `${r}: ${a.nota}`).join("; ")}.
 - Quién sabe magia: casi nadie. El Hechicero es el único mago de verdad (adepto, un tipo de magia al empezar y hasta tres con el nivel —el del don arcano, todos—, suma su competencia; ver las reglas del Hechicero). Un guerrero solo la usa si nació con el don arcano MÁGICO (el DM tira un d20 por cada personaje nuevo ANTES de crearlo: 19 = don físico, 20 = don mágico) o si es de élite y la aprendió en la historia con un maestro, un grimorio o un pacto, tras mucho esfuerzo (modificar_personaje con maestria "iniciado": recibe la magia de su estilo). Estilo de cada clase: ${Object.entries(MAGIA_CLASE).filter(([c]) => c !== "Hechicero").map(([c, x]) => `${c}: ${x.hechizos.join(", ")}`).join("; ")}. Entre los PNJ, igual: los soldados, aldeanos y mercaderes no saben magia; solo algunos veteranos de élite (inquisidores de alto rango, cazadores de brujas curtidos, caballeros de órdenes antiguas) y unos pocos dotados.
 - Subir de maestría o aprender hechizos exige maestros, grimorios o pactos, y tiempo (modificar_personaje con maestria, agregar_escuelas o agregar_hechizos).
+- Hechicero, tipos nuevos: el segundo (nivel 7) y el tercer tipo (nivel 11) aparecen en su grimorio como «Capítulos por estudiar» (ficha); los estudia él solo con aprender_tipo {quien, tipo, cita}, sin maestro: 8 h de reloj (pide la cita del jugador, como todo salto de 6 h o más). La escuela con licencia de la Inquisición «enseña» los licenciados; la magia negra (sombra, necromancia) no tiene licencia: sabor y aviso para ti, no un requisito. Un tipo que ya domina no se estudia otra vez, y sin hueco de tipo no se estudia.
 - Hechicero, hechizos inventados (inventar_hechizo {quien, nombre, circulo, efecto, salvacion?, dano?, tipo_dano?, estado?, duracion?, cita}): solo si un jugador lo pide (cita literal). Maestro (nivel 7) inventa UNO y archimago (nivel 11) otro más: 2 en total, siempre de su PRIMER tipo, de cualquier círculo hasta el de su rango (maestro 3, archimago 4), con nombre único que no choque con el catálogo y efecto de 15-240 caracteres sin dados. Daño máximo por círculo (tipo_dano canónico: fuego, frío, eléctrico, necrótico…): 0 → 1d6; 1 → 2d10; 2 → 4d8; 3 → 8d6; 4 → 10d8 (se mide por la media: 5d10 vale como 8d6). Estados (siempre con salvación): cegado, ensordecido, ralentizado, derribado, asustado, envenenado, debilitado y quemado desde el círculo 1; retenido, hechizado y agarrado desde el 2; aturdido y paralizado desde el 3. Duración máxima: 3 asaltos en el círculo mínimo del estado, 5 con uno más y 10 (1 minuto) con dos o más. Matar, petrificar o dormir son del círculo 5: no se inventan. Queda en su grimorio para siempre y se lanza con lanzar_hechizo como cualquier hechizo de ese círculo (mismo coste en calor, aliento o lo que cobre su tipo).
 - Hechizos de referencia por tipo de magia: ${TIPOS_MAGIA.map((t) => `${t.nombre}: ${HECHIZOS.filter((h) => tipoDe(h) === t.id).sort((a, b) => a.circulo - b.circulo).map((h) => `${h.nombre} (${h.circulo})`).join(", ")}`).join(" | ")}. Puedes improvisar otros con hechizo_nuevo, respetando escuela, círculo y precio.
 - Los PNJ magos pagan el mismo precio: que se note en la ficción (manos quemadas, labios azules, canas prematuras).`;

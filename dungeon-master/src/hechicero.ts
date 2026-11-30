@@ -3,6 +3,7 @@
 import { tiene } from "./dotes_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { buscarHechizo, buscarHechizoDe, buscarTipo, MAESTRIAS, nombreEscuelaHechiceria, sincronizarGrimorio, tipoDe, tiposMax, tiposDeEscuelas, type Hechizo } from "./magia.js";
+import { avanzarSiHay } from "./espacio.js";
 import { normalizarTipo, TIPOS_DANO_CANONICOS } from "./danos.js";
 import { RECURSOS_CLASE } from "./recursos.js";
 
@@ -36,26 +37,36 @@ function hechicero(partida: Partida, quien: string): Personaje {
   return p;
 }
 
-/** Aprende un nuevo tipo de magia en una escuela (nivel 7: el segundo; nivel 11: el tercero). El del don ya los domina todos. */
-export function aprenderTipo(partida: Partida, d: { quien: string; tipo: string; maestro: string }): string {
+/** Horas de reloj que cuesta estudiar un capítulo (un tipo de magia nuevo) del grimorio. */
+export const HORAS_ESTUDIO = 8;
+
+/**
+ * Estudia un nuevo tipo de magia (el segundo en el nivel real nvl(5) = 7, el tercero en nvl(9) = 11): el tipo es un capítulo de su grimorio
+ * y lo estudia él mismo, sin maestro, en 8 horas de reloj. La licencia es de sabor: la escuela con licencia de la Inquisición «lo enseña»; la magia negra no.
+ * El del don arcano ya los domina todos.
+ */
+export function aprenderTipo(partida: Partida, d: { quien: string; tipo: string; maestro?: string }, antesDeEstudiar?: () => void): string {
   const p = hechicero(partida, d.quien);
   const m = p.magia!;
   if (m.don) return `${p.nombre} tiene el don arcano: ya domina todos los tipos de magia y aprende los hechizos con solo verlos (comprender_magia con visto=true).`;
   const t = buscarTipo(d.tipo);
   if (!t) throw new Error(`«${d.tipo}» no es un tipo de magia conocido.`);
   m.tipos ??= tiposDeEscuelas(m.escuelas);
-  if (m.tipos.includes(t.id)) throw new Error(`${p.nombre} ya domina la magia de ${t.nombre}.`);
+  if (m.tipos.includes(t.id)) throw new Error(`${p.nombre} ya domina la magia de ${t.nombre}: no se estudia otra vez.`);
   const max = tiposMax(p.nivel, false, tiene(p, "discipulo_de_escuela") ? 1 : 0);
-  if (m.tipos.length >= max) throw new Error(`${p.nombre} (nivel ${p.nivel}) solo puede dominar ${max} tipo(s) de magia y ya domina ${m.tipos.join(", ")}: el segundo llega en el nivel 7 y el tercero en el 11.`);
-  if (d.maestro.trim().length < 3) throw new Error("Di quién o qué escuela le enseña (maestro).");
+  if (m.tipos.length >= max) throw new Error(`${p.nombre} (nivel ${p.nivel}) no tiene hueco para otro tipo de magia: solo puede dominar ${max} y ya domina ${m.tipos.join(", ")} (el segundo llega en el nivel ${nvl(5)} y el tercero en el ${nvl(9)}). Nada se estudia ni pasa el reloj.`);
+  if (partida.combate) throw new Error(`${p.nombre} no puede estudiar ${HORAS_ESTUDIO} horas en pleno combate.`);
+  antesDeEstudiar?.(); // la guarda de cita de los saltos de 6 h o más (si falla, no se toca nada)
   m.tipos.push(t.id);
   if (!m.escuelas.includes(t.escuela)) m.escuelas.push(t.escuela);
   const antes = m.hechizos.length;
   sincronizarGrimorio(p);
   let licencia: string;
-  if (t.licenciado) { (m.licencias ??= []).push(t.id); licencia = `${nombreEscuelaHechiceria(t.id)} (con licencia de la Inquisición) le concede su licencia para ese tipo.`; }
-  else licencia = `${t.nombre} es magia negra: nadie la licencia y la Inquisición la persigue. Aprenderla es herejía.`;
-  return `${p.nombre} estudia la magia de ${t.nombre} con ${d.maestro.trim()}. ${licencia} Ahora domina ${m.tipos.join(", ")} (${m.tipos.length}/${max}) y su grimorio gana ${m.hechizos.length - antes} hechizo(s).`;
+  if (t.licenciado) { (m.licencias ??= []).push(t.id); licencia = `${nombreEscuelaHechiceria(t.id)} (con licencia de la Inquisición) le da su licencia para ese tipo.`; }
+  else licencia = `${t.nombre} es magia negra: nadie la licencia y la Inquisición la persigue. Estudiarla es herejía.`;
+  avanzarSiHay(partida, HORAS_ESTUDIO * 3600); // la misma función que pasar_tiempo mueve el reloj (si ya está fijado)
+  const aviso = d.maestro?.trim() ? ` (Aviso: «maestro» ya no hace falta y se ignora; el Hechicero estudia solo.)` : "";
+  return `${p.nombre} pasa ${HORAS_ESTUDIO} horas estudiando el capítulo de ${t.nombre} de su grimorio. ${licencia} Ahora domina ${m.tipos.join(", ")} (${m.tipos.length}/${max}) y su grimorio gana ${m.hechizos.length - antes} hechizo(s).${aviso}`;
 }
 
 // ---------------------------------------------------------------- inventar hechizos (maestro y archimago)
@@ -155,7 +166,7 @@ export function comprenderMagia(partida: Partida, d: { quien: string; hechizo: s
   const t = buscarTipo(d.hechizo);
   if (t) {
     const quedan = m.don || (m.tipos ?? []).includes(t.id);
-    return `${p.nombre} comprende la magia de ${t.nombre}: ${t.canaliza}. ${t.licenciado ? `La enseña la ${nombreEscuelaHechiceria(t.id)}, con licencia de la Inquisición.` : "Es magia negra: nadie la licencia y la Inquisición la persigue."} ${quedan ? "Además la domina." : "No la domina: comprenderla no es poder lanzarla; necesita estudiarla con un maestro (aprender_tipo)."}`;
+    return `${p.nombre} comprende la magia de ${t.nombre}: ${t.canaliza}. ${t.licenciado ? `La enseña la ${nombreEscuelaHechiceria(t.id)} (con licencia de la Inquisición).` : "Es magia negra: nadie la licencia y la Inquisición la persigue."} ${quedan ? "Además la domina." : "No la domina: comprenderla no es poder lanzarla; necesita estudiarla con un maestro (aprender_tipo)."}`;
   }
   const h: Hechizo | undefined = buscarHechizoDe(p, d.hechizo);
   if (!h) throw new Error(`No conozco el hechizo ni el tipo «${d.hechizo}».`);
@@ -168,8 +179,8 @@ export function comprenderMagia(partida: Partida, d: { quien: string; hechizo: s
     const tope = CIRCULO_MAX[m.maestria] ?? 2;
     if (h.circulo > tope) lineas.push(`Lo ha visto y entiende cómo se canaliza, pero su poder aún no llega al círculo ${h.circulo} (su maestría, ${m.maestria}, alcanza el ${tope}); lo aprenderá cuando crezca.`);
     else { m.hechizos.push(h.nombre); if (m.tipos && !m.tipos.includes(tipo.id)) m.tipos.push(tipo.id); lineas.push(`Con el don arcano le basta verlo: entiende cómo se canaliza y ya sabe lanzar ${h.nombre}, con las mismas reglas y precios que cualquier hechizo.`); }
-  } else if (domina) lineas.push("Domina ese tipo: lo aprende con el grimorio al subir el círculo que domina, o con un maestro.");
-  else lineas.push(`No domina la magia de ${tipo.nombre}: lo comprende pero no puede lanzarlo.${m.don ? "" : " Necesita estudiar el tipo en una escuela (aprender_tipo)."}`);
+  } else if (domina) lineas.push("Domina ese tipo: lo aprende con el grimorio al subir el círculo que domina.");
+  else lineas.push(`No domina la magia de ${tipo.nombre}: lo comprende pero no puede lanzarlo.${m.don ? "" : " Necesita estudiar el tipo (aprender_tipo, si tiene hueco)."}`);
   return lineas.join(" ");
 }
 

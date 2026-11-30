@@ -324,7 +324,7 @@ export function fichaTexto(p: Personaje): string {
     p.heridas.length ? `  Heridas:\n${p.heridas.map((h) => `    ${resumenHerida(h)}`).join("\n")}` : "",
     p.secuelas.length ? `  Secuelas: ${p.secuelas.join("; ")}` : "",
     p.ceniza ? `  Ceniza: ${p.ceniza}` : "",
-    textoMagia(p.magia),
+    textoMagia(p.magia, p),
     p.notas ? `  Notas: ${p.notas}` : "",
   ]
     .filter(Boolean)

@@ -43,7 +43,7 @@ import {
   tratar,
   UBICACIONES,
 } from "./heridas.js";
-import { aprenderTipo, avisoLicencia, comprenderMagia, inventarHechizo } from "./hechicero.js";
+import { aprenderTipo, avisoLicencia, comprenderMagia, HORAS_ESTUDIO, inventarHechizo } from "./hechicero.js";
 import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizoDe, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
 import { DIRECCIONES, DISTANCIAS, moverGrupo, NOMBRE_DIRECCION as NOMBRES_DIR, NOMBRES_REGIONES, TIPOS_LUGAR } from "./mapa.js";
 import { actualizarPlano, actualizarReloj, adelantoDeFijar, avanzarSiHay, distanciaPlano, textoReloj } from "./espacio.js";
@@ -419,7 +419,8 @@ const esquemas = {
   aprender_tipo: z.object({
     quien: z.string().describe("El Hechicero"),
     tipo: z.enum(TIPOS_IDS),
-    maestro: z.string().describe("Quién o qué escuela le enseña (obligatorio)"),
+    cita: z.string().min(5).max(200).optional().describe("Frase literal de la acción de un jugador de este turno que pide estudiar el capítulo (obligatoria: son 8 h de reloj)"),
+    maestro: z.string().optional().describe("Obsoleto: ya no hace falta maestro; se ignora"),
   }),
   inventar_hechizo: z.object({
     quien: z.string().describe("El Hechicero (rango maestro o archimago)"),
@@ -1059,7 +1060,7 @@ const descripciones: Record<Nombre, string> = {
   forzar_acceso:
     "Degollador (Entrar y salir): abre una ventana, puerta atrancada, cerradura, reja, cadenas o ataduras con ventaja en Juego de manos; desde el nivel 5 no falla hasta CD 15; desde el 4, en combate es acción adicional.",
   aprender_tipo:
-    "Hechicero: estudia un nuevo tipo de magia en una escuela (el segundo desde el nivel 7, el tercero desde el 11). Las escuelas licenciadas dan licencia de la Inquisición; la sombra y la necromancia son magia negra. El del don arcano ya los domina todos.",
+    "Hechicero: estudia él mismo un capítulo de su grimorio, un nuevo tipo de magia (el segundo desde el nivel 7, el tercero desde el 11), sin maestro: 8 h de reloj y cita del jugador. Los licenciados dan licencia de la Inquisición; la sombra y la necromancia son magia negra. El del don ya los domina todos.",
   inventar_hechizo:
     "Hechicero: inventa un hechizo de su primer tipo, de por vida (maestro, círculo hasta 3; archimago, hasta 4; máximo 2); exige cita y respeta la tabla de daño por círculo (consultar_reglas magia).",
   comprender_magia:
@@ -1877,8 +1878,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "aprender_tipo": {
         const e = validado.data as z.infer<typeof esquemas.aprender_tipo>;
-        const texto = aprenderTipo(partida, e);
-        return { contenido: texto, aviso: `📚 ${texto}` };
+        let estudia = false; // la cita se exige justo antes de gastar las 8 h (no con el don arcano, que no estudia)
+        const texto = aprenderTipo(partida, e, () => { estudia = true; if (contextoTurno) exigirCitaDeSalto(e.cita, `${HORAS_ESTUDIO} h de estudio`); });
+        return { contenido: contextoTurno && estudia ? `${texto}\n${avisoSustento(`${HORAS_ESTUDIO} h`)}` : texto, aviso: `📚 ${texto}` };
       }
       case "inventar_hechizo": {
         const e = validado.data as z.infer<typeof esquemas.inventar_hechizo>;

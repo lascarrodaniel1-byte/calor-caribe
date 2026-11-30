@@ -71,8 +71,8 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
   Hechicero: {
     2: ["Recuperación arcana (usar_recurso, 1 vez al día; 2 desde el nivel 11): en cualquier momento, sin necesidad de descansar, recupera calor o aliento gastado igual a la mitad de su nivel (redondeando arriba); se recarga con el descanso largo"],
     3: ["Dominio de lo menor: sin catalizador, los hechizos dos círculos por debajo de su máximo no le cuestan nada y los de un círculo por debajo, la mitad. Su bastón sirve de catalizador (calor, aliento o cordura)"],
-    5: ["Maestro: lanza hasta el círculo 3 con +4 al lanzamiento e inventa UN hechizo propio de su primer tipo, hasta círculo 3 (inventar_hechizo)", "Segundo tipo de magia: puede estudiar otro tipo en una escuela (aprender_tipo); el del don arcano ya los domina todos"],
-    9: ["Archimago: lanza hasta el círculo 4 con +6, inventa un segundo hechizo propio de su primer tipo (hasta círculo 4) y su Recuperación arcana es dos veces al día", "Tercer tipo de magia (el máximo para quien estudió en escuela)"],
+    5: ["Maestro: lanza hasta el círculo 3 con +4 al lanzamiento e inventa UN hechizo propio de su primer tipo, hasta círculo 3 (inventar_hechizo)", "Segundo tipo de magia: aparece en su grimorio como capítulo y lo estudia él solo, sin maestro (aprender_tipo, 8 h de reloj); el del don arcano ya los domina todos"],
+    9: ["Archimago: lanza hasta el círculo 4 con +6, inventa un segundo hechizo propio de su primer tipo (hasta círculo 4) y su Recuperación arcana es dos veces al día", "Tercer tipo de magia (el máximo para quien estudió en escuela): otro capítulo de su grimorio, 8 h de estudio sin maestro"],
     13: ["Solo con el don arcano: Ascendido, lanza hasta el círculo 5 con +8. No hay poder en Velmora por encima del suyo: ni regentes, ni leyendas, ni los vestigios de los dioses muertos"],
   },
   "Barbero-Cirujano": {
