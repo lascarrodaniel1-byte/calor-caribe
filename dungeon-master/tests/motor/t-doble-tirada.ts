@@ -58,4 +58,8 @@ E("plano", { escena: "sala", poner: [{ nombre: "Aldo" }] });
 E("plano", { poner: [{ nombre: og, ref: "Aldo", direccion: "N", metros: 1.5 }] });
 const a1 = E("atacar", { atacante: "Aldo", objetivo: og, arma: "Espada larga", dano: "1d8+3" }), a2 = E("atacar", { atacante: "Aldo", objetivo: og, arma: "Espada larga", dano: "1d8+3" });
 t(!a1.error && !!a2.error && /ya hizo 1 ataque/.test(a2.contenido), "en combate, un segundo ataque idéntico del mismo asalto lo rechaza el propio motor", a2.contenido.slice(0, 60));
+// el repaso tampoco resuelve usar_recurso con objetivos (Aliento de ácido, Pulso, Destello: tiran salvaciones y daño); sin objetivos (Furia, Segundo aliento) sigue valiendo
+t(rechazoDeRepaso("usar_recurso", { quien: "Aldo", recurso: "Aliento de ácido", objetivos: ["Ogro"] })?.includes("con objetivos") === true, "repaso: usar_recurso con objetivos se rechaza");
+t(rechazoDeRepaso("usar_recurso", { quien: "Aldo", recurso: "Destello", objetivo: "Ogro" }) !== null, "repaso: usar_recurso con objetivo (Destello) se rechaza");
+t(rechazoDeRepaso("usar_recurso", { quien: "Aldo", recurso: "Furia" }) === null && rechazoDeRepaso("usar_recurso", { quien: "Aldo", recurso: "Furia", objetivos: [] }) === null, "repaso: usar_recurso sin objetivos (Furia) sigue permitido");
 console.log(`${ok} ok, ${mal} fallas`);

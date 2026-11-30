@@ -315,4 +315,14 @@ const seg = (P: any) => P.reloj.segundos;
   t(s.length <= 67600, "prompt fijo ≤ 67.600", String(s.length));
   t(!/con un maestro o una escuela/.test(s) && /sin maestro/.test(s), "la regla fija ya no pide maestro");
 }
+// ---- no se inventa un hechizo en pleno combate (como estudiar un tipo: es trabajo de grimorio)
+{ const { P, E, p } = mesa(7);
+  E("iniciativa", { participantes: ["Mag"], pnj: [{ nombre: "Orco", bono_ataque: 4, ca: 12, pv: 20 }] });
+  t(!!P.combate, "hay un combate en curso");
+  let r = inv(E, { circulo: 1 });
+  t(!!r.error && /pleno combate/.test(txt(r)) && !p.magia.inventados?.length && !p.magia.hechizos.includes("Lengua de brasa"), "inventar_hechizo en combate: se rechaza y no se toca el grimorio", txt(r).slice(0, 150));
+  E("terminar_combate", {});
+  r = inv(E, { circulo: 1 });
+  t(!r.error && p.magia.inventados?.length === 1, "acabado el combate, sí se inventa (la invención no se gastó)", txt(r).slice(0, 150)); }
+
 console.log(`${ok} ok, ${mal} fallas`);

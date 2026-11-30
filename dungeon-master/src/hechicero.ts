@@ -108,6 +108,7 @@ export function inventarHechizo(partida: Partida, d: DatosInvencion): string {
   const m = p.magia!;
   const primero = m.tipos?.[0] ? buscarTipo(m.tipos[0]) : undefined;
   if (!primero) throw new Error(`${p.nombre} no tiene un primer tipo de magia del que inventar.`);
+  if (partida.combate) throw new Error(`${p.nombre} no puede inventar un hechizo en pleno combate: es trabajo de grimorio, con calma. Que lo pida cuando acabe la pelea.`);
   const permitidas = invencionesPermitidas(m);
   const usadas = m.inventados?.length ?? 0;
   if (permitidas === 0) throw new Error(`${p.nombre} es ${m.maestria}: solo un Hechicero de rango maestro (nivel ${nvl(5)}) o más inventa hechizos.`);
