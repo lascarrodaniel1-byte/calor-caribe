@@ -14,7 +14,7 @@ import { aplicarDano, notaDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
 import { distanciaPlano } from "./espacio.js";
-import { ALCANCE_DESTELLO } from "./subespecies.js";
+import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
 import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
 
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
@@ -45,6 +45,8 @@ export const ESTADOS_POR_DANO: Partial<Record<TipoDano, DefEstado>> = {
 };
 /** La Descarga de la Anguila (BALANCE §23, atenuada): como el frío, fallo normal → ralentizado; fallo por 5 o más o golpe crítico → paralizado breve. */
 export const ESTADO_DESCARGA: DefEstado = { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 3 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] };
+/** El Pulso de ecolocalización de la Orca (BALANCE §23, PROPUESTA A CONFIRMAR): salvación de CON; fallo → aturdido hasta el final de su siguiente turno (sin fallo grave). */
+export const ESTADO_PULSO: DefEstado = { emoji: "🔊", salva: "con", normal: [{ condicion: "aturdido", duracion: "breve" }] };
 /** Condiciones de control fuerte: si ya las sufre, otro golpe NO las alarga (el resto solo se renueva). */
 const CONTROL = new Set(["paralizado", "aturdido", "cegado"]);
 
@@ -138,6 +140,8 @@ export interface DatosEstadoDano {
   efecto?: string;
   /** Otro mapa de estado en lugar del del tipo (la Descarga de la Anguila). */
   def?: DefEstado;
+  /** Con `efecto`: el adjetivo del estado en la anotación («deslumbrado» por defecto; el Pulso de la Orca dice «por el pulso»). */
+  etiqueta?: string;
 }
 export interface ResultadoEstado { lineas: string[]; aviso: string | null }
 
@@ -187,7 +191,7 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
     if (yaEsta || (prev?.inmuneHasta !== undefined && prev.inmuneHasta >= ronda(partida)) || condicionInmune(inmunes, paso.condicion)) continue;
     const hasta = hastaDe(partida, paso.duracion, d.atacante, ob);
     const seg = segDe(partida, paso.duracion);
-    const texto = `${paso.condicion} (${d.efecto ? "deslumbrado" : tipo}: ${textoDuracion(paso.duracion)})`;
+    const texto = `${paso.condicion} (${d.efecto ? (d.etiqueta ?? "deslumbrado") : tipo}: ${textoDuracion(paso.duracion)})`;
     const r = aplicarCondicion(partida, { objetivo: nombre, accion: "aplicar", condicion: texto });
     if (/es inmune a la condición/.test(r)) continue;
     const i = reg.findIndex((x) => x.nombre === nombre && x.id === id);
@@ -213,6 +217,34 @@ export function destello(partida: Partida, p: Personaje, objetivo: string | unde
   if (dist && dist.metros > ALCANCE_DESTELLO + 0.05) throw new Error(`${ob.nombre} está a ${Math.round(dist.metros * 10) / 10} m de ${p.nombre}: el Destello llega a ${ALCANCE_DESTELLO} m.`);
   const e = estadoPorDano({ partida, objetivo: ob, atacante: { tipo: "pj", nombre: p.nombre, p }, tipo: "radiante", final: 0, cd, efecto: `el Destello de ${p.nombre}` });
   return `💡 Destello de ${p.nombre} sobre ${ob.nombre} (CON, CD ${cd}):\n${e.lineas.join("\n") || `${ob.nombre} no sufre efecto.`}`;
+}
+
+// ------------------------------------------------------------------ Pulso de ecolocalización de la Orca
+
+/** Pulso: a un enemigo a 9 m (hasta 1 / 2 / 3 según el nivel; ver `objetivosPulso`) salvación de CON contra `cd` o «aturdido» hasta el final de su siguiente turno. Sin daño. Valida a todos ANTES de tirar:
+ *  si alguien no vale (no está, es ella misma, no está en pie o cae a más de 9 m con plano) no se gasta nada. Los inmunes (condición paralizado/aturdido de su ficha) no lo sufren y quien acaba de salir de un
+ *  aturdimiento es inmune ese asalto (nunca encadena dos turnos). */
+export function pulso(partida: Partida, p: Personaje, objetivos: string[] | undefined, cd: number): string {
+  const nombres = [...new Set((objetivos ?? []).map((x) => x.trim()).filter(Boolean))];
+  const max = objetivosPulso(p.nivel);
+  if (!nombres.length) throw new Error(`Pulso: di a quién alcanza (objetivos: [nombres]): hasta ${max} enemigo${max > 1 ? "s" : ""} a ${ALCANCE_PULSO} m.`);
+  if (nombres.length > max) throw new Error(`Pulso: a su nivel (${p.nivel}) ${p.nombre} alcanza hasta ${max} objetivo${max > 1 ? "s" : ""}, no ${nombres.length}.`);
+  const yo = localizar(partida, p.nombre);
+  const blancos: Combatiente[] = [];
+  for (const n of nombres) {
+    const c = localizar(partida, n);
+    if (c.nombre === p.nombre) throw new Error(`${p.nombre} no puede aturdirse a sí mismo: elige a enemigos.`);
+    if (!vivo(c)) throw new Error(`${c.nombre} ya no está en pie: no hay nadie a quien aturdir.`);
+    const dist = distanciaPlano(partida, p.nombre, c.nombre);
+    if (dist && dist.metros > ALCANCE_PULSO + 0.05) throw new Error(`${c.nombre} está a ${Math.round(dist.metros * 10) / 10} m de ${p.nombre}: el Pulso llega a ${ALCANCE_PULSO} m.`);
+    blancos.push(c);
+  }
+  const log: string[] = [`🔊 Pulso de ecolocalización de ${p.nombre} (CON, CD ${cd}):`];
+  for (const c of blancos) {
+    const e = estadoPorDano({ partida, objetivo: c, atacante: yo, tipo: "trueno", final: 0, cd, efecto: `el Pulso de ${p.nombre}`, etiqueta: "pulso", def: ESTADO_PULSO });
+    log.push(...(e.lineas.length ? e.lineas : [`${c.nombre} no sufre efecto.`]));
+  }
+  return log.join("\n");
 }
 
 // ------------------------------------------------------------------ Aliento de ácido del Draconiano de Hollín

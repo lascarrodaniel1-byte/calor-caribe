@@ -5,7 +5,7 @@ import { nivelAgotamiento, efectos } from "./condiciones.js";
 import { condsDe, localizar, turnoDe, type Combatiente } from "./combate.js";
 import { esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
 import { RAZAS } from "./mundo.js";
-import { esSubespecie, NADA_PEZ_ESPADA } from "./subespecies.js";
+import { bonoVelocidadTiburon, esSubespecie, NADA_PEZ_ESPADA } from "./subespecies.js";
 
 const BASE = 9; // metros por asalto de un personaje o PNJ sin dato (los personajes, según su raza)
 
@@ -21,7 +21,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
   let v = BASE;
   let nada: number | undefined;
   let soloAgua = false;
-  if (c.tipo === "pj") { v = RAZAS.find((r) => r.nombre === c.p.raza)?.velocidad ?? BASE; if (v !== BASE) motivos.push(`velocidad de su raza: ${v} m`); if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; } // Pez espada: nada 12 m en el agua
+  if (c.tipo === "pj") { v = RAZAS.find((r) => r.nombre === c.p.raza)?.velocidad ?? BASE; if (v !== BASE) motivos.push(`velocidad de su raza: ${v} m`); if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; const bt = esSubespecie(c.p, "tiburon") ? bonoVelocidadTiburon(c.p.nivel) : 0; if (bt) { v += bt; motivos.push(`Tiburón: +${String(bt).replace(".", ",")} m por su nivel (tierra y a nado)`); } } // Pez espada: nada 12 m en el agua
   if (c.tipo === "criatura") {
     const txt = c.j.definicion.velocidad;
     const buena = (n: number | undefined): number | undefined => (n !== undefined && Number.isFinite(n) && n > 0 ? n : undefined);

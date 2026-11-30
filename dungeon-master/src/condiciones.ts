@@ -68,12 +68,12 @@ const AGOTAMIENTO = /agotamiento\s*(\d)/i;
 /** Los estados TEMPORALES (ids del catálogo): los que deja el daño elemental y los de duración corta. Los quita el vial «Esencia Clara»; no entran maldiciones, enfermedades, heridas, agotamiento ni derribado. */
 export const ESTADOS_TEMPORALES = ["quemado", "paralizado", "ralentizado", "envenenado", "ensordecido", "cegado", "aturdido", "corroido", "debilitado"] as const;
 
-/** Condiciones a las que una criatura puede ser inmune como dato de su ficha (`inmunidadesCondicion`). «agotado» cubre agotamiento 1-6 y «dormido», el sueño. */
+/** Condiciones a las que una criatura puede ser inmune como dato de su ficha (`inmunidadesCondicion`). «agotado» cubre agotamiento 1-6 y «dormido», el sueño. «paralizado» cubre también «aturdido» (Pulso de la Orca). */
 export const CONDICIONES_INMUNIDAD = ["asustado", "hechizado", "agotado", "envenenado", "dormido", "paralizado", "cegado", "petrificado", "derribado", "agarrado", "retenido"] as const;
 export type CondicionInmune = (typeof CONDICIONES_INMUNIDAD)[number];
 const PATRON_INMUNIDAD: Record<CondicionInmune, RegExp> = {
   asustado: /asustad|aterrad|despavorid/i, hechizado: /hechizad|encantad/i, agotado: /agotamiento/i, envenenado: /envenenad/i, dormido: /dormid|sue[ñn]o/i,
-  paralizado: /paralizad|paral[ií]tico/i, cegado: /cegad|ciego/i, petrificado: /petrificad/i, derribado: /derribad|tumbad/i, agarrado: /agarrad|apresad/i, retenido: /retenid|inmovilizad|enredad/i,
+  paralizado: /paralizad|paral[ií]tico|aturdid/i, cegado: /cegad|ciego/i, petrificado: /petrificad/i, derribado: /derribad|tumbad/i, agarrado: /agarrad|apresad/i, retenido: /retenid|inmovilizad|enredad/i,
 };
 /** ¿Esta condición (texto libre, «paralizado 1 minuto») está entre las que la criatura no sufre? Devuelve la condición de la lista. */
 export function condicionInmune(inmunes: readonly CondicionInmune[] | undefined, texto: string): CondicionInmune | undefined {

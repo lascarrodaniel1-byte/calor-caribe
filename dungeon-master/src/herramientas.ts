@@ -54,7 +54,7 @@ import { gastarReserva, imponerManos, juramento, romperJuramento } from "./juram
 import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
-import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO } from "./subespecies.js";
+import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { USO_ALIENTO } from "./draconiano.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
@@ -87,7 +87,7 @@ import { ATRIBUTOS, competencia, signo } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
 import { aplicarDanoAPersonaje } from "./rasgos.js";
-import { alientoDeAcido, caducarEstadosFuera, destello, estadoPorDano, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
+import { alientoDeAcido, caducarEstadosFuera, destello, estadoPorDano, pulso, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
 import { notaDano, tipoDanoSchema } from "./danos.js";
 import { accionSaber } from "./saber.js";
 import { nvl } from "./niveles.js";
@@ -508,10 +508,10 @@ const esquemas = {
   }),
   usar_recurso: z.object({
     quien: z.string(),
-    recurso: z.string().optional().describe("Segundo aliento, Acción súbita, Aliento de ácido… (omítelo con accion ver para listar)"),
+    recurso: z.string().optional().describe("Segundo aliento, Acción súbita, Aliento de ácido, Pulso… (omítelo con accion ver para listar)"),
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
     objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra"),
-    objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los que quedan en la línea de 4,5 m; cada uno salva DES"),
+    objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
   }),
   descanso: z.object({
     tipo: z.enum(["corto", "largo"]).describe("corto: 1 hora; largo: 8 horas"),
@@ -805,6 +805,7 @@ const esquemas = {
     bono: z.number().int().optional().describe("PNJ: su bonificador total. PJ: ajuste por situación (herramientas…)"),
     cobertura: z.enum(["media", "tres_cuartos"]).optional().describe("Salvación de DES a cubierto: +2 o +5"),
     conoce_su_nombre: z.boolean().optional().describe("Una leyenda: quien la oye conoce su nombre (ventaja en Persuasión si es de gloria, Intimidación si es de infamia)"),
+    objetivo: z.string().optional().describe("Percepción o rastreo sobre alguien concreto: el motor lee sus condiciones y heridas y, con plano, su distancia (Olfato de sangre, Ecolocalización)"),
     motivo: z.string().describe("Qué intenta, en pocas palabras"),
   }),
   siguiente_asalto: z.object({}),
@@ -1934,7 +1935,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : undefined) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : undefined) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "descanso": {

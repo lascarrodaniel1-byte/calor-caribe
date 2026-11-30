@@ -15,6 +15,11 @@ import { consultarReglas } from "../../src/prompt-web.ts";
 import { ayuda, fichaClicable } from "../../src/ayuda.ts";
 import { normalizarTipo } from "../../src/danos.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
+import { nvl } from "../../src/niveles.ts";
+import { USOS_PULSO_NVL13, MAGIA_OSCURIDAD, VE_EN_OSCURIDAD_MAGICA, bonoVelocidadTiburon, objetivosPulso, usosPulso } from "../../src/subespecies.ts";
+import { HECHIZOS } from "../../src/magia.ts";
+import { caEfectiva } from "../../src/manos.ts";
+import { valor, mod } from "../../src/reglas.ts";
 import { cargar as cargarArchivo, guardar as guardarArchivo } from "../../src/archivo.ts";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,9 +32,9 @@ const lanza = (f: () => any): string => { try { const r = f(); return r?.error ?
 
 // Nota de dados: un ataque tira d20 de ataque y d20 de ubicación del golpe; la salvación de la víctima, un d20 más (por eso «15, 10, 5»).
 const ATRS = { fue: 16, des: 12, con: 14, int: 10, sab: 12, car: 9 }; // FUE +3, DES +1, CON +2; competencia +2 → CD 12
-function mk(sub: string | undefined, o: { raza?: string; enemigo?: string; combate?: boolean } = {}) {
+function mk(sub: string | undefined, o: { raza?: string; enemigo?: string; combate?: boolean; nivel?: number; atr?: typeof ATRS } = {}) {
   const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
-  const r = lanza(() => E("guardar_personaje", { don_arcano: false, nombre: "Nerea", jugador: "Ana", raza: o.raza ?? "Tritón de las Mareas", ...(sub ? { subespecie: sub } : {}), clase: "Mercenario del Cuervo", nivel: 1, pv_max: 30, ca: 12, atributos: ATRS, inventario: ["Espada larga"] }));
+  const r = lanza(() => E("guardar_personaje", { don_arcano: false, nombre: "Nerea", jugador: "Ana", raza: o.raza ?? "Tritón de las Mareas", ...(sub ? { subespecie: sub } : {}), clase: "Mercenario del Cuervo", nivel: o.nivel ?? 1, pv_max: 30, ca: 12, atributos: o.atr ?? ATRS, inventario: ["Espada larga"] }));
   E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 30, ca: 12, atributos: ATRS, inventario: ["Espada larga"], dote: "Terco" });
   const en = o.enemigo ?? "Lobo de Ceniza"; // sin blindaje ni resistencias; CON +1
   E("aparecer_criatura", { nombre: en });
@@ -90,21 +95,83 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t(cargada?.personajes.Nerea.subespecie === "orca" && JSON.stringify(cargada.personajes.Nerea.atributos) === JSON.stringify(ATRS), "guardar en archivo y cargar la conserva", String(cargada?.personajes.Nerea.subespecie));
 }
 
-// ---- 3. Tiburón: Mordisco y olfato de sangre
+// ---- 3. Tiburón: Mordisco (acción adicional, sin FUE) y Olfato de sangre (agua o tierra, estado alterado)
 {
   const m = mk("tiburon"); const ogro = m.j;
   fijar(dado(20, 15), dado(6, 4));
   const r = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Mordisco", ca: 10 })); liberarDados();
-  t(/IMPACTO/.test(r) && /1d6\[4\] \+ 3 = 7/.test(r) && ogro.pv_max - ogro.pv === 7, "Mordisco: 1d6 + FUE sin pasar daño ni arma", r.split("\n").find((l) => /Daño/.test(l)) ?? r.slice(0, 120));
+  t(/IMPACTO/.test(r) && /1d6\[4\] = 4/.test(r) && !/\+ 3/.test(r.split("\n").find((l) => /Daño/.test(l)) ?? "") && ogro.pv_max - ogro.pv === 4, "Mordisco: 1d6 perforante SIN sumar FUE (4, no 7)", r.split("\n").find((l) => /Daño/.test(l)) ?? r.slice(0, 120));
   { const m2 = mk("tiburon"); fijar(dado(20, 15), dado(6, 4)); const ra = m2.E("atacar", { atacante: "Nerea", objetivo: m2.j.nombre, arma: "Mordisco", ca: 10 }); liberarDados();
-    t(/1d6\[4\]\+3 = 7 perforante/.test(ra.aviso ?? ""), "el aviso lo marca perforante", (ra.aviso ?? "").slice(0, 120)); }
+    t(/1d6\[4\] = 4 perforante/.test(ra.aviso ?? "") && /acción adicional/.test(ra.aviso ?? ""), "el aviso lo marca perforante y acción adicional", (ra.aviso ?? "").slice(0, 140)); }
+  const tu = turnoDe(m.p, "Nerea");
+  t(tu.adicional === "Mordisco" && !tu.ataques, "gasta la acción adicional del asalto y NO cuenta como ataque de la acción de Atacar", JSON.stringify({ a: tu.adicional, n: tu.ataques }));
+  const dos = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Mordisco", ca: 10 }));
+  t(/ERROR/.test(dos) && /ya usó su acción adicional/.test(dos) && /una vez por asalto/.test(dos), "un segundo Mordisco en el mismo asalto se rechaza", dos.slice(0, 120));
+  fijar(dado(20, 15), dado(8, 5)); const esp = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Espada larga", dano: "1d8+3", ca: 10 })); liberarDados();
+  t(/IMPACTO/i.test(esp) && !/ERROR/.test(esp), "la acción de Atacar sigue libre: espada tras el Mordisco", esp.slice(0, 80));
+  const x = mk("tiburon"); fijar(dado(20, 15), dado(6, 3)); x.E("accion_combate", { quien: "Nerea", accion: "ayudar", objetivo: "Hugo", contra: x.j.nombre }); liberarDados();
+  turnoDe(x.p, "Nerea").adicional = "Segundo aliento";
+  const rx = lanza(() => x.E("atacar", { atacante: "Nerea", objetivo: x.j.nombre, arma: "Mordisco", ca: 10 }));
+  t(/ERROR/.test(rx) && /Segundo aliento/.test(rx) && x.j.pv === x.j.pv_max, "rechaza si ya gastó OTRA acción adicional (sin tocar nada)", rx.slice(0, 120));
+  m.E("siguiente_asalto", {});
+  fijar(dado(20, 15), dado(6, 2)); const r3 = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Mordisco", ca: 10 })); liberarDados();
+  t(!/ERROR/.test(r3) && /1d6\[2\] = 2/.test(r3), "al asalto siguiente, otra vez", r3.split("\n").find((l) => /Daño/.test(l)) ?? r3.slice(0, 80));
   const sin = mk(undefined);
   const r2 = lanza(() => sin.E("atacar", { atacante: "Nerea", objetivo: sin.j.nombre, arma: "Mordisco", ca: 10 }));
   t(!/1d6/.test(r2) && sin.j.pv === sin.j.pv_max, "el Tritón sin subespecie no tiene Mordisco", r2.slice(0, 80));
-  const pr = (mm: ReturnType<typeof mk>, motivo: string, hab = "percepcion") => lanza(() => mm.E("prueba", { quien: "Nerea", habilidad: hab, cd: 12, motivo }));
-  t(/ventaja: Olfato de sangre/.test(pr(m, "rastrea al herido por el olor de la sangre")) && /ventaja: Olfato de sangre/.test(pr(m, "huele a quien sangra bajo el agua turbia")), "Olfato de sangre: ventaja al rastrear a un herido (también bajo el agua)");
+  const v = mk(undefined, { raza: "Varg" }); fijar(dado(20, 15), dado(6, 4)); const rv = lanza(() => v.E("atacar", { atacante: "Nerea", objetivo: v.j.nombre, arma: "Mordisco", ca: 10 })); liberarDados();
+  t(/1d6\[4\] \+ 3 = 7/.test(rv) && !turnoDe(v.p, "Nerea").adicional, "el Mordisco del Varg no cambia: 1d6 + FUE, con la acción de Atacar", rv.split("\n").find((l) => /Daño/.test(l)) ?? rv.slice(0, 100));
+  // Olfato de sangre: bajo el agua y en tierra; por el motivo
+  const pr = (mm: ReturnType<typeof mk>, motivo: string, hab = "percepcion", extra: object = {}) => lanza(() => mm.E("prueba", { quien: "Nerea", habilidad: hab, cd: 12, motivo, ...extra }));
+  t(/ventaja: Olfato de sangre/.test(pr(m, "rastrea al herido por el olor de la sangre")) && /ventaja: Olfato de sangre/.test(pr(m, "huele a quien sangra bajo el agua turbia")), "Olfato de sangre: ventaja al rastrear a un herido, en tierra y también bajo el agua");
+  { const ag = mk("tiburon", { combate: false }); ag.E("agua", { accion: "sumergir", quienes: ["Nerea"] });
+    t(/ventaja: Olfato de sangre/.test(pr(ag, "sigue el olor de la sangre")) && /ventaja: Olfato de sangre/.test(pr(mk("tiburon", { combate: false }), "sigue el olor de la sangre")), "no exige agua: sumergido o en tierra seca vale igual"); }
   t(!/ventaja/.test(pr(m, "mira el horizonte")) && !/ventaja/.test(pr(sin, "rastrea al herido por el olor de la sangre")), "sin motivo de sangre o sin subespecie, tirada normal");
   t(/ventaja: Olfato de sangre/.test(pr(m, "sigue el rastro de sangre", "supervivencia")), "también al rastrear (Supervivencia)");
+  // estado alterado declarado en el motivo
+  for (const mot of ["busca al viajero hambriento", "da con el sediento", "encuentra al exhausto", "sigue al enfermo", "huele al envenenado"]) t(/ventaja: Olfato de sangre/.test(pr(m, mot)), `estado alterado en el motivo: «${mot}»`);
+  t(!/ventaja/.test(pr(sin, "busca al viajero hambriento")), "sin subespecie, el motivo no basta");
+  // estado alterado por la ficha del objetivo
+  const f = mk("tiburon"); const lobo = f.j;
+  t(!/ventaja/.test(pr(f, "escudriña el camino", "percepcion", { objetivo: lobo.nombre })), "objetivo sano y sin condiciones: sin ventaja");
+  for (const c of ["con hambre", "famélico", "con sed", "deshidratado", "agotamiento 2", "envenenado (veneno: 3 asaltos)", "enfermedad leve: fiebres", "debilitado"]) {
+    const g = mk("tiburon"); (g.j.condiciones ??= []).push(c);
+    t(/ventaja: Olfato de sangre/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: g.j.nombre })), `objetivo con «${c}» en su ficha: ventaja`);
+  }
+  { const g = mk("tiburon"); g.j.pv = 400; t(/ventaja: Olfato de sangre/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: g.j.nombre })), "objetivo herido (PV por debajo del máximo): ventaja"); }
+  { const g = mk("tiburon"); g.p.personajes.Hugo.heridas.push({ id: "h1", gravedad: "grave", ubicacion: "brazo" } as any); t(/ventaja: Olfato de sangre/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: "Hugo" })), "un personaje con heridas: ventaja"); }
+  { const g = mk("tiburon"); (g.j.condiciones ??= []).push("sumergido"); t(!/ventaja/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: g.j.nombre })), "una condición neutra (sumergido) no cuenta como estado alterado"); }
+  { const g = mk("tiburon"); (g.j.condiciones ??= []).push("con hambre"); g.E("plano", { escena: "orilla", poner: [{ nombre: "Nerea" }] }); g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 30 }] });
+    t(!/ventaja/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: g.j.nombre })), "a 30 m (más de 18 m con plano): sin ventaja");
+    g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 12 }] });
+    t(/ventaja: Olfato de sangre/.test(pr(g, "escudriña el camino", "percepcion", { objetivo: g.j.nombre })), "a 12 m: ventaja"); }
+  t(!/ventaja/.test(pr(mk("orca"), "escudriña el camino", "percepcion", { objetivo: "Hugo" })), "otra subespecie no lo tiene aunque el objetivo esté alterado");
+}
+
+// ---- 3b. Tiburón: escala con el nivel (velocidad y DES) calculada al vuelo
+{
+  const vel = (n: number, sub = "tiburon") => { const m = mk(sub, { nivel: n, combate: false }); return velocidadDe(m.p, localizar(m.p, "Nerea")).metros; };
+  t(vel(1) === 9 && vel(nvl(5) - 1) === 9 && vel(nvl(5)) === 10.5 && vel(nvl(9)) === 12 && vel(nvl(13)) === 13.5 && vel(20) === 13.5, "velocidad +1,5 m en los niveles nvl(5), nvl(9) y nvl(13) (acumulable): 9 → 10,5 → 12 → 13,5", [1, nvl(5), nvl(9), nvl(13)].map((n) => vel(n)).join(" / "));
+  t(bonoVelocidadTiburon(1) === 0 && bonoVelocidadTiburon(nvl(13)) === 4.5, "bonoVelocidadTiburon");
+  t(vel(nvl(13), "orca") === 9 && vel(nvl(13), "raya") === 9 && vel(nvl(13), "pez_espada") === 9, "las demás subespecies no cambian");
+  { const m = mk("tiburon", { nivel: nvl(9), combate: false }); m.E("agua", { accion: "sumergir", quienes: ["Nerea"] }); const v = velocidadDe(m.p, localizar(m.p, "Nerea"));
+    t(v.metros === 12 && v.motivos.some((x) => /Tiburón/.test(x)), "también a nado (sumergido)", JSON.stringify(v)); }
+  const des = (n: number, d = 12, sub: string | null = "tiburon", don?: string) => { const m = mk(sub ?? undefined, { nivel: n, combate: false, atr: { ...ATRS, des: d } }); if (don) m.nerea().don = don as any; return valor(m.nerea(), "des"); };
+  t(des(1) === 12 && des(nvl(5) - 1) === 12 && des(nvl(5)) === 13 && des(nvl(9)) === 13 && des(nvl(13)) === 14 && des(20) === 14, "+1 DES en nvl(5) y otro +1 en nvl(13): 12 → 13 → 14", [1, nvl(5), nvl(9), nvl(13)].map((n) => des(n)).join(" / "));
+  t(des(nvl(13), 19) === 20 && des(nvl(13), 20) === 20 && des(nvl(5), 20) === 20, "respeta el tope de atributos (20): 19 + 2 = 20; 20 sigue en 20");
+  t(des(nvl(13), 27, "tiburon", "fisico") === 28, "con el don físico, tope 28");
+  t(des(nvl(13), 12, "orca") === 12 && des(nvl(13), 12, null) === 12, "las demás subespecies y el Tritón sin ella: DES intacta");
+  { const m = mk("tiburon", { nivel: nvl(5), combate: false, atr: { ...ATRS, des: 13 } }); // DES 13 (+1) → 14 (+2): sube el modificador
+    t(m.nerea().atributos.des === 13 && valor(m.nerea(), "des") === 14 && mod(valor(m.nerea(), "des")) === 2, "el modificador sube; la ficha guardada NO cambia (se calcula al vuelo)");
+    t(/DES 14\(\+2\) \[Tiburón \+1\]/.test(fichaTexto(m.nerea())), "la ficha lo muestra: DES 14(+2) [Tiburón +1]", (/DES[^·]*/.exec(fichaTexto(m.nerea())) ?? [""])[0]);
+    t(caEfectiva(m.nerea()) === 13 && m.nerea().ca === 12, "la CA efectiva sube 1 con el modificador (13) y la CA guardada no se toca (12)", String(caEfectiva(m.nerea())));
+    const r = JSON.parse(JSON.stringify(m.p)); r.personajes.Nerea.nivel = nvl(5);
+    t(JSON.stringify(r.personajes.Nerea.atributos) === JSON.stringify(m.nerea().atributos), "recargar la partida no guarda nada extra en los atributos"); }
+  { const a = mk("tiburon", { nivel: nvl(5), combate: false, atr: { ...ATRS, des: 13 } }), b = mk("orca", { nivel: nvl(5), combate: false, atr: { ...ATRS, des: 13 } });
+    const inic = (mm: ReturnType<typeof mk>) => lanza(() => mm.E("prueba", { quien: "Nerea", habilidad: "sigilo", cd: 10, motivo: "se esconde" }));
+    fijar(dado(20, 10)); const ra = inic(a); liberarDados(); fijar(dado(20, 10)); const rb = inic(b); liberarDados();
+    t(/DES \+2/.test(ra) && /DES \+1/.test(rb), "la prueba de DES usa el modificador nuevo (+2 frente a +1)", ra.slice(0, 60) + " | " + rb.slice(0, 60)); }
+  { const o = mk("orca", { nivel: nvl(5), combate: false, atr: { ...ATRS, des: 13 } }); t(caEfectiva(o.nerea()) === 12, "otra subespecie: CA sin cambio"); }
 }
 
 // ---- 4. Raya: Aguijón con veneno, estado y uso por descanso corto; Aplanarse
@@ -245,12 +312,80 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t(/Cazador de manada \+1/.test(r3), "sin plano, el DM lo afirma con rasgo «manada»");
   const p4 = mk("tiburon"); const r4 = lanza(() => p4.E("atacar", { atacante: "Nerea", objetivo: p4.j.nombre, arma: "Espada larga", dano: "1d8+3", ca: 10, rasgo: "manada" }));
   t(/ERROR/.test(r4) && /Orca/.test(r4), "solo la Orca", r4.slice(0, 70));
-  // Ecolocalización
-  const pr = (mm: ReturnType<typeof mk>, motivo: string) => lanza(() => mm.E("prueba", { quien: "Nerea", habilidad: "percepcion", cd: 12, motivo }));
+  // Ecolocalización: 18 m bajo el agua y 9 m en tierra
+  const pr = (mm: ReturnType<typeof mk>, motivo: string, extra: object = {}) => lanza(() => mm.E("prueba", { quien: "Nerea", habilidad: "percepcion", cd: 12, motivo, ...extra }));
   const e = mk("orca", { combate: false }); e.E("agua", { accion: "sumergir", quienes: ["Nerea"] });
   t(/ventaja: Ecolocalización/.test(pr(e, "oye con el sonar qué se mueve en las aguas turbias")), "Ecolocalización: bajo el agua, ventaja por oído o sonar");
   t(!/ventaja/.test(pr(e, "busca una llave")), "con otro motivo, normal");
-  const t2 = mk("orca", { combate: false }); t(!/ventaja/.test(pr(t2, "oye con el sonar qué se mueve en las aguas turbias")), "en tierra no hay sonar");
+  const t2 = mk("orca", { combate: false });
+  t(/ventaja: Ecolocalización/.test(pr(t2, "oye con el sonar qué se mueve en la oscuridad")) && /ventaja: Ecolocalización/.test(pr(t2, "escucha el ruido de pasos")) && /ventaja: Ecolocalización/.test(pr(t2, "capta el eco de la cueva")), "en TIERRA también: sonar, oído, ruido, eco u oscuridad");
+  t(!/ventaja/.test(pr(t2, "busca una llave")) && !/ventaja/.test(pr(mk("tiburon", { combate: false }), "oye con el sonar qué se mueve en la oscuridad")), "en tierra con otro motivo, o sin ser Orca, normal");
+  { const g = mk("orca"); g.E("plano", { escena: "orilla", poner: [{ nombre: "Nerea" }] });
+    g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 12 }] });
+    t(!/ventaja/.test(pr(g, "oye con el sonar", { objetivo: g.j.nombre })), "en tierra, a 12 m (más de 9 m con plano): sin ventaja");
+    g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 8 }] });
+    t(/ventaja: Ecolocalización/.test(pr(g, "oye con el sonar", { objetivo: g.j.nombre })), "en tierra, a 8 m: ventaja");
+    g.E("agua", { accion: "sumergir", quienes: ["Nerea"] });
+    g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 16 }] });
+    t(/ventaja: Ecolocalización/.test(pr(g, "oye con el sonar", { objetivo: g.j.nombre })), "bajo el agua, a 16 m: ventaja (18 m)");
+    g.E("plano", { poner: [{ nombre: g.j.nombre, ref: "Nerea", direccion: "N", metros: 20 }] });
+    t(!/ventaja/.test(pr(g, "oye con el sonar", { objetivo: g.j.nombre })), "bajo el agua, a 20 m: sin ventaja"); }
+}
+
+// ---- 7b. Orca: Pulso de ecolocalización (nivel nvl(5): 1 objetivo; nvl(9): 2; nvl(13): 3 y 2 usos) — aturdido breve por el sistema de estados
+{
+  const ogros = (nivel: number, n = 1) => {
+    const m = mk("orca", { enemigo: "Ogro", nivel, combate: false });
+    for (let i = 1; i < n; i++) m.E("aparecer_criatura", { plantilla: "Ogro", nombre: `Ogro ${i + 1}`, repetir: true });
+    const js = Object.values(m.p.jefes) as any[]; for (const j of js) { j.pv = j.pv_max = 500; j.condiciones ??= []; }
+    m.E("iniciativa", { participantes: ["Nerea", "Hugo", ...js.map((j) => j.nombre)] });
+    m.p.combate!.orden = [{ nombre: "Nerea", total: 20 }, { nombre: "Hugo", total: 15 }, ...js.map((j, i) => ({ nombre: j.nombre, total: 10 - i }))];
+    return { ...m, js };
+  };
+  const pulso = (m: ReturnType<typeof ogros>, objs: string[]) => lanza(() => m.E("usar_recurso", { quien: "Nerea", recurso: "Pulso", objetivos: objs }));
+  t(objetivosPulso(nvl(5) - 1) === 0 && objetivosPulso(nvl(5)) === 1 && objetivosPulso(nvl(9)) === 2 && objetivosPulso(nvl(13)) === 3 && usosPulso(nvl(13) - 1) === 1 && usosPulso(nvl(13)) === 1 && USOS_PULSO_NVL13 === 1, "datos: 0 / 1 / 2 / 3 objetivos y 1 uso a todos los niveles (atenuado: con 2 usos la Orca daba +13 de neto)");
+  { const m = ogros(nvl(5) - 1); const r = pulso(m, [m.js[0].nombre]);
+    t(/ERROR/.test(r) && /no tiene/.test(r) && !recursosDe(m.nerea()).some((x) => x.def.nombre === "Pulso"), "antes del nivel nvl(5) no hay Pulso", r.slice(0, 90)); }
+  { const m = ogros(nvl(5)); const j = m.js[0];
+    t(recursosDe(m.nerea()).some((x) => x.def.nombre === "Pulso" && x.max === 1) && /Pulso 1\/1 \(descanso corto\)/.test(fichaTexto(m.nerea())), "desde nvl(5): Pulso 1/1 por descanso corto en la ficha");
+    const sin = pulso(m, []); t(/ERROR/.test(sin) && /a quién/.test(sin) && !(m.nerea().gastados ?? {}).Pulso, "sin objetivos no se gasta", sin.slice(0, 80));
+    const mucho = pulso({ ...m, js: m.js } as any, [j.nombre, "Hugo"]); t(/ERROR/.test(mucho) && /hasta 1 objetivo/.test(mucho) && !(m.nerea().gastados ?? {}).Pulso, "a su nivel solo 1 objetivo: dos se rechazan sin gastar", mucho.slice(0, 100));
+    m.E("plano", { escena: "cueva", poner: [{ nombre: "Nerea" }] }); m.E("plano", { poner: [{ nombre: j.nombre, ref: "Nerea", direccion: "N", metros: 15 }] });
+    const lejos = pulso(m, [j.nombre]); t(/ERROR/.test(lejos) && /llega a 9 m/.test(lejos) && !(m.nerea().gastados ?? {}).Pulso && !j.condiciones.length, "a 15 m no llega (9 m) y no se gasta", lejos.slice(0, 100));
+    m.E("plano", { poner: [{ nombre: j.nombre, ref: "Nerea", direccion: "N", metros: 8 }] });
+    fijar(dado(20, 5)); const r = pulso(m, [j.nombre]); liberarDados();
+    t(j.condiciones.some((x: string) => /^aturdido/.test(x)) && /CD 13/.test(r) && /CON/.test(r) && /Pulso/.test(r), "a 8 m: aturdido si falla la salvación de CON (CD 8 + competencia 3 + CON 2 = 13)", `${j.condiciones.join("|")} :: ${r.slice(0, 140)}`);
+    t(/hasta el final de su siguiente turno/.test(r) && !/daño de/.test(r), "dura hasta el final de su siguiente turno, sin daño");
+    t((m.nerea().gastados ?? {}).Pulso === 1 && /Pulso 0\/1/.test(fichaTexto(m.nerea())), "gasta su uso");
+    const r2 = pulso(m, [j.nombre]); t(/ERROR/.test(r2) && /ya gastó/.test(r2), "una vez por descanso corto", r2.slice(0, 80));
+    m.E("descanso", { tipo: "corto" }); t(!(m.nerea().gastados ?? {}).Pulso, "el descanso corto lo devuelve");
+    m.E("siguiente_asalto", {});
+    t(!j.condiciones.some((x: string) => /aturdido/.test(x)), "al cambiar de asalto el aturdimiento ha terminado (dura un turno)", j.condiciones.join("|")); }
+  { const m = ogros(nvl(5)); fijar(dado(20, 15)); const r = pulso(m, [m.js[0].nombre]); liberarDados();
+    t(!m.js[0].condiciones.some((x: string) => /aturdido/.test(x)) && /aguanta/.test(r) && (m.nerea().gastados ?? {}).Pulso === 1, "si supera la salvación, no se aturde (y el uso se gasta)", r.slice(0, 120)); }
+  { const m = ogros(nvl(5)); m.js[0].definicion = { ...m.js[0].definicion, inmunidadesCondicion: ["paralizado"] };
+    fijar(dado(20, 1)); const r = pulso(m, [m.js[0].nombre]); liberarDados();
+    t(!m.js[0].condiciones.some((x: string) => /aturdido/.test(x)) && /inmune a la condición/.test(r), "un inmune a la parálisis no lo sufre (aviso claro)", r.slice(0, 140)); }
+  { const m = ogros(nvl(9), 2); const [a, b] = m.js;
+    const tres = pulso(m, [a.nombre, b.nombre, "Hugo"]); t(/ERROR/.test(tres) && /hasta 2 objetivos/.test(tres) && !(m.nerea().gastados ?? {}).Pulso, "tres objetivos se rechazan sin gastar", tres.slice(0, 80));
+    fijar(dado(20, 5, 5)); const r = pulso(m, [a.nombre, b.nombre]); liberarDados();
+    t([a, b].every((x) => x.condiciones.some((c: string) => /^aturdido/.test(c))) && (m.nerea().gastados ?? {}).Pulso === 1, "nivel nvl(9): hasta 2 objetivos, un solo uso", r.slice(0, 80)); }
+  { const m = ogros(nvl(13), 3); const [a, b, c] = m.js;
+    m.E("guardar_personaje", { don_arcano: false, nombre: "Delfa", jugador: "Bea", raza: "Tritón de las Mareas", subespecie: "orca", clase: "Mercenario del Cuervo", nivel: nvl(13), pv_max: 30, ca: 12, atributos: ATRS, inventario: [] });
+    t(recursosDe(m.nerea()).find((x) => x.def.nombre === "Pulso")?.max === 1 && /Pulso 1\/1/.test(fichaTexto(m.nerea())), "nivel nvl(13): sigue siendo 1 uso por descanso corto (atenuado)");
+    fijar(dado(20, 5, 5, 5)); pulso(m, [a.nombre, b.nombre, c.nombre]); liberarDados();
+    t([a, b, c].every((x) => x.condiciones.some((k: string) => /^aturdido/.test(k))) && (m.nerea().gastados ?? {}).Pulso === 1, "nivel nvl(13): hasta 3 objetivos con el único uso");
+    const otra = pulso(m, [a.nombre]); t(/ERROR/.test(otra) && /ya gastó/.test(otra), "y no hay segundo uso", otra.slice(0, 60));
+    // nunca encadena dos turnos: al terminar el aturdimiento, es inmune ese asalto (aunque otra Orca lo intente)
+    m.E("siguiente_asalto", {});
+    t(!a.condiciones.some((k: string) => /aturdido/.test(k)), "el aturdimiento terminó con el asalto");
+    fijar(dado(20, 1, 1, 1)); const r2 = lanza(() => m.E("usar_recurso", { quien: "Delfa", recurso: "Pulso", objetivos: [a.nombre] })); liberarDados();
+    t(!a.condiciones.some((k: string) => /aturdido/.test(k)) && /acaba de recuperarse/.test(r2) && /este asalto es inmune/.test(r2) && (m.p.personajes.Delfa.gastados ?? {}).Pulso === 1, "otro Pulso al asalto siguiente no lo encadena: acaba de recuperarse y es inmune ese asalto (el uso se gasta)", r2.slice(0, 160));
+    m.E("siguiente_asalto", {}); m.p.personajes.Delfa.gastados = {};
+    fijar(dado(20, 1)); lanza(() => m.E("usar_recurso", { quien: "Delfa", recurso: "Pulso", objetivos: [a.nombre] })); liberarDados();
+    t(a.condiciones.some((k: string) => /^aturdido/.test(k)), "pasado el asalto de inmunidad, se le puede aturdir otra vez"); }
+  { const o = mk("tiburon", { nivel: nvl(13) }); const ro = lanza(() => o.E("usar_recurso", { quien: "Nerea", recurso: "Pulso", objetivos: [o.j.nombre] })); t(/ERROR/.test(ro), "las demás subespecies no lo tienen", ro.slice(0, 60)); }
+  { const m = ogros(nvl(5)); const aut = rasgosAutomaticos(m.nerea()).join(" | "); t(/Orca: Pulso de ecolocalización/.test(aut) && /Orca: Ecolocalización/.test(aut), "el DM ve el Pulso como automático", aut.slice(0, 60)); }
 }
 
 // ---- 8. Pez linterna: Destello
@@ -277,6 +412,38 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t(/ERROR/.test(ro), "las demás subespecies no lo tienen", ro.slice(0, 60));
   const aut = rasgosAutomaticos(m.nerea()).join(" | ");
   t(/Pez linterna: Destello/.test(aut) && /Visión en la oscuridad de 36 m/.test(estadoParaDM(m.p)), "el DM ve el Destello como automático y la visión de 36 m como cosa suya", aut.slice(0, 80));
+}
+
+// ---- 8b. Pez linterna: conserva visión de 36 m, luz de 3 m y Destello; ve a través de la oscuridad mágica y tiene ventaja contra la magia de oscuridad
+{
+  const lin = buscarSubespecie("pez_linterna")!;
+  t(/36 m/.test(lin.utilidad) && /luz propia de 3 m/.test(lin.utilidad) && /Destello/.test(lin.combate) && /9 m/.test(lin.combate), "CONSERVA la visión en la oscuridad de 36 m, la luz propia de 3 m y el Destello (a 9 m)", lin.utilidad.slice(0, 80));
+  t(/oscuridad mágica/.test(lin.utilidad) && /Oscuridad total/.test(lin.utilidad) && /Noche cerrada/.test(lin.utilidad) && /Absorber la luz/.test(lin.utilidad) && /Eclipse del Bakunawa/.test(lin.utilidad) && /ventaja en las salvaciones contra la magia de oscuridad/.test(lin.utilidad), "la ayuda nombra la oscuridad mágica y la ventaja en salvaciones");
+  const m = mk("pez_linterna", { combate: false });
+  const dm = estadoParaDM(m.p);
+  t(/Visión en la oscuridad de 36 m y luz propia de 3 m/.test(dm) && /Oscuridad mágica: la desventaja de ataques y pruebas de vista/.test(dm), "el estado del DM conserva la visión y describe la oscuridad mágica como cosa suya", "");
+  t(/Pez linterna: Ojos de abismo: ventaja en las salvaciones contra magia de oscuridad/.test(rasgosAutomaticos(m.nerea()).join(" | ")), "y lista la ventaja en salvaciones como automática");
+  t(recursosDe(m.nerea()).some((x) => x.def.nombre === "Destello"), "el Destello sigue como uso por descanso corto");
+  // Salvaciones: ventaja por el motivo (hechizos de tema oscuridad y efectos de oscuridad mágica)
+  const sv = (mm: ReturnType<typeof mk>, motivo: string, quien = "Nerea") => lanza(() => mm.E("prueba", { quien, tipo: "salvacion", atributo: "con", cd: 13, motivo }));
+  const oscuros = HECHIZOS.filter((h) => h.tema === "oscuridad");
+  t(oscuros.length === 7 && oscuros.every((h) => MAGIA_OSCURIDAD.test(h.nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))), "el detector cubre TODOS los hechizos de tema «oscuridad» del catálogo (7: los 6 del encargo y Noche absoluta)", oscuros.map((h) => h.nombre).join(", "));
+  for (const h of oscuros) t(/ventaja: Ojos de abismo/.test(sv(m, `salvación contra ${h.nombre}`)), `ventaja contra ${h.nombre}`);
+  t(/ventaja: Ojos de abismo/.test(sv(m, "la Tinta negra del hechicero a su cara")) && /ventaja: Ojos de abismo/.test(sv(m, "el Eclipse del Bakunawa lo envuelve")) && /ventaja: Ojos de abismo/.test(sv(m, "una nube de oscuridad mágica")), "también por el motivo libre: Tinta negra, Eclipse del Bakunawa, oscuridad mágica");
+  t(!/ventaja/.test(sv(m, "la Bola de fuego del hechicero")) && !/ventaja/.test(sv(m, "el Aullido del Eclipse de Vaskar")) && !/ventaja/.test(sv(m, "un golpe de frío")), "con otra magia (fuego, el Aullido del Eclipse, frío), tirada normal");
+  t(!/ventaja/.test(sv(mk("orca", { combate: false }), "salvación contra Tinta negra")) && !/ventaja/.test(sv(mk(undefined, { combate: false }), "salvación contra Tinta negra")) && !/ventaja/.test(sv(m, "salvación contra Tinta negra", "Hugo")), "solo el Pez linterna: ni otras subespecies, ni el Tritón sin ella, ni otra raza");
+  // La oscuridad mágica de área no se le aplica como condición; a los demás sí
+  const c1 = lanza(() => m.E("condicion", { objetivo: "Nerea", accion: "aplicar", condicion: "bajo el eclipse (oscuridad mágica: desventaja en ataques y pruebas que dependan de la vista; solo sin visión mágica)" }));
+  t(/Pez linterna/.test(c1) && /Ojos de abismo/.test(c1) && !m.nerea().condiciones.some((x: string) => /eclipse/.test(x)), "«bajo el eclipse» (Bakunawa): no se le aplica y lo dice", c1.slice(0, 110));
+  const c2 = lanza(() => m.E("condicion", { objetivo: "Nerea", accion: "aplicar", condicion: "cegado", nota: "Oscuridad total" }));
+  t(/Ojos de abismo/.test(c2) && !m.nerea().condiciones.some((x: string) => /cegado/.test(x)), "ni la ceguera por la «oscuridad total» de área", c2.slice(0, 90));
+  const c3 = lanza(() => m.E("condicion", { objetivo: "Hugo", accion: "aplicar", condicion: "bajo el eclipse (oscuridad mágica: desventaja en ataques y pruebas que dependan de la vista)" }));
+  t(!/Ojos de abismo/.test(c3) && m.p.personajes.Hugo.condiciones.some((x: string) => /eclipse/.test(x)), "a un compañero sin ese rasgo, sí", c3.slice(0, 80));
+  const c4 = lanza(() => m.E("condicion", { objetivo: "Nerea", accion: "aplicar", condicion: "cegado", nota: "Tinta negra" }));
+  t(!/Ojos de abismo/.test(c4) && m.nerea().condiciones.some((x: string) => /cegado/.test(x)), "la ceguera por un hechizo cuya salvación FALLÓ (Tinta negra) sí se aplica: lo que tiene es ventaja para evitarla", c4.slice(0, 80));
+  t(VE_EN_OSCURIDAD_MAGICA.test("bajo el eclipse") && !VE_EN_OSCURIDAD_MAGICA.test("cegado tinta negra"), "datos: la exención solo cubre la oscuridad mágica de área");
+  const o = mk("orca", { combate: false }); const c5 = lanza(() => o.E("condicion", { objetivo: "Nerea", accion: "aplicar", condicion: "bajo el eclipse (oscuridad mágica)" }));
+  t(!/Ojos de abismo/.test(c5) && o.nerea().condiciones.some((x: string) => /eclipse/.test(x)), "otra subespecie: sí se le aplica", c5.slice(0, 70));
 }
 
 // ---- 9. Formulario, catálogo y ayuda

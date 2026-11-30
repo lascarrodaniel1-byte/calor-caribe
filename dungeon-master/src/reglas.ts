@@ -7,6 +7,7 @@ import { efectos } from "./condiciones.js";
 
 import { sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
 import { tieneArte } from "./estilos_base.js";
+import { bonoDesTiburon } from "./subespecies.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 
@@ -15,7 +16,7 @@ export const mod = (v: number) => Math.floor((v - 10) / 2);
 
 /** Atributo efectivo: la anemia resta Fuerza y algunas criaturas roban atributos. */
 export function valor(p: Personaje, a: Atributo): number {
-  const base = p.atributos[a] - (a === "fue" ? (p.anemia ?? 0) : 0) - (p.robado?.[a] ?? 0);
+  const base = p.atributos[a] - (a === "fue" ? (p.anemia ?? 0) : 0) - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0); // Tiburón: +1 DES en los niveles 5 y 13 (con nvl), derivado al vuelo y con tope
   // La furia del Berserker: la mitad de INT y CAR a cambio de +2 al modificador de FUE mientras dura.
   if (p.furia?.activa) {
     if (a === "int" || a === "car") return Math.floor(base / 2);

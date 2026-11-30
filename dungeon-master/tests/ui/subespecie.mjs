@@ -45,7 +45,7 @@ t(/subespecie/i.test(e) && !(await pg.locator("#error-personaje").isHidden()), "
 t(await pg.evaluate(() => !document.getElementById("velo-personaje").hidden), "y el formulario sigue abierto");
 
 // Cada subespecie enseña su descripción
-const esperado = { tiburon: [/Piel gris áspera/, /Mordisco/, /Olfato de sangre/], raya: [/Cuerpo de Tritón normal/, /Aguijón de cola/, /Aplanarse/], pez_espada: [/Rostro alargado/, /Embestida/, /12 m/], anguila: [/lisa y brillante/, /Descarga/, /eléctrico/], orca: [/negra y blanca/, /Cazador de manada/, /Ecolocalización/], pez_linterna: [/bulbo de luz/, /Destello/, /36 m/] };
+const esperado = { tiburon: [/Piel gris áspera/, /Mordisco/, /acción adicional/, /sin sumar FUE/, /Olfato de sangre/, /estado alterado/, /bajo el agua y en tierra/, /\+1,5 m de velocidad/, /\+1 DES/], raya: [/Cuerpo de Tritón normal/, /Aguijón de cola/, /Aplanarse/], pez_espada: [/Rostro alargado/, /Embestida/, /12 m/], anguila: [/lisa y brillante/, /Descarga/, /eléctrico/], orca: [/negra y blanca/, /Cazador de manada/, /Pulso de ecolocalización/, /aturdido/, /Ecolocalización/, /18 m bajo el agua y a 9 m en tierra/], pez_linterna: [/bulbo de luz/, /Destello/, /36 m/, /luz propia de 3 m/, /oscuridad mágica/, /ventaja en las salvaciones contra la magia de oscuridad/] };
 for (const [id, res] of Object.entries(esperado)) {
   await pg.selectOption("#pj-subespecie", id);
   const a = await pg.textContent("#pj-subespecie-ayuda");

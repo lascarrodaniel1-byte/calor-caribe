@@ -15,7 +15,7 @@ import { textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
-import { lineaFicha, razaConSubespecie } from "./subespecies.js";
+import { bonoDesTiburon, lineaFicha, razaConSubespecie } from "./subespecies.js";
 import { textoProgresion } from "./progresion.js";
 import { textoMuerte } from "./muerte.js";
 import { efectos, textoEfectos } from "./condiciones.js";
@@ -296,7 +296,7 @@ export function fichaTexto(p: Personaje): string {
       (["fue", "des", "con", "int", "sab", "car"] as const)
         .map((k) => {
           const v = valor(p, k);
-          const marcas = [k === "fue" && p.anemia ? `anemia −${p.anemia}` : "", p.robado[k] ? `robado −${p.robado[k]}` : ""].filter(Boolean);
+          const marcas = [k === "fue" && p.anemia ? `anemia −${p.anemia}` : "", p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : ""].filter(Boolean);
           return `${k.toUpperCase()} ${v}(${mod(v)})${marcas.length ? ` [${marcas.join(", ")}]` : ""}`;
         })
         .join(" "),

@@ -5,11 +5,12 @@ import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { efectos } from "./condiciones.js";
+import { efectos, reconocer } from "./condiciones.js";
+import { distanciaPlano } from "./espacio.js";
 import { bonoClima } from "./clima.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
 import { estaEnAgua, estaSumergido } from "./agua.js";
-import { ventajaPrueba } from "./subespecies.js";
+import { ventajaPrueba, type ContextoPrueba } from "./subespecies.js";
 import { ventajaPruebaDraconiana } from "./draconiano.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
@@ -67,7 +68,26 @@ export interface DatosPrueba {
   cobertura?: "media" | "tres_cuartos";
   /** Quien oye conoce el nombre del personaje: una leyenda tiene ventaja social (Persuasión si es de gloria, Intimidación si es de infamia). */
   conoce_su_nombre?: boolean;
+  /** Pruebas de percepción o rastreo sobre alguien concreto (Olfato de sangre del Tiburón, Ecolocalización de la Orca): si es una ficha del juego, se leen sus condiciones, heridas y PV, y con plano, la distancia. */
+  objetivo?: string;
   motivo: string;
+}
+
+/** Condiciones que NO cuentan como «estado alterado» para el Olfato de sangre (no cambian cómo huele quien las sufre). */
+const NEUTRAS = new Set(["enagua", "sumergido", "varada", "invisible"]);
+/** ¿Alguna condición es un estado alterado (hambre, sed, agotamiento, enfermedad, veneno, herida o sangrado…)? */
+export const tieneEstadoAlterado = (conds: string[]): boolean => conds.some((c) => /agotamiento|sangr|herid|enfermedad|envenen/i.test(c) || (() => { const r = reconocer(c); return !!r && !NEUTRAS.has(r.id); })());
+/** Lo que el motor sabe de un objetivo con ficha (personaje, criatura o PNJ del combate): ¿tiene un estado alterado?, ¿herido?; y a cuántos metros está en el plano. */
+function contextoObjetivo(partida: Partida, desde: Personaje, nombre: string | undefined): ContextoPrueba {
+  if (!nombre) return {};
+  const n = sinTildes(nombre);
+  const pj = Object.values(partida.personajes).find((x) => sinTildes(x.nombre) === n);
+  const j = Object.values(partida.jefes).find((x) => sinTildes(x.nombre) === n);
+  const pnj = Object.values(partida.combate?.pnj ?? {}).find((x) => sinTildes(x.nombre) === n);
+  const conds = pj?.condiciones ?? j?.condiciones ?? pnj?.condiciones ?? [];
+  const herido = pj ? pj.pv < pj.pv_max || pj.heridas.length > 0 || pj.sangrado > 0 || !!pj.enfermedades?.some((e) => e.etapa !== "incubando") : j ? j.pv < j.pv_max : pnj?.pv !== undefined && pnj.pv_max !== undefined ? pnj.pv < pnj.pv_max : false;
+  const d = distanciaPlano(partida, desde.nombre, (pj ?? j ?? pnj)?.nombre ?? nombre);
+  return { alterado: herido || tieneEstadoAlterado(conds), ...(d ? { metros: d.metros } : {}) };
 }
 
 export function clave(h: string): string {
@@ -121,7 +141,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
   const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
-  const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
+  const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones), contextoObjetivo(partida, pj, d.objetivo)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
   const ventajaDote = ventajaRaza || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));

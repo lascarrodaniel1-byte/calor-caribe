@@ -11,6 +11,7 @@ import { tiene } from "./dotes_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { armaduraDe, reconocerArma } from "./armadura.js";
 import { mod, valor } from "./reglas.js";
+import { bonoDesTiburon } from "./subespecies.js";
 
 export const ESTILOS = ["arqueria", "defensa", "duelo", "dos_manos", "proteccion", "dos_armas"] as const;
 export type Estilo = (typeof ESTILOS)[number];
@@ -100,6 +101,7 @@ export function caEfectiva(p: Personaje): number {
   }
   if (p.estilo === "defensa" && armaduraDe(p).piezas.length) ca += 1;
   if (p.pielHueso) ca += 2; // invocación del Segador
+  { const b = bonoDesTiburon(p); if (b > 0) ca += mod(valor(p, "des")) - mod(valor(p, "des") - b); } // Tiburón: el +1 DES derivado puede subir el modificador y, con él, la CA de la ficha (armadura pesada: no modelada, el DM la ajusta)
   if (tiene(p, "esgrimista") && p.manos?.principal && propiedades(p.manos.principal)?.sutil && !p.manos.secundaria) ca += 1; // Esgrimista
   if (tiene(p, "maestro_del_escudo") && esEscudo(p.manos?.secundaria) && !p.manos?.dosManos) ca += 1; // Maestro del escudo
   return ca;

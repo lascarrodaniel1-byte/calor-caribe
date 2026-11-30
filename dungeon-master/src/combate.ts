@@ -29,7 +29,7 @@ import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, 
 import { liberarTragados } from "./tragado.js";
 import { ESTADO_DESCARGA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
-import { CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
+import { VE_EN_OSCURIDAD_MAGICA, ARMA_MORDISCO, CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_MORDISCO, MORDISCO_SUMA_FUE, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
 import { nvl } from "./niveles.js";
@@ -634,6 +634,8 @@ export function aplicarCondicion(
   }
   const inmune = c.tipo === "criatura" ? condicionInmune(inmunidadesCondicionDe(c.j), d.condicion) : c.tipo === "pnj" ? condicionInmune(inmunidadesCondicionDe(c.n), d.condicion) : undefined;
   if (inmune) return `${c.nombre} es inmune a la condición ${inmune} (su ficha): no se aplica «${d.condicion}». No lo narres como efecto.`;
+  if (c.tipo === "pj" && esSubespecie(c.p, "pez_linterna") && VE_EN_OSCURIDAD_MAGICA.test(`${d.condicion} ${d.nota ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) // Ojos de abismo: la oscuridad mágica de área no le da desventaja ni le oculta
+    return `${c.nombre} es un Pez linterna: ve a través de la oscuridad mágica (Ojos de abismo) y no sufre «${d.condicion}». No se aplica; no lo narres como efecto (la ceguera por salvación fallada de Tinta negra, Cegar o Noche cerrada sí se aplica).`;
   const cat = reconocer(d.condicion);
   const esAgot = /agotamiento/i.test(d.condicion);
   let texto = d.condicion;
@@ -839,8 +841,11 @@ function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
     if ((p.gastados?.[USO_AGUIJON] ?? 0) >= 1) throw new Error(`${p.nombre} ya usó su Aguijón de cola (1 por descanso corto).`);
     return { ...d, dano: d.dano ?? `1d4${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "veneno", a_distancia: false, cd_estado: d.cd_estado ?? cdSubespecie(p) };
   }
+  if (/^mordisco$/.test(arma) && esSubespecie(p, "tiburon")) { // Tiburón: acción adicional, una vez por asalto, 1d6 perforante sin FUE; no cuenta como ataque de la acción de Atacar (como el Golpe de cola)
+    return { ...d, arma: ARMA_MORDISCO, dano: d.dano ?? `${DANO_MORDISCO}${MORDISCO_SUMA_FUE ? signo(mod(valor(p, "fue"))) : ""}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "perforante", a_distancia: false, sin_contar: true, adicional_racial: ARMA_MORDISCO };
+  }
   if (/^mordisco$/.test(arma)) {
-    if (p.raza !== "Varg" && p.raza !== "Nacido Pálido" && !esSubespecie(p, "tiburon")) return null;
+    if (p.raza !== "Varg" && p.raza !== "Nacido Pálido") return null;
     return { ...d, dano: d.dano ?? `1d6${signo(mod(valor(p, "fue")))}`, atributo: d.atributo ?? "fue", tipo_dano: d.tipo_dano ?? "perforante", a_distancia: false };
   }
   if (/^cabezazo$/.test(arma)) { // Cuernos del Draconiano: ataque natural, cuenta como un ataque de la acción de Atacar

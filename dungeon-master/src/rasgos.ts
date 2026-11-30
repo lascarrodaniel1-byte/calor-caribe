@@ -4,7 +4,7 @@ import type { Personaje } from "./estado.js";
 import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type ResultadoDano, type TipoDano } from "./danos.js";
 import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
-import { autoSubespecie, esSubespecie, paraElDM } from "./subespecies.js";
+import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
@@ -61,6 +61,7 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
   if (ventajaContraDerribo(p, contra)) return "Cola";
   if (HECHIZO.test(contra) && p.raza === "Elfo Marchito") return "Ventaja contra ser hechizado";
   if (VENENO.test(contra) && p.raza === "Enano de Karak-Dûm") return "Resistencia al veneno";
+  if (ventajaContraOscuridad(p, contra.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) return "Ojos de abismo"; // Pez linterna: ventaja contra la magia de oscuridad
   return null;
 }
 
