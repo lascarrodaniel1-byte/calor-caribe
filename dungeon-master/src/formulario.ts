@@ -50,7 +50,7 @@ export const estilosDeClase = (clase: string) =>
 
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
-  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion })),
+  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion, rasgos: r.rasgos })),
   clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),

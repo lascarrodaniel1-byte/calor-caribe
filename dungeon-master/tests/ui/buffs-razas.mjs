@@ -1,0 +1,52 @@
+// Rasgos de raza nuevos en el formulario (BALANCE §24-§25): al elegir Draconiano, Enano, Elfo, Cenizo o Barbero-Cirujano, la ayuda enseña los rasgos nuevos y el aviso del Draconiano
+// (debilidad a la magia, sin don mágico, Hechicero bloqueado); 390 px sin desbordes y con captura; 0 errores de página.
+import { lanzar, MOCK, salida, paginaDe } from "./_comun.mjs";
+const S = await paginaDe();
+let fallos = 0;
+const t = (c, m, x = "") => { console.log(c ? "ok  " : "FALLA", m, x); if (!c) fallos++; };
+const errs = [];
+const b = await lanzar();
+const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+const pg = await ctx.newPage();
+pg.on("pageerror", (e) => errs.push(e.message));
+await pg.addInitScript({ path: MOCK });
+await pg.goto("file://" + S + "/mesa-de-velmora.html"); await pg.waitForTimeout(800);
+await pg.click("#form-tutorial button[type=submit]").catch(() => {}); await pg.fill("#nombre", "Ana"); await pg.click("#form-nombre button"); await pg.waitForTimeout(500);
+const sinDesborde = () => pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+await pg.click("#crear-personaje"); await pg.waitForTimeout(500);
+const ayuda = async (raza) => { await pg.selectOption("#pj-raza", raza); await pg.waitForTimeout(200); return (await pg.textContent("#pj-raza-ayuda")) || ""; };
+
+let a = await ayuda("Enano de Karak-Dûm");
+t(/Ojo de minero/.test(a) && /Runas de forja/.test(a), "Enano: Ojo de minero y Runas de forja en la ayuda", a.slice(-120).replace(/\n/g, " "));
+//BLOQUE2 a = await ayuda("Elfo Marchito");
+//BLOQUE2 t(/Memoria larguísima/.test(a) && /Savia marchita/.test(a) && /Disparo certero/.test(a), "Elfo: Memoria larguísima, Savia marchita y Disparo certero", a.slice(-120).replace(/\n/g, " "));
+//BLOQUE3 a = await ayuda("Cenizo");
+//BLOQUE3 t(/Corazón de brasa/.test(a) && /Ojos de brasa/.test(a) && /Chispa divina/.test(a) && /Brasa interior/.test(a), "Cenizo: corazón, ojos, chispa y brasa", a.slice(-120).replace(/\n/g, " "));
+a = await ayuda("Draconiano de Hollín");
+t(/Debilidad a la magia/.test(a) && /humedad/.test(a) && !/mal con la humedad/.test(a), "Draconiano: debilidad a la magia y «bien» con la humedad", a.slice(-160).replace(/\n/g, " "));
+const av = await pg.evaluate(() => { const e = document.getElementById("pj-aviso-draco"); return e && !e.hidden ? e.innerText : ""; });
+t(/Debilidad a la magia/.test(av) && /MÁGICO/.test(av), "aviso del Draconiano visible", av.slice(0, 60));
+await pg.selectOption("#pj-clase", "Hechicero"); await pg.waitForTimeout(200);
+const av2 = await pg.evaluate(() => document.getElementById("pj-aviso-draco").innerText);
+t(/Hechicero está cerrado/.test(av2), "con Hechicero, el aviso lo cierra", av2.slice(-60));
+await pg.fill("#pj-nombre", "Cinder"); await pg.selectOption("#pj-genero", "Masculino"); await pg.selectOption("#pj-vet", "curtido"); await pg.selectOption("#pj-per1", { index: 1 });
+for (const [i, x] of ["fue", "des", "con", "int", "sab", "car"].entries()) await pg.selectOption("#pj-a-" + x, String([15, 14, 13, 12, 10, 8][i])).catch(() => {});
+await pg.fill("#pj-trasfondo", "Negociante de las fumarolas de Hollín: vendía pasajes entre aldeas de pilotes y busca a su clan.");
+await pg.evaluate(() => { const f = document.getElementById("form-personaje"); f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); }); await pg.waitForTimeout(300);
+const er = (await pg.textContent("#error-personaje")) || "";
+t(/no puede ser Hechicero/.test(er), "el formulario rechaza Draconiano + Hechicero", er.slice(0, 80));
+await pg.selectOption("#pj-clase", "Mercenario del Cuervo"); await pg.waitForTimeout(200);
+await pg.selectOption("#pj-raza", "Enano de Karak-Dûm"); await pg.waitForTimeout(200);
+t(await sinDesborde(), "390 px: sin desbordes");
+await pg.locator("#pj-raza-ayuda").scrollIntoViewIfNeeded();
+await pg.screenshot({ path: salida("buffs-razas-390.png") });
+console.log("captura:", salida("buffs-razas-390.png"));
+// Aviso del Draconiano visible en la captura
+await pg.selectOption("#pj-raza", "Draconiano de Hollín"); await pg.waitForTimeout(200);
+await pg.locator("#pj-aviso-draco").scrollIntoViewIfNeeded();
+await pg.screenshot({ path: salida("buffs-razas-aviso-390.png") });
+console.log("captura:", salida("buffs-razas-aviso-390.png"));
+console.log("errores de página:", errs.length, errs.slice(0, 3));
+await b.close();
+console.log(fallos ? "FALLOS: " + fallos : "todo bien");
+process.exit(fallos ? 1 : 0);

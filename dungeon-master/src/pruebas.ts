@@ -12,6 +12,7 @@ import { competencia, mod, salvacion, signo, valor, type Atributo } from "./regl
 import { estaEnAgua, estaSumergido } from "./agua.js";
 import { ventajaPrueba, type ContextoPrueba } from "./subespecies.js";
 import { ventajaPruebaDraconiana } from "./draconiano.js";
+import { ventajaPruebaRacial } from "./razas_buffs.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
   atletismo: { nombre: "Atletismo", atributo: "fue" },
@@ -142,7 +143,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const motivoT = sinTildes(d.motivo ?? "");
   const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
   const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones), contextoObjetivo(partida, pj, d.objetivo)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
-  const ventajaDote = ventajaRaza || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
+  const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
+  const ventajaDote = ventajaRaza || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);
@@ -157,7 +159,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const natural = t.dados[0];
   const exito = natural === 20 || (natural !== 1 && t.total >= d.cd);
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia ? " (pericia)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${ventajaSub && modoP === "ventaja" ? `: ${ventajaSub}` : ""})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : ""})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

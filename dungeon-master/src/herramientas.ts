@@ -55,6 +55,7 @@ import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
+import { grabarRuna } from "./runas_forja.js";
 import { USO_ALIENTO, esDraconiano, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
@@ -525,6 +526,12 @@ const esquemas = {
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
     objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra"),
     objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
+  }),
+  grabar_runa: z.object({
+    quien: z.string().describe("El Enano de Karak-Dûm que graba"),
+    objeto: z.string().optional().describe("El arma o la armadura de su inventario"),
+    runa: z.enum(["fuego", "frio", "rayo", "piedra"]).optional().describe("fuego, frío, rayo (eléctrico) o piedra (contundente, solo en armas)"),
+    accion: z.enum(["grabar", "quitar", "ver"]).optional().describe("grabar (por defecto), quitar la runa de un objeto o ver las activas"),
   }),
   descanso: z.object({
     tipo: z.enum(["corto", "largo"]).describe("corto: 1 hora; largo: 8 horas"),
@@ -1092,6 +1099,8 @@ const descripciones: Record<Nombre, string> = {
     "Convierte en LEYENDA a un personaje (nivel extra para cualquier clase o raza) si tiene nivel 5 y hazañas enormes: da título, fama, competencia +1, PV, +2 a una característica y el Aliento de leyenda. Muy difícil.",
   usar_recurso:
     "Gasta un uso de un rasgo de clase con usos limitados (Segundo aliento y Acción súbita del Mercenario…) y aplica su efecto; con accion ver lista los usos que quedan.",
+  grabar_runa:
+    "Enano de Karak-Dûm (nivel 7+): graba una runa de forja en un arma (+1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño) o en una armadura (protección leve a un tipo). Gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11).",
   descanso:
     "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan heridas ni PV.",
   caida:
@@ -1458,7 +1467,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         partida.personajes[p.nombre] = p;
         consumirDon?.();
@@ -1966,6 +1975,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
         const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : undefined) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
+      }
+      case "grabar_runa": {
+        const e = validado.data as z.infer<typeof esquemas.grabar_runa>;
+        const texto = grabarRuna(partida, e);
+        return { contenido: texto, aviso: e.accion === "ver" ? null : `⚒ ${texto.split("\n")[0]}` };
       }
       case "descanso": {
         const e = validado.data as z.infer<typeof esquemas.descanso>;

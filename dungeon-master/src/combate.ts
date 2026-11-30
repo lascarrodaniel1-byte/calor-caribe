@@ -27,8 +27,9 @@ import { ajusteMar, ventajaNaval } from "./naves.js";
 import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
-import { ESTADO_DESCARGA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { ESTADO_DESCARGA, ESTADOS_RUNA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
+import { buscarRuna, DADO_RUNA, runaDeArma, SOLO_GRAVE_RUNA, UNA_PRUEBA_RUNA } from "./runas_forja_base.js";
 import { VE_EN_OSCURIDAD_MAGICA, ARMA_MORDISCO, CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_MORDISCO, MORDISCO_SUMA_FUE, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
@@ -252,6 +253,10 @@ export interface EstadoTurno {
 
 export interface EstadoCombate {
   ronda: number;
+  /** Runas de forja del Enano que ya probaron su estado en este combate («Durin|fuego|Ogro»: una sola prueba por runa y víctima y combate; BALANCE §25). */
+  runas_probadas?: string[];
+  /** Elfo Marchito: personajes que ya hicieron su primer ataque a distancia de este combate (Disparo certero). */
+  certero?: string[];
   /** Acciones y reacciones por combatiente. */
   turnos?: Record<string, EstadoTurno>;
   orden: { nombre: string; total: number }[];
@@ -1363,6 +1368,17 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} eléctrico`;
       lineas.push(`⚡ Descarga (Anguila): +${ex.texto} eléctrico${resultado === "roce" ? " (la mitad)" : ""} → ${descargaFinal}. Gasta su uso (vuelve con el descanso corto).`);
     }
+    // Runa de forja de arma (Enano, BALANCE §25): +1d4 de su tipo (un solo dado extra por golpe: no se suma a la Descarga ni a otra runa), con su estado por daño.
+    let runaFinal = 0; let runaDef: ReturnType<typeof buscarRuna>;
+    if (at.tipo === "pj" && descargaFinal === 0 && (runaDef = runaDeArma(at.p, d.arma ?? delInventario))) {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(DADO_RUNA) : DADO_RUNA);
+      runaFinal = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: runaFinal, tipo: runaDef.tipo, fuente });
+      if (rd.detalle.length) { runaFinal = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += runaFinal; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${runaDef.tipo}`;
+      lineas.push(`⚒ ${runaDef.nombre} (Enano): +${ex.texto} de ${runaDef.tipo}${resultado === "roce" ? " (la mitad)" : ""} → ${runaFinal}. Un solo dado extra por golpe.`);
+    }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.
     if (dano > 0) {
@@ -1431,6 +1447,14 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     if (descargaFinal > 0 && at.tipo === "pj" && !d.sin_estado) { // el paralizado de la Descarga: salvación de CON contra 8 + competencia + CON
       const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: "eléctrico", final: descargaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p), def: ESTADO_DESCARGA });
+      lineas.push(...e.lineas);
+      if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
+    }
+    const claveRuna = `${at.nombre}|${runaDef?.id}|${ob.nombre}`.toLowerCase();
+    if (runaFinal > 0 && runaDef && at.tipo === "pj" && !d.sin_estado && !(UNA_PRUEBA_RUNA && combate?.runas_probadas?.includes(claveRuna))) {
+      if (combate) (combate.runas_probadas ??= []).push(claveRuna); // el estado de la runa: salvación contra 8 + competencia + CON (quemado, ralentizado, paralizado breve o derribado)
+      const piedra = runaDef.id === "piedra";
+      const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: piedra ? "fuerza" : runaDef.tipo, final: runaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p), def: ESTADOS_RUNA[runaDef.id], soloGrave: SOLO_GRAVE_RUNA, ...(piedra ? { efecto: `la ${runaDef.nombre.toLowerCase()} de ${at.nombre}`, etiqueta: "derribado" } : {}) });
       lineas.push(...e.lineas);
       if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
     }

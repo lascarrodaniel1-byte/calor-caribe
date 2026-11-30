@@ -59,7 +59,7 @@ export const RAZAS: Raza[] = [
       "Exiliados de la Fortaleza Silente, sellada desde que algo despertó en lo profundo. Cargan con la vergüenza de haber huido y con la memoria de los nombres de sus muertos.",
     atributos: "+2 CON, +1 FUE",
     velocidad: 7.5,
-    rasgos: ["Velocidad 7,5 m (patas cortas, pasos firmes)", "Visión en la oscuridad (18 m)", "Resistencia al daño de veneno y ventaja en salvaciones contra veneno", "Competencia con hachas y martillos de guerra"],
+    rasgos: ["Velocidad 7,5 m (patas cortas, pasos firmes)", "Visión en la oscuridad (18 m)", "Resistencia al daño de veneno y ventaja en salvaciones contra veneno", "Competencia con hachas y martillos de guerra", "Ojo de minero: ventaja en Percepción y en Sigilo", "Runas de forja (desde el nivel 7 real): graba una runa en un arma (+1d4 de fuego, frío, rayo o piedra por golpe, con su estado) o en una armadura (protección leve a un tipo); 1 hora y 1 mena de hierro; una runa activa y dos desde el nivel 11"],
     curacion: { ...CURACION_NORMAL, infeccion: 2 },
     notaCuracion: "+2 en salvaciones contra infección.",
   },

@@ -15,6 +15,7 @@ import { textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
+import { textoRunasForja } from "./runas_forja_base.js";
 import { bonoDesTiburon, lineaFicha, razaConSubespecie } from "./subespecies.js";
 import { textoProgresion } from "./progresion.js";
 import { textoMuerte } from "./muerte.js";
@@ -109,6 +110,8 @@ export interface Personaje {
   /** Salvaciones contra muerte mientras está a 0 PV (ver muerte.ts). */
   /** Puntos de experiencia (si falta, los del umbral de su nivel). */
   px?: number;
+  /** Enano de Karak-Dûm: runas de forja grabadas en sus armas y armaduras (ver runas_forja_base.ts). Opcional. */
+  runas_forja?: import("./runas_forja_base.js").RunaGrabada[];
   /** Usos gastados de rasgos con usos limitados (ver recursos.ts). */
   gastados?: Record<string, number>;
   /** Hazañas, fama y, si la hay, la Leyenda (ver leyenda.ts). */
@@ -309,6 +312,7 @@ export function fichaTexto(p: Personaje): string {
     textoMuerte(p) ? `  ${textoMuerte(p)}` : "",
     textoProgresion(p),
     textoRecursos(p),
+    textoRunasForja(p),
     textoLeyenda(p),
     textoManos(p),
     textoJuramento(p),

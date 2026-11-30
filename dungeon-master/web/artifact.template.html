@@ -3250,7 +3250,8 @@
     const actualizar = () => {
       const raza = DF.razas.find((r) => r.nombre === $("pj-raza").value);
       const clase = DF.clases.find((c) => c.nombre === $("pj-clase").value);
-      $("pj-raza-ayuda").textContent = raza ? raza.descripcion : "";
+      $("pj-raza-ayuda").textContent = raza ? raza.descripcion + (raza.rasgos && raza.rasgos.length ? "\n\nRasgos: " + raza.rasgos.join(" · ") : "") : "";
+      $("pj-raza-ayuda").style.whiteSpace = "pre-line";
       const esTriton = $("pj-raza").value === DF.subespecies.raza;
       $("pj-subespecie").parentElement.hidden = !esTriton;
       const sub = esTriton ? DF.subespecies.lista.find((x) => x.id === $("pj-subespecie").value) : null;

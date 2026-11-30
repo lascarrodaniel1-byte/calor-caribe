@@ -6,6 +6,7 @@ import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
+import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -42,6 +43,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
     if (x.nivel === "completa") resiste.push({ tipo: x.tipo, motivo: `${x.fuente}: resistencia a ${x.tipo}` });
     else { reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); ventajaEstado.push({ tipo: x.tipo, motivo: `${x.fuente}` }); }
   }
+  for (const x of proteccionesRunas(p)) { if (!reduce.some((r) => r.tipo === x.tipo)) reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === x.tipo)) ventajaEstado.push({ tipo: x.tipo, motivo: x.fuente }); } // Runa de forja del Enano: protección leve, como una prenda de material
   return { resiste, ...(reduce.length ? { reduce, ventajaEstado } : {}) };
 }
 /** Aplica a un personaje un daño ya completo (tras bonificadores, armadura y ventaja) por su tipo: ver `aplicarDano`. */
@@ -83,7 +85,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (desviaProyectiles(p)) l.push("Desviar proyectiles (reacción automática: reduce 1d10 + DES + nivel el daño de un proyectil)");
   if (p.raza === "Humano del Faro") l.push("Obstinación (ventaja en salvaciones contra el miedo)");
   if (p.raza === "Elfo Marchito") l.push("Ventaja en salvaciones contra ser hechizado");
-  if (p.raza === "Enano de Karak-Dûm") l.push("Ventaja en salvaciones contra veneno y mitad de daño de veneno (en modificar_personaje pasa tipo_dano: \"veneno\")");
+  if (p.raza === "Enano de Karak-Dûm") l.push("Ventaja en salvaciones contra veneno y mitad de daño de veneno (en modificar_personaje pasa tipo_dano: \"veneno\")", "Ojo de minero: ventaja en Percepción y en Sigilo (siempre)", `Runas de forja (grabar_runa {quien, objeto, runa: fuego|frio|rayo|piedra}: 1 h y 1 «${MATERIAL_RUNA}»; ${runasMax(1) || "1"} runa activa desde el nivel ${nvl(NIVEL_RUNA_1)} y 2 desde el ${nvl(NIVEL_RUNA_2)}; en arma, +1d4 de su tipo por golpe con su estado por daño; en armadura, protección leve −2 y ventaja contra el estado; el motor lo aplica solo al atacar y al recibir daño)`);
   if (p.raza === "Tritón de las Mareas") l.push("Anfibio (agua sumergir: no se ahoga ni gasta aire y nada de verdad, sin desventaja al luchar), Resistencia al frío (mitad de daño; en modificar_personaje pasa tipo_dano: \"frío\") y Piel que pide agua (en tierra la sed corre al doble y tras un día sin mojarse sale «piel reseca»: lo lleva el reloj, no lo repitas)");
   l.push(...autoSubespecie(p));
   if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\"), Brasa interior (1 por descanso largo, la gasta tratar_herida cauterizar) y Llama sagrada (atacar con arma «Llama sagrada»)");

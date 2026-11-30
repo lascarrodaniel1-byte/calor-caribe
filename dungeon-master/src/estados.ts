@@ -45,6 +45,14 @@ export const ESTADOS_POR_DANO: Partial<Record<TipoDano, DefEstado>> = {
 };
 /** La Descarga de la Anguila (BALANCE §23, atenuada): como el frío, fallo normal → ralentizado; fallo por 5 o más o golpe crítico → paralizado breve. */
 export const ESTADO_DESCARGA: DefEstado = { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 3 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] };
+/** Estados de las runas de forja del Enano (BALANCE §25, ATENUADOS tras medirlos: solo un fallo grave —por 5 o más o crítico— los deja; ver `soloGrave`). El normal y el fuerte son el mismo estado. */
+export const ESTADO_PIEDRA: DefEstado = { emoji: "🪨", salva: "fue", normal: [{ condicion: "derribado", duracion: 1 }], fuerte: [{ condicion: "derribado", duracion: 1 }] };
+export const ESTADOS_RUNA: Record<string, DefEstado> = {
+  fuego: { emoji: "🔥", salva: "des", normal: [{ condicion: "quemado", duracion: 1 }], fuerte: [{ condicion: "quemado", duracion: 1 }] },
+  frio: { emoji: "🥶", salva: "con", normal: [{ condicion: "ralentizado", duracion: 2 }], fuerte: [{ condicion: "ralentizado", duracion: 2 }] },
+  rayo: { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 2 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] },
+  piedra: ESTADO_PIEDRA,
+};
 /** El Pulso de ecolocalización de la Orca (BALANCE §23, PROPUESTA A CONFIRMAR): salvación de CON; fallo → aturdido hasta el final de su siguiente turno (sin fallo grave). */
 export const ESTADO_PULSO: DefEstado = { emoji: "🔊", salva: "con", normal: [{ condicion: "aturdido", duracion: "breve" }] };
 /** Condiciones de control fuerte: si ya las sufre, otro golpe NO las alarga (el resto solo se renueva). */
@@ -140,6 +148,8 @@ export interface DatosEstadoDano {
   efecto?: string;
   /** Otro mapa de estado en lugar del del tipo (la Descarga de la Anguila). */
   def?: DefEstado;
+  /** true: solo deja el estado un fallo GRAVE (por 5 o más o golpe crítico); un fallo normal lo resiste (atenuación de las runas de forja, BALANCE §25). */
+  soloGrave?: boolean;
   /** Con `efecto`: el adjetivo del estado en la anotación («deslumbrado» por defecto; el Pulso de la Orca dice «por el pulso»). */
   etiqueta?: string;
 }
@@ -181,6 +191,7 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   const s = salvar(ob, def.salva, cd, { motivo, contra: primero.condicion });
   if (s.exito) return { lineas: [`${def.emoji} ${nombre} aguanta ${d.efecto ? d.efecto : `el efecto de ${tipo}`}: ${s.texto}.`], aviso: null };
   const fuerte = !!def.fuerte && !sobre && (s.margen <= -5 || !!d.critico);
+  if (d.soloGrave && !fuerte) return { lineas: [`${def.emoji} ${nombre} resiste a medias ${d.efecto ? d.efecto : `el efecto de ${tipo}`} (el fallo no es grave): ${s.texto}.`], aviso: null };
   const aplicar = fuerte ? def.fuerte! : pasos;
   const lineas: string[] = [`${def.emoji} ${nombre} sufre un estado por ${d.efecto ?? `el daño de ${tipo}`}: ${s.texto}${fuerte ? " (fallo grave: efecto mayor)" : ""}.`];
   const puestos: Paso[] = [];
