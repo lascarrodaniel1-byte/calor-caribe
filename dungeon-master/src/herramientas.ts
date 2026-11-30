@@ -43,8 +43,8 @@ import {
   tratar,
   UBICACIONES,
 } from "./heridas.js";
-import { aprenderTipo, avisoLicencia, comprenderMagia } from "./hechicero.js";
-import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizo, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
+import { aprenderTipo, avisoLicencia, comprenderMagia, inventarHechizo } from "./hechicero.js";
+import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizoDe, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
 import { DIRECCIONES, DISTANCIAS, moverGrupo, NOMBRE_DIRECCION as NOMBRES_DIR, NOMBRES_REGIONES, TIPOS_LUGAR } from "./mapa.js";
 import { actualizarPlano, actualizarReloj, adelantoDeFijar, avanzarSiHay, distanciaPlano, textoReloj } from "./espacio.js";
 import { pasarAsaltoFuria, redirigirTrance, terminarFuria, terminarTodas } from "./furia.js";
@@ -420,6 +420,18 @@ const esquemas = {
     quien: z.string().describe("El Hechicero"),
     tipo: z.enum(TIPOS_IDS),
     maestro: z.string().describe("Quién o qué escuela le enseña (obligatorio)"),
+  }),
+  inventar_hechizo: z.object({
+    quien: z.string().describe("El Hechicero (rango maestro o archimago)"),
+    nombre: z.string().describe("Nombre único del hechizo"),
+    circulo: z.number().int().min(0).max(4).describe("Hasta el círculo de su rango (maestro 3, archimago 4)"),
+    efecto: z.string().min(15).max(240).describe("Qué hace, sin dados"),
+    salvacion: z.enum(["FUE", "DES", "CON", "INT", "SAB", "CAR"]).optional(),
+    dano: z.string().optional().describe("Dados de daño, p. ej. 3d6 (tope por círculo: consultar_reglas magia)"),
+    tipo_dano: z.string().optional().describe("Tipo de daño (obligatorio con dano)"),
+    estado: z.string().optional().describe("Estado que deja a quien falle la salvación (exige salvacion)"),
+    duracion: z.number().int().min(1).max(10).optional().describe("Asaltos del estado"),
+    cita: z.string().min(5).max(200).describe("Frase literal de la acción de un jugador de este turno que pide inventar el hechizo (obligatoria)"),
   }),
   comprender_magia: z.object({
     quien: z.string().describe("El Hechicero"),
@@ -1048,6 +1060,8 @@ const descripciones: Record<Nombre, string> = {
     "Degollador (Entrar y salir): abre una ventana, puerta atrancada, cerradura, reja, cadenas o ataduras con ventaja en Juego de manos; desde el nivel 5 no falla hasta CD 15; desde el 4, en combate es acción adicional.",
   aprender_tipo:
     "Hechicero: estudia un nuevo tipo de magia en una escuela (el segundo desde el nivel 7, el tercero desde el 11). Las escuelas licenciadas dan licencia de la Inquisición; la sombra y la necromancia son magia negra. El del don arcano ya los domina todos.",
+  inventar_hechizo:
+    "Hechicero: inventa un hechizo de su primer tipo, de por vida (maestro, círculo hasta 3; archimago, hasta 4; máximo 2); exige cita y respeta la tabla de daño por círculo (consultar_reglas magia).",
   comprender_magia:
     "Hechicero: comprende un hechizo o un tipo de magia aunque no lo domine (cómo funciona, qué cuesta, cómo se canaliza). Con el don arcano, si lo ha visto lanzar (visto=true), lo aprende al instante hasta el círculo que domina.",
   reabrir_tiradas:
@@ -1741,10 +1755,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const objetivo = e.objetivo ? buscar(partida, e.objetivo) : undefined;
         if (objetivo && tragadoPor(objetivo.condiciones) && objetivo !== p) throw new Error(`${objetivo.nombre} está tragado: cobertura total, ningún conjuro de fuera lo alcanza.`);
         const texto0 = lanzar(p, { ...e, objetivo });
-        const hzc = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizo(e.hechizo) : undefined);
+        const hzc = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizoDe(p, e.hechizo) : undefined);
         const deuda = hzc && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) ? deudaPorHechizo(p, Math.max(hzc.circulo, e.circulo ?? hzc.circulo), hzc.nombre) : "";
         const texto = deuda ? `${texto0}\n${deuda}` : texto0;
-        const hz = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizo(e.hechizo) : undefined);
+        const hz = hzc;
         if (hz && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto))
           registrarMagia(partida, { hechizo: hz.nombre, escuela: hz.escuela, lanzador: p.nombre, victima: objetivo?.nombre, negra: esMagiaNegra(hz.escuela, hz.nombre), lugar: partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion]?.nombre : undefined });
         const licencia = hz ? avisoLicencia(p, hz) : "";
@@ -1865,6 +1879,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.aprender_tipo>;
         const texto = aprenderTipo(partida, e);
         return { contenido: texto, aviso: `📚 ${texto}` };
+      }
+      case "inventar_hechizo": {
+        const e = validado.data as z.infer<typeof esquemas.inventar_hechizo>;
+        if (contextoTurno && !citaValida(e.cita)) throw new Error(`No inventes hechizos por tu cuenta: solo si un jugador lo pide en este turno. Pasa en cita la frase literal de su acción. Acciones de este turno: ${listaAcciones()}.`);
+        const texto = inventarHechizo(partida, e);
+        return { contenido: texto, aviso: `📖 ${texto}` };
       }
       case "comprender_magia": {
         const e = validado.data as z.infer<typeof esquemas.comprender_magia>;

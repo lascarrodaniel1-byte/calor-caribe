@@ -257,7 +257,7 @@ export const CLASES: Clase[] = [
       "Maestría por nivel: adepto (círculo 2), maestro (5, círculo 3) y archimago (9, círculo 4). Adepto desde el principio (suma su competencia a la tirada de lanzar)",
       "Con el don arcano MÁGICO (el DM tira un d20 por cada personaje nuevo antes de crearlo: 20 = don mágico; 19 = don físico, de cuerpo prodigioso: competencia +1 y FUE, DES y CON hasta 28; el sujeto más poderoso posible, en potencia y en acto): domina todos los tipos de magia con las mismas reglas y precios, comprende cómo se canaliza cada hechizo solo con verlo (lo aprende al instante, hasta el círculo que domina) y su maestría llega a ascendido en el nivel 15 (círculo 5, +8; INT hasta 24)",
       "Dominio de lo menor: sin catalizador, los hechizos dos círculos por debajo de su máximo no le cuestan nada y los de un círculo por debajo, la mitad; su bastón sirve de catalizador de calor, aliento o cordura (1 + un punto cada 4 niveles)",
-      "Grimorio: conoce todos los hechizos de círculo 0 y 1 de sus escuelas; aprende más con maestros y grimorios",
+      "Grimorio: conoce todos los hechizos de círculo 0 y 1 de sus escuelas; aprende más con maestros y grimorios; de maestro (nivel 7) inventa hasta 2 hechizos propios de su primer tipo (inventar_hechizo)",
       "Marcado: la Inquisición exige licencia a los magos; sin ella, es un hereje",
     ],
     equipo: "Daga, bastón, grimorio, 1 Piedra de brasa, ropa de viaje, 10 po",
