@@ -5,7 +5,7 @@ import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type Res
 import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
-import { AUTO_DRACONIANO, DM_DRACONIANO, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
+import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -64,6 +64,9 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
   if (ventajaContraOscuridad(p, contra.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) return "Ojos de abismo"; // Pez linterna: ventaja contra la magia de oscuridad
   return null;
 }
+
+/** Desventaja racial en una salvación según contra qué sea: el Draconiano, contra hechizos y efectos mágicos (Debilidad a la magia). Devuelve el nombre del rasgo. */
+export const desventajaRacial = (p: Personaje, contra?: string): string | null => desventajaContraMagia(p, contra);
 
 /** Lo que de su subespecie NO aplica el motor y debe narrar o decidir el DM (va en la ficha, no entre los rasgos automáticos). */
 export const subespecieParaElDM = (p: Personaje): string[] => paraElDM(p);

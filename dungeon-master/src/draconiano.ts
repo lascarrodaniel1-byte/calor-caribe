@@ -36,6 +36,21 @@ export function ventajaPruebaDraconiana(p: { raza: string }, habilidad: string |
 /** Ventaja en una salvación «contra ser derribado» (el motivo habla de derribo). */
 export const ventajaContraDerribo = (p: { raza: string }, contra?: string): boolean => esDraconiano(p) && !!contra && DERRIBO.test(sinTildes(contra));
 
+/** Debilidad a la magia (BALANCE §24, nota del bloque 0): el Draconiano es fuerte de cuerpo y frágil ante la magia. NO puede recibir el don arcano MÁGICO (sí el físico; sin don mágico tampoco puede ser Hechicero)
+ *  y tiene DESVENTAJA en las salvaciones contra hechizos y efectos mágicos. Curación mágica reducida: PROPUESTA A CONFIRMAR (no se aplica). */
+export const MOTIVO_DEBILIDAD_MAGIA = "Debilidad a la magia";
+/** Palabras que marcan un efecto mágico en el motivo de una salvación (sobre texto sin tildes ni mayúsculas). */
+export const PALABRAS_MAGIA = /hechiz|conjur|\bmagi(a|as|co|ca|cos|cas)\b|encantamiento|maldici|eclipse del bakunawa|sortilegio|embrujo/;
+/** Nombres de los hechizos del catálogo (los registra magia.ts al cargarse; este módulo no puede importarlo sin crear un ciclo). */
+let hechizosConocidos: string[] = [];
+export const registrarHechizosMagicos = (nombres: string[]): void => { hechizosConocidos = nombres.map(sinTildes); };
+/** ¿Esta salvación es contra un hechizo o un efecto mágico? (por las palabras del motivo o por el nombre de un hechizo del catálogo). */
+export const esContraMagia = (contraSinTildes: string): boolean => PALABRAS_MAGIA.test(contraSinTildes) || hechizosConocidos.some((h) => h.length > 3 && contraSinTildes.includes(h));
+/** Desventaja racial en una salvación: solo el Draconiano, contra la magia. Devuelve el nombre del rasgo, o null. */
+export const desventajaContraMagia = (p: { raza: string }, contra?: string): string | null => (esDraconiano(p) && !!contra && esContraMagia(sinTildes(contra)) ? MOTIVO_DEBILIDAD_MAGIA : null);
+/** Texto del rechazo cuando se intenta darle un don arcano o hacerlo Hechicero. */
+export const SIN_DON_DRACONIANO = "El Draconiano de Hollín no puede recibir el don arcano MÁGICO (la magia lo rehúye; sí puede nacer con el don físico) y, sin don mágico, tampoco puede ser Hechicero.";
+
 /** Lo que el MOTOR aplica solo (para el bloque «rasgos que el motor aplica» del DM) y lo que NO se automatiza y narra o decide el DM. */
 export const AUTO_DRACONIANO: string[] = [
   "Cabezazo (atacar con arma «Cabezazo»: 1d6 + FUE contundente, sin empuñar ni pasar dano)",
@@ -44,9 +59,12 @@ export const AUTO_DRACONIANO: string[] = [
   "Aliento de ácido (usar_recurso {recurso: «Aliento de ácido», objetivos: [...]}: salvación de DES de cada víctima contra CD 8 + competencia + CON, 2d6 de ácido (más dados con el nivel), mitad si la supera; el motor gasta el uso, 1 por descanso corto, y deja «corroído» a quien falla)",
   "Escamas de hollín (resistencia al daño de ácido: mitad; en modificar_personaje pasa tipo_dano: «ácido»)",
   "Palabra de dragón (ventaja en Persuasión si el motivo habla de negociar, precio, trato, regatear, pacto o acuerdo)",
+  "Debilidad a la magia (desventaja en las salvaciones contra hechizos y efectos mágicos: el motor la pone si el motivo nombra un hechizo del catálogo o dice «hechizo», «conjuro», «magia» o «mágico», y en las habilidades de criatura marcadas como mágicas; el texto de la tirada dice «desventaja: Debilidad a la magia»)",
+  "Sin don mágico (tirar_don_arcano con {raza} convierte el 20 en «sin don» y dice el motivo; el 19 le da el don físico; guardar_personaje rechaza don_arcano mágico, anula un don mágico de la tirada pendiente y rechaza la clase Hechicero)",
   "Clima: bien con el calor y con el frío, mal con la humedad (lo lleva el reloj y el viaje; sin resistencia al daño de fuego ni de frío)",
 ];
 export const DM_DRACONIANO: string[] = [
+  "Debilidad a la magia: si un efecto mágico no lo detecta el motor (un PNJ o un objeto que obliga a salvar sin decir que es mágico), pasa el motivo con la palabra «mágico» o «hechizo» para que tenga desventaja. Curación mágica reducida: NO aplicada (propuesta a confirmar)",
   "Aliento de ácido: quién queda dentro de la línea de 4,5 m lo decide el DM (con plano, el motor descarta a quien está a más de 4,5 m); quien esquiva lo hace con ventaja",
   "Palabra de dragón: que la escena sea de verdad una negociación (no una amenaza ni una súplica) lo juzga el DM; el motor solo mira el motivo de la prueba",
   "Aspecto: escamas oscuras de hollín, cuernos y cola; en tierras civilizadas llaman la atención y a veces se les tiene miedo (narrativo, sin efecto de reglas)",

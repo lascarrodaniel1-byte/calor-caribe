@@ -5,7 +5,7 @@ import type { Personaje } from "./estado.js";
 import { clase } from "./mundo.js";
 import { efectos } from "./condiciones.js";
 
-import { sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
+import { desventajaRacial, sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
 import { tieneArte } from "./estilos_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
@@ -51,7 +51,8 @@ export function salvacion(
   if (ef.falla.has(a))
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };
   const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0);
-  const desv = !!opciones.desventaja || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)
+  const debil = desventajaRacial(p, opciones.contra);
+  const desv = !!opciones.desventaja || !!debil || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)
   // La fortaleza del Berserker (CON) y la esquiva del Degollador (DES): ventaja en esas salvaciones.
   const racial = ventajaRacial(p, opciones.contra);
   const vent = !!opciones.ventaja || (a === "con" && p.clase === "Berserker de Ceniza") || (a === "des" && (p.clase === "Degollador" || sentidoDelPeligro(p) || tieneArte(p, "danza"))) || !!racial;
@@ -64,7 +65,7 @@ export function salvacion(
     total: t.total,
     natural,
     margen: t.total - cd,
-    texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : ""})` : ""} vs CD ${cd} → ${exito ? "éxito" : "fallo"}`,
+    texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : debil && modo === "desventaja" ? `: ${debil}` : ""})` : ""} vs CD ${cd} → ${exito ? "éxito" : "fallo"}`,
   };
 }
 
