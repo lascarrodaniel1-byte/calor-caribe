@@ -157,3 +157,83 @@ El documento engorda ≈ 165 bytes (315 bytes en total con tres acciones distint
 ### 7.4 Comprobaciones
 
 `npx tsc --noEmit --noUnusedLocals -p .` limpio; `npm test` 54/54; `npm run audit` sin problemas (prompt 67.270); `npm run dead-exports` sin exports muertos; simulador `--n 40 --rapido` idéntico (md5 de la salida igual antes y después de cada bloque); `npm run test:ui` 20/20 con 0 errores de página (nuevos: `consumo`, `tiempo-auto`, `agrupar`). Nota: `t-resistencias` falla de forma intermitente por dados aleatorios en una comprobación de Ysolde (ya ocurría antes de estos cambios).
+
+
+## 8. Tercera ronda: datos reales de una partida larga (estado del DM y memoria)
+
+**Encargo (dueño).** «Revisa y optimiza; revisemos los usos de las partidas a ver cómo podemos hacer que el DM gaste lo menos posible.» Lo medido en la partida real (100 turnos, panel de consumo): 3,0 herramientas por turno (p50 2, p90 6, máx 14), 1,36 vueltas de `motor`, entrada media 156.754 caracteres (p90 202.949 ≈ 39-50 mil tokens) con este reparto: reglas 34,9 %, **estado del DM 25,2 % (≈ 39.000)**, **crónica + diario + anales 16,8 % (≈ 26.000)**, catálogo 15,8 %, historial 5,7 %, acciones 1,6 %. El mock del §7 medía el estado en 6-10 mil caracteres: en la partida real pesa 4-6 veces más, y ese es el hueco que se ataca aquí. No se baja el nivel del modelo de narración, no se quita ninguna herramienta, no se tocan reglas ni equilibrio y el prompt fijo no cambia (67.260 ≤ 67.600).
+
+### 8.1 Medición: de qué se compone el estado en la partida real
+
+Se midió `estadoParaDM` sobre un estado real de esa mesa (usado solo en local, sin copiarlo al repositorio ni a las pruebas). **Ojo con la muestra:** ese archivo es una captura temprana (día 1, 62 turnos registrados en la secuencia, 3 personajes, 8 PNJ, 4 lugares, 12 notas), no la media de los 100 turnos; por eso pesa 22.749 caracteres y no los ≈ 39.000 de la media. Sirve para ver el reparto y, con una partida sintética de 100 turnos, lo que crece.
+
+| Bloque del estado | Captura real (turno ≈ 12) | % | Crece con la partida |
+|---|---:|---:|---|
+| Secuencia de turnos (12 pasos + pendientes) | 4.130 | 18 % | tope 12 pasos de ≈ 500 (≈ 6.000) |
+| PNJ (7 «en escena», 1 fuera) | 3.645 | 16 % | **sin tope útil**: hasta 40 PNJ, cada uno con voz, deseo y 8 frases dichas (≈ 500-700 car.); los «en escena» casi nunca se marcan como fuera |
+| Libro de sucesos (últimos 20) | 2.832 | 12 % | tope 20 × 220 |
+| Notas de campaña (12) | 2.618 | 12 % | **sin tope** (el DM solo recibe un aviso a partir de 50); ≈ 250 car. cada una |
+| Tablero | 2.238 | 10 % | ≈ 750 por jugador |
+| Mapa (4 lugares) | 1.406 | 6 % | **sin tope**: ≈ 230 car. por lugar nuevo (con su descripción) |
+| Trama (objetivo, paso, arcos, resueltos, «ya revelado») | 1.320 | 6 % | resueltos (8) y pistas (10): ≈ 300 cada uno, y **el desenlace de un arco cerrado salía dos veces** (en «resueltos» y en «ya revelado») y una tercera en el libro de sucesos |
+| Personajes, plano, regentes, clima, sustento, idiomas, objetos… | ≈ 4.500 | 20 % | casi plano (el plano y los objetos crecen con la escena) |
+
+Duplicados vistos en la captura: el desenlace de un arco cerrado aparecía en la trama dos veces (en «resueltos» y en «ya revelado») y en el libro de sucesos una tercera; lo que dijo cada PNJ, en su ficha y otra vez en el libro (`👤 … dijo: «…»`); la última acción de cada jugador, en el tablero («ACABA DE») y en la secuencia.
+
+**«Crónica + diario + anales».** En la captura real la **crónica privada del DM está vacía** (`cronica: ""`): el 16,8 % no es crónica. La memoria (`mesa/memoria`: diario, anales, detalles) no viene en ese archivo, así que **no se pudo medir directamente**; lo que sí se sabe es lo que la acota (`web/artifact.template.html`): anales hasta `LIMITE_ANALES` = 9.000 (+ el capítulo que se funde, hasta ≈ 10.100), situación (diario) hasta 3.200, detalles hasta `LIMITE_DETALLES` = 120 líneas de 220 = **26.400 en el peor caso** (≈ 12.000 con líneas de 100), crónica hasta 5.000 (las instrucciones piden 2.500) y las aventuras previas. Estimación por diferencia con los ≈ 26.000 medidos: anales ≈ 10.000 + diario ≈ 3.000 + **detalles ≈ 10.000-12.000** + crónica y aventuras ≈ 2.000. **Lo que más crece con partidas largas son los detalles y los anales**, y por eso se recortan sus topes (8.2, memoria).
+
+### 8.2 Aplicado (cada recorte, con prueba de que lo clave sigue)
+
+Medido con la partida real (captura) y con una **partida sintética de 100 turnos** (`tests/fixtures/generadores/mk-larga.ts`: 3 jugadores, 33 PNJ, 50 notas, 25 lugares, 100 pasos, arcos abiertos y cerrados; textos con la longitud de los reales, sin datos de nadie). Tokens ≈ caracteres / 4.
+
+| | Antes | Después | Ahorro |
+|---|---:|---:|---:|
+| Estado del DM, **captura real** (turno ≈ 12) | 22.749 car. (≈ 5.690 tok) | 18.671 (≈ 4.670) | **−4.078 (−17,9 %, ≈ −1.020 tok)** |
+| Estado del DM, **sintética de 100 turnos** | 54.891 (≈ 13.720) | 33.828 (≈ 8.460) | **−21.063 (−38,4 %, ≈ −5.270 tok)** |
+
+Por bloque en la sintética: PNJ 18.162 → 7.564; notas 12.587 → 8.893; mapa 7.060 → 5.148; secuencia 4.665 → 2.870; trama 4.062 → 2.825; sucesos 3.475 → 1.738 (el tablero, los personajes y lo demás no cambian).
+
+1. **PNJ** (`src/narrativa.ts`: `textoBloquePnj`, `pnjActivo`; `Pnj.visto`). Un PNJ «en escena» sigue entero (voz, deseo, actitud, agenda) solo si está **activo**: el DM lo tocó con `pnj` hace ≤ 6 turnos (`visto`, el turno de la secuencia), o está en el plano de la escena, o en el combate, o tiene situación en el tablero de los últimos 6 turnos, o sale en los 3 últimos pasos. Los demás «marcados en escena» pasan a **una línea** (`nombre (rol, estado) · quiere: …`) con la indicación de `consultar_reglas {tema: "pnj", nombre}`; en cuanto el DM llama a `pnj` vuelve a salir entero. De lo ya dicho se envían las 4 últimas frases (se guardan 8). Los de fuera de escena **sin agenda y parados ≥ 12 turnos** van en una sola línea; los que tienen agenda conservan su eco y su aviso «⚠ lleva N turnos fuera». Los muertos en escena siguen nombrados con su estado. Partidas antiguas (sin `visto`): se deciden por el plano, el combate, la situación y los últimos pasos.
+2. **Notas** (`src/navegador.ts`: `textoNotas`). Las 20 últimas, enteras (hasta 400 car.); las anteriores, recortadas a 120 con un aviso; el texto entero, con `consultar_reglas {tema: "notas"}`.
+3. **Mapa** (`src/mapa.ts`). Descripción entera solo del lugar actual y de los 5 últimos; los demás, recortada a 60 car. (nombre, tipo, región, dominio y rumbo siguen enteros); detalle con `consultar_reglas {tema: "lugar", nombre}`.
+4. **Libro de sucesos** (`src/repaso.ts`). 12 en vez de 20, sin las líneas 📖 (arcos y pistas: ya están en la trama) y cada una recortada a 150.
+5. **Secuencia** (`src/secuencia.ts`). 8 pasos visibles en vez de 12 (el diario recoge lo anterior); los 4 últimos, enteros, los otros, recortados (acción 70, resultado 170); en el tablero, «ACABA DE» con la acción a 90 y el resultado a 200.
+6. **Trama** (`src/narrativa.ts`). De los arcos resueltos, los 2 últimos con su desenlace (hasta 320) y los 4 anteriores solo por el nombre; «ya revelado» (8 pistas, a 220) no repite el desenlace de esos 2.
+7. **`consultar_reglas`** gana los temas `pnj`, `lugar` y `notas` (junto a `ficha`), que salen de la partida (`V.consultaDeEstado`; en la página, el mismo punto donde ya estaba `ficha`). Son 56 caracteres más en el catálogo (que no es el prompt fijo); **el prompt fijo no cambia (67.260)**.
+8. **Memoria** (`web/artifact.template.html`). `LIMITE_ANALES` 9.000 → 6.500 (la compactación funde antes los capítulos viejos), `LIMITE_DETALLES` 120 → 80 y detalle a 180 car. (antes 220), crónica del DM a 3.200 (antes 5.000; las instrucciones ya piden < 2.500). Cota superior de la memoria: antes ≈ 10.100 + 3.200 + 26.400 + 5.000; ahora ≈ 7.600 + 3.200 + 14.400 + 3.200. **No medido en vivo** (ver 8.1): estimación ≈ −7.000 caracteres por turno (≈ −27 % del bloque) con partidas largas; las compactaciones extra son llamadas de nivel «quick» y pequeñas.
+
+**Extrapolación a la media real (estimación, no medición).** Con el estado medio de ≈ 39.000 y la reducción de 30-38 % que da la sintética en partidas largas: −12.000 a −15.000 caracteres por turno; más ≈ −7.000 de la memoria: **≈ −19.000 a −22.000 caracteres de ≈ 156.800 (≈ −12 a −14 % de la entrada por turno, ≈ 5.000 tokens)**. El panel «📊 Consumo del DM» lo confirmará: debe bajar `estado` y `cronica`.
+
+**Qué sigue presente (pruebas `tests/motor/t-estado-compacto.ts`, 50 comprobaciones):** PV y condiciones de cada personaje, objetivo y próximo paso, arcos abiertos con su premisa, hora del tablero, lugar actual con su descripción entera, los PNJ activos con voz y deseo, los quietos con rol y deseo, los muertos en escena, la última nota y el último lugar enteros, los 4 últimos pasos enteros, las pistas que no duplican un desenlace, el aviso de eco de los PNJ con agenda, y que cada cosa recortada se recupera con `consultar_reglas`.
+
+### 8.3 Descartado o propuesto (no aplicado; con ahorro estimado)
+
+| Idea | Ahorro estimado | Decisión |
+|---|---|---|
+| **Bajar la frecuencia del repaso** (hoy 15 de 100 turnos; cada uno reenvía el estado ≈ 39.000 + narración al nivel «quick») | ≈ 5-6 mil caracteres de media por turno de entrada «quick» (≈ 3 % de lo enviado, mucho menos en coste: es el nivel pequeño) | **Descartada sin medir calidad**: el repaso es lo que atrapa lo no registrado (0 turnos sin narración, pero sí omisiones); bajarlo deja turnos sin registro y el estado se desvía. Alternativa más barata: enviarle un estado reducido (personajes, PNJ activos, trama, notas recientes) en vez del completo: ≈ −40 % de su entrada. **Propuesta a confirmar.** |
+| **Historial por debajo de 4 turnos enteros** | ≈ 1,5-2 mil caracteres por turno (≈ 1 %) | **Descartada**: es lo que da continuidad de tono y de lo recién dicho; 4 enteros + 8 recortados ya es el mínimo seguro; el ahorro es marginal. |
+| **Compactar antes** (`TURNOS_SIN_COMPACTAR` 8 → 6) | ≈ 1.500 por turno de historial (≈ 1 %) | **Descartada**: duplica las llamadas del cronista (una cada 2 turnos en vez de cada 4); el ahorro de entrada no compensa. |
+| **Catálogo por fases** (esquema completo solo de las acciones usadas o activas; `trampa`, `nave`, `behelit`, `clima`, `regente`, `arte_marcial`, `estado`… por nombre cuando no están en juego) | ≈ 3.000 caracteres por turno (≈ 2 %); las herramientas siguen disponibles | **Propuesta a confirmar**: usa el mismo mecanismo que el filtro por clases, pero exige decidir cuándo «entran» (p. ej. por el estado: viaje, nave, trampa en escena) y que el DM consulte el esquema la primera vez (una vuelta más). |
+| **Inventarios largos de los personajes** (compactar a «objeto ×n») | ≈ 300-1.000 por ficha completa | **Descartada**: la ficha del que actúa es lo que el DM modifica; solo pesa en inventarios de 30+ objetos. |
+| **Objetos registrados (SECRETO)** solo los que alguien lleva | ≈ 100-2.000 | **Propuesta**: no pesa en la captura (112 caracteres); revisar cuando haya una partida con muchos. |
+| **Reglas (34,9 %) y catálogo (15,8 %)** | — | Bloque fijo y estable (se lee de caché); el tope de 67.600 se mantiene. No se toca. |
+
+### 8.4 Comprobaciones
+
+`npx tsc --noEmit --noUnusedLocals -p .` limpio; `npm test` 61/61 dos veces; `npm run audit` sin problemas (prompt 67.260); `npm run dead-exports` sin exports muertos; simulador `--n 40 --rapido` idéntico (misma salida salvo los segundos de ejecución); `npm run test:ui` completo con 0 errores de página.
+
+### 8.5 Revisión adversaria de lo reciente (solo lo claro, arreglado; el resto, priorizado)
+
+Revisados (a) Draconiano, (b) subespecies del Tritón, (c) línea de la historia, (d) tiempo automático, (e) doble tirada, (f) tablero de buscados, (g) hechizos inventados y `aprender_tipo`, (h) estados por daño, resistencias, Esencia Clara, XP de arcos y nivel compartido, con reproducciones mínimas y con una carga de la partida real (fichas, tablón, tiempo, consultas: sin errores).
+
+**Arreglado (con prueba):**
+- **Media.** `inventar_hechizo` se podía usar con la partida en combate (`src/hechicero.ts`, antes de la validación de rango): ahora se rechaza («no puede inventar un hechizo en pleno combate»), igual que `aprender_tipo`; no gasta la invención. Prueba en `t-invencion-hechizos`.
+- **Media-baja.** El repaso (que «no tira dados») dejaba pasar `usar_recurso` con `objetivo`/`objetivos` (Aliento de ácido, Pulso, Destello), que tiran salvaciones y daño (`src/repaso.ts`, `rechazoDeRepaso`): ahora se rechazan; `usar_recurso` sin objetivos (Furia) sigue valiendo. Prueba en `t-doble-tirada`.
+
+**Pendiente (por prioridad):**
+- **Media.** `revisarPlazos` solo se evalúa al llamar a `buscados` (`src/buscados.ts:332` y `:632`): si el tiempo corre (3 minutos automáticos, `tiempo`, viajes), un contrato vencido sigue como «en curso» en el estado del DM (`lineaBuscados`) y en el panel hasta la siguiente acción `buscados`; entonces fracasa y resta reputación, así que no se pierde nada, pero el DM no se entera antes. Reproducción: `buscados aceptar` con plazo, `tiempo avanzar` días, `estadoParaDM` sigue sin avisar. Arreglo propuesto: marcar «VENCIDO» en `lineaBuscados` y en `vistaTablon` cuando `diaDe(p) > vence`.
+- **Baja.** Tiburón (+1 DES derivado): `caEfectiva` suma el +1 de CA cuando sube el modificador aunque lleve armadura pesada (`src/manos.ts:104`, ya documentado como «no modelada, el DM la ajusta»), y la cabecera de la ficha enseña `p.ca` sin ese +1 (`src/estado.ts:266`; el ataque usa la CA efectiva). Repro: Tritón Tiburón nivel 7, DES 15, placas: CA 14 en la ficha, 15 en combate.
+- **Baja.** «Importar» no vacía la línea de la historia de la partida anterior (`web/artifact.template.html` ≈ 3075; «Reiniciar» sí, ≈ 3125, y conserva el nivel); solo afecta si se importa una partida sin arcos; el dueño la ve y la borra desde el menú.
+- **Baja.** `guardar_personaje` acepta un Tritón sin `subespecie` (el selector solo es obligatorio en el formulario): queda neutral y no rompe nada, como las partidas antiguas.
+- **Baja.** «YA TIRADO» (`claveDeTirada`, `src/repaso.ts:118`) bloquea dos `tirar_dados` idénticos (misma expresión y motivo) del mismo turno; el aviso explica `repetir: true`, que funciona (comprobado). Dos pruebas distintas del mismo jugador (otra habilidad, motivo o CD) no se bloquean.
+- Sin hallazgos: **Draconiano** (no queda ningún Mediano como raza; «mediano» solo aparece como talla en el bestiario y la guarida; `buscados.ts` solo nombra «Hollín» como topónimo; idioma, clima, ayuda y purga con prueba), **tiempo automático** (no corre en creación ni en combate; si el DM movió el reloj, no suma), **línea de la historia** (Reiniciar la vacía y conserva el nivel: `guardarConfig` mezcla con lo guardado), **magia inventada** (`magia.inventados` viaja en exportar/importar, sobrevive a `normalizarPartida`, a `aprender_tipo`, a subir de nivel y a descansar, y se lanza tras recargar).
