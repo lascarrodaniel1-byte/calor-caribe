@@ -845,3 +845,40 @@ Ver la fila «Debilidad a la magia» de §24. El Draconiano sigue fuerte de cuer
 | (Llama sin atenuar: quemado 3 asaltos en cada golpe, solo un dato de la primera medición) | 3d8-4d8 a 11/15 | | | | |
 
 **Lectura.** Con una sola Llama por asalto el Cenizo rinde menos que un martial hasta el nivel 11 y pasa por delante solo en el 15 (+16: 4d8 = 18 frente a 2 × 7,5 = 15, más el quemado); sin atenuar el estado (quemado 3 asaltos en cada golpe) a 11/15 sumaba +27/+46 frente a un solo golpe, que es lo que se atenuó. Las bandas del simulador no cambian. **Propuestas a confirmar:** (a) Llama sin «cegado»; (b) quemado solo con fallo grave, 1 asalto y una sola prueba por víctima y combate; (c) el cambio de escala 5/11/17 → 7/11/15; (d) la Brasa gasta primero el uso largo.
+
+### 25.4 Barbero-Cirujano: Cuidados de estado, Ungüentos, Cauterio y quemaduras y Frío de quirófano ralentizador
+
+| Rasgo | Qué hace | Aplica el motor / narra el DM |
+|---|---|---|
+| Cuidados de estado | 1 por descanso corto, con una acción (desde `nvl(2)`, nivel real 4): limpia **UN** estado temporal de un aliado (`ESTADOS_TEMPORALES`: quemado, paralizado, ralentizado, envenenado, ensordecido, cegado, aturdido, corroído, debilitado) | **Motor:** `usar_recurso {recurso: «Cuidados de estado», objetivo, opcion?}` (`barbero.ts`): quita la condición y su registro (como la Esencia Clara), **sin asalto de inmunidad**; no toca maldiciones, enfermedades, heridas, agotamiento ni muerte; sin estado temporal no se gasta el uso. |
+| Ungüentos | En un descanso prepara un ungüento: protección leve (−2 por golpe y ventaja en la salvación del estado, como una prenda de material) a un tipo (fuego, frío, eléctrico, ácido, veneno, necrótico) para **UN** aliado durante el combate siguiente; 1 por descanso corto, **2 desde `nvl(7)`** (nivel real 9) | **Motor:** `usar_recurso {recurso: «Ungüento», objetivo, opcion: tipo}`; campo opcional `unguento` en el aliado; `perfilDePersonaje` lo lee (no suma a una resistencia completa); se apaga con `terminar_combate` o con un descanso largo; no se prepara en combate. |
+| Cauterio y quemaduras | **Ventaja y +2** en SUS salvaciones contra los estados «quemado» y «envenenado»; su **Brasa cauterizadora apaga el fuego** del objetivo | **Motor:** `estados.ts` (`salvar`: «ventaja: Cauterio y quemaduras, +2») y `lanzar_hechizo` (quita «quemado» de la condición y del registro). *Interpretación a confirmar:* «trata quemado y envenenado» se ha leído como protección propia (su salvación), no como bono al paciente. |
+| Frío de quirófano ralentizador | 1 por descanso corto: un enemigo salva **CON** (CD 8 + competencia + su mejor atributo) o queda **ralentizado 2 asaltos** | **Motor:** `usar_recurso {recurso: «Frío de quirófano», objetivo}` con el estado «ralentizado» del sistema de estados (no se acumula; sin fallo grave). El hechizo sobre una herida sigue igual (`lanzar_hechizo`). |
+
+**Rasgos automáticos frente a narrados.** Todo lo anterior lo aplica el motor (ficha: «Usos: …»; estado del DM, «rasgos que el motor aplica»); el DM solo decide a quién atiende y cuándo se prepara el ungüento (un descanso), y `consultar_reglas {tema: «clase», nombre: «Barbero-Cirujano»}` lo explica (no va en el prompt fijo: solo se añadió **una línea fija** a `REGLAS_BARBERO`, 67.260 → **67.465** caracteres; el detalle, `REGLAS_BARBERO_RONDA`, solo lo sirve `consultar_reglas`).
+
+**Medido** (`npx tsx tests/balance/barbero.ts --n 300 --nivel 4,9`, motor real, Ogro con garrote o con un ataque de fuego 2d8+4, 4 asaltos):
+
+| Fila | Daño al Ogro (n. 4 / 9) | Daño que recibe el grupo (n. 4 / 9) | Hugo quemado alguna vez |
+|---|---|---|---|
+| Referencia (garrote) | 39,7 / 44,2 | 40,1 / 42,4 | — |
+| Frío de quirófano en el asalto 1 | 38,9 / 44,1 | 41,6 / 40,8 | — (el ralentizado apenas cambia el combate: dentro del ruido) |
+| Ogro de fuego (referencia del ungüento) | 39,4 / 44,2 | 45,6 / 44,4 | 90 % / 89 % |
+| …con ungüento contra fuego para Hugo | 38,7 / 43,7 | **36,6 / 36,2** (≈ −9 y −8) | 62 % / 62 % |
+| …con Cuidados de estado en el asalto 2 | 39,0 / 43,8 | 43,3 / 45,5 | 90 % / 90 % |
+
+**Lectura.** El Frío ralentizador es pequeño (el ralentizado de 2 asaltos no cambia el combate de forma medible); los Cuidados de estado valen lo que el estado limpiado (un asalto de «quemado», ≈ 2,5 PV; su valor es contra parálisis y ceguera, que el Ogro de la prueba no deja); el Ungüento es el más fuerte: ≈ −9 de daño recibido por combate (−20 %) contra un atacante de fuego y −28 puntos de «quemado», pero solo contra un tipo que se conozca de antemano. **Sin atenuar.** **Propuestas a confirmar:** el nivel de entrada (`nvl(2)` en los tres), la duración de 2 asaltos del ralentizado y la lectura de «Cauterio y quemaduras» como defensa propia.
+
+### 25.5 Resumen de equilibrio (antes / después de cada buff)
+
+| Buff | Antes | Después (medido) | Estado |
+|---|---|---|---|
+| Draconiano: desventaja contra magia | salvación de CD 13 con +2: 50 % de éxito | 25 % contra magia; sin cambio en lo demás | confirmado; curación mágica reducida: **propuesta a confirmar (no aplicada)** |
+| Enano: runa de arma (+1d4, estado) | — | +9,9 a +11,7 de daño neto por combate frente al Ogro, niveles 7, 11 y 15 (era +10 a +19 sin atenuar) | **atenuado: propuesta a confirmar** |
+| Enano: Ojo de minero | sin ventaja | ventaja en Percepción y Sigilo (suma ≈ +4,75 al d20 efectivo) | confirmado |
+| Elfo: Disparo certero | — | +1,8 / +0,8 / +0,1 de daño en combates de 4 asaltos (niveles 3 / 7 / 11) | sin atenuar |
+| Cenizo: Llama sagrada escalada | 1/2/3/4 d8 en los niveles 1 / 5 / 11 / 17 | 1/2/3/4 d8 en 1 / 7 / 11 / 15; frente a un martial: −10 / −38 / −21 / −4 / **+16** (niveles 3 / 5 / 7 / 11 / 15) | **atenuado (quemado: 1 asalto, fallo grave, una prueba por víctima): propuesta a confirmar** |
+| Barbero: Ungüento | — | −9 de daño recibido por combate (−20 %) contra un atacante de fuego | sin atenuar |
+| Barbero: Frío ralentizador, Cuidados de estado | — | dentro del ruido en el Ogro de la prueba | sin atenuar |
+| Simulador (`simular.ts --n 40 --rapido`, razas en rotación) | tabla base | **idéntica** tras cada bloque (el Hechicero salta al Draconiano); bandas de color sin cambios | — |
+| Prompt fijo | 67.260 | 67.465 (una línea fija en `REGLAS_BARBERO`; el resto, en estado, ayuda y `consultar_reglas`) | ≤ 67.600 |

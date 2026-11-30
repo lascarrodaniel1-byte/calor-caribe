@@ -480,6 +480,8 @@ export interface DatosLanzamiento {
   forzar?: boolean;
   objetivo?: Personaje;
   herida?: string;
+  /** La partida (opcional): con ella, apagar el fuego limpia también el registro de estados. */
+  partida?: Partida;
 }
 
 /** Años de vida que se cobra un hechizo: la necromancia siempre; el resto, desde el círculo 4. */
@@ -552,6 +554,14 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     }
     if (h.estado) log.push(`Quien falle la salvación queda ${h.estado} hasta ${h.duracion ?? 1} asalto(s) como mucho (aplícalo con condicion).`);
     const o = d.objetivo;
+    if (o && h.cuerpo === "brasa") { // Cauterio y quemaduras (Barbero-Cirujano): la brasa apaga el fuego del objetivo
+      const fuego = o.condiciones.filter((x) => /^quemad/i.test(x));
+      if (fuego.length && p.clase === "Barbero-Cirujano") {
+        o.condiciones = o.condiciones.filter((x) => !fuego.includes(x));
+        if (d.partida?.estadosDano) { d.partida.estadosDano = d.partida.estadosDano.filter((e) => !(e.nombre === o.nombre && e.id === "quemado" && e.inmuneHasta === undefined)); if (!d.partida.estadosDano.length) delete d.partida.estadosDano; }
+        log.push(`La brasa cauterizadora de ${p.nombre} apaga el fuego de ${o.nombre}: deja de estar quemado.`);
+      }
+    }
     if (o && h.cuerpo) {
       const her = d.herida ? o.heridas.find((x) => x.id.toLowerCase() === d.herida!.toLowerCase()) : [...o.heridas].sort((a, b) => Number(b.sangrando) - Number(a.sangrando))[0];
       if (h.cuerpo === "anestesia" || h.cuerpo === "anestesia_profunda") {

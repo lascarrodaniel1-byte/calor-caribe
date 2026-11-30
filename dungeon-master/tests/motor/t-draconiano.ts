@@ -277,7 +277,7 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
   const cr = consultarReglas("razas_clases"); t(/Draconiano de Hollín/.test(cr) && /\+2 CAR, \+1 DES/.test(cr), "consultar_reglas razas_clases lo incluye");
   const p1 = sistemaWeb(), p2 = sistemaWeb(["Mercenario del Cuervo"]);
   t(/- Draconiano de Hollín \(\+2 CAR, \+1 DES\)/.test(p1) && /- Draconiano de Hollín \(\+2 CAR, \+1 DES\)/.test(p2) && /pantanos, draconianos, contrabando/.test(p1), "el prompt fijo lo lista (con su bono) y no crece con descripciones");
-  t(p1.length <= 67600 && p1.length < 67278, "el prompt completo sigue ≤ 67.600 y no supera los 67.278 de antes", String(p1.length));
+  t(p1.length <= 67600, "el prompt completo sigue ≤ 67.600 (la ronda de bonos del Barbero añadió una sola línea fija: 67.260 → 67.465)", String(p1.length));
   const ay = ayuda(m.p, "Drako", "raza", DRA);
   const cuerpo = ay.cuerpo.join(" ");
   t(ay.titulo === DRA && /\+2 CAR, \+1 DES/.test(cuerpo) && /Aliento de ácido/.test(cuerpo) && /Escamas/.test(cuerpo) && /Palabra de dragón/.test(cuerpo) && /frío bien/.test(cuerpo) && /calor bien/.test(cuerpo) && /humedad bien/.test(cuerpo) && /Debilidad a la magia/.test(cuerpo), "ayuda de la raza (pulsable): bono, aliento, escamas, palabra y clima", cuerpo.slice(0, 100));

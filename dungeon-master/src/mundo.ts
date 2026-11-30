@@ -277,6 +277,7 @@ export const CLASES: Clase[] = [
       "Diagnóstico (diagnosticar) y Amputación (amputar): examina una herida a fondo y corta el miembro perdido",
       "Anatomía: apuntar le cuesta la mitad y puede golpear nervios (atacar {nervio}): entumece un brazo o una pierna, o paraliza un asalto con la columna",
       "Magia contra el dolor (Adormecer el dolor, Anestesia profunda) y elemental leve de fuego y hielo (Brasa cauterizadora, Frío de quirófano); sin Cerrar la carne",
+      "Cuidados de estado, Ungüentos, Cauterio y quemaduras y Frío ralentizador (usar_recurso; consultar_reglas clase)",
     ],
     equipo:
       "Herramientas de cirujano, kit de sanador (10 usos), sierra de huesos (1d6 cortante), 2 frascos de alcohol fuerte, cuero, ballesta ligera y 20 virotes, 7 po",

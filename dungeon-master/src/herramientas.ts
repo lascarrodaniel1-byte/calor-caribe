@@ -5,7 +5,7 @@ import { z } from "zod";
 import { describir, dadosFijados, liberarDados, tirar } from "./dados.js";
 import { aplicarPresa, dardos, estudiarPresa, forzarAcceso, NOMBRES_OBSTACULOS, prepararSoplo, resolverSoplo } from "./degollador.js";
 import { ALCANCE_CERBATANA } from "./degollador_base.js";
-import { amputar, diagnosticar, golpeNervio, gastarKit, gastarManoFirme, kitSanador, usosKit } from "./barbero.js";
+import { amputar, diagnosticar, golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBarbero, usosKit } from "./barbero.js";
 import { esBarberoC } from "./barbero_base.js";
 import { anotarHerida, cosechar, deudaPorHechizo, entregarAlmas, guadana, hablarConMuertos, invocacion, liberarAlma, liberarSiMuere, prepararDescarga, sellarAlma } from "./segador.js";
 import { esSegador, exigirLibre } from "./segador_base.js";
@@ -525,6 +525,7 @@ const esquemas = {
     recurso: z.string().optional().describe("Segundo aliento, Acción súbita, Aliento de ácido, Pulso… (omítelo con accion ver para listar)"),
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
     objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra"),
+    opcion: z.string().optional().describe("Barbero-Cirujano: Cuidados de estado (el estado que limpia, si hay varios) o Ungüento (fuego, frío, eléctrico, ácido, veneno o necrótico)"),
     objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
   }),
   grabar_runa: z.object({
@@ -1771,7 +1772,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const p = buscar(partida, e.lanzador);
         const objetivo = e.objetivo ? buscar(partida, e.objetivo) : undefined;
         if (objetivo && tragadoPor(objetivo.condiciones) && objetivo !== p) throw new Error(`${objetivo.nombre} está tragado: cobertura total, ningún conjuro de fuera lo alcanza.`);
-        const texto0 = lanzar(p, { ...e, objetivo });
+        const texto0 = lanzar(p, { ...e, objetivo, partida });
         const hzc = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizoDe(p, e.hechizo) : undefined);
         const deuda = hzc && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) ? deudaPorHechizo(p, Math.max(hzc.circulo, e.circulo ?? hzc.circulo), hzc.nombre) : "";
         const texto = deuda ? `${texto0}\n${deuda}` : texto0;
@@ -1973,7 +1974,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : undefined) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion)) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {

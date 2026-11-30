@@ -14,7 +14,7 @@ import { aplicarDano, notaDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
 import { distanciaPlano } from "./espacio.js";
-import { RAZA_CENIZO } from "./razas_buffs.js";
+import { BONO_CAUTERIO, RAZA_CENIZO } from "./razas_buffs.js";
 import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
 import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
 
@@ -46,6 +46,8 @@ export const ESTADOS_POR_DANO: Partial<Record<TipoDano, DefEstado>> = {
 };
 /** La Descarga de la Anguila (BALANCE §23, atenuada): como el frío, fallo normal → ralentizado; fallo por 5 o más o golpe crítico → paralizado breve. */
 export const ESTADO_DESCARGA: DefEstado = { emoji: "⚡", salva: "con", normal: [{ condicion: "ralentizado", duracion: 3 }], fuerte: [{ condicion: "paralizado", duracion: "breve" }] };
+/** Frío de quirófano contra un enemigo (BALANCE §25.4, propuesta a confirmar): salvación de CON; fallo → ralentizado 2 asaltos (sin fallo grave). */
+export const ESTADO_FRIO_QUIROFANO: DefEstado = { emoji: "🥶", salva: "con", normal: [{ condicion: "ralentizado", duracion: 2 }] };
 /** La Chispa divina del Cenizo (BALANCE §25.3): la Llama sagrada es daño radiante, pero NO deja el «cegado» del mapa de estados; solo «quemado» (salvación de DES), y únicamente con un fallo GRAVE (por 5 o más o crítico: `soloGrave`). */
 export const ESTADO_LLAMA: DefEstado = { emoji: "🔥", salva: "des", normal: [{ condicion: "quemado", duracion: 1 }], fuerte: [{ condicion: "quemado", duracion: 1 }] };
 /** Estados de las runas de forja del Enano (BALANCE §25, ATENUADOS tras medirlos: solo un fallo grave —por 5 o más o crítico— los deja; ver `soloGrave`). El normal y el fuerte son el mismo estado. */
@@ -96,8 +98,9 @@ const vivo = (c: Combatiente): boolean => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.
 function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string; contra?: string } = {}): { exito: boolean; margen: number; texto: string } {
   if (c.tipo === "pj") {
     const racial = ventajaRacial(c.p, o.contra);
-    const s = salvacion(c.p, atr, cd, { ventaja: !!o.motivo, contra: o.contra });
-    const razon = o.motivo ?? racial;
+    const cauterio = c.p.clase === "Barbero-Cirujano" && /quemad|envenenad/i.test(o.contra ?? ""); // Cauterio y quemaduras (BALANCE §25.4): ventaja y +2 contra quemado y envenenado
+    const s = salvacion(c.p, atr, cd, { ventaja: !!o.motivo || cauterio, contra: o.contra, ...(cauterio ? { extra: BONO_CAUTERIO } : {}) });
+    const razon = o.motivo ?? racial ?? (cauterio ? `Cauterio y quemaduras, +${BONO_CAUTERIO}` : undefined);
     const texto = razon ? s.texto.replace(/\(ventaja(?:: [^)]*)?\)/, `(ventaja: ${razon})`) : s.texto;
     return { exito: s.exito, margen: s.margen, texto };
   }

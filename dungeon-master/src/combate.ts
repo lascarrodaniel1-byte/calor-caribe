@@ -483,7 +483,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? ""));
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.

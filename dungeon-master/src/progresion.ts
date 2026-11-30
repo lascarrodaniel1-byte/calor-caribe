@@ -76,9 +76,10 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     13: ["Solo con el don arcano: Ascendido, lanza hasta el círculo 5 con +8. No hay poder en Velmora por encima del suyo: ni regentes, ni leyendas, ni los vestigios de los dioses muertos"],
   },
   "Barbero-Cirujano": {
-    2: ["Mano de cirujano mejorada: +1 más a toda tirada de tratamiento"],
+    2: ["Mano de cirujano mejorada: +1 más a toda tirada de tratamiento", "Cuidados de estado (1/descanso corto), Ungüento (1/descanso corto) y Frío de quirófano que ralentiza a un enemigo (1/descanso corto), con usar_recurso"],
     3: ["Corte limpio: al tratar una herida, las complicaciones por fallo pegan la mitad"],
     5: ["Mano firme (2/descanso largo)"],
+    7: ["Ungüentos: 2 por descanso corto"],
   },
 };
 

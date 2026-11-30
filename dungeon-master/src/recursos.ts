@@ -123,7 +123,7 @@ function personaje(partida: Partida, quien: string): Personaje {
   return p;
 }
 
-export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; objetivo?: string; objetivos?: string[]; alTerminar?: (p: Personaje) => string; /** Efecto con objetivo(s) que vive fuera de este módulo (Destello, Aliento de ácido): si falla, no se gasta el uso. */ conObjetivo?: (p: Personaje, recurso: string, objetivo?: string, objetivos?: string[]) => string | undefined }): string {
+export function usarRecurso(partida: Partida, d: { quien: string; recurso: string; accion?: "usar" | "ver" | "terminar"; objetivo?: string; objetivos?: string[]; /** Elección del rasgo (el estado que limpia, el tipo de daño del ungüento…). */ opcion?: string; alTerminar?: (p: Personaje) => string; /** Efecto con objetivo(s) que vive fuera de este módulo (Destello, Aliento de ácido): si falla, no se gasta el uso. */ conObjetivo?: (p: Personaje, recurso: string, objetivo?: string, objetivos?: string[], opcion?: string) => string | undefined }): string {
   const p = personaje(partida, d.quien);
   const lista = recursosDe(p);
   if (d.accion === "terminar") {
@@ -148,7 +148,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
     turno = partida.combate.turnos[clave] ??= {};
     if (turno.adicional) throw new Error(`${p.nombre} ya usó su acción adicional este asalto (${turno.adicional}): ${r.def.nombre} es una acción adicional.`);
   }
-  const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo, d.objetivos);
+  const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo, d.objetivos, d.opcion);
   const efecto = extra ?? r.def.efecto(p, partida);
   if (turno) turno.adicional = r.def.nombre; // si falla (p. ej. ya está en furia), no se gasta el uso
   (p.gastados ??= {})[r.def.nombre] = r.gastados + 1;

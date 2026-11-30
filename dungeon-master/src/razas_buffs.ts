@@ -34,3 +34,6 @@ export const USO_BRASA_CORTA = "Brasa interior (corta)";
 export const CEGUERA_HUMO = /(humo|ceniza|ahumad)/;
 export const VISION_REDUCIDA = /(cegad|ciego|cegu|visi|vista|oscur|desventaja)/;
 export const esCegueraDeHumo = (texto: string): boolean => { const t = sinTildes(texto); return CEGUERA_HUMO.test(t) && VISION_REDUCIDA.test(t); };
+
+// ---- Barbero-Cirujano: Cauterio y quemaduras (ventaja y +2 en la salvación contra los estados «quemado» y «envenenado»)
+export const BONO_CAUTERIO = 2;

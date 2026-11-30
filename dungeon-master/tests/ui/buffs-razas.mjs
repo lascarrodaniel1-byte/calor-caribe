@@ -46,6 +46,31 @@ await pg.selectOption("#pj-raza", "Draconiano de Hollín"); await pg.waitForTime
 await pg.locator("#pj-aviso-draco").scrollIntoViewIfNeeded();
 await pg.screenshot({ path: salida("buffs-razas-aviso-390.png") });
 console.log("captura:", salida("buffs-razas-aviso-390.png"));
+
+// Fichas guardadas: Barbero (usos nuevos), Enano con runa, Cenizo con sus dos cauterios y Elfo
+await pg.evaluate(async () => {
+  const V = window.Velmora; const p = V.nuevaPartida(); V.normalizarPartida(p);
+  const at = { fue: 14, des: 14, con: 14, int: 12, sab: 16, car: 10 };
+  const g = (nombre, raza, clase, nivel, inv) => V.ejecutar("guardar_personaje", { don_arcano: false, nombre, jugador: "Ana", raza, clase, nivel, pv_max: 40, ca: 13, atributos: at, inventario: inv, ...(raza === "Humano del Faro" ? { dote: "Terco" } : {}) }, p);
+  g("Vesa", "Humano del Faro", "Barbero-Cirujano", 4, ["Herramientas de cirujano"]);
+  g("Durin", "Enano de Karak-Dûm", "Mercenario del Cuervo", 7, ["Hacha de guerra", "Mena de hierro (2)"]);
+  V.ejecutar("grabar_runa", { quien: "Durin", objeto: "Hacha de guerra", runa: "fuego" }, p);
+  g("Cin", "Cenizo", "Mercenario del Cuervo", 3, ["Espada larga"]);
+  g("Elwen", "Elfo Marchito", "Mercenario del Cuervo", 3, ["Arco largo"]);
+  await window.__db.doc("mesa/estado").set({ partida: p, cronica: "", actualizado: Date.now() });
+});
+await pg.waitForTimeout(1300);
+await pg.evaluate(() => document.getElementById("velo-personaje").hidden = true);
+await pg.evaluate(() => document.getElementById("ver-fichas").click()); await pg.waitForTimeout(400);
+const fichas = await pg.evaluate(() => [...document.querySelectorAll("#lista-fichas .ficha")].map((f) => f.innerText));
+const de = (n) => fichas.find((x) => new RegExp(n).test(x.split("\n")[0])) || "";
+t(/Cuidados de estado 1\/1/.test(de("Vesa")) && /Ungüento 1\/1/.test(de("Vesa")) && /Frío de quirófano 1\/1/.test(de("Vesa")), "ficha del Barbero: Cuidados, Ungüento y Frío 1/1", (/Usos:[^\n]*/.exec(de("Vesa")) || [""])[0].slice(0, 120));
+t(/Runas de forja 1\/1: runa de fuego en hacha de guerra/.test(de("Durin")), "ficha del Enano: runa de fuego grabada", (/Runas de forja[^\n]*/.exec(de("Durin")) || [""])[0]);
+t(/Brasa interior 1\/1/.test(de("Cin")) && /Brasa interior \(corta\) 1\/1/.test(de("Cin")), "ficha del Cenizo: dos cauterios", (/Usos:[^\n]*/.exec(de("Cin")) || [""])[0].slice(0, 120));
+t(await sinDesborde(), "390 px: sin desbordes con las fichas");
+await pg.evaluate(() => document.querySelector("#lista-fichas .ficha")?.scrollIntoView());
+await pg.screenshot({ path: salida("buffs-razas-fichas-390.png") });
+console.log("captura:", salida("buffs-razas-fichas-390.png"));
 console.log("errores de página:", errs.length, errs.slice(0, 3));
 await b.close();
 console.log(fallos ? "FALLOS: " + fallos : "todo bien");
