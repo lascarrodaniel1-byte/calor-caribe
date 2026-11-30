@@ -55,7 +55,7 @@ import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
-import { USO_ALIENTO } from "./draconiano.js";
+import { USO_ALIENTO, esDraconiano, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
 import { dote, tomarDote } from "./dotes.js";
@@ -933,6 +933,7 @@ const esquemas = {
   tirar_don_arcano: z.object({
     jugador: z.string().describe("El jugador para quien se tira el don de su personaje NUEVO, ANTES de crear su personaje"),
     historial: z.boolean().optional().describe("En vez de tirar, ver las tiradas de ese jugador y qué personaje consumió cada una"),
+    raza: z.string().optional().describe("Si ya sabes la raza del personaje nuevo (p. ej. «Draconiano de Hollín»): un Draconiano no puede recibir el don MÁGICO (un 20 da «sin don» con el motivo; el físico sí)"),
   }),
   anotar_mundo: z.object({
     nota: z.string().optional().describe("Hecho importante de la campaña, tal y como es AHORA: PNJ, misión, lugar, deuda, promesa…"),
@@ -1408,15 +1409,20 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         let tipoDon: "fisico" | "magico" | "ninguno" = !nuevoPj && previo ? previo.don ?? "ninguno" : "ninguno";
         let tiradaDon = "";
         let consumirDon: (() => void) | undefined;
+        let avisoDon = "";
+        // Draconiano: sin don mágico, no hay Hechicero (la clase se abre como rechazo aunque tenga linaje noble o rico).
+        if (e.clase === "Hechicero" && esDraconiano(e)) throw new Error(`${e.nombre} no puede ser Hechicero: ${SIN_DON_DRACONIANO} Elige otra clase.`);
         if (nuevoPj) {
           if (e.don_arcano !== undefined) {
             tipoDon = e.don_arcano === true ? "magico" : e.don_arcano === false ? "ninguno" : e.don_arcano;
+            if (tipoDon === "magico" && esDraconiano(e)) throw new Error(`${e.nombre}: ${SIN_DON_DRACONIANO} Quita don_arcano mágico (el físico sí vale).`);
             consumirDon = () => registrarDonForzado(partida, jugadorDon, e.nombre, tipoDon);
           } else {
             const pend = tiradaPendiente(partida, jugadorDon);
             if (!pend) throw new Error(`Antes de crear a ${e.nombre}, tira el don arcano de su personaje: tirar_don_arcano {jugador: «${jugadorDon}»}. Cada personaje nuevo tiene su propia tirada, hecha ANTES de guardar su ficha.`);
             tipoDon = pend.tipo;
             tiradaDon = pend.texto;
+            if (tipoDon === "magico" && esDraconiano(e)) { tipoDon = "ninguno"; tiradaDon = `${pend.texto} → ${SIN_DON_DRACONIANO}`; avisoDon = `⚠ ${e.nombre} es Draconiano: su tirada de don MÁGICO (d20 ${pend.tirada}) no vale; queda SIN don.`; }
             consumirDon = () => consumirTirada(partida, jugadorDon, e.nombre);
           }
         }
@@ -1472,6 +1478,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         }
         if (e.clase === "Hechicero" && p.magia && nuevoEnClase) p.magia.origen = don && e.linaje !== "noble" && e.linaje !== "rico" ? "don" : (e.linaje as "noble" | "rico");
         ajustarMaestriaHechicero(p); // un Hechicero de nivel alto ya tiene la maestría de su nivel
+        if (avisoDon) dote_txt += `\n${avisoDon}`;
         const don_txt = tipoDon === "fisico"
           ? `\n💪 ${tiradaDon || "Don arcano físico."} Nació con un cuerpo prodigioso: competencia +1 y FUE, DES y CON pueden llegar a 28. Revélalo en la historia de forma memorable.`
           : tipoDon === "magico"
@@ -2152,7 +2159,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "tirar_don_arcano": {
         const e = validado.data as z.infer<typeof esquemas.tirar_don_arcano>;
         if (e.historial) { const h = historialDones(partida, e.jugador); return { contenido: h, aviso: null }; }
-        const { t, nueva } = tirarDonJugador(partida, e.jugador);
+        const { t, nueva } = tirarDonJugador(partida, e.jugador, e.raza);
         const lectura = t.tipo === "fisico" ? "Don FÍSICO: cuerpo prodigioso (competencia +1; FUE, DES y CON hasta 28). Cuéntaselo y que lo tenga en cuenta al crear su personaje." : t.tipo === "magico" ? "Don MÁGICO: talento para la magia (si es Hechicero, domina todos los tipos; si es otra clase, la magia de su estilo despierta). Cuéntaselo y que lo tenga en cuenta al crear su personaje." : "Sin don arcano: un mortal corriente (si quiere ser Hechicero, necesitará linaje noble o rico).";
         const txt = `${nueva ? "" : "(Ya tenía una tirada pendiente: es la de su próximo personaje) "}${e.jugador}: ${t.texto}. ${lectura}\nCuando guarde su ficha, esta tirada queda usada; el siguiente personaje que cree necesitará otra.`;
         return { contenido: txt, aviso: `🎲 ${e.jugador}: ${t.texto}` };

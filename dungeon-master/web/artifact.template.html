@@ -3178,6 +3178,7 @@
       campo("pj-clase", "Clase", select("pj-clase", DF.clases.map((c) => [c.nombre, c.nombre]), "Elige…"), true),
     );
     raiz.append(fila1);
+    const avisoDraco = document.createElement("p"); avisoDraco.className = "ayuda aviso-raza"; avisoDraco.id = "pj-aviso-draco"; avisoDraco.hidden = true; raiz.append(avisoDraco);
     // Subespecie (solo el Tritón de las Mareas; obligatoria si lo elige): cambia la fisonomía y da un rasgo de combate y otro de utilidad, no los atributos.
     raiz.append(campo("pj-subespecie", "Subespecie del Tritón", select("pj-subespecie", DF.subespecies.lista.map((x) => [x.id, x.nombre]), "Elige…"), true));
     $("pj-subespecie").parentElement.hidden = true;
@@ -3276,8 +3277,11 @@
       $("pj-don").textContent = !tirada
         ? "🎲 Esperando la tirada del DM para tu personaje nuevo. No puedes enviar la ficha hasta que el DM tire su don arcano."
         : tirada.tipo === "fisico" ? `💪 Tu personaje nace con el don arcano FÍSICO (d20 = ${tirada.tirada}): un cuerpo prodigioso. Competencia +1 y FUE, DES y CON hasta 28.`
+        : tirada.tipo === "magico" && $("pj-raza").value === DF.avisoDraconiano.raza ? `🚫 Tu tirada fue don MÁGICO (d20 = ${tirada.tirada}), pero un Draconiano de Hollín no puede recibirlo: tu personaje quedará SIN don. Si prefieres conservarlo, elige otra raza.`
         : tirada.tipo === "magico" ? `✨ Tu personaje nace con el don arcano MÁGICO (d20 = ${tirada.tirada}): talento para la magia. Si es Hechicero, domina todos los tipos.`
         : `Tu personaje no nace con ningún don arcano (d20 = ${tirada.tirada}).`;
+      $("pj-aviso-draco").hidden = $("pj-raza").value !== DF.avisoDraconiano.raza;
+      $("pj-aviso-draco").textContent = $("pj-aviso-draco").hidden ? "" : DF.avisoDraconiano.texto + ($("pj-clase").value === "Hechicero" ? " Elige otra clase: el Hechicero está cerrado para él." : "");
       $("pj-magia").hidden = !clase?.mago;
       $("pj-dotes").hidden = $("pj-raza").value !== "Humano del Faro";
       const dt = DF.dotes.find((d) => d.id === $("pj-dote").value);

@@ -61,7 +61,7 @@ export const AUTO_DRACONIANO: string[] = [
   "Palabra de dragón (ventaja en Persuasión si el motivo habla de negociar, precio, trato, regatear, pacto o acuerdo)",
   "Debilidad a la magia (desventaja en las salvaciones contra hechizos y efectos mágicos: el motor la pone si el motivo nombra un hechizo del catálogo o dice «hechizo», «conjuro», «magia» o «mágico», y en las habilidades de criatura marcadas como mágicas; el texto de la tirada dice «desventaja: Debilidad a la magia»)",
   "Sin don mágico (tirar_don_arcano con {raza} convierte el 20 en «sin don» y dice el motivo; el 19 le da el don físico; guardar_personaje rechaza don_arcano mágico, anula un don mágico de la tirada pendiente y rechaza la clase Hechicero)",
-  "Clima: bien con el calor y con el frío, mal con la humedad (lo lleva el reloj y el viaje; sin resistencia al daño de fuego ni de frío)",
+  "Clima: bien con el calor, con el frío y con la humedad (lo lleva el reloj y el viaje; sin resistencia al daño de fuego ni de frío)",
 ];
 export const DM_DRACONIANO: string[] = [
   "Debilidad a la magia: si un efecto mágico no lo detecta el motor (un PNJ o un objeto que obliga a salvar sin decir que es mágico), pasa el motivo con la palabra «mágico» o «hechizo» para que tenga desventaja. Curación mágica reducida: NO aplicada (propuesta a confirmar)",

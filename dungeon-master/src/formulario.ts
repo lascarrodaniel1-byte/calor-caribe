@@ -5,6 +5,7 @@ import { PERSONALIDADES, VETERANIAS } from "./combate.js";
 import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { ESTILOS } from "./estilos.js";
+import { RAZA_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
 
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
@@ -56,6 +57,8 @@ export const DATOS_FORMULARIO = {
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
   /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
   subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
+  /** Aviso al elegir Draconiano de Hollín (raza, texto): sin don mágico y debilidad a la magia. */
+  avisoDraconiano: { raza: RAZA_DRACONIANO, texto: "⚠ Draconiano de Hollín: fuerte de cuerpo y frágil ante la magia. Desventaja en las salvaciones contra hechizos y efectos mágicos; no puede recibir el don arcano MÁGICO (si tu tirada fue 20, queda sin don; el físico sí vale) y por eso no puede ser Hechicero." },
   linajes: [
     { id: "noble", nombre: "Noble" },
     { id: "rico", nombre: "Rico (mercader, banquero, familia acomodada)" },
@@ -126,6 +129,7 @@ export function validarFicha(f: DatosFicha): string[] {
     if (!buscarTipo(f.tipo ?? "")?.licenciado) e.push("El Hechicero elige el tipo de magia con que empieza (el que enseña su escuela).");
     if (!["noble", "rico", "humilde"].includes(f.linaje ?? "")) e.push("Di si el Hechicero es noble, rico o humilde (solo los nobles y los ricos entran en las escuelas de hechicería, salvo con el don arcano mágico).");
   }
+  if (f.raza === RAZA_DRACONIANO && f.clase === "Hechicero") e.push(`El Draconiano de Hollín no puede ser Hechicero: ${SIN_DON_DRACONIANO}`);
   if (f.raza === "Humano del Faro") {
     const d = buscarDote(f.dote ?? "");
     const fin = finales(f);
@@ -159,6 +163,7 @@ export function textoFicha(f: DatosFicha): string {
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${c?.equipo})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,
+    f.raza === RAZA_DRACONIANO ? `Draconiano de Hollín: no recibe el don arcano MÁGICO (si su tirada fue 20, queda sin don; el físico sí vale) y tiene desventaja en las salvaciones contra magia. guardar_personaje lo aplica solo.` : "",
     subsp ? `Subespecie: ${subsp.nombre} (guárdala con guardar_personaje {subespecie: «${subsp.id}»}; no cambia los atributos, que ya llevan el bono racial). Aspecto: ${subsp.aspecto}` : "",
     f.raza === "Humano del Faro" ? `Dote gratis del Humano del Faro: «${f.dote}»${f.opcion_dote ? ` (opción ${f.opcion_dote})` : ""} (pásala a guardar_personaje como dote${f.opcion_dote ? " y opcion_dote" : ""}).` : "",
     f.estilo ? `Estilo marcial: ${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo} (guárdalo con arte_marcial {accion: aprender, quien: «${f.nombre.trim()}», arte: «${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo}», via: «clase»} justo después de guardar_personaje)` : "",

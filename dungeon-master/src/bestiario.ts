@@ -18,6 +18,8 @@ export interface Habilidad {
   salvacion?: Atributo;
   cd?: number;
   dano?: string;
+  /** Efecto mágico: quien tenga Debilidad a la magia (Draconiano de Hollín) salva con desventaja. */
+  magica?: boolean;
   tipo_dano?: TipoDano;
   mitad_si_exito?: boolean;
   /** Muerte instantánea si se falla la salvación por este margen o más (0 = cualquier fallo). */
@@ -1142,6 +1144,7 @@ export const BESTIARIO: Criatura[] = [
     habilidades: [
       {
         nombre: "Eclipse del Bakunawa",
+        magica: true,
         descripcion:
           "Se traga la luz: una esfera de oscuridad mágica de 36 m de radio centrada en ella, que dura 1 minuto (10 asaltos) o hasta que un ruido estruendoso la rompa. Quien esté dentro y no vea con magia tiene desventaja en los ataques y las pruebas que dependan de la vista (un conjuro de luz de nivel 3 o más la disipa en su área). Sin salvación; el DM aplica la condición a quien esté dentro.",
         condicion: "bajo el eclipse (oscuridad mágica: desventaja en ataques y pruebas que dependan de la vista; solo sin visión mágica)",
@@ -1898,7 +1901,7 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     let falla = true;
     let margen = -99;
     if (h.salvacion && h.cd) {
-      const s = salvacion(p, h.salvacion, Math.max(5, h.cd - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), contra: `${h.nombre} ${h.descripcion}` }); // quien esquiva tiene ventaja en las salvaciones de DES
+      const s = salvacion(p, h.salvacion, Math.max(5, h.cd - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), contra: `${h.magica ? "efecto mágico " : ""}${h.nombre} ${h.descripcion}` }); // quien esquiva tiene ventaja en las salvaciones de DES
       falla = !s.exito;
       margen = s.margen;
       log.push(`· ${p.nombre}: ${s.texto}`);

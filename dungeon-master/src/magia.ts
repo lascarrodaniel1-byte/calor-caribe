@@ -11,6 +11,7 @@ import { bajarZona, cauterizarHerida, infligir, perderSangre, pvMaxEfectivo, REG
 import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./reglas.js";
 
 import { nvl } from "./niveles.js";
+import { esDraconiano, registrarHechizosMagicos, SIN_DON_DRACONIANO } from "./draconiano.js";
 export const ESCUELAS = ["elemental", "curacion", "necromancia", "mente", "proteccion", "sombra", "adivinacion"] as const;
 export type Escuela = (typeof ESCUELAS)[number];
 export const TRIBUTOS = ["calor", "aliento", "sangre", "cordura", "anios"] as const;
@@ -245,6 +246,7 @@ function recortarTipos(p: Personaje): void {
 }
 
 /** El grimorio de un Hechicero de escuela: sabe todos los hechizos de sus tipos hasta el círculo que domina; cuanto más nivel, más hechizos. */
+registrarHechizosMagicos(HECHIZOS.map((h) => h.nombre)); // Debilidad a la magia del Draconiano: reconoce los hechizos del catálogo por su nombre
 export function sincronizarGrimorio(p: Personaje): void {
   const m = p.magia;
   if (!m || p.clase !== "Hechicero" || m.don) return; // el del don aprende viendo
@@ -337,8 +339,10 @@ export type Don = "fisico" | "magico";
 export interface TiradaDon { tipo: Don | "ninguno"; don: boolean; tirada?: number; texto: string }
 
 /** La tirada del DM antes de crear a un personaje: un d20; 19 = don físico, 20 = don mágico. */
-export function tirarDon(): TiradaDon {
+export function tirarDon(raza?: string): TiradaDon {
   const d = tirar("1d20").total;
+  // Draconiano de Hollín (BALANCE §24): el 20 no le da el don mágico (la magia lo rehúye); el 19, el físico, sí.
+  if (d === 20 && raza && esDraconiano({ raza })) return { tipo: "ninguno", don: false, tirada: d, texto: `Don arcano (d20 = 20) → SIN DON MÁGICO: ${SIN_DON_DRACONIANO}` };
   const tipo: TiradaDon["tipo"] = d === 20 ? "magico" : d === 19 ? "fisico" : "ninguno";
   return { tipo, don: tipo === "magico", tirada: d, texto: `Don arcano (d20 = ${d}; 19 físico, 20 mágico) → ${tipo === "magico" ? "¡TIENE EL DON MÁGICO!" : tipo === "fisico" ? "¡TIENE EL DON FÍSICO!" : "no tiene don"}` };
 }
@@ -362,11 +366,11 @@ export function tiradaPendiente(partida: Partida, jugador: string): RegistroDon 
 }
 
 /** El DM tira el don del personaje nuevo de un jugador. Si ya hay una pendiente la devuelve (cerrar el formulario no permite repetirla). */
-export function tirarDonJugador(partida: Partida, jugador: string): { t: RegistroDon; nueva: boolean } {
+export function tirarDonJugador(partida: Partida, jugador: string, raza?: string): { t: RegistroDon; nueva: boolean } {
   const previa = tiradaPendiente(partida, jugador);
   if (previa) return { t: previa, nueva: false };
   const lista = (partida.tiradas_don ??= []);
-  const t: RegistroDon = { ...tirarDon(), id: lista.length + 1, jugador, estado: "pendiente" };
+  const t: RegistroDon = { ...tirarDon(raza), id: lista.length + 1, jugador, estado: "pendiente" };
   lista.push(t);
   return { t, nueva: true };
 }
