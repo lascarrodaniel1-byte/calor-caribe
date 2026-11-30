@@ -46,6 +46,7 @@ Todo se ejecuta desde `dungeon-master/`. No hay dependencias nuevas: motor y aud
   - `t-genero` — género del personaje en ficha, formulario y prompt del DM.
   - `t-agua` — movimiento, aire y penalizaciones en el agua.
   - `t-don` — Don Arcano y competencias recordadas en las tiradas.
+  - `t-invencion-hechizos` — magia del Hechicero (`src/hechicero.ts`, `docs/MAGIA_HECHICERO.md`): niveles reales (maestro 7, archimago 11), `inventar_hechizo` (rango y círculos permitidos, rechazo por encima del rango, solo el primer tipo, máximo 2, cita obligatoria y literal, tabla de daño por círculo con rechazo y máximo, estados con círculo mínimo, salvación y duración, nombre único y sin chocar con el catálogo, guardado permanente tras exportar/importar, ficha y estado del DM, lanzarlo y su coste en calor/aliento) y `aprender_tipo` sin maestro (8 h exactas de reloj, cita, «Capítulos por estudiar», tercer tipo, sin hueco, tipo ya dominado, llamada antigua con `maestro`, don arcano) con partida antigua intacta y prompt ≤ 67.600.
   - `t-artes` — artes marciales: estilos, principios y técnicas automáticas.
   - `t-clima` — estaciones y clima por región: calendario, climaDe determinista, sed, hambre y viaje, encuentros por estación, luz, avisos, anomalías (larga, intensa, ambas, guardas), adaptación por raza y clase, Tritones y la lluvia, y que sin `calendario` todo es neutro.
   - `t-vel` — velocidad por raza y de las 46 criaturas (incluidos los voladores) y el Pez espada, que nada 12 m en el agua y 9 m en tierra.
