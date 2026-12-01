@@ -152,7 +152,7 @@ Entradas con `exclusiva: true` y su región: solo salen en `generar_botin {regio
 
 | Región | Objetos (valor en po) |
 |---|---|
-| Califato | **Contrabando y trata** (bandidos y mercados): Sal sin tasar (6; material «sal», se gasta como sal), Fardo de mercancía robada (25), Salvoconducto falso de la aduana (12), Sellos falsos de la aduana (30), Grilletes y cadenas de esclavista (6), Llave de grilletes (5) · **Frascos de sal del Califato** (8; sal de calidad, material «sal», se gasta como la sal corriente), Placa salina del Califato (15), Saquitos de especias (10), Brazalete de oro zhalsemenida (45), Ópalo de las dunas (70), Salvoconducto de la aduana (15) |
+| Califato | **Contrabando y trata** (bandidos y mercados): Sal sin tasar (6; material «sal», se gasta como sal), Fardo de mercancía robada (25), Salvoconducto falso de la aduana (12), Sellos falsos de la aduana (30), Grilletes de esclavista (6), Llave de grilletes (5) · **Frascos de sal del Califato** (8; sal de calidad, material «sal», se gasta como la sal corriente), Placa salina del Califato (15), Saquitos de especias (10), Brazalete de oro zhalsemenida (45), Ópalo de las dunas (70), Salvoconducto de la aduana (15) |
 | Skandia | Pieles de lobo del hielo (10), Lingote de hierro frío de Skandia (25; material «hierro frío»), Colmillo de morsa tallado (30), Ámbar del norte (35), Piedra rúnica de un clan (20) |
 
 La sal premium no cambia ninguna mecánica: es un Frasco de sal más caro (los regex de consumo del motor la reconocen por «sal»). El rumor de un hallazgo en estas regiones sale de los temas `califato` o `skandia` del saber (solo capas pública y rumor).
