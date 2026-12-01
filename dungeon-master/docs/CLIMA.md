@@ -7,13 +7,17 @@
 
 Año de 360 días, 4 estaciones de 90 (Primavera 1-90, Verano 91-180, Otoño 181-270, Invierno 271-360). `calendario.inicio` es el día del año en que cae el «Día 1» de la partida (por defecto 225: mitad del otoño). Día del año = ((inicio + día − 2) mod 360) + 1. El clima de cada día sale de una semilla (día + región) con `mulberry32`: es el mismo para todos y estable al recargar. Un clima por día; la hora solo cambia la luz.
 
+### Regiones con estaciones de duración propia (PROPUESTA)
+
+Por defecto todas las regiones tienen 4 estaciones de 90 días desde el día 1 del año. `CICLOS` (en `src/clima.ts`) permite que una región tenga su propio comienzo y duración de cada estación (suman 360). Hoy solo **Skandia (islas del norte)**: la Primavera empieza el día 100 del año y dura 30 días, el Verano 30 (día 130), el Otoño 40 (día 160) y el Invierno **260** (del día 200 al 99 del año siguiente): casi tres cuartas partes del año y apenas un mes de verano. Con el inicio por defecto (día 225), una partida nueva en Skandia empieza en el día 26 de su invierno. El estado del DM muestra «día 26/260»; las anomalías (`clima {anomalia}`) alargan o intensifican ese invierno como el de cualquier región (hasta 60 días más), y el panel de la página lo marca igual. El resto de regiones no cambia: `fechaDe` da lo mismo que antes.
+
 ## Efectos (automáticos, solo con calendario)
 
 | Qué | Efecto |
 |---|---|
 | Sed por calor | cálida ×1,25, tórrida ×1,5, calima ×1,1 extra; no al abrigo (posada, fortaleza, mazmorra, cueva, templo) ni en el agua |
 | Hambre por frío | helada ×1,25, fría ×1,1 |
-| Viaje | nieve y aguanieve ×0,75 de km; ventisca y tormenta ×0,6 (las horas no cambian) |
+| Viaje | nieve y aguanieve ×0,75 de km; ventisca, tormenta y **tormenta de arena** (Califato) ×0,6 (las horas no cambian); la de arena se frena según la adaptación al **calor** (el Cenizo, inmune, no se frena) en lugar de la humedad |
 | Encuentros | plantillas con `estaciones`: ×2 en ellas, ×0,5 fuera (Wendigo: Invierno; Sirenas, hombres pez y hombres lagarto: Verano y Primavera; Hambrientos y lobos de ceniza: Otoño e Invierno; Duende: Primavera y Verano; niebla: Otoño e Invierno; pantano: Primavera y Otoño; derrumbe: Primavera e Invierno; arpías: Primavera y Verano; peregrinos: todas menos Invierno) |
 | Luz | fuera de [amanecer, ocaso] el estado del DM dice «amanecer» (la hora anterior), «ocaso» (la hora siguiente) o «noche cerrada» |
 
@@ -75,6 +79,28 @@ Climas: peso relativo (llovizna es un clima suave derivado de la lluvia). «ceni
 | Otoño | el Viento de Estandartes | Un viento seco arrastra ceniza y jirones de tela por los campos de batalla, con un lamento casi humano. | fresca | lluvia de ceniza 3, nublado 3, lluvia 2, tormenta 1, niebla 1, llovizna 1 | 07:00-18:00 |
 | Invierno | el Invierno de los Cuervos | Nieve sobre los muertos del campo y bandadas negras que no se van: el páramo parece un cementerio de verdad. | fría | nublado 3, nieve 2, lluvia de ceniza 2, niebla 2, ventisca 1 | 08:00-17:00 |
 
+### Zonas de ultramar (PROPUESTA, ver `docs/MUNDO.md`)
+
+El **Califato zhalsemenida** es un desierto: calor y calima de día, noches frías (solo anotadas: las temperaturas son por día), casi sin lluvia y **tormentas de arena** (clima nuevo `tormenta_arena`, «tormenta de arena»: viaje ×0,6, no cuenta como lluvia para el Tritón). **Skandia** tiene el invierno larguísimo de arriba: ventisca y nieve con la mayor parte del peso, temperatura helada y luz corta (10:00-14:30); su verano, de solo 30 días, tiene luz de 03:30 a 22:00. Las auroras de las noches despejadas son solo descriptivas (no hay un clima «aurora»). La temperatura más baja del sistema es «helada» (hambre ×1,25), la de Skandia en invierno.
+
+### Califato zhalsemenida
+
+| Estación | Nombre local | Descripción | Temp. | Climas (peso) | Luz |
+|---|---|---|---|---|---|
+| Primavera | los Vientos de Polvo | El viento seco levanta muros de arena y el cielo se vuelve ocre durante días; las caravanas se cuentan por las que llegan. *Noches frías: la arena suelta el calor del día en cuanto se pone el sol.* | cálida | despejado 3, calima 3, tormenta de arena 2, nublado 1 | 06:00-19:30 |
+| Verano | el Sol Blanco | Un sol sin piedad sobre dunas que queman los pies: casi no hay sombra y el aire tiembla sobre la arena. *Tórrida: la sed corre más deprisa. Noches frías.* | tórrida | despejado 4, calima 4, tormenta de arena 2 | 05:00-20:30 |
+| Otoño | la Calma Dorada | El calor afloja y la luz se vuelve dorada; las caravanas aprovechan para cruzar las dunas antes de las noches heladas. *Noches frías.* | cálida | despejado 4, calima 2, nublado 1, tormenta de arena 1 | 06:30-19:00 |
+| Invierno | las Noches Largas | Días templados y noches que hielan el agua de los odres: se viaja de día y se duerme bien abrigado. *Casi no llueve; las noches bajan a helada.* | templada | despejado 6, nublado 3, calima 2, tormenta de arena 1, lluvia 0.3, llovizna 0.3 | 07:00-17:30 |
+
+### Islas del norte (Skandia)
+
+| Estación | Nombre local | Descripción | Temp. | Climas (peso) | Luz |
+|---|---|---|---|---|---|
+| Primavera | el Deshielo Breve | Unas semanas de agua de nieve, barro y hielo que cruje: los fiordos se abren y las naves vuelven a salir. | fría | nieve 3, nublado 3, aguanieve 2, niebla 2, ventisca 1, lluvia 1, llovizna 1 | 05:30-19:30 |
+| Verano | el Estío Fugaz | Un verano de semanas: sol bajo y largo, turba húmeda y gente que lo aprovecha todo antes de que vuelva la nieve. *Casi sin verano: dura un mes. Días larguísimos.* | fresca | nublado 3, despejado 3, niebla 2, lluvia 2, tormenta 1, llovizna 1 | 03:30-22:00 |
+| Otoño | la Caída del Hielo | El hielo vuelve a los fiordos y las primeras ventiscas cierran los pasos: se almacena leña y se cuentan los días. | fría | nublado 3, nieve 3, niebla 2, ventisca 2, aguanieve 1 | 07:00-17:00 |
+| Invierno | el Largo Invierno | Meses y meses de nieve y noche: ventiscas que sepultan las casas, hielo en el aliento y, en las noches despejadas, auroras sobre los fiordos. *El invierno ocupa casi todo el año. Luz corta; auroras en las noches despejadas.* | helada | ventisca 4, nieve 4, nublado 2, despejado 2, niebla 1 | 10:00-14:30 |
+
 ### Marca de Velmora
 
 | Estación | Nombre local | Descripción | Temp. | Climas (peso) | Luz |
@@ -115,8 +141,8 @@ Ejemplos propuestos (a confirmar):
 | Nacido Pálido | bien | mal | — | sangre fría |
 | Tritón de las Mareas | bien | mal | bien | piel que pide agua |
 | Cenizo | mal | inmune | — | brasas bajo la piel |
-| Berserker de Ceniza | inmune | mal | — | la furia y el pelo gris |
-| Cazador de Brujas | bien | — | bien | explorador nato |
+| Berserker de Ceniza | inmune | mal | — | la furia y el pelo gris (su tradición viene de Skandia, la tierra del invierno larguísimo; ya era inmune al frío) |
+| Cazador de Brujas | bien | — | bien | explorador nato (su oficio nació en el desierto del Califato; no se toca la adaptación) |
 | Caballero Juramentado | — | mal | — | el hierro pesa al sol |
 | Flagelante | bien | — | — | el dolor lo curte |
 

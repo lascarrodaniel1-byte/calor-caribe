@@ -66,7 +66,7 @@ function horas(p: any, nombre: string, h = 12) {
   t(nombre(ALD, 3) === "el Invierno de Ceniza", "Aldenmar: el Invierno de Ceniza");
   t(nombre(CIE, 1) === "las Fiebres", "Ciénagas de Hollín: el verano son las Fiebres");
   t(nombre(AGU, 3) === "la Larga Nevada", "Agujas de Vahl: el invierno es la Larga Nevada");
-  t(Object.keys(C.PERFILES).length === 7 && C.PERFILES[C.BASE], "seis regiones y el perfil base «Marca de Velmora»");
+  t(Object.keys(C.PERFILES).length === 9 && C.PERFILES[C.BASE], "las seis regiones de Velmora, el Califato y Skandia, y el perfil base «Marca de Velmora»");
   t(C.nombreRegion("un sitio cualquiera") === C.BASE && C.nombreRegion(undefined) === C.BASE, "región sin identificar: perfil base");
   t(C.nombreRegion("Aldenmar") === ALD && C.nombreRegion("las agujas de vahl") === AGU, "reconoce las regiones por nombre");
   const todos = Object.values(C.PERFILES).flat();

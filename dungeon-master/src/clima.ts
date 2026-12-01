@@ -17,6 +17,29 @@ export const TEMPERATURAS = ["helada", "fría", "fresca", "templada", "cálida",
 export type Temperatura = (typeof TEMPERATURAS)[number];
 export const BASE = "Marca de Velmora";
 
+/** Duración y comienzo de las estaciones de una región. Por defecto, 4 de 90 días desde el día 1 del año; Skandia tiene un invierno larguísimo (PROPUESTA a confirmar). */
+export interface Ciclo {
+  /** Día del año (1-360) en que empieza la Primavera de esa región. */
+  inicio: number;
+  /** Días de Primavera, Verano, Otoño e Invierno (suman 360). */
+  dur: [number, number, number, number];
+}
+export const CICLO_BASE: Ciclo = { inicio: 1, dur: [DIAS_ESTACION, DIAS_ESTACION, DIAS_ESTACION, DIAS_ESTACION] };
+export const CICLOS: Record<string, Ciclo> = {
+  // Primavera 30 d (día 100), Verano 30 (130), Otoño 40 (160) e Invierno 260 (del 200 al 99 del año siguiente): casi tres cuartas partes del año.
+  "Islas del norte (Skandia)": { inicio: 100, dur: [30, 30, 40, 260] },
+};
+const cicloDe = (region: string): Ciclo => CICLOS[region] ?? CICLO_BASE;
+/** Cuántos días dura una estación en una región (90 salvo en las regiones con ciclo propio). */
+export const duracionEstacion = (region: string, est: number): number => cicloDe(region).dur[est];
+/** Estación (0-3) y día dentro de ella para un día del año (1-360) en una región. */
+function posicionEnCiclo(region: string, diaAnio: number): { estacion: number; diaEstacion: number } {
+  const c = cicloDe(region);
+  let t = (((diaAnio - c.inicio) % DIAS_ANIO) + DIAS_ANIO) % DIAS_ANIO;
+  for (let e = 0; e < 4; e++) { if (t < c.dur[e]) return { estacion: e, diaEstacion: t + 1 }; t -= c.dur[e]; }
+  return { estacion: 3, diaEstacion: c.dur[3] };
+}
+
 export interface PerfilEstacion {
   /** Cómo la llaman allí («el Invierno de Ceniza»). */
   nombreLocal: string;
@@ -68,6 +91,19 @@ export const PERFILES: Record<string, Perfiles> = {
     P("el Viento de Estandartes", "Un viento seco arrastra ceniza y jirones de tela por los campos de batalla, con un lamento casi humano.", "fresca", { ceniza: 3, nublado: 3, lluvia: 2, tormenta: 1, niebla: 1 }, [7, 18]),
     P("el Invierno de los Cuervos", "Nieve sobre los muertos del campo y bandadas negras que no se van: el páramo parece un cementerio de verdad.", "fría", { nublado: 3, nieve: 2, ceniza: 2, niebla: 2, ventisca: 1 }, [8, 17]),
   ],
+  // Zonas nuevas (PROPUESTA a confirmar): el Califato es un desierto (calor y calima de día, noches frías, casi sin lluvia) y Skandia tiene inviernos larguísimos (ver CICLOS).
+  "Califato zhalsemenida": [
+    P("los Vientos de Polvo", "El viento seco levanta muros de arena y el cielo se vuelve ocre durante días; las caravanas se cuentan por las que llegan.", "cálida", { despejado: 3, calima: 3, tormenta_arena: 2, nublado: 1 }, [6, 19.5], "Noches frías: la arena suelta el calor del día en cuanto se pone el sol."),
+    P("el Sol Blanco", "Un sol sin piedad sobre dunas que queman los pies: casi no hay sombra y el aire tiembla sobre la arena.", "tórrida", { despejado: 4, calima: 4, tormenta_arena: 2 }, [5, 20.5], "Tórrida: la sed corre más deprisa. Noches frías."),
+    P("la Calma Dorada", "El calor afloja y la luz se vuelve dorada; las caravanas aprovechan para cruzar las dunas antes de las noches heladas.", "cálida", { despejado: 4, calima: 2, nublado: 1, tormenta_arena: 1 }, [6.5, 19], "Noches frías."),
+    P("las Noches Largas", "Días templados y noches que hielan el agua de los odres: se viaja de día y se duerme bien abrigado.", "templada", { despejado: 6, nublado: 3, calima: 2, tormenta_arena: 1, lluvia: 0.3 }, [7, 17.5], "Casi no llueve; las noches bajan a helada."),
+  ],
+  "Islas del norte (Skandia)": [
+    P("el Deshielo Breve", "Unas semanas de agua de nieve, barro y hielo que cruje: los fiordos se abren y las naves vuelven a salir.", "fría", { nieve: 3, nublado: 3, aguanieve: 2, niebla: 2, ventisca: 1, lluvia: 1 }, [5.5, 19.5]),
+    P("el Estío Fugaz", "Un verano de semanas: sol bajo y largo, turba húmeda y gente que lo aprovecha todo antes de que vuelva la nieve.", "fresca", { nublado: 3, despejado: 3, niebla: 2, lluvia: 2, tormenta: 1 }, [3.5, 22], "Casi sin verano: dura un mes. Días larguísimos."),
+    P("la Caída del Hielo", "El hielo vuelve a los fiordos y las primeras ventiscas cierran los pasos: se almacena leña y se cuentan los días.", "fría", { nublado: 3, nieve: 3, niebla: 2, ventisca: 2, aguanieve: 1 }, [7, 17]),
+    P("el Largo Invierno", "Meses y meses de nieve y noche: ventiscas que sepultan las casas, hielo en el aliento y, en las noches despejadas, auroras sobre los fiordos.", "helada", { ventisca: 4, nieve: 4, nublado: 2, despejado: 2, niebla: 1 }, [10, 14.5], "El invierno ocupa casi todo el año. Luz corta; auroras en las noches despejadas."),
+  ],
   [BASE]: [
     P("la Primavera Herida", "El deshielo llega sin alegría: brotes pálidos bajo un sol que no termina de curarse.", "templada", { nublado: 3, lluvia: 3, despejado: 2, niebla: 1 }, [6.5, 19.5]),
     P("el Verano Pálido", "Días largos y de luz lechosa; calor sin brillo que reseca los caminos.", "cálida", { despejado: 3, nublado: 2, tormenta: 2, calima: 1 }, [5.5, 20.5]),
@@ -77,13 +113,13 @@ export const PERFILES: Record<string, Perfiles> = {
 };
 
 // «Llovizna»: clima suave entre nublado y lluvia, derivado donde hay lluvia (y no hace un frío de nieve).
-for (const v of Object.values(PERFILES)) for (const e of v) if ("lluvia" in e.climas && e.temperatura !== "helada") e.climas.llovizna = Math.max(1, Math.round(e.climas.lluvia / 2));
+for (const v of Object.values(PERFILES)) for (const e of v) if ("lluvia" in e.climas && e.temperatura !== "helada") e.climas.llovizna = Math.max(Math.min(1, e.climas.lluvia), Math.round(e.climas.lluvia / 2));
 /** Climas «de agua»: sacian al Tritón y le dan bonus (la niebla no cuenta). */
 export const CLIMAS_AGUA = ["llovizna", "lluvia", "tormenta"];
 
 /** Climas que se empujan al intensificarse cada estación (solo los que la región ya tiene). */
-const EXTREMOS: string[][] = [["lluvia", "tormenta"], ["calima", "tormenta", "despejado"], ["tormenta", "ceniza", "niebla"], ["nieve", "ventisca"]];
-const ETIQUETA: Record<string, string> = { ceniza: "lluvia de ceniza", calima: "calima", ventisca: "ventisca", aguanieve: "aguanieve" };
+const EXTREMOS: string[][] = [["lluvia", "tormenta", "tormenta_arena"], ["calima", "tormenta", "tormenta_arena", "despejado"], ["tormenta", "ceniza", "niebla", "tormenta_arena"], ["nieve", "ventisca"]];
+const ETIQUETA: Record<string, string> = { ceniza: "lluvia de ceniza", calima: "calima", ventisca: "ventisca", aguanieve: "aguanieve", tormenta_arena: "tormenta de arena" };
 export const etiquetaClima = (c: string): string => ETIQUETA[c] ?? c;
 
 // ------------------------------------------------------------------ anomalías
@@ -158,11 +194,12 @@ export function fechaDe(cal: Calendario, region: string, dia: number): Fecha {
     if (dia > a.fin + a.extraDias) desfase += a.extraDias;
     else if (dia > a.fin) {
       const da = diaAnioDe(cal.inicio, a.fin - desfase);
-      return { diaAnio: da, estacion: Math.floor((da - 1) / DIAS_ESTACION), diaEstacion: DIAS_ESTACION + (dia - a.fin), extendida: a };
+      const est = posicionEnCiclo(region, da).estacion;
+      return { diaAnio: da, estacion: est, diaEstacion: duracionEstacion(region, est) + (dia - a.fin), extendida: a };
     }
   }
   const da = diaAnioDe(cal.inicio, dia - desfase);
-  return { diaAnio: da, estacion: Math.floor((da - 1) / DIAS_ESTACION), diaEstacion: ((da - 1) % DIAS_ESTACION) + 1 };
+  return { diaAnio: da, ...posicionEnCiclo(region, da) };
 }
 /** La estación de un día (null sin calendario). */
 export function estacionDe(p: Partida, region?: string, dia?: number): Fecha | null {
@@ -217,7 +254,7 @@ export interface Condiciones {
 }
 const FACTOR_SED: Partial<Record<Temperatura, number>> = { cálida: 1.25, tórrida: 1.5 };
 const FACTOR_HAMBRE: Partial<Record<Temperatura, number>> = { helada: 1.25, fría: 1.1 };
-const FACTOR_VIAJE: Record<string, number> = { nieve: 0.75, aguanieve: 0.75, ventisca: 0.6, tormenta: 0.6 };
+const FACTOR_VIAJE: Record<string, number> = { nieve: 0.75, aguanieve: 0.75, ventisca: 0.6, tormenta: 0.6, tormenta_arena: 0.6 };
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Todo lo que el calendario cambia en un día y región (null sin calendario). La intensidad multiplica el exceso de cada factor en +25 % por nivel. */
@@ -291,10 +328,11 @@ export function textoEstacion(p: Partida): string {
   if (!c) return "";
   const l = luzActual(p)!;
   const hoy = diaDePartida(p);
-  const prox = c.fecha.diaEstacion >= DIAS_ESTACION && !c.fecha.extendida ? ` Mañana cambia la estación.` : "";
+  const dur = duracionEstacion(c.region, c.fecha.estacion);
+  const prox = c.fecha.diaEstacion >= dur && !c.fecha.extendida ? ` Mañana cambia la estación.` : "";
   const fact = textoFactores(c);
   const lineas = [
-    `${ICONO_ESTACION[c.fecha.estacion]} ${c.estacion} (${c.nombreLocal}), día ${c.fecha.diaEstacion}${c.fecha.diaEstacion > DIAS_ESTACION ? ` (se alarga: más allá de los ${DIAS_ESTACION})` : `/${DIAS_ESTACION}`} en ${c.region}. Hoy: ${c.etiqueta}, temperatura ${c.temperatura}. Luz: ${l.estado} (amanece ${hhmm(l.amanecer)}, ocaso ${hhmm(l.ocaso)}).${prox}`,
+    `${ICONO_ESTACION[c.fecha.estacion]} ${c.estacion} (${c.nombreLocal}), día ${c.fecha.diaEstacion}${c.fecha.diaEstacion > dur ? ` (se alarga: más allá de los ${dur})` : `/${dur}`} en ${c.region}. Hoy: ${c.etiqueta}, temperatura ${c.temperatura}. Luz: ${l.estado} (amanece ${hhmm(l.amanecer)}, ocaso ${hhmm(l.ocaso)}).${prox}`,
     perfiles(c.region)[c.fecha.estacion].descripcion,
     fact.length ? `Factores activos (los aplica el motor): ${fact.join("; ")}.` : "",
   ];
@@ -468,7 +506,7 @@ export const factorHambreDe = (c: Condiciones, p: Personaje): number => aplicarN
 /** Freno de viaje del grupo: el peor adaptado de los presentes; con un Cazador de Brujas, la mitad del freno de todos. */
 export function factorViajeGrupo(c: Condiciones, pjs: Personaje[]): { factor: number; notas: string[] } {
   if (c.factorViaje >= 1 || !pjs.length) return { factor: c.factorViaje, notas: [] };
-  const eje = /nieve|ventisca/.test(c.clima) ? "frio" : "humedad";
+  const eje = /nieve|ventisca/.test(c.clima) ? "frio" : c.clima === "tormenta_arena" ? "calor" : "humedad";
   const exceso = 1 - c.factorViaje;
   let peor = pjs[0], fp = 2;
   for (const p of pjs) {
@@ -520,14 +558,14 @@ export function bonoClima(p: Partida, pj: Personaje): { bono: number; texto: str
 
 // ------------------------------------------------------------------ reglas (consultar_reglas «clima»)
 export function textoTablaRegiones(): string {
-  return Object.entries(PERFILES).map(([r, v]) => `- ${r}: ${v.map((e, i) => `${ESTACIONES[i]} ${e.nombreLocal} (${e.temperatura})`).join(" · ")}`).join("\n");
+  return Object.entries(PERFILES).map(([r, v]) => `- ${r}${CICLOS[r] ? ` [días por estación: ${CICLOS[r].dur.join("/")}]` : ""}: ${v.map((e, i) => `${ESTACIONES[i]} ${e.nombreLocal} (${e.temperatura})`).join(" · ")}`).join("\n");
 }
 export function textoTablaAdaptacion(): string {
   const f = (n: string, a: Adaptacion) => `- ${n}: ${[a.frio ? `frío ${a.frio}` : "", a.calor ? `calor ${a.calor}` : "", a.humedad ? `humedad ${a.humedad}` : ""].filter(Boolean).join(", ")} (${a.nota})`;
   return [...Object.entries(ADAPTACION_RAZA), ...Object.entries(ADAPTACION_CLASE)].map(([n, a]) => f(n, a)).join("\n");
 }
 export const REGLAS_CLIMA = `## Estaciones y clima (opcional por partida; los nombres y descripciones regionales son una PROPUESTA a confirmar)
-- Año de 360 días y 4 estaciones de 90 (Primavera, Verano, Otoño, Invierno); cada región las llama a su manera. El estado trae «Estación y clima»: estación, día, clima de hoy (igual para todos y estable), temperatura y luz. Narra con eso (luz, frío, calor, ceniza) y no lo contradigas. clima {accion: ver} lo repite; clima {accion: pronostico} da los 3 próximos días solo con probabilidades vagas.
+- Año de 360 días y 4 estaciones de 90 (Primavera, Verano, Otoño, Invierno); cada región las llama a su manera. Excepción: Skandia (islas del norte) tiene un invierno larguísimo (260 días de 360, casi sin verano). El Califato zhalsemenida es desierto: calor, calima, tormentas de arena (el viaje rinde ×0,6; se frena según el calor), noches frías y casi sin lluvia. El estado trae «Estación y clima»: estación, día, clima de hoy (igual para todos y estable), temperatura y luz. Narra con eso (luz, frío, calor, ceniza) y no lo contradigas. clima {accion: ver} lo repite; clima {accion: pronostico} da los 3 próximos días solo con probabilidades vagas.
 - Lo aplica el motor (no lo repitas): calor (cálida ×1,25 de sed, tórrida ×1,5; calima ×1,1) para quien no está a cubierto ni en el agua; frío (fría ×1,1 de hambre, helada ×1,25); nieve y aguanieve ×0,75 de km al viajar, ventisca y tormenta ×0,6; encuentros típicos de la estación ×2 y los de otra ×0,5. Fuera de amanecer-ocaso el estado dice «amanecer», «ocaso» o «noche cerrada». Karak-Dûm, bajo tierra, casi no varía.
 - ADAPTACIÓN (raza y clase se combinan; «inmune» anula el extra, «bien» lo reduce a la mitad, «mal» +25 %): el grupo viaja al ritmo del peor adaptado y un Cazador de Brujas reduce a la mitad el freno de todos.
 ${textoTablaAdaptacion()}
