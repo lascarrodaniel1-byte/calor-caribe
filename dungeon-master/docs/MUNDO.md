@@ -46,8 +46,10 @@ Nombres sobrios y coordenadas leídas de la ilustración (si el DM los nombra co
 | Fortaleza de la isla oeste | Islas del norte (Skandia) | fortaleza | 397, 141 |
 | Fortaleza del estrecho | Islas del norte (Skandia) | fortaleza | 466, 201 |
 | Cumbre de la isla mayor | Islas del norte (Skandia) | otro | 525, 108 |
+| **Desembocadura del río de Karak** (ruta fluvial; propuesta a confirmar) | Karak-Dûm | otro (desembarco, no puerto) | 987, 263 |
+| **Entrada de Karak-Dûm** (ruta fluvial; propuesta a confirmar) | Karak-Dûm | fortaleza | 1177, 120 |
 
-El DM puede inventar más lugares en las zonas con `ubicacion` (región, `direccion` y `distancia` como siempre).
+Un lugar fijo se busca por su **nombre exacto** (antes una búsqueda parcial podía confundir «Puerto de Aldenmar» con un lugar llamado «Aldenmar», o «Entrada de Karak-Dûm» con «Karak-Dûm»). El DM puede inventar más lugares en las zonas con `ubicacion` (región, `direccion` y `distancia` como siempre).
 
 ## Cómo se viaja: por mar
 
@@ -65,6 +67,25 @@ El Califato y Skandia son **masas de tierra aparte**: solo se llega y se vuelve 
 | Puerto de Aldenmar ↔ Puerto de Skandia | 430 km | ≈ 39 h |
 
 (La carraca es la de `TIPOS_NAVE`: una prueba vigila que la velocidad coincida. El viento y la tripulación cambian las horas como siempre.)
+
+## Las Agujas de Vahl: solo por el río (PROPUESTA a confirmar, regla del dueño)
+
+**No se puede viajar directamente de Skandia a las Agujas de Vahl ni de las Agujas a Skandia:** el paisaje es escarpado y montañoso, desembarcar en las Agujas es demasiado peligroso y **no hay puerto** para zarpar desde allí. Lo mismo vale para Zhal y para los puertos de Velmora a bordo de una nave. La ruta explícita (`mapa.ts`: `DESEMBOCADURA`, `ENTRADA_KARAK`, `CURSO_RIO`, `KM_RIO`, `VEL_REMONTE_KMH`; leída del mapa: el río baja desde Karak-Dûm, serpentea al sur de la cordillera y se une al mar al pie de las Agujas):
+
+| Tramo | Distancia | Ritmo | Línea para los jugadores |
+|---|---|---|---|
+| 1. 🌊 Por mar (Skandia, Zhal o un puerto de Velmora) → **Desembocadura del río de Karak** (987, 263) | Skandia 410 km (≈ 37 h en carraca); Aldenmar 150 km costera (≈ 14 h); Puerto de las Salinas, la travesía en línea recta | carraca 11 km/h | «🌊 Travesía por mar de Skandia a Velmora…» / «🌊 Navegación costera…» |
+| 2. 🛶 Remonte del río → **Entrada de Karak-Dûm** (1177, 120) | **330 km** (longitud del curso del río, redondeada a 10) | **4 km/h** a remo o sirga (≈ 83 h), con bote o barca, o a pie por la orilla a 4,8 km/h; la carraca y la galera no pasan | «🛶 Remonte del río de Karak: 330 km…» |
+| 3. ⛰️ A pie, entrada → Agujas de Vahl | ≈ 350 km en línea recta | 4,8 km/h (≈ 73 h); la montaña es terreno difícil (el doble) | «⛰️ A pie por la cordillera…» |
+
+La vuelta es al revés: a pie hasta la entrada, 🛶 **río abajo** (a favor de la corriente, más rápido: el DM fija las horas) y 🌊 por mar desde la desembocadura. El motor lo aplica en `moverGrupo` (la acción `ubicacion`), sin estado nuevo (se calcula en cada llamada con las coordenadas de los lugares fijos):
+
+- `viajando_hacia` un lugar de las Agujas o de Karak-Dûm **desde otra masa de tierra** (o desde Velmora a bordo de una nave) se **reencamina**: el viaje en curso va a la Desembocadura. El DM recibe «Aviso: no hay puerto ni desembarco seguro en las Agujas: la ruta es por el río hasta la entrada de Karak-Dûm…» (los jugadores no ven los «Aviso:») y los jugadores ven 🌊, 🛶 y ⛰️ con las distancias.
+- Desde la desembocadura, un viaje a las Agujas va a la Entrada de Karak-Dûm (río) con el mismo aviso; desde la entrada, a pie a las Agujas sin avisos.
+- **Desde las Agujas no se zarpa:** `viajando_hacia` otra masa de tierra se reencamina a la Entrada de Karak-Dûm (a pie) con el aviso «desde Las Agujas de Vahl no se zarpa…», y se describen el río abajo y el mar final.
+- Un salto sin viaje (`ubicacion` sin `viajando_hacia`) tampoco cruza: de Skandia a las Agujas el grupo queda en la Desembocadura; de las Agujas a Skandia, en la Entrada de Karak-Dûm.
+- Dentro de Velmora a pie (p. ej. Agujas → Aldenmar) no hay restricción. `consultar_reglas {tema: "mapa"}` trae la sección «Ruta fluvial a las Agujas de Vahl» y la línea de `REGLAS_MAPA`; ninguna va en el prompt fijo.
+- Prueba: `t-rutas-zhal` (bloque 1).
 
 ## Califato zhalsemenida (lore público)
 

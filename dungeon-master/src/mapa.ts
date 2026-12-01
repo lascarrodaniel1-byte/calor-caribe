@@ -36,7 +36,7 @@ export const REGIONES: Region[] = [
   { nombre: "Aldenmar", x: 1133, y: 430 },
   { nombre: "Las Ciénagas de Hollín", x: 988, y: 770 },
   { nombre: "La Marca Hueca", x: 1308, y: 790 },
-  // Zonas nuevas (nombres de la ilustración; el centro de cada una es una PROPUESTA a confirmar)
+  // Zonas nuevas (nombres de la ilustración; el centro de cada una es una PROPUESTA a confirmar).
   { nombre: "Califato zhalsemenida", x: 500, y: 800, tierra: "Califato", alias: ["califato", "zhalsemenida"] },
   { nombre: "Islas del norte (Skandia)", x: 530, y: 150, tierra: "Skandia", alias: ["skandia", "islas del norte"] },
 ];
@@ -208,10 +208,17 @@ export interface LugarFijo {
   /** Solo lore público. */
   descripcion: string;
 }
+/** Rutas de las Agujas de Vahl (propuesta a confirmar): no hay puerto ni desembarco seguro en ellas. Desde el mar se desembarca en la desembocadura del río, se remonta hasta la entrada de Karak-Dûm y desde allí se entra a pie. */
+export const REGION_AGUJAS = "Las Agujas de Vahl";
+export const DESEMBOCADURA = "Desembocadura del río de Karak";
+export const ENTRADA_KARAK = "Entrada de Karak-Dûm";
 export const LUGARES_FIJOS: LugarFijo[] = [
   // Puertos de Velmora desde donde se zarpa (propuesta)
   { nombre: "Puerto de Aldenmar", region: "Aldenmar", tipo: "puerto", x: 975, y: 410, descripcion: "Muelles en la desembocadura del río de la Ciudad-Faro, en la costa oeste; de aquí zarpan las naves hacia el Califato y Skandia." },
   { nombre: "Embarcadero de Hollín", region: "Las Ciénagas de Hollín", tipo: "puerto", x: 832, y: 735, descripcion: "Pilotes y barcazas en la costa oeste de las Ciénagas: contrabandistas y la travesía más corta hacia el Califato." },
+  // Ruta fluvial a las Agujas de Vahl (propuesta): no hay puerto ni desembarco en las Agujas; se entra por el río que une el mar con la entrada de Karak-Dûm
+  { nombre: DESEMBOCADURA, region: "Karak-Dûm", tipo: "otro", x: 987, y: 263, descripcion: "Donde el río que baja de Karak-Dûm se une al mar, al pie de la cordillera: el único sitio donde se desembarca para entrar en las Agujas de Vahl (no hay puerto; de aquí se remonta el río)." },
+  { nombre: ENTRADA_KARAK, region: "Karak-Dûm", tipo: "fortaleza", x: 1177, y: 120, descripcion: "La puerta de Karak-Dûm, donde acaba el río navegable; de aquí parten los senderos de la cordillera hacia las Agujas de Vahl." },
   // Califato zhalsemenida (propuesta)
   { nombre: "Ciudad amurallada del Califato", region: "Califato zhalsemenida", tipo: "ciudad", x: 508, y: 870, descripcion: "La capital del Califato: murallas y torres de piedra clara entre las dunas, junto al oasis." },
   { nombre: "Dunas de huesos", region: "Califato zhalsemenida", tipo: "otro", x: 600, y: 752, descripcion: "El mar de dunas del interior, sembrado de huesos de caravanas y de bestias que el viento destapa y vuelve a enterrar." },
@@ -237,6 +244,33 @@ export function travesia(a: { x: number; y: number; region: string }, b: { x: nu
   const km = Math.round((Math.hypot(a.x - b.x, a.y - b.y) * KM_POR_PIXEL) / 10) * 10;
   return { km, horas: Math.round(km / VEL_CARRACA_KMH), desde, hasta };
 }
+
+/** Curso del río que une el mar con la entrada de Karak-Dûm (píxeles de la ilustración, de la desembocadura a la entrada; propuesta a confirmar). */
+const CURSO_RIO: [number, number][] = [[987, 263], [997, 230], [1037, 240], [1070, 210], [1097, 217], [1150, 210], [1163, 193], [1140, 180], [1140, 155], [1177, 120]];
+/** Remonte del río a remo o sirga (km/h): más lento que el mar. A pie por la orilla va a la marcha normal de `viajar` (4,8 km/h). */
+export const VEL_REMONTE_KMH = 4;
+const VEL_PIE_KMH = 4.8;
+const redondear10 = (px: number) => Math.round((px * KM_POR_PIXEL) / 10) * 10;
+/** Longitud del tramo fluvial entre la desembocadura y la entrada de Karak-Dûm (km, según el curso del río). */
+export const KM_RIO = redondear10(CURSO_RIO.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - CURSO_RIO[i][0], p[1] - CURSO_RIO[i][1]), 0));
+/** Los lugares de Karak-Dûm y las Agujas de Vahl solo se alcanzan por el río (no hay puerto ni desembarco seguro en las Agujas). */
+const soloPorRio = (l: { nombre: string; region: string }) => (l.region === REGION_AGUJAS || l.region === "Karak-Dûm") && l.nombre !== DESEMBOCADURA;
+
+/** Navegación costera dentro de Velmora entre un puerto y la desembocadura del río de Karak (en línea recta; null si no es ese caso). */
+export function travesiaCostera(a: { x: number; y: number; nombre: string; tipo?: string }, b: { x: number; y: number; nombre: string; tipo?: string }): { km: number; horas: number } | null {
+  const par = (a.nombre === DESEMBOCADURA && b.tipo === "puerto") || (b.nombre === DESEMBOCADURA && a.tipo === "puerto");
+  if (!par) return null;
+  const km = redondear10(Math.hypot(a.x - b.x, a.y - b.y));
+  return { km, horas: Math.round(km / VEL_CARRACA_KMH) };
+}
+
+/** Las líneas de un tramo por río o a pie (🛶 / ⛰️) y el itinerario completo de una ruta que pasa por el río. */
+const lineaRemonte = () => `🛶 Remonte del río de Karak: ${KM_RIO} km desde la ${DESEMBOCADURA} hasta la ${ENTRADA_KARAK} (≈ ${Math.round(KM_RIO / VEL_REMONTE_KMH)} h a remo o sirga, ${VEL_REMONTE_KMH} km/h; con un bote o una barca, o a pie por la orilla a 4,8 km/h). Una carraca o una galera no pasan por el río.`;
+const lineaDescenso = () => `🛶 Descenso del río de Karak: ${KM_RIO} km desde la ${ENTRADA_KARAK} hasta la ${DESEMBOCADURA}, a favor de la corriente (más rápido que el remonte; el DM fija las horas).`;
+const lineaPie = (a: { nombre: string; x: number; y: number }, b: { nombre: string; x: number; y: number }) => {
+  const km = redondear10(Math.hypot(a.x - b.x, a.y - b.y)), h = Math.round(km / VEL_PIE_KMH);
+  return `⛰️ A pie por la cordillera de ${a.nombre} a ${b.nombre}: unos ${km} km en línea recta (≈ ${h} h a 4,8 km/h; la montaña es terreno difícil: el doble, ≈ ${h * 2} h).`;
+};
 
 /** Puntos cardinales: el norte es arriba (y menor). */
 export const DIRECCIONES = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"] as const;
@@ -314,7 +348,8 @@ function sinSolapar(m: EstadoMapa, p: { x: number; y: number }, dir: Direccion, 
 }
 
 export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nuevo: boolean; movido?: string } {
-  const existente = buscarLugar(m, d.nombre);
+  // Un lugar fijo se busca solo por su nombre exacto: «Entrada de Karak-Dûm» no es «Karak-Dûm» ni «Puerto de Aldenmar» es «Aldenmar».
+  const existente = fijoDe(d.nombre) ? Object.values(m.lugares).find((l) => normal(l.nombre) === normal(d.nombre)) : buscarLugar(m, d.nombre);
   if (existente) {
     if (d.descripcion) existente.descripcion = d.descripcion;
     if (d.tipo) existente.tipo = d.tipo;
@@ -387,22 +422,65 @@ export function moverGrupo(m: EstadoMapa, d: DatosUbicacion, aBordo?: boolean): 
       distancia: d.destino_distancia,
     });
     if (r.nuevo) partes.push(`Nuevo lugar en el mapa: ${r.lugar.nombre} (${r.lugar.region}).`);
-    const mar = travesia(lugar, r.lugar);
+    let destino = r.lugar;
+    const aviso: string[] = [], tramos: string[] = [];
+    const fijoEn = (nombre: string): Lugar => { const x = asegurarLugar(m, { nombre }); if (x.nuevo) partes.push(`Nuevo lugar en el mapa: ${x.lugar.nombre} (${x.lugar.region}).`); return x.lugar; };
+    const mar0 = travesia(lugar, destino);
+    if (lugar.region === REGION_AGUJAS && mar0) {
+      // Desde las Agujas no se zarpa: se baja a pie a la entrada de Karak-Dûm, se desciende el río y se embarca en la desembocadura.
+      const ent = fijoEn(ENTRADA_KARAK), des = fijoEn(DESEMBOCADURA);
+      aviso.push(`Aviso: no hay puerto en las Agujas de Vahl: desde ${lugar.nombre} no se zarpa hacia ${destino.nombre}. La ruta es: a pie hasta la ${ENTRADA_KARAK}, el río de Karak hasta la ${DESEMBOCADURA} y allí embarcar. El viaje queda en el primer tramo (a la ${ENTRADA_KARAK}); al llegar, llama a ubicacion con viajando_hacia la ${DESEMBOCADURA} y luego con el destino.`);
+      tramos.push(lineaPie(lugar, ent), lineaDescenso());
+      const t = travesia(des, destino);
+      if (t) tramos.push(`🌊 Después, por mar de la ${DESEMBOCADURA} a ${destino.nombre}: unos ${t.km} km (≈ ${t.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h).`);
+      destino = ent;
+    } else if (soloPorRio(destino) && (mar0 || (aBordo === true && destino.region === REGION_AGUJAS && lugar.region !== "Karak-Dûm"))) {
+      // Por mar (o a bordo de una nave) solo se llega a la desembocadura: no hay puerto ni desembarco seguro en las Agujas.
+      const des = fijoEn(DESEMBOCADURA), ent = fijoEn(ENTRADA_KARAK);
+      aviso.push(`Aviso: no hay puerto ni desembarco seguro en las Agujas: la ruta es por el río hasta la entrada de Karak-Dûm. Desembarca en la ${DESEMBOCADURA}, remonta el río hasta la ${ENTRADA_KARAK}${destino.nombre === ENTRADA_KARAK ? "" : ` y de ahí entra a pie a ${destino.nombre}`}. El viaje queda en el tramo de mar hasta la ${DESEMBOCADURA}; al llegar, vuelve a llamar a ubicacion con viajando_hacia la ${ENTRADA_KARAK}.`);
+      tramos.push(lineaRemonte());
+      if (destino.id !== ent.id) tramos.push(lineaPie(ent, destino));
+      destino = des;
+    } else if (lugar.nombre === DESEMBOCADURA && destino.region === REGION_AGUJAS) {
+      // Desembarcado en la desembocadura: las Agujas se entran desde la entrada de Karak-Dûm, no directamente.
+      const ent = fijoEn(ENTRADA_KARAK);
+      aviso.push(`Aviso: las Agujas de Vahl se entran por tierra desde la ${ENTRADA_KARAK}: primero se remonta el río hasta ella y de ahí se va a ${destino.nombre}. El viaje queda en el tramo del río; al llegar, vuelve a llamar a ubicacion con viajando_hacia ${destino.nombre}.`);
+      tramos.push(lineaPie(ent, destino));
+      destino = ent;
+    }
+    if (lugar.nombre === DESEMBOCADURA && destino.nombre === ENTRADA_KARAK) tramos.unshift(lineaRemonte());
+    if (lugar.nombre === ENTRADA_KARAK && destino.nombre === DESEMBOCADURA) tramos.unshift(lineaDescenso());
+    const mar = travesia(lugar, destino);
+    const costa = travesiaCostera(lugar, destino);
     if (mar) {
       partes.push(`🌊 Travesía por mar de ${mar.desde} a ${mar.hasta}: unos ${mar.km} km en línea recta (≈ ${mar.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h).`);
-      if (aBordo === false) partes.push(`Aviso: ${lugar.nombre} y ${r.lugar.nombre} están en masas de tierra distintas y solo se cruza por mar, pero nadie va a bordo de una nave: crea o aborda una (nave {crear/abordar}) y avanza el viaje con nave {navegar} (horas y viento), no con viajar.`);
+      if (aBordo === false) partes.push(`Aviso: ${lugar.nombre} y ${destino.nombre} están en masas de tierra distintas y solo se cruza por mar, pero nadie va a bordo de una nave: crea o aborda una (nave {crear/abordar}) y avanza el viaje con nave {navegar} (horas y viento), no con viajar.`);
+    } else if (costa) {
+      partes.push(`🌊 Navegación costera de ${lugar.nombre} a ${destino.nombre}: unos ${costa.km} km (≈ ${costa.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h).`);
     }
+    partes.push(...tramos, ...aviso);
     const progreso = Math.max(0, Math.min(1, d.progreso ?? 0));
     m.posicion = lugar.id;
-    m.ruta = { desde: lugar.id, hasta: r.lugar.id, progreso };
+    m.ruta = { desde: lugar.id, hasta: destino.id, progreso };
     if (m.rastro[m.rastro.length - 1] !== lugar.id) m.rastro.push(lugar.id);
-    partes.unshift(`🧭 De camino: ${lugar.nombre} → ${r.lugar.nombre} (${Math.round(progreso * 100)} % del viaje).`);
+    partes.unshift(`🧭 De camino: ${lugar.nombre} → ${destino.nombre} (${Math.round(progreso * 100)} % del viaje).`);
   } else {
-    m.posicion = lugar.id;
+    // Llegada sin viaje: tampoco se salta de las Agujas al mar ni del mar a las Agujas (no hay puerto ni desembarco seguro en ellas).
+    const cruzaMar = !!previo && previo.id !== lugar.id && tierraDeRegion(previo.region) !== tierraDeRegion(lugar.region);
+    let fin = lugar;
+    if (cruzaMar && previo!.region === REGION_AGUJAS) {
+      fin = asegurarLugar(m, { nombre: ENTRADA_KARAK }).lugar;
+      partes.push(`Aviso: no hay puerto en las Agujas de Vahl: desde ${previo!.nombre} no se zarpa hacia ${lugar.nombre}. El grupo queda en la ${ENTRADA_KARAK}: de allí, el río de Karak hasta la ${DESEMBOCADURA} y allí se embarca.`);
+    } else if (cruzaMar && soloPorRio(lugar)) {
+      fin = asegurarLugar(m, { nombre: DESEMBOCADURA }).lugar;
+      partes.push(`Aviso: no hay puerto ni desembarco seguro en las Agujas: la ruta es por el río hasta la entrada de Karak-Dûm. El grupo desembarca en la ${DESEMBOCADURA}; de allí, remonta el río hasta la ${ENTRADA_KARAK} y entra a pie a ${lugar.nombre}.`);
+    }
+    m.posicion = fin.id;
     m.ruta = undefined;
-    if (m.rastro[m.rastro.length - 1] !== lugar.id) m.rastro.push(lugar.id);
-    partes.unshift(`📍 El grupo está en ${lugar.nombre} (${lugar.region}).`);
-    if (previo && previo.id !== lugar.id && tierraDeRegion(previo.region) !== tierraDeRegion(lugar.region)) partes.push(`🌊 Han llegado por mar a ${tierraDeRegion(lugar.region)}.`);
+    if (m.rastro[m.rastro.length - 1] !== fin.id) m.rastro.push(fin.id);
+    partes.unshift(`📍 El grupo está en ${fin.nombre} (${fin.region}).`);
+    if (cruzaMar && tierraDeRegion(previo!.region) !== tierraDeRegion(fin.region)) partes.push(`🌊 Han llegado por mar a ${tierraDeRegion(fin.region)}.`);
+    if (fin !== lugar && fin.nombre === DESEMBOCADURA) partes.push(lineaRemonte());
   }
   return partes.join("\n");
 }
@@ -443,5 +521,6 @@ Los jugadores ven en todo momento un mapa de Velmora con la posición del grupo.
 - Reutiliza siempre el mismo nombre para el mismo sitio. Para un sitio nuevo, indica su región o cerca_de qué lugar conocido está, su tipo y SIEMPRE su direccion (N, NE, E, SE, S, SO, O, NO) y distancia (pegado, cerca, lejos, muy_lejos) respecto a ese lugar o al centro de su región. El NORTE es ARRIBA del mapa: «la garita norte» va al norte de la ciudad, no al sur. Si un sitio quedó mal colocado, vuelve a llamar con su nombre y la direccion correcta: se recoloca.
 - FRONTERAS: los dominios de los tres regentes (Aldenmar: la Llama Gris; La Marca Hueca: la Corte Pálida; las Ciénagas: los Hambrientos) tienen frontera en el mapa. Al cruzarla narra el cambio (hogueras e inquisidores, postes con cuervos, niebla y huesos) y que sus agentes se enteran de que el grupo ha entrado. Fuera de ellas, nadie manda.
 - OTRAS TIERRAS (solo por mar): el Califato zhalsemenida (desierto, al suroeste) y las Islas del norte, Skandia (archipiélago helado, al noroeste) son masas de tierra aparte. Para ir y volver hay que embarcar (nave {crear/abordar} y nave {navegar} con horas y viento; viajar es solo a pie): al partir pasa viajando_hacia con el puerto de destino y el programa calcula la travesía (≈ 1 km por píxel del mapa, PROPUESTA). Puertos fijos: Puerto de Aldenmar y Embarcadero de Hollín (Velmora), Puerto de las Salinas (Califato) y Puerto de Skandia. Sus lugares y su lore público: abajo.
+- LAS AGUJAS DE VAHL: no hay puerto ni desembarco seguro en ellas y desde ellas no se zarpa. Por mar se llega a la ${DESEMBOCADURA}; de ahí se remonta el río (${VEL_REMONTE_KMH} km/h) hasta la ${ENTRADA_KARAK} y por tierra, a las Agujas. El programa reencamina cualquier viaje directo y te avisa.
 - En el estado ves el rumbo real de cada lugar desde el grupo: úsalo cuando mandes a alguien («al norte», «al suroeste»); si dices que algo queda al norte, comprueba que lo esté.
 No hace falta llamarla por moverse dentro del mismo edificio o la misma escena (eso es del plano de la escena).`;

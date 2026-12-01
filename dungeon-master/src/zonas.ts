@@ -2,7 +2,7 @@
 // oído hablar de ellas), servido bajo demanda con consultar_reglas {tema: "mapa"} / {tema: "lugar"}: nada de esto va en el prompt fijo.
 // Los nombres de lugares, los gentilicios y las coordenadas son PROPUESTAS a confirmar por el dueño (docs/MUNDO.md); no hay regentes ni facciones
 // nuevos con secretos: lo que se cuenta aquí es lo que todo el mundo sabe.
-import { KM_POR_PIXEL, LUGARES_FIJOS, REGIONES, travesia, VEL_CARRACA_KMH, type LugarFijo } from "./mapa.js";
+import { DESEMBOCADURA, ENTRADA_KARAK, KM_POR_PIXEL, KM_RIO, LUGARES_FIJOS, REGIONES, travesia, travesiaCostera, VEL_CARRACA_KMH, VEL_REMONTE_KMH, type LugarFijo } from "./mapa.js";
 
 export const CALIFATO = "Califato zhalsemenida";
 export const SKANDIA = "Islas del norte (Skandia)";
@@ -25,11 +25,27 @@ const km = (n: number) => `${n} km`;
 /** Travesías entre los puertos fijos (en línea recta; escala 1 px ≈ ${KM_POR_PIXEL} km, PROPUESTA). */
 export function textoRutasMaritimas(): string {
   const p = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
-  const pares: [string, string][] = [["Puerto de Aldenmar", "Puerto de las Salinas"], ["Embarcadero de Hollín", "Puerto de las Salinas"], ["Puerto de Aldenmar", "Puerto de Skandia"]];
-  return pares.map(([a, b]) => {
+  const pares: [string, string][] = [["Puerto de Aldenmar", "Puerto de las Salinas"], ["Embarcadero de Hollín", "Puerto de las Salinas"], ["Puerto de Aldenmar", "Puerto de Skandia"], ["Puerto de Skandia", DESEMBOCADURA], ["Puerto de las Salinas", DESEMBOCADURA]];
+  const mar = pares.map(([a, b]) => {
     const t = travesia(p(a), p(b))!;
     return `- ${a} ↔ ${b}: ${km(t.km)} (≈ ${t.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h; con viento favorable, menos; el DM tira el mar con nave {mar} y encuentro).`;
-  }).join("\n");
+  });
+  const costa = ["Puerto de Aldenmar", "Embarcadero de Hollín"].map((a) => { const t = travesiaCostera(p(a), p(DESEMBOCADURA))!; return `- ${a} ↔ ${DESEMBOCADURA} (costera, dentro de Velmora): ${km(t.km)} (≈ ${t.horas} h en carraca).`; });
+  return [...mar, ...costa, `- Las Agujas de Vahl NO tienen puerto: no hay travesía a ellas ni desde ellas. Por mar solo se llega a la ${DESEMBOCADURA}; de ahí, río y tierra (ver «Ruta fluvial»).`].join("\n");
+}
+
+/** La ruta explícita a las Agujas de Vahl: desembocadura → río (remonte) → entrada de Karak-Dûm → a pie (propuesta a confirmar). */
+export function textoRutaFluvial(): string {
+  const f = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
+  const a = f(ENTRADA_KARAK), g = REGIONES.find((r) => r.nombre === "Las Agujas de Vahl")!;
+  const pie = Math.round(Math.hypot(a.x - g.x, a.y - g.y) / 10) * 10;
+  return [
+    "Las Agujas de Vahl son escarpadas y de montaña: desembarcar en ellas es demasiado peligroso, NO hay puerto y desde ellas NO se zarpa. Una travesía por mar con destino a ellas se reencamina (aviso al DM: «no hay puerto ni desembarco seguro en las Agujas: la ruta es por el río hasta la entrada de Karak-Dûm»). Camino explícito:",
+    `1. 🌊 Por mar (desde Skandia, Zhal o los puertos de Velmora) hasta la ${DESEMBOCADURA} (${f(DESEMBOCADURA).x}, ${f(DESEMBOCADURA).y}), donde el río de Karak se une al mar.`,
+    `2. 🛶 Remonte del río hasta la ${ENTRADA_KARAK}: ${KM_RIO} km (≈ ${Math.round(KM_RIO / VEL_REMONTE_KMH)} h a remo o sirga, ${VEL_REMONTE_KMH} km/h; en bote o barca, o a pie por la orilla). La carraca y la galera no pasan por el río.`,
+    `3. ⛰️ A pie desde la entrada hasta las Agujas de Vahl: unos ${pie} km en línea recta por la cordillera (terreno difícil; los pasos y encuentros, de la región).`,
+    "Al revés: de las Agujas a pie hasta la entrada de Karak-Dûm, río abajo hasta la desembocadura y allí se embarca.",
+  ].join("\n");
 }
 
 const lineaLugar = (l: LugarFijo) => `- ${l.nombre} (${l.tipo}, ${l.region}) [x=${l.x}, y=${l.y}]: ${l.descripcion}`;
@@ -46,6 +62,8 @@ export function textoRegiones(): string {
     LUGARES_FIJOS.map(lineaLugar).join("\n"),
     `### Travesías por mar (escala ${KM_POR_PIXEL} km por píxel del mapa, propuesta)`,
     textoRutasMaritimas(),
+    "### Ruta fluvial a las Agujas de Vahl (propuesta)",
+    textoRutaFluvial(),
   ].join("\n");
 }
 
