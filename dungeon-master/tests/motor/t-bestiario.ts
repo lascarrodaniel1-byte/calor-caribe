@@ -9,6 +9,7 @@ import { NOMBRES_PIEZAS, proteccion } from "../../src/armadura.ts";
 import { reconocer } from "../../src/condiciones.ts";
 import { buscarTema, textoSaber } from "../../src/saber.ts";
 import { bestiarioGrupo, descubrirCodice } from "../../src/codice.ts";
+import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
 const ejecutarCon = (p: any, n: string, d: object): any => ejecutar(n, d, p);
 type Region = Parameters<typeof proteccion>[1];
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
@@ -76,7 +77,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
 // Gorgon: bestia con forma de toro, aliento petrificante (retenido y luego petrificado) y embestida
 { const G = BESTIARIO.find((c) => c.nombre === "Gorgon")!;
   const buscar = (n: string) => BESTIARIO.find((c) => c.nombre.toLowerCase() === n.toLowerCase()) ?? BESTIARIO.find((c) => c.alias?.some((a) => a.toLowerCase() === n.toLowerCase()));
-  t(!!G && G.categoria === "bestia" && G.temple === "bestia" && G.peligro === 3 && G.vd === "7" && BESTIARIO.length === 46, "el Gorgon es una bestia de peligro 3, VD 7 (46 criaturas)");
+  t(!!G && G.categoria === "bestia" && G.temple === "bestia" && G.peligro === 3 && G.vd === "7" && BESTIARIO.length === 47, "el Gorgon es una bestia de peligro 3, VD 7 (47 criaturas)");
   t(buscar("Gorgona")?.nombre === "Gorgon" && buscar("Toro de hierro")?.nombre === "Gorgon" && buscarCriatura("Gorgona")?.nombre === "Gorgon", "«Gorgona» y «Toro de hierro» son alias del Gorgon");
   const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite entre criaturas");
   t((G.blindaje ?? []).length > 0 && G.blindaje!.every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && !G.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
@@ -113,7 +114,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
   t(textoBestiario().includes("- Gorgon (peligro 3, VD 7"), "textoBestiario (consultar_reglas bestiario) lista al Gorgon"); }
 // Bakunawa: serpiente-dragón marina (monstruo de peligro 5, VD 18), legendaria, con Eclipse, Aliento de marea y retirada al agua
 { const B = BESTIARIO.find((c) => c.nombre === "Bakunawa")!;
-  t(!!B && B.categoria === "monstruo" && B.peligro === 5 && B.vd === "18" && B.temple === "bestia" && BESTIARIO.length === 46, "la Bakunawa es un monstruo de peligro 5, VD 18 (46 criaturas)");
+  t(!!B && B.categoria === "monstruo" && B.peligro === 5 && B.vd === "18" && B.temple === "bestia" && BESTIARIO.length === 47, "la Bakunawa es un monstruo de peligro 5, VD 18 (47 criaturas)");
   t(buscarCriatura("Devoralunas")?.nombre === "Bakunawa" && buscarCriatura("Serpiente de la luna")?.nombre === "Bakunawa", "«Devoralunas» y «Serpiente de la luna» son alias de la Bakunawa");
   const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite (con la Bakunawa)");
   t((B.blindaje ?? []).length > 0 && B.blindaje!.every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && !B.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
@@ -159,7 +160,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
   t([1, 2, 3, 4, 5].map(rango).join(" ") === "0.5-1 2-3 5-7 7-12 14-24", "rangos de VD por peligro hoy: 0,5-1 · 2-3 · 5-7 · 7-12 · 14-24", [1, 2, 3, 4, 5].map(rango).join(" "));
   // tablas por peligro: ninguna vacía ni de una sola criatura; el peligro 3 sigue con varias plantillas con criatura propia
   const porP = (k: number) => TABLA.filter((x) => x.peligro === k);
-  t([1, 2, 3, 4, 5].every((k) => porP(k).length >= 1) && porP(3).filter((x) => x.bestiario).length >= 6 && porP(4).filter((x) => x.bestiario).length === 7, "plantillas por peligro: ninguna tabla vacía; el peligro 3 conserva 7 con criatura propia (más las del Califato y Skandia) y el 4 pasa de 3 a 6 (7 con el dragón de Skandia)", [1, 2, 3, 4, 5].map((k) => `${k}:${porP(k).length}`).join(" "));
+  t([1, 2, 3, 4, 5].every((k) => porP(k).length >= 1) && porP(3).filter((x) => x.bestiario).length >= 6 && porP(4).filter((x) => x.bestiario).length === 8, "plantillas por peligro: ninguna tabla vacía; el peligro 3 conserva 7 con criatura propia (más las del Califato y Skandia) y el 4 pasa de 3 a 6 (7 con el dragón de Skandia y 8 con el Gusano de arena de Zhal)", [1, 2, 3, 4, 5].map((k) => `${k}:${porP(k).length}`).join(" "));
   // toda plantilla con criatura en su banda: peligro de la plantilla = peligro de la criatura
   const fuera = TABLA.filter((x) => x.bestiario && buscarCriatura(x.bestiario)!.peligro !== x.peligro).map((x) => `${x.id} ${x.peligro}≠${buscarCriatura(x.bestiario!)!.peligro}`);
   t(fuera.length === 0, "toda plantilla de encuentro con criatura tiene el peligro de su criatura", fuera.join(" | "));
@@ -167,4 +168,52 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
   const salen = (nivel: number): Set<string> => { const r = new Set<string>(); for (let v = 1; v <= 1000; v += 7) { const q = nuevaPartida(); normalizarPartida(q); for (let i = 0; i < 2; i++) ejecutar("guardar_personaje", { don_arcano: false, nombre: `P${i}`, jugador: `P${i}`, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel, pv_max: 40, ca: 14, atributos: { fue: 12, des: 12, con: 12, int: 10, sab: 10, car: 10 }, inventario: ["Daga"], dote: "Terco" }, q); q.encuentros = []; iniciarRegistroDados([{ caras: 1000, valor: v }, { caras: 100, valor: 50 }]); const o = sortearEncuentro(q, { sin_jefe: true, region: "Velo Rojo" }); liberarDados(); for (const id of ["banshee", "ulfhedinn", "hombre_oso"]) { const nombre = TABLA.find((x) => x.id === id)!.nombre; if (o.includes(`Qué es: ${nombre}`)) r.add(id); } } return r; };
   t(salen(3).size === 0 && salen(4).size === 0, "niveles 3-4: Banshee, Ulfhedinn y Hombre oso ya no salen en el sorteo (tope 3)", [...salen(3), ...salen(4)].join());
   t(salen(5).size === 3, "desde el nivel 5 (tope 4): salen los tres", [...salen(5)].join()); }
+// Gusano de arena (Zhal): monstruo de las dunas, peligro 4, VD 10, Gargantuano, sin ojos; emboscada desde la arena; Tragar con vías de escape (t-tragado), sin muerte instantánea
+{ const G = BESTIARIO.find((c) => c.nombre === "Gusano de arena")!;
+  const media = (pv: string) => { const m = /^(\d+)d(\d+)(?:\+(\d+))?$/.exec(pv)!; return Number(m[1]) * (Number(m[2]) + 1) / 2 + Number(m[3] ?? 0); };
+  t(!!G && G.categoria === "monstruo" && G.temple === "bestia" && G.peligro === 4 && G.vd === "10" && BESTIARIO.length === 47, "el Gusano de arena es un monstruo de peligro 4, VD 10 (47 criaturas)");
+  t(buscarCriatura("Devoradunas")?.nombre === "Gusano de arena" && buscarCriatura("Gusano de las dunas")?.nombre === "Gusano de arena", "«Devoradunas» y «Gusano de las dunas» son alias");
+  const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite (con el Gusano)");
+  t((G.blindaje ?? []).every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && (G.blindaje ?? []).length > 0 && !G.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
+  // datos ↔ prosa: sin ojos (cegado), veneno, fuego, trueno
+  t(G.inmunidadesCondicion?.join() === "cegado" && G.inmunidades?.some((x) => x.tipo === "veneno") && G.resistencias?.some((x) => x.tipo === "fuego") && G.vulnerabilidades?.some((x) => x.tipo === "trueno") && G.rasgos.some((r) => /Inmune a la condición cegado/.test(r)) && G.rasgos.some((r) => /vulnerable al daño de trueno/.test(r) && /resistencia al fuego/.test(r) && /inmune al veneno/.test(r)), "defensas como datos estructurados (inmune a cegado y al veneno, resistencia al fuego, vulnerable al trueno) y la prosa lo dice igual");
+  t(G.rasgos.some((r) => /^Gargantuano/.test(r)) && G.rasgos.some((r) => /Sin ojos, ve por vibraciones/.test(r) && /de día y de noche/.test(r)) && G.rasgos.some((r) => /^Emboscada de arena/.test(r) && /oculto bajo las dunas/.test(r)), "rasgos: Gargantuano, sin ojos (ve por vibraciones, de día y de noche) y emboscada oculto bajo las dunas");
+  t(ataquesDeCriatura(G) === 2 && legendariasDe(G) === 0 && /excavar 9 m/.test(G.velocidad), "economía: 2 ataques por asalto, sin legendarias, excava 9 m");
+  t(["Emboscada de arena", "Tragar", "Cola barredora", "Temblor"].every((n) => G.habilidades.some((h) => h.nombre === n)) && G.habilidades.every((h) => h.muerte_si_falla_por === undefined) && !/muerte instant/i.test(JSON.stringify(G)), "habilidades: Emboscada de arena, Tragar, Cola barredora y Temblor, sin muerte instantánea");
+  t(G.habilidades.filter((h) => h.condicion).every((h) => reconocer(h.condicion!)?.id === "derribado") && G.habilidades.find((h) => h.nombre === "Tragar")!.salvacion === "fue" && !G.habilidades.find((h) => h.nombre === "Tragar")!.condicion, "Cola, Temblor y Emboscada derriban (condición del catálogo); Tragar usa el mecanismo de tragado.ts (sin condición libre)");
+  t(G.traga?.max === 1 && G.traga.tipo_dano === "ácido" && G.traga.dano === "3d6" && G.traga.umbral_dentro === 20 && G.traga.cd_escape === 17 && G.rasgos.some((r) => /^TRAGADO/.test(r) && /NO mata por sí solo/.test(r) && /Atletismo o Acrobacias CD 17/.test(r)), "Tragar reutiliza `traga`: 3d6 ácido, máx. 1, vías de escape (20 desde dentro, 40 de fuera, CD 17), sin matar");
+  // peligro y VD coherentes con su banda (peligro 4: VD 7-12) y dureza de un peligro 4
+  t(Number(G.vd) >= 7 && Number(G.vd) <= 12 && media(G.pv) >= 150 && media(G.pv) <= 230 && G.ca >= 16 && G.ca <= 18, "VD 10 dentro de la banda del peligro 4 (7-12) y dureza de peligro 4 (PV medios 150-230, CA 16-18)", `${media(G.pv)} PV, CA ${G.ca}`);
+  const hid = buscarCriatura("Hidra")!, gig = buscarCriatura("Gigante de hueso")!; t(G.vd === hid.vd && G.vd === gig.vd && media(G.pv) > media(gig.pv) * 0.9, "como la Hidra y el Gigante de hueso (VD 10), y de dureza parecida");
+  t(/PROPUESTA a confirmar/.test(G.rasgos.join(" ")) && /Zhal/.test(G.region) && /nunca fuera/.test(G.region), "el origen está marcado como propuesta y la región es solo Zhal");
+  t(/Dientes de gusano/.test(G.botin ?? "") && /placas de sílice/.test(G.botin ?? "") && /glándula de ácido/.test(G.botin ?? "") && G.botinItems!.map((i) => i.id).join() === "diente_gusano,placa_silice,glandula_acido", "botín: dientes, placas de sílice y glándula de ácido, con piezas propias");
+  // encuentro: plantilla exclusiva de las dunas
+  const enc = TABLA.find((x) => x.id === "gusano_arena");
+  t(!!enc && enc.bestiario === "Gusano de arena" && enc.exclusiva === true && enc.regiones.join() === "Califato" && enc.peligro === 4 && enc.familia === "monstruos" && enc.cuantos.join() === "1,1" && enc.momento === undefined && /Emboscada|revienta el suelo/.test(enc.quienes), "plantilla «gusano_arena»: exclusiva de Zhal, peligro 4 (el de su criatura), 1 a la vez, de día y de noche");
+  const mkp = (nivel: number) => { const q = nuevaPartida(); normalizarPartida(q); for (let i = 0; i < 2; i++) ejecutar("guardar_personaje", { don_arcano: false, nombre: `P${i}`, jugador: `P${i}`, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel, pv_max: 40, ca: 14, atributos: { fue: 12, des: 12, con: 12, int: 10, sab: 10, car: 10 }, inventario: ["Daga"], dote: "Terco" }, q); return q; };
+  const sale = (nivel: number, region: string | undefined, hora?: number, dif: "media" | "mortal" = "media") => { let n = 0; for (let v = 1; v <= 1000; v++) { const q = mkp(nivel); if (hora !== undefined) q.reloj = { segundos: hora * 3600 } as any; iniciarRegistroDados([{ caras: 1000, valor: v }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }]); if (/Gusano de arena en las dunas/.test(sortearEncuentro(q, { sin_jefe: true, dificultad: dif, ...(region ? { region } : {}) }))) n++; liberarDados(); } return n; };
+  const otras = ["Aldenmar", "Las Ciénagas de Hollín", "La Marca Hueca", "El Bosque de Velo Rojo", "Las Agujas de Vahl", "Karak-Dûm", "Islas del norte (Skandia)", "Mar abierto frente a la Ciudad-Faro", undefined];
+  t(otras.every((r) => sale(9, r, undefined, "mortal") === 0), "NUNCA sale fuera de Zhal: 9 contextos × 1000 valores del d1000 a nivel 9, dificultad mortal");
+  t(sale(9, "Zhal") > 0 && sale(9, "Califato zhalsemenida") > 0 && sale(9, "Zhal", 3) > 0 && sale(9, "Zhal", 14) > 0, "en Zhal sí (por alias y a las 03:00 y a las 14:00: de día y de noche)", `${sale(9, "Zhal")} ${sale(9, "Zhal", 3)} ${sale(9, "Zhal", 14)}`);
+  t(sale(3, "Zhal") === 0 && sale(4, "Zhal") === 0 && sale(5, "Zhal") > 0, "topes por nivel: peligro 4 no sale en los niveles 3-4 (tope 3) y sí desde el 5 (tope 4)");
+  t(sale(9, "Zhal") / 1000 < 0.1, "es esporádico: menos del 10 % de los encuentros de Zhal (peso 2)", String(sale(9, "Zhal") / 1000));
+  // aparecer_criatura y ficha
+  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const a = E("aparecer_criatura", { nombre: "Devoradunas" }); const pv = p.jefes["Devoradunas"]?.pv_max ?? 0;
+  t(!a.error && p.jefes["Devoradunas"]?.definicion.nombre === "Gusano de arena" && pv >= 14 * 1 + 42 && pv <= 14 * 20 + 42, "aparecer_criatura lo crea (por alias) con sus PV", String(pv));
+  const cg = E("condicion", { objetivo: "Devoradunas", accion: "aplicar", condicion: "cegado" });
+  t(/inmune/i.test(JSON.stringify(cg)) && !p.jefes["Devoradunas"].condiciones.some((c: string) => /cegad/.test(c)), "no se le puede cegar (inmune a cegado)", JSON.stringify(cg).slice(0, 120));
+  const f = consultarReglas("criatura", "Gusano de arena");
+  t(/Gargantuano/.test(f) && /vibraciones/.test(f) && /TRAGADO/.test(f) && /Emboscada de arena/.test(f) && /Cola barredora/.test(f) && /Temblor/.test(f) && f.includes(G.descripcion), "consultar_reglas criatura: ficha completa con descripción, emboscada, tragado, cola y temblor");
+  t(!/Gusano de arena|Devoradunas/.test(sistemaWeb()) && sistemaWeb().length <= 67600, "el bestiario va bajo demanda: el prompt fijo no lo menciona y sigue ≤ 67.600", String(sistemaWeb().length));
+  // emboscada: derriba y daña (dados fijos)
+  const q = nuevaPartida(); normalizarPartida(q); const Q = (n: string, d: object): any => ejecutar(n, d, q);
+  Q("tirar_don_arcano", { jugador: "Ana" }); Q("guardar_personaje", { nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 200, ca: 12, atributos: { fue: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 }, inventario: ["Daga"], don_arcano: false, dote: "Terco" });
+  Q("aparecer_criatura", { nombre: "Gusano de arena" }); iniciarRegistroDados(Array.from({ length: 30 }, () => ({ caras: 20, valor: 1 })));
+  const em = Q("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Emboscada de arena", objetivos: ["Aldo"] }); liberarDados();
+  t(!em.error && /derribado/.test(q.personajes["Aldo"].condiciones.join("|")) && q.personajes["Aldo"].pv < 200, "la Emboscada de arena (salvación de DES CD 17 fallada) daña y derriba", String(em.contenido).slice(-120));
+  // códice del grupo
+  const g0 = bestiarioGrupo(nuevaPartida() as any).entradas.find((x) => x.nombre === "Gusano de arena");
+  t(!!g0 && g0.secciones.some((s) => s.titulo === "Cómo ataca" && !!s.bloqueada), "sale en el bestiario del grupo con «Cómo ataca» bloqueado hasta enfrentarlo");
+  t(textoBestiario().includes("- Gusano de arena (peligro 4, VD 10"), "textoBestiario (consultar_reglas bestiario) lo lista"); }
 console.log(`${ok} ok, ${mal} fallas`);

@@ -156,9 +156,41 @@ function E0(p: any) { const E = (n: string, d: object): any => ejecutar(n, d, p)
   t(/vulnerable al fuego solo mientras esté fuera del agua, algo que ella nunca hace/.test(ficha), "la nota de vulnerabilidad al fuego ya no contradice (nunca sale por su voluntad)");
   t(/TRAGADO/.test(ficha) && /4d6 de daño eléctrico/.test(ficha) && /CD 17/.test(ficha) && /Atletismo o Acrobacias CD 20/.test(ficha) && /25 o más/.test(ficha) && /50 o más/.test(ficha) && /derribada? a 3 m|derribado a 3 m/.test(ficha), "la ficha sirve bajo demanda las reglas de escape completas (consultar_reglas criatura)");
   t(def.traga?.dano === "4d6" && def.traga.tipo_dano === "eléctrico" && def.traga.max === 1 && def.traga.umbral_dentro === 25 && def.traga.cd_escape === 20 && def.peligro === 5 && def.vd === "18", "parámetros: 4d6 eléctrico, máx. 1, 25 desde dentro, CD 20; peligro 5 / VD 18 intactos");
-  t(BESTIARIO.filter((c) => c.traga || c.solo_mar).map((c) => c.nombre).join() === "Bakunawa", "solo la Bakunawa tiene el estado de tragado y el límite del mar");
+  t(BESTIARIO.filter((c) => c.traga || c.solo_mar).map((c) => c.nombre).join() === "Bakunawa,Gusano de arena" && BESTIARIO.filter((c) => c.solo_mar).map((c) => c.nombre).join() === "Bakunawa", "solo la Bakunawa y el Gusano de arena de Zhal tienen el estado de tragado; solo la Bakunawa tiene el límite del mar");
   t(TABLA.filter((x) => x.mar && x.bestiario).map((x) => x.id).join() === "bakunawa", "solo la plantilla bakunawa (de criatura) está limitada al mar; el pecio es un hallazgo sin criatura");
   // otras criaturas con «Tragar» siguen con su texto de siempre (condición libre, sin estado nuevo)
-  const gusano = BESTIARIO.find((c) => c.habilidades.some((h) => h.nombre === "Tragar" && c.nombre !== "Bakunawa"))!;
+  const gusano = BESTIARIO.find((c) => c.habilidades.some((h) => h.nombre === "Tragar" && c.nombre !== "Bakunawa" && c.nombre !== "Gusano de arena"))!;
   const hh = gusano.habilidades.find((h) => h.nombre === "Tragar")!; t(!gusano.traga && !reconocer(hh.condicion ?? "") && tragadoPor([hh.condicion ?? ""]) === null, `${gusano.nombre}: su «tragado: 6d6…» sigue siendo texto libre (no es el estado nuevo)`); }
+
+// ---- Gusano de arena (Zhal): el mismo mecanismo con sus parámetros (3d6 ácido, 20 desde dentro, 40 de fuera, CD 15 y CD 17), sin muerte instantánea
+{ const mkG = (pv = 100) => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("tirar_don_arcano", { jugador: "Ana" }); E("guardar_personaje", { nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: pv, ca: 12, atributos: { fue: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 }, inventario: ["Espada larga"], don_arcano: false, dote: "Terco" });
+    E("aparecer_criatura", { nombre: "Gusano de arena" }); E("iniciativa", { participantes: ["Aldo", "Gusano de arena"] });
+    return { p, E, A: () => p.personajes["Aldo"] }; };
+  const m = mkG(); agarrar(m.E, "Aldo"); iniciarRegistroDados(d20(1)); const tr = m.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  t(!tr.error && tragadoPor(m.A().condiciones) === "Gusano de arena" && /FUE.*CD 17/.test(txt(tr)) && /3d6/.test(txt(tr)) && /20\+ de daño/.test(txt(tr)) && /CD 17/.test(txt(tr)), "Tragar (agarrado + FUE CD 17 fallada): queda «tragado (por Gusano de arena)» y el DM recibe el ácido y los escapes", txt(tr).slice(-160));
+  const sinAgarre = mkG(); iniciarRegistroDados(d20(1)); const x = sinAgarre.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  t(!!x.error && /no está agarrado/.test(txt(x)), "sin agarre previo no puede tragar");
+  iniciarRegistroDados(d6(3, 6)); const r = txt(m.E("siguiente_asalto", {})); liberarDados();
+  t(m.A().pv === 82 && /ácido/.test(r) && /Gusano de arena/.test(r), "al abrirse el asalto, 3d6 de ácido (18) con aviso", `${m.A().pv} ${r.slice(0, 110)}`);
+  // sin muerte instantánea
+  const z = mkG(10); agarrar(z.E, "Aldo"); iniciarRegistroDados(d20(1)); z.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados(); z.A().pv = 0; iniciarRegistroDados(d6(3, 6)); z.E("siguiente_asalto", {}); liberarDados();
+  t(!z.A().condiciones.includes("muerto") && tragadoPor(z.A().condiciones) === "Gusano de arena", "sin muerte instantánea: a 0 PV el ácido no lo mata de golpe y sigue dentro");
+  // escape 1: 20 desde dentro
+  const e1 = mkG(); agarrar(e1.E, "Aldo"); iniciarRegistroDados(d20(1)); e1.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  const poco = txt(e1.E("danar_criatura", { nombre: "Gusano de arena", cantidad: 19, por: "Aldo" })); iniciarRegistroDados(d20(1)); const vom = txt(e1.E("danar_criatura", { nombre: "Gusano de arena", cantidad: 1, por: "Aldo" })); liberarDados();
+  t(!/salvación de CON/.test(poco) && !tragadoPor(e1.A().condiciones) && /vomita/.test(vom) && /CD 15/.test(vom), "escape: 19 desde dentro no bastan; con 20 el gusano salva CON CD 15 y, si falla, lo escupe", vom.slice(-120));
+  // escape 2: 40 de fuera
+  const e2 = mkG(); e2.E("guardar_personaje", { nombre: "Brea", jugador: "Beto", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 100, ca: 12, atributos: { fue: 10, des: 10, con: 10, int: 10, sab: 10, car: 10 }, inventario: ["Daga"], don_arcano: false, dote: "Terco" });
+  agarrar(e2.E, "Aldo"); iniciarRegistroDados(d20(1)); e2.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  const a = txt(e2.E("danar_criatura", { nombre: "Gusano de arena", cantidad: 39, por: "Brea" })); iniciarRegistroDados(d20(1)); const b = txt(e2.E("danar_criatura", { nombre: "Gusano de arena", cantidad: 1, por: "Brea" })); liberarDados();
+  t(!/salvación de CON/.test(a) && !tragadoPor(e2.A().condiciones) && /FALLA/.test(b), "escape: 39 de fuera no bastan; con 40 en un asalto, salvación de CON y lo escupe", b.slice(-100));
+  // escape 3: Atletismo o Acrobacias CD 17
+  const e3 = mkG(); agarrar(e3.E, "Aldo"); iniciarRegistroDados(d20(1)); e3.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  iniciarRegistroDados(d20(20)); const f = txt(e3.E("maniobra", { atacante: "Aldo", objetivo: "Gusano de arena", tipo: "escapar" })); liberarDados();
+  t(!tragadoPor(e3.A().condiciones) && /CD 17/.test(f), "escape: la maniobra escapar (Atletismo o Acrobacias) contra CD 17", f.slice(0, 120));
+  // el gusano cae: todos salen
+  const e4 = mkG(); agarrar(e4.E, "Aldo"); iniciarRegistroDados(d20(1)); e4.E("habilidad_criatura", { criatura: "Gusano de arena", habilidad: "Tragar", objetivos: ["Aldo"] }); liberarDados();
+  e4.E("danar_criatura", { nombre: "Gusano de arena", cantidad: 9999 });
+  t(!tragadoPor(e4.A().condiciones), "escape: si el gusano cae, el tragado sale"); }
 console.log(`${ok} ok, ${mal} fallas`);

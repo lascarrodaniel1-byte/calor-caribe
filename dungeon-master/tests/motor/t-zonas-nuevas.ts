@@ -159,7 +159,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
 {
   const nuevas = TABLA.filter((x) => x.exclusiva);
   const deCal = nuevas.filter((x) => x.regiones.includes("Califato")), deSka = nuevas.filter((x) => x.regiones.includes("Skandia"));
-  t(deCal.length === 11 && deSka.length === 6 && nuevas.length === 17, "17 plantillas regionales: 11 del Califato (4 de contrabando y bandidos de las vías, t-rutas-zhal) y 6 de Skandia", `${deCal.length}/${deSka.length}`);
+  t(deCal.length === 12 && deSka.length === 6 && nuevas.length === 18, "18 plantillas regionales: 12 del Califato (4 de contrabando y bandidos de las vías y el Gusano de arena, t-rutas-zhal y t-bestiario) y 6 de Skandia", `${deCal.length}/${deSka.length}`);
   t(new Set(TABLA.map((x) => x.id)).size === TABLA.length && nuevas.every((x) => x.peso > 0 && x.cuantos[0] <= x.cuantos[1]), "ids únicos, pesos y cuantos válidos");
   t(nuevas.every((x) => !x.bestiario || (!!buscarCriatura(x.bestiario) && buscarCriatura(x.bestiario)!.peligro === x.peligro)), "las que llevan criatura usan una del bestiario existente y su peligro");
   t(!!TABLA.find((x) => x.id === "wyverno_skandia" && x.peligro === 3 && x.bestiario === "Wyverno") && !!TABLA.find((x) => x.id === "dragon_skandia" && x.peligro === 4 && x.bestiario === "Dragón joven de ceniza" && x.peso === 1 && x.estaciones?.join() === "Invierno"), "ataques de wyrm: Wyverno (peligro 3) y Dragón joven de ceniza (peligro 4, peso 1, invierno), sin criaturas nuevas");

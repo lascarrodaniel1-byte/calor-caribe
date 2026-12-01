@@ -112,6 +112,10 @@ Como Zhal es relativamente más pacífica (no hay Hambrientos), **abundan los ba
 - **Buscados:** el tablón de la Llama no cambia (no manda en Zhal). Un cartel de contrabando o trata en los puertos de Velmora, que sí encajaría, **queda como propuesta sin implementar**.
 - **Prompt fijo:** no cambia; todo va bajo demanda (`consultar_reglas {tema: "mapa"}`).
 
+### Gusano de arena (criatura solo de Zhal; propuesta a confirmar)
+
+Monstruo de las **Dunas de huesos** y los desiertos de Zhal: un gusano Gargantuano del color de la arena, **sin ojos** (percibe por vibraciones, de día y de noche), con una boca redonda de dientes en círculo y un lomo de placas de sílice. Los caravaneros caminan sin ritmo por la arena blanda, atan los camellos lejos y trazan las rutas de la sal lejos de sus madrigueras; dicen que las Dunas de huesos se llaman así por él. Lore público sobrio (el origen secreto vive en su ficha, solo para el DM). Peligro 4, VD 10; ficha, habilidades, botín (dientes, placas de sílice y glándula de ácido) y calibración en `docs/BALANCE.md` §26. Solo sale en Zhal (plantilla `exclusiva`) y se sirve bajo demanda con `consultar_reglas {tema: "criatura", nombre: "Gusano de arena"}`; el prompt fijo no lo menciona.
+
 ## Islas del norte (Skandia) (lore público)
 
 - **Tierra:** archipiélago al noroeste, de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. **Inviernos larguísimos** (260 días de 360, casi sin verano), ventiscas, nieve profunda y luz muy corta en invierno; auroras en las noches despejadas (descriptivo).
@@ -135,6 +139,7 @@ Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su
 | `esclavistas_caravana` | Califato | humanos (social) | 2 | caravana de esclavistas con un carro de cautivos; ganchos: liberar, comprar, denunciar |
 | `contrabandistas_sal` | Califato | social | 1 | arrieros con sal sin tasar, salvoconductos falsos y fardos robados |
 | `mercado_negro` | Califato | hallazgo | 1 | mercado sin licencia en un caravasar entre las dunas (contrabando, papeles falsos, mercado de esclavos al fondo) |
+| `gusano_arena` | Califato | monstruos | 4 | **Gusano de arena** (bestiario): emboscada desde la arena, de día y de noche, peso 2 |
 | `manticora_dunas` | Califato | monstruos | 3 | Mantícora (bestiario) |
 | `djinn_dunas` | Califato | monstruos | 3 | Djinn (bestiario) |
 | `lobos_skandia` | Skandia | fauna | 1 | Lobo de Ceniza (otoño e invierno) |

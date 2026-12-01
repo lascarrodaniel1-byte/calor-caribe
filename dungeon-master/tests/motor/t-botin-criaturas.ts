@@ -1,4 +1,4 @@
-// Botín de criaturas como datos (botinItems en bestiario.ts): las 46 fichas, coherencia texto ↔ ids (como la de resistencias), ids normalizados
+// Botín de criaturas como datos (botinItems en bestiario.ts): las 47 fichas, coherencia texto ↔ ids (como la de resistencias), ids normalizados
 // (escamas, colmillos y garras con ids distintos y valor propio), tirada por probabilidad en generar_botin {criatura} y la ficha bajo demanda.
 import { BESTIARIO, fichaCriatura, lineaPiezas } from "../../src/bestiario.ts";
 import { tesoroPorId } from "../../src/tesoro.ts";
@@ -26,6 +26,7 @@ const CLAVES: Record<string, RegExp> = {
   tijeras_hueso: /tijeras/, telar_moira: /telar/, escamas_mar_profundo: /escamas de mar profundo/, perla_luna: /perlas de luna/, luna_recuperada: /luna recuperada/,
   archivos_inquisicion: /archivos/, escrituras_marca: /escrituras/, costuras_madre: /costuras/, cera_sepulcro: /cera de sepulcro/, cristal_hondos: /cristal de los hondos/,
   mena_viva: /mena viva/, planos_fortaleza: /planos/, diario_kuru: /diario/, sello_mariscal: /sello de mariscal/, cuaderno_hugin: /cuaderno/, libro_cuentas_compania: /libro de cuentas/,
+  diente_gusano: /dientes de gusano/, placa_silice: /placas de silice/, glandula_acido: /glandula de acido/,
   talla: /./,
 };
 // Palabras del texto que obligan a tener una pieza con esa palabra en su nombre
@@ -35,9 +36,9 @@ const NOMBRES = ["escama", "colmillo", "garra", "pluma", "perla", "huevo", "hiel
 const PALABRA_DE_RELIQUIA: Record<string, string[]> = { "Vaskar, el Lobo del Eclipse": ["colmillo"], "La Madre de los Hambrientos": ["piel"], "El Que Golpea Bajo la Piedra": ["colmillo"], "Kuru, el Cazador de Leyendas": ["colmillo"] };
 const SOLO_RELIQUIAS = ["Ilvara, la Tejedora de Mañanas", "Vaerth, el Sin Rostro"];
 
-t(BESTIARIO.length === 46, "46 criaturas en el bestiario", String(BESTIARIO.length));
-t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 46 tienen botinItems");
-t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 46 conservan el texto de botín (las 10 sin él lo ganan)");
+t(BESTIARIO.length === 47, "47 criaturas en el bestiario", String(BESTIARIO.length));
+t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 47 tienen botinItems");
+t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 47 conservan el texto de botín (las 10 sin él lo ganan)");
 t(BESTIARIO.filter((c) => !SOLO_RELIQUIAS.includes(c.nombre)).every((c) => (c.botinItems ?? []).length >= 1), "todas tienen al menos una pieza, salvo los dos jefes de solo reliquias", SOLO_RELIQUIAS.map((n) => BESTIARIO.find((c) => c.nombre === n)?.botinItems?.length).join());
 t(SOLO_RELIQUIAS.every((n) => BESTIARIO.find((c) => c.nombre === n)!.botinItems!.length === 0), "Ilvara y Vaerth: lista vacía a propósito (reliquias con crear_objeto)");
 for (const c of BESTIARIO) {
@@ -86,4 +87,12 @@ function normalizarPartidaNueva() { const p = nuevaPartida(); normalizarPartida(
   t(!fichaCriatura(c, false).includes("Piezas al saquearla"), "la ficha del estado por turno no lleva las piezas");
   t(lineaPiezas({ botinItems: undefined }) === "", "sin botinItems, línea vacía");
 }
+
+// Gusano de arena (Zhal): piezas propias (dientes, placas de sílice, glándula de ácido), solo de él y del Califato, con probabilidad
+{ const ids = ["diente_gusano", "placa_silice", "glandula_acido"], visto = new Set<string>();
+  t(ids.every((id) => { const x = tesoroPorId(id)!; return x.criaturas?.join() === "Gusano de arena" && x.regiones?.join() === "Califato" && x.valor_po > 0; }), "piezas del Gusano: solo salen de su cuerpo y con región Califato");
+  for (let i = 0; i < 200; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen: "saqueo", criatura: "Gusano de arena", cantidad: 1, peligro: 4, region: "Califato" }); for (const id of ids) if (r.dm.includes(tesoroPorId(id)!.nombre)) visto.add(id); }
+  t(visto.size === 3, "generar_botin {criatura: Gusano de arena}: salen las tres piezas", [...visto].join());
+  const ajeno = new Set<string>(); for (let i = 0; i < 100; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen: "saqueo", criatura: "Ogro", cantidad: 3, peligro: 3, region: "Califato" }); for (const id of ids) if (r.dm.includes(tesoroPorId(id)!.nombre)) ajeno.add(id); }
+  t(ajeno.size === 0, "y el botín de otra criatura en Zhal no las trae"); }
 console.log(`${ok} ok, ${mal} fallas`);

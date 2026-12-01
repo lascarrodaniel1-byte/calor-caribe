@@ -882,3 +882,25 @@ Ver la fila «Debilidad a la magia» de §24. El Draconiano sigue fuerte de cuer
 | Barbero: Frío ralentizador, Cuidados de estado | — | dentro del ruido en el Ogro de la prueba | sin atenuar |
 | Simulador (`simular.ts --n 40 --rapido`, razas en rotación) | tabla base | **idéntica** tras cada bloque (el Hechicero salta al Draconiano); bandas de color sin cambios | — |
 | Prompt fijo | 67.260 | 67.465 (una línea fija en `REGLAS_BARBERO`; el resto, en estado, ayuda y `consultar_reglas`) | ≤ 67.600 |
+
+## 26. Gusano de arena (monstruo nuevo de Zhal, peligro 4, VD 10; propuesta a confirmar)
+
+Ficha: monstruo de las dunas **Gargantuano**, sin ojos (siente por vibraciones a 36 m, de día y de noche), CA 16, 14d20+42 PV (~189), 9 m y excavar 9 m, 2 ataques por asalto (Mordisco +10, 3d10+7 perforante con agarre; Cola barredora +10, 2d10+7 contundente), `escamas_naturales`. **Defensas como datos** (con su prosa coherente): inmune a la condición **cegado** y al veneno, resistencia al fuego, **vulnerable al trueno** (el ruido estruendoso lo desorienta). Habilidades: **Emboscada de arena** (sale de la arena, salvación de DES CD 17, 4d10 contundente y derribado; una vez por combate si estaba oculto), **Tragar** (reutiliza `src/tragado.ts` con `traga: { max 1, 3d6 ácido, umbral_dentro 20, umbral_asalto 40, CD de vómito 15, CD de escape 17 }`; **sin muerte instantánea**; vías de escape: daño desde dentro, presión de fuera, Atletismo/Acrobacias o la caída del gusano), **Cola barredora** (línea, DES CD 17, 3d10, derriba) y **Temblor** (FUE CD 17, derriba a quien está en pie). Botín propio: Dientes de gusano de arena (35 po), Placa de sílice (45) y Glándula de ácido (60), solo de su cuerpo y con región Califato.
+
+Encuentro: plantilla `gusano_arena` (`exclusiva`, solo Zhal, peligro 4 = el de su criatura, 1 a la vez, peso 2, **de día y de noche**, emboscada desde la arena). Nunca sale en otra región (9 contextos × 1000 valores, dificultad mortal), no sale en los niveles 3-4 (tope 3) y sí desde el 5, y es esporádico (< 10 % de los encuentros de Zhal). Es una criatura **solo de Zhal**: «solo allí» lo da `exclusiva`, no hace falta una marca de región.
+
+Calibración con `npx tsx tests/balance/simular.ts --criatura "Gusano de arena" --n-detalle 200 --detalle --niveles 1,5,7,9,13` (victorias; **sin habilidades**: no ve la Emboscada, el Tragar ni el Temblor, así que la dureza real es mayor):
+
+| Criatura | N1 | N5 | N7 | N9 | N13 |
+|---|---|---|---|---|---|
+| **Gusano de arena** (P4, VD 10) | 0% | 30% | 75% | 100% | 100% |
+| Hidra (P4, VD 10) | 0% | 10% | 47% | 94% | 100% |
+| Golem de piedra (P4, VD 10) | 0% | 37% | 80% | 99% | 100% |
+| Gigante de hueso (P4, VD 10) | 0% | 80% | 100% | 100% | 100% |
+| Dragón joven de ceniza (P4, VD 11) | 0% | 66% | 98% | 100% | 100% |
+| Apóstol (P4, VD 12) | 0% | 1% | 26% | 81% | 100% |
+
+Lectura: encaja en su banda (peligro 4, VD 7-12; VD 10 como la Hidra, el Golem de piedra y el Gigante de hueso): a nivel 5 es 🟢 más duro que el Gigante y más fácil que la Hidra, y con sus habilidades (que el simulador no ve) queda a la altura de la Hidra. No hizo falta cambiar ninguna banda: la regla «el VD no baja al subir el peligro» y los rangos (0,5-1 · 2-3 · 5-7 · 7-12 · 14-24) siguen valiendo. Opciones si el dueño lo quiere distinto: subir a peligro 5 (entonces solo saldría desde el nivel 9) o bajar a peligro 3 (VD 7; pero entonces habría que quitarle 40 PV y un ataque).
+
+**Celdas del simulador que cambian** (`--n 40 --rapido`, semilla 1): solo «1 criatura, peligro 4», porque la celda rota por las criaturas de peligro 4 y ahora hay una más (N1 0% → 3%, N5 70% → 57%, N7 100% → 95%; N9 y N13 iguales). El resto de la salida es idéntico.
+

@@ -27,7 +27,7 @@ const ESPERADAS: Record<string, string[]> = {
   "Gigante de hueso": ["asustado"], "Apóstol": ["asustado"], "Lich": ["asustado", "hechizado", "agotado", "dormido"],
   "Ulfhedinn": ["asustado", "agotado"], "Hombre oso": ["asustado", "agotado"], "Gárgola": ["agotado"], "Golem de piedra": ["asustado", "hechizado", "agotado"],
   "Golem de carne": ["agotado"], "Elemental de agua": ["agotado"], "Elemental de tierra": ["agotado"], "Elemental de aire": ["agotado", "agarrado", "derribado"],
-  "Djinn": ["agotado"], "Bakunawa": ["envenenado"], "La Madre de los Hambrientos": ["asustado"], "Hugin, el Pensamiento": ["asustado"],
+  "Djinn": ["agotado"], "Bakunawa": ["envenenado"], "Gusano de arena": ["cegado"], "La Madre de los Hambrientos": ["asustado"], "Hugin, el Pensamiento": ["asustado"],
 };
 for (const [n, l] of Object.entries(ESPERADAS)) t(JSON.stringify([...(C(n).inmunidadesCondicion ?? [])].sort()) === JSON.stringify([...l].sort()), `${n}: inmune a las condiciones ${l.join(", ")} (dato)`);
 t(BESTIARIO.filter((c) => c.inmunidadesCondicion).length === Object.keys(ESPERADAS).length, "solo esas criaturas tienen inmunidades a condiciones (nada inventado)");

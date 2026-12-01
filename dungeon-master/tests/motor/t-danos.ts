@@ -77,7 +77,7 @@ for (const c of BESTIARIO) {
   if (c.traga) ver(c.traga.tipo_dano, `bestiario/${c.nombre}/traga`);
   for (const a of ((c as any).ataques ?? []) as any[]) ver(a.tipo_dano ?? a.tipo, `bestiario/${c.nombre}/ataque ${a.nombre ?? ""}`);
 }
-t(BESTIARIO.length === 46, "el bestiario tiene 46 criaturas", String(BESTIARIO.length));
+t(BESTIARIO.length === 47, "el bestiario tiene 47 criaturas", String(BESTIARIO.length));
 for (const [jefe, g] of Object.entries(GUARIDAS)) for (const h of g.acciones) ver(h.tipo_dano, `guarida/${jefe}/${h.nombre}`);
 for (const f of ["bestiario.ts", "guarida.ts", "trampas.ts", "herramientas.ts", "juramento_base.ts"]) {
   for (const m of fuente(f).matchAll(/tipo_dano\s*[:=]\s*["']([^"']+)["']/g)) ver(m[1], `${f} (texto)`);

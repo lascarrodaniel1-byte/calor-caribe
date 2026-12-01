@@ -1182,6 +1182,85 @@ export const BESTIARIO: Criatura[] = [
     botin:
       "Escamas de mar profundo (valen un tesoro a un armero), perlas de luna (1d4, PROPUESTA a confirmar: esferas de plata pálida que dan luz tenue como la luna llena durante una noche y se apagan al alba) y, si se la mata, la luna recuperada: un fragmento helado que alumbra sin calor y brilla más cuanta más oscuridad haya",
   },
+  {
+    nombre: "Gusano de arena",
+    alias: ["Devoradunas", "Gusano de las dunas"],
+    resistencias: tipos("fuego"),
+    inmunidades: tipos("veneno"),
+    vulnerabilidades: tipos("trueno"),
+    inmunidadesCondicion: ["cegado"],
+    blindaje: ["escamas_naturales"],
+    temple: "bestia",
+    categoria: "monstruo",
+    peligro: 4,
+    region: "Solo en Zhal (el Califato): las Dunas de huesos y los desiertos de arena; nunca fuera de ellos",
+    traga: { max: 1, dano: "3d6", tipo_dano: "ácido", umbral_dentro: 20, umbral_asalto: 40, cd_vomito: 15, cd_escape: 17 },
+    descripcion:
+      "Un gusano Gargantuano del color de la arena, largo como una galera y grueso como un carro, sin ojos ni cara: solo una boca redonda llena de dientes en círculo y un lomo de placas de sílice que rascan como una lima. Vive bajo las dunas y siente a quien camina por las vibraciones; la gente de las caravanas camina sin ritmo por la arena blanda y deja los camellos atados lejos. Dicen que las Dunas de huesos se llaman así por él.",
+    ca: 16,
+    pv: "14d20+42",
+    velocidad: "9 m, excavar 9 m",
+    atributos: "FUE 24 DES 8 CON 20 INT 2 SAB 12 CAR 4",
+    ataques: [
+      "Mordisco de dientes en círculo: +10, 3d10+7 perforante; agarrado (FUE CD 17 para zafarse); si ya lo tenía agarrado, puede tragarlo (ver Tragar)",
+      "Cola barredora (x2 por asalto en vez del mordisco, o uno de cada): +10, 2d10+7 contundente",
+    ],
+    rasgos: [
+      "Origen (secreto del DM, PROPUESTA a confirmar): un gusano de los mares de arena que ya reptaba por Zhal antes de que el suelo se hiciera sal; la sal le escuece, pero ha aprendido a vivir con ella y a comerse a las caravanas que cruzan sus dunas. Las aduanas del califa trazan las rutas de sal lejos de sus madrigueras",
+      "Ataque múltiple (2): un Mordisco y una Cola barredora, o dos Colas barredoras",
+      "Gargantuano: ocupa 6 casillas de lado; no puede ser derribado ni agarrado por nada menor que él, y arrolla a quien se interponga en su camino (FUE CD 17 o derribado)",
+      "Sin ojos, ve por vibraciones: sentido sísmico a 36 m (percibe a todo el que pise o toque el suelo, sin necesidad de luz; de día y de noche actúa igual); no ve a quien vuela, flota o está sobre roca firme. Inmune a la condición cegado",
+      "Emboscada de arena: oculto bajo las dunas, no se le ve hasta que ataca (Percepción CD 20 para notar la arena que se mueve); en su primer asalto de combate, si no lo notaron, tiene ventaja en el ataque y los sorprendidos no pueden actuar en la primera ronda",
+      "Excava: se sumerge en la arena a 9 m por asalto sin dejar túnel y reaparece donde quiere; en roca firme o con agua bajo los pies no puede excavar",
+      "Placas de sílice: el filo y la punta resbalan (blindaje escamas); inmune al veneno; resistencia al fuego (la arena y el vidrio lo apagan); vulnerable al daño de trueno (el ruido estruendoso lo desorienta y ataca con desventaja hasta el final de su siguiente turno)",
+      "TRAGADO (reglas que aplica el programa): solo una criatura Grande o menor a la vez, y solo si ya la tiene agarrada (habilidad Tragar, FUE CD 17, la misma del agarre). Dentro: cegada y retenida, con cobertura total, y recibe 3d6 de ácido al empezar su turno; NO mata por sí solo. Sale por una de tres vías de escape: lo que le haga quien está dentro (20 o más en un turno) o la presión de fuera (40 en un asalto) le obliga a una salvación de CON (CD 15) y, si falla, lo escupe; abrirse paso (Atletismo o Acrobacias CD 17), o que el gusano caiga o se hunda en la arena",
+    ],
+    habilidades: [
+      {
+        nombre: "Emboscada de arena",
+        descripcion:
+          "Sale de la arena bajo los pies del grupo y ataca por sorpresa a una zona de 6 m de lado: quien falla la salvación de DES recibe el daño y queda derribado, y el gusano emerge ya con el combate empezado. Una vez por combate, solo si estaba oculto.",
+        salvacion: "des",
+        cd: 17,
+        dano: "4d10",
+        tipo_dano: "contundente",
+        mitad_si_exito: true,
+        condicion: "derribado (la arena cede bajo los pies)",
+      },
+      {
+        nombre: "Tragar",
+        descripcion:
+          "Solo contra UNA criatura Grande o menor que ya tenga agarrada y mientras no tenga a nadie dentro: salvación de FUE; si falla, se la traga y queda tragada (cegada, retenida, con cobertura total) hasta que escape (ver el rasgo TRAGADO: 3d6 de ácido al empezar su turno; no mata por sí solo). Si ya tenía dentro a alguien, no puede.",
+        salvacion: "fue",
+        cd: 17,
+        recarga: 5,
+      },
+      {
+        nombre: "Cola barredora",
+        descripcion:
+          "Barre una línea de 9 m de largo y 3 m de ancho con la cola: quien falla la salvación de DES recibe el daño y cae derribado; quien la supera, solo la mitad.",
+        salvacion: "des",
+        cd: 17,
+        dano: "3d10",
+        tipo_dano: "contundente",
+        mitad_si_exito: true,
+        condicion: "derribado (barrido por la cola)",
+        recarga: 5,
+      },
+      {
+        nombre: "Temblor",
+        descripcion:
+          "Golpea el suelo y la duna tiembla en 9 m a la redonda: quien está en pie sobre arena suelta o tierra y falla la salvación de FUE cae derribado; quien ya está en el suelo, no sufre más. No afecta a quien vuela ni a quien está sobre roca firme.",
+        salvacion: "fue",
+        cd: 17,
+        condicion: "derribado (el suelo tiembla)",
+        recarga: 6,
+      },
+    ],
+    botinItems: [{ id: "diente_gusano", probabilidad: 80 }, { id: "placa_silice", probabilidad: 70 }, { id: "glandula_acido", probabilidad: 50 }],
+    botin:
+      "Dientes de gusano (los talladores del Califato los pagan bien), placas de sílice de su lomo y, con cuidado, una glándula de ácido (se rompe en la mano de quien la extrae mal)",
+  },
   // ------------------------------------------------------------ jefes
   {
     nombre: "Vaskar, el Lobo del Eclipse",
@@ -1705,7 +1784,7 @@ export const VD: Record<string, string> = {
   "Troll de ciénaga": "6", Wyverno: "6", Basilisco: "5", "Mantícora": "5", Gorgon: "7", "Banshee del Velo": "7", Ulfhedinn: "7", "Hombre oso": "7",
   "Golem de carne": "5", "Elemental de fuego": "7", "Elemental de agua": "6", "Elemental de aire": "7", Grifo: "5", Sirena: "5",
   "Gigante de hueso": "10", "Dragón joven de ceniza": "11", "Apóstol": "12", Wendigo: "9", "Golem de piedra": "10", "Elemental de tierra": "9",
-  Djinn: "6", Hidra: "10", Leshen: "9", Moira: "9", Lich: "16", Bakunawa: "18",
+  Djinn: "6", Hidra: "10", Leshen: "9", Moira: "9", Lich: "16", Bakunawa: "18", "Gusano de arena": "10",
   "Hugin, el Pensamiento": "12", "Munin, la Memoria": "11", "Vaskar, el Lobo del Eclipse": "15", "El Juez Sin Ojos": "14", "Ysolde, la Reina Pálida": "16",
   "La Madre de los Hambrientos": "16", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
   "Kharoth, Dragón Antiguo del Sol Herido": "24", "Kuru, el Cazador de Leyendas": "15",
