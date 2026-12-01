@@ -3,12 +3,24 @@
 // Bloque 1, rutas: NO se viaja por mar directamente a las Agujas ni desde ellas (escarpadas, sin puerto ni desembarco seguro). Desde el mar se desembarca en la
 // desembocadura del río de Karak, se remonta el río (4 km/h) hasta la entrada de Karak-Dûm y desde allí se entra a pie. Skandia, Zhal y los puertos de Velmora
 // conectan con la desembocadura por mar. El viaje directo se reencamina con un «Aviso:» solo para el DM.
-// Bloque 2, Zhal: ver más abajo.
+// Bloque 2, Zhal: nombre corto del Califato (alias en regiones y lugares), territorio del califa Ṣalāḥ ad-Dīn. El suelo es tan rico en sal que los muertos no se alzan:
+// NO hay Hambrientos (ni los muertos alzados sin rito: ghuls, gigantes de hueso, esqueletos, hombres lobo y oso alzados, la Madre) en los encuentros, el botín de
+// criatura y el estado del DM; `aparecer_criatura` avisa (no es un error: se fuerza con `motivo`). Por eso no se hacen ritos funerarios, había brujas necromantes y
+// nacieron los Cazadores de Brujas (cadena causal en el lore de Zhal y del Cazador). Espectros y liches no se excluyen.
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { asegurarLugar, buscarRegion, DESEMBOCADURA, ENTRADA_KARAK, KM_RIO, LUGARES_FIJOS, mapaVacio, moverGrupo, REGION_AGUJAS, REGLAS_MAPA, tierraDeRegion, travesia, travesiaCostera, VEL_REMONTE_KMH, type EstadoMapa } from "../../src/mapa.ts";
 import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
-import { textoRutaFluvial, textoRutasMaritimas } from "../../src/zonas.ts";
+import { CALIFA, enZhal, esAlzado, LORE_CALIFATO, textoRutaFluvial, textoRutasMaritimas, textoZona } from "../../src/zonas.ts";
+import { BESTIARIO, buscarCriatura } from "../../src/bestiario.ts";
+import { BONUS_REGION, JEFES_FUERA, sortearEncuentro, TABLA } from "../../src/encuentros.ts";
+import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
+import { AMBIENTACION, CLASES } from "../../src/mundo.ts";
+import { REGLAS_CAZADOR } from "../../src/cazador.ts";
+import { buscarTema, TEMAS } from "../../src/saber.ts";
+import { consultaDeEstado } from "../../src/navegador.ts";
+import { textoMapa } from "../../src/mapa.ts";
+import { readFileSync } from "node:fs";
 
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
@@ -147,5 +159,133 @@ const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
   t(/Al revés/.test(textoRutaFluvial()) && /1\. 🌊/.test(textoRutaFluvial()) && /2\. 🛶/.test(textoRutaFluvial()) && /3\. ⛰️/.test(textoRutaFluvial()), "textoRutaFluvial: los tres tramos y la vuelta");
   t(!/Desembocadura del río de Karak|Entrada de Karak|Ruta fluvial/.test(sistemaWeb()), "el lore de la ruta NO está en el prompt fijo");
 }
+
+// ---- 7. Zhal: alias, califa y lore
+{
+  t(buscarRegion("Zhal")?.nombre === "Califato zhalsemenida" && buscarRegion("zhal")?.tierra === "Califato" && buscarRegion("el Califato")?.nombre === "Califato zhalsemenida" && tierraDeRegion("Califato zhalsemenida") === "Califato", "«Zhal» es alias del Califato en el catálogo de regiones");
+  t(enZhal("Zhal") && enZhal("Califato zhalsemenida") && enZhal("califato") && !enZhal("Aldenmar") && !enZhal("") && !enZhal(undefined) && !enZhal("Mar abierto frente a la Ciudad-Faro"), "enZhal: por alias y sin falsos positivos");
+  const z = textoZona("Zhal"), l = consultaDeEstado(nuevaPartida(), "lugar", "zhal");
+  t(!!z && /Califato zhalsemenida, «Zhal»/.test(z) && /Zhal/.test(String(l)), "el lugar «Zhal» devuelve el lore del Califato (textoZona y consultar_reglas lugar)");
+  t(CALIFA === "Ṣalāḥ ad-Dīn" && CALIFA.normalize("NFC") === CALIFA && [...CALIFA.normalize("NFD")].some((c) => c === "\u0323") && [...CALIFA.normalize("NFD")].some((c) => c === "\u0304"), "el nombre del califa lleva los signos diacríticos exactos (Ṣ con punto, ā con macron, ḥ con punto, ī con macron)");
+  t(/Zhal es territorio del califa Ṣalāḥ ad-Dīn/.test(LORE_CALIFATO) && !/lo manda un califa desde la capital \(su nombre/.test(LORE_CALIFATO) && /\bZhal\b/.test(LORE_CALIFATO), "lore de Zhal: territorio del califa Ṣalāḥ ad-Dīn (ya no hay «califa» sin nombre)");
+  t(/Ṣalāḥ ad-Dīn/.test(consultarReglas("mapa")) && /Ṣalāḥ ad-Dīn/.test(AMBIENTACION) && /Ṣalāḥ ad-Dīn/.test(TEMAS.find((x) => x.id === "califato")!.publico ?? ""), "y en consultar_reglas mapa, la ambientación y el saber (capa pública)");
+  t(buscarTema("Salah ad-Din")?.id === "califato" && buscarTema("SALAH AD-DIN")?.id === "califato", "búsqueda sin tildes: «Salah ad-Din» encuentra el tema del Califato");
+  t(buscarTema("Ṣalāḥ ad-Dīn")?.id === "califato" && buscarTema("Zhal")?.id === "califato", "y con los signos exactos, y «Zhal»");
+  t(textoZona("Salah ad-Din")?.includes("Ṣalāḥ ad-Dīn") === true && buscarRegion("Salah ad-Din")?.tierra === "Califato", "textoZona y buscarRegion lo encuentran como «Salah ad-Din»");
+  const p = nuevaPartida(); normalizarPartida(p);
+  ejecutar("pnj", { nombre: "Ṣalāḥ ad-Dīn", rol: "califa de Zhal", voz: "sereno y mesurado", quiere: "que la sal siga fluyendo" } as any, p);
+  const r2: any = ejecutar("pnj", { nombre: "Salah ad-Din", actitud: "cauto" } as any, p);
+  t(!r2.error && Object.keys(p.pnjs ?? {}).length === 1 && Object.keys(p.pnjs!)[0] === "Ṣalāḥ ad-Dīn", "el registro de PNJ lo encuentra como «Salah ad-Din» (sin duplicar)", JSON.stringify(Object.keys(p.pnjs ?? {})));
+  t(!/Ysolde|Dracone|Vaskar|Æsir|secreto del DM/i.test(LORE_CALIFATO) && !/agenda|plan secreto|secreto/i.test(TEMAS.find((x) => x.id === "califato")!.publico ?? ""), "solo lore público: ni secretos ni agendas nuevas");
+  const cal = TEMAS.find((x) => x.id === "califato")!;
+  t(!cal.secreto && !cal.restringido, "el tema del Califato sigue sin capas secretas ni restringidas");
+}
+
+// ---- 8. la cadena causal: sal → sin hambrientos → sin ritos → brujas necromantes → cazadores
+{
+  const orden = (s: string, ...res: RegExp[]) => { let i = -1; for (const re of res) { const m = re.exec(s.slice(i + 1)); if (!m) return false; i = i + 1 + m.index; } return true; };
+  const cad = [/suelo es tan rico en sal/i, /NO se alzan|no se alzan/, /Hambrientos/, /rito funerario|ritos funerarios/, /BRUJAS|brujas/, /NECROMANCIA|necromancia/, /CAZADORES DE BRUJAS|Cazadores de Brujas/];
+  t(orden(LORE_CALIFATO, ...cad) && /Cadena: sal → sin hambrientos → sin ritos → brujas necromantes → cazadores/.test(LORE_CALIFATO), "lore de Zhal: la cadena causal completa, en orden");
+  const caz = CLASES.find((c) => c.nombre === "Cazador de Brujas")!;
+  const origen = caz.rasgos.find((r) => /^Origen:/.test(r))!;
+  t(!!origen && orden(origen, ...cad) && /Zhal/.test(origen) && /Ṣalāḥ ad-Dīn/.test(origen) && /la Inquisición lo tolera/.test(origen), "lore del Cazador de Brujas (rasgo Origen): la misma cadena causal y el califa");
+  t(/nació en el Califato para cazar a las brujas necromantes de Zhal/.test(REGLAS_CAZADOR) && /la Inquisición lo tolera/.test(REGLAS_CAZADOR) && !/paramilitar/.test(REGLAS_CAZADOR), "reglas del Cazador (prompt cuando hay uno en la mesa): nació para cazar a las brujas necromantes de Zhal");
+  t(orden(AMBIENTACION.slice(AMBIENTACION.indexOf("El Califato zhalsemenida")), /suelo es tan rico en sal/, /muertos no se alzan/, /Hambrientos/, /ritos funerarios/, /necromancia/, /Cazadores de Brujas/), "ambientación (consultar_reglas ambientacion): la cadena");
+  const sa = TEMAS.find((x) => x.id === "califato")!.publico ?? "";
+  t(/suelo es tan rico en sal que los muertos no se alzan/.test(sa) && /necromancia/.test(sa) && /Cazadores de Brujas/.test(sa), "saber público del Califato: la cadena en una frase");
+  t(caz.rasgos.length === 8 && caz.dadoGolpe === 10 && caz.equipo.includes("Frascos de sal (5)") && /Frascos de sal vienen del Califato/.test(caz.rasgos.join(" ")), "el Cazador sigue igual en mecánica (8 rasgos, dado 10, Frascos de sal)");
+  const docs = readFileSync(new URL("../../docs/MUNDO.md", import.meta.url), "utf8");
+  t(/sal → sin hambrientos → sin ritos → brujas necromantes → cazadores/.test(docs) && /Ṣalāḥ ad-Dīn/.test(docs) && /Zhal/.test(docs), "docs/MUNDO.md documenta la cadena, el califa y Zhal");
+}
+
+// ---- 9. qué criaturas son «alzadas»
+{
+  const alzadas = BESTIARIO.filter((c) => c.alzado).map((c) => c.nombre).sort();
+  t(alzadas.join("|") === ["Gigante de hueso", "Ghul de las fosas", "Hambriento", "Hombre oso", "La Madre de los Hambrientos", "Ulfhedinn"].sort().join("|"), "alzadas: Hambriento, Ghul de las fosas, Gigante de hueso, Ulfhedinn, Hombre oso y la Madre de los Hambrientos", alzadas.join());
+  const noMuertoTemple = BESTIARIO.filter((c) => /no-muerto/.test(c.temple ?? "") && !c.alzado).map((c) => c.nombre);
+  t(noMuertoTemple.join() === "Lich" && !buscarCriatura("Banshee del Velo")!.alzado && !buscarCriatura("Lich")!.alzado, "el resto de no-muertos por temple (Lich) y los espectros (Banshee del Velo) NO se excluyen: no dependen del suelo", noMuertoTemple.join());
+  t(BESTIARIO.every((c) => esAlzado(c) === !!c.alzado), "esAlzado coincide con la marca del bestiario en las 50 criaturas");
+  t(esAlzado({ nombre: "Zombi del cementerio", temple: "no-muerto torpe" }) && esAlzado({ nombre: "Esqueleto", temple: "no-muerto" }) && !esAlzado({ nombre: "Espectro", temple: "espectro" }) && !esAlzado({ nombre: "Lobo", temple: "bestia" }) && !esAlzado({ nombre: "Hambriento", alzado: false }), "esAlzado con criaturas inventadas por el DM (zombi, esqueleto) y con la marca explícita");
+}
+
+// ---- 10. encuentros: Zhal sin Hambrientos
+{
+  const RX0 = /Manada de Hambrientos|«(Hambriento|Ghul de las fosas|Gigante de hueso|Ulfhedinn|Hombre oso)|Ghul de las fosas|Esqueletos de|Ulfhedinn|Hombre oso en|Madre de los Hambrientos|Gigante de hueso/;
+  const RX = { test: (x: string) => RX0.test(x.split("\n").filter((l) => !/^Bonus de la región/.test(l)).join("\n")) }; // la nota del bonus de la región dice «sin Hambrientos»
+  const mk = (lugar?: string) => { const p = nuevaPartida(); normalizarPartida(p); ejecutar("tirar_don_arcano", { jugador: "Ana" }, p); ejecutar("guardar_personaje", { nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 9, pv_max: 100, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 10, sab: 10, car: 10 }, inventario: ["Espada larga"], don_arcano: false, dote: "Terco" }, p); if (lugar) ejecutar("ubicacion", { lugar }, p); return p; };
+  const sorteos = (p: any, d: object, n: number) => { const out: string[] = []; for (let i = 0; i < n; i++) { p.encuentros = []; out.push(sortearEncuentro(p, d)); } return out; };
+  const fijos = (p: any, d: object) => { const out: string[] = []; for (let v = 1; v <= 1000; v++) { p.encuentros = []; iniciarRegistroDados([{ caras: 1000, valor: v }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }]); out.push(sortearEncuentro(p, d)); } liberarDados(); return out; };
+  const zhal = mk("Ciudad amurallada del Califato");
+  t(zhal.mapa.lugares[zhal.mapa.posicion!].region === "Califato zhalsemenida", "el grupo está en Zhal (Ciudad amurallada del Califato)");
+  const r1 = sorteos(zhal, { sin_jefe: true }, 1000);
+  t(r1.length === 1000 && r1.every((x) => !RX.test(x)), "1000 sorteos en Zhal (dados reales): ni un Hambriento, ghul, esqueleto, gigante de hueso, hombre lobo/oso ni la Madre", String(r1.filter((x) => RX.test(x)).length));
+  const r2 = fijos(zhal, { sin_jefe: true, dificultad: "mortal" });
+  t(r2.every((x) => !RX.test(x)) && new Set(r2.map((x) => /Qué es: (.+?) \(/.exec(x)?.[1])).size >= 8, "los 1000 valores posibles del d1000 (dificultad mortal): ninguno es un muerto alzado, y hay variedad (≥ 8 encuentros distintos)", String(new Set(r2.map((x) => /Qué es: (.+?) \(/.exec(x)?.[1])).size));
+  const r3 = sorteos(zhal, { sin_jefe: true, region: "Zhal" }, 300), r4 = sorteos(mk(), { sin_jefe: true, region: "Zhal" }, 300);
+  t(r3.every((x) => !RX.test(x)) && r4.every((x) => !RX.test(x) && /Califato zhalsemenida/.test(x)), "forzando la región «Zhal» (alias) también: sin alzados y es la región del Califato");
+  const r5 = sorteos(zhal, { tipo: "combate", dificultad: "dificil" }, 400);
+  t(r5.every((x) => !RX.test(x)), "con jefes fuera de zona permitidos (400 sorteos de combate): tampoco sale la Madre ni sus crías");
+  let jefes = 0, madre = 0, hambrientosJefe = 0;
+  for (let i = 0; i < 400; i++) { zhal.encuentros = []; const x = sortearEncuentro(zhal, { jefe: "azar" }); if (/JEFE FUERA DE SU ZONA/.test(x)) { jefes++; if (/La Madre de los Hambrientos/.test(x.split("\n")[1] ?? "")) madre++; if (/plantilla «Hambriento»|Hambrientos \(\d|Ghuls de las fosas|Gigante de hueso/.test(x)) hambrientosJefe++; } }
+  t(jefes > 300 && madre === 0 && hambrientosJefe === 0, "jefe fuera de su zona forzado 400 veces en Zhal: nunca la Madre de los Hambrientos ni servidores Hambrientos", `${jefes}/${madre}/${hambrientosJefe}`);
+  // contraste: en Velmora SÍ salen
+  const vel = mk(); const marca = fijos(vel, { sin_jefe: true, region: "La Marca Hueca", dificultad: "mortal" });
+  t(marca.some((x) => /Manada de Hambrientos/.test(x)) && marca.some((x) => /Esqueletos de un campo de batalla/.test(x)) && fijos(vel, { sin_jefe: true, region: "Aldenmar", dificultad: "mortal" }).some((x) => /Ghul de las fosas/.test(x)), "contraste: en la Marca Hueca y Aldenmar los mismos 1000 valores SÍ dan Hambrientos, esqueletos y ghuls");
+  const cien = sorteos(mk(), { sin_jefe: true, region: "Las Ciénagas de Hollín" }, 400);
+  t(cien.some((x) => /Hambriento/.test(x)), "y en las Ciénagas salen Hambrientos como siempre");
+  // los espectros no se excluyen (la Banshee del Velo, región de otra zona, pesa 0,25 en Zhal)
+  const ban = fijos(zhal, { sin_jefe: true, tipo: "peligro", dificultad: "mortal" }).filter((x) => /Banshee/.test(x)).length;
+  t(ban > 0, "los espectros no están vetados en Zhal (la Banshee puede salir: tipo peligro, 0,25 de peso de región ajena)", String(ban));
+  // plantillas
+  const alz = TABLA.filter((x) => x.alzados || (x.bestiario && buscarCriatura(x.bestiario)?.alzado)).map((x) => x.id).sort();
+  t(alz.join() === "ghul,hambrientos,hombre_oso,huesos,ulfhedinn", "plantillas de muertos alzados: hambrientos, ghul, huesos, ulfhedinn y hombre oso", alz.join());
+  const hc = TABLA.find((x) => x.id === "huesos_caravana")!;
+  t(hc.familia === "hallazgo" && hc.tipo === "hallazgo" && !hc.bestiario && !hc.alzados && hc.regiones.join() === "Califato" && hc.exclusiva === true && /no se alzan/.test(hc.quienes), "«Osamentas de una caravana» pasa a hallazgo conservado por la sal: ya no se levanta");
+  t(!("no-muertos" in BONUS_REGION.Califato.familias) && /sin Hambrientos/.test(BONUS_REGION.Califato.nota), "el bonus del Califato ya no empuja a los no-muertos");
+  t(TABLA.filter((x) => x.regiones.includes("Califato")).every((x) => x.familia !== "no-muertos"), "ninguna plantilla del Califato es de no-muertos");
+  t(JEFES_FUERA.some((j) => buscarCriatura(j.bestiario)?.alzado), "(la Madre sigue en la tabla de jefes de Velmora)");
+}
+
+// ---- 11. aparecer_criatura y botín de criatura en Zhal
+{
+  const mk = (lugar: string) => { const p = nuevaPartida(); normalizarPartida(p); ejecutar("ubicacion", { lugar }, p); return p; };
+  const zh = mk("Ciudad amurallada del Califato");
+  const r: any = ejecutar("aparecer_criatura", { nombre: "Hambriento 1", plantilla: "Hambriento" }, zh);
+  t(!r.error && /Aviso: no hay hambrientos ni muertos alzados en Zhal/.test(r.contenido) && /sal/.test(r.contenido) && /motivo narrativo explícito/.test(r.contenido), "aparecer_criatura Hambriento en Zhal: avisa al DM de que no hay hambrientos por la sal del suelo", String(r.contenido).slice(-160));
+  t(!!zh.jefes["Hambriento 1"] || Object.keys(zh.jefes).length > 0, "y NO es un error duro: la criatura entra en escena");
+  const r2: any = ejecutar("aparecer_criatura", { nombre: "Hambriento 2", plantilla: "Hambriento", motivo: "una bruja necromante lo alzó con un rito prohibido" }, zh);
+  t(!r2.error && /por un motivo narrativo explícito \(«una bruja necromante lo alzó con un rito prohibido»\)/.test(r2.contenido) && !/Aviso: no hay hambrientos/.test(r2.contenido), "con motivo narrativo explícito: se permite y queda anotado (sin el aviso largo)");
+  for (const n of ["Ghul de las fosas", "Gigante de hueso", "Ulfhedinn"]) { const z = mk("Ciudad amurallada del Califato"); const x: any = ejecutar("aparecer_criatura", { nombre: n }, z); t(!x.error && /no hay hambrientos ni muertos alzados en Zhal/.test(x.contenido), `${n} en Zhal: también avisa`); }
+  for (const n of ["Banshee del Velo", "Lich", "Lobo de Ceniza", "Mantícora"]) { const z = mk("Ciudad amurallada del Califato"); const x: any = ejecutar("aparecer_criatura", { nombre: n }, z); t(!x.error && !/hambrientos|muertos alzados/.test(x.contenido), `${n} en Zhal: sin aviso (espectro, lich o no es un muerto alzado)`); }
+  const al = mk("Aldenmar"); const x1: any = ejecutar("aparecer_criatura", { nombre: "Hambriento 1", plantilla: "Hambriento" }, al);
+  t(!x1.error && !/Zhal|muertos alzados/.test(x1.contenido), "en Aldenmar un Hambriento no avisa de nada");
+  const sin = nuevaPartida(); normalizarPartida(sin); const x2: any = ejecutar("aparecer_criatura", { nombre: "Hambriento 1", plantilla: "Hambriento" }, sin);
+  t(!x2.error && !/Zhal/.test(x2.contenido), "y sin ubicación tampoco");
+  // botín de criatura
+  const b1: any = ejecutar("generar_botin", { origen: "saqueo", criatura: "Hambriento", region: "Zhal", cantidad: 1 } as any, mk("Aldenmar"));
+  t(!b1.error && /no hay hambrientos ni muertos alzados en Zhal/.test(b1.contenido), "generar_botin de un Hambriento con región Zhal: aviso (el botín se genera igual)", String(b1.contenido).slice(0, 80));
+  const b2: any = ejecutar("generar_botin", { origen: "saqueo", criatura: "Ghul de las fosas", cantidad: 1 } as any, zh);
+  t(!b2.error && /no hay hambrientos ni muertos alzados en Zhal/.test(b2.contenido), "y por la posición del grupo (en Zhal) sin pasar región");
+  const b3: any = ejecutar("generar_botin", { origen: "saqueo", criatura: "Hambriento", region: "La Marca Hueca", cantidad: 1 } as any, zh), b4: any = ejecutar("generar_botin", { origen: "saqueo", criatura: "Mantícora", region: "Califato", cantidad: 1 } as any, zh);
+  t(!b3.error && !b4.error && !/muertos alzados en Zhal/.test(String(b3.contenido)) && !/muertos alzados en Zhal/.test(String(b4.contenido)), "ni un Hambriento con región de Velmora forzada ni una criatura que no es un muerto alzado avisan", String(b4.contenido).slice(0, 60));
+  // estado del DM
+  const est = textoMapa(zh.mapa), estV = textoMapa(mk("Aldenmar").mapa);
+  t(/En Zhal \(el Califato\) el suelo es tan rico en sal que los muertos no se alzan: NO hay Hambrientos/.test(est) && !/NO hay Hambrientos/.test(estV), "estado del DM: en Zhal recuerda que no hay Hambrientos; en Velmora no lo dice");
+}
+
+// ---- 12. partidas existentes, prompt fijo y datos
+{
+  const fixture = JSON.parse(readFileSync(new URL("../fixtures/partida-mesa.json", import.meta.url), "utf8"));
+  normalizarPartida(fixture);
+  t(fixture.mapa.v === 4 && Object.values(fixture.mapa.lugares as Record<string, { region: string }>).every((l) => !enZhal(l.region)), "una partida guardada carga igual (mapa v4, sin lugares nuevos ni cambios de coordenadas)");
+  const n = nuevaPartida(); normalizarPartida(n);
+  t(Object.keys(n.mapa.lugares).length === 0 && !JSON.stringify(n).includes("Ṣalāḥ") && !JSON.stringify(n).includes("alzado"), "el estado guardado no incluye nada nuevo: los lugares y el lore son datos de código");
+  t(REGIONES_ALIAS_OK(), "regiones: «Zhal» y «Salah ad-Din» como alias del Califato");
+  const s = sistemaWeb();
+  t(s.length <= 67600, "prompt fijo ≤ 67.600", String(s.length));
+  t(!/Ṣalāḥ|NECROMANCIA|Cadena: sal|Zhal es territorio|gigantes de hueso alzados|Salah ad-Din/.test(s), "el lore largo de Zhal (califa, cadena, suelo de sal) NO está en el prompt fijo");
+  t(!/Dunas de huesos|Puerto de las Salinas|zhalsemenidas|OTRAS TIERRAS|Ruta fluvial/.test(s), "ni lo demás del lore de las zonas");
+}
+function REGIONES_ALIAS_OK(): boolean { const r = buscarRegion("Zhal"); return !!r && r === buscarRegion("Salah ad-Din") && r.alias!.includes("zhal"); }
 
 console.log(`${ok} ok, ${mal} fallas`);

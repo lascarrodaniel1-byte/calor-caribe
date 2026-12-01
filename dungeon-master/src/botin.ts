@@ -5,6 +5,7 @@ import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
 import { bonusDe, enMar, familiaDe } from "./encuentros.js";
 import { tesoroGuarida } from "./guarida.js";
+import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { buscarTema, TEMAS } from "./saber.js";
 import type { Partida } from "./estado.js";
 import { crearObjeto, elegir, extrasBotin, generarBotin, generarUno, tirarCalidad, type CalidadObjeto, type Origen, type PeticionBotin } from "./equipo.js";
@@ -116,6 +117,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
   const familia = c ? familiaDe(c.nombre) : "";
   const mar = enMar(partida, region || undefined);
   const dm: string[] = [], jug: string[] = [];
+  if (c && esAlzado(c) && enZhal(b.region ?? partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region)) dm.push(avisoAlzadoEnZhal(c.nombre)); // un muerto alzado no existe en Zhal (el botín se genera igual por si el DM lo forzó)
   const compra = b.origen === "compra";
   const cofre = !compra && (b.cofre ?? (b.origen === "hallazgo" && ((!!c && !!tesoroGuarida(c.nombre)) || /cofre|pecio|naufrag/.test(lugar))));
   const vistos = new Set<string>();

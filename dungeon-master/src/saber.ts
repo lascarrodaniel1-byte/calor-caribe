@@ -112,8 +112,8 @@ export const TEMAS: TemaSaber[] = [
     restringido: "El puesto de mariscal solo se ocupa por renuncia o muerte de quien lo tiene, y se concursa entre Alas Mayores.",
   },
   {
-    id: "califato", nombre: "El Califato zhalsemenida y su sal", claves: ["califato", "zhalsemenida", "monopolio de la sal", "sal del califato", "califa"],
-    publico: "El Califato zhalsemenida, un continente desértico al otro lado del mar, es riquísimo porque tiene los monopolios de la sal: la sal de calidad del mundo sale de allí. De allá llegó también el oficio de los Cazadores de Brujas.",
+    id: "califato", nombre: "El Califato zhalsemenida y su sal", claves: ["califato", "zhalsemenida", "zhal", "monopolio de la sal", "sal del califato", "califa", "salah ad-din"],
+    publico: "El Califato zhalsemenida, un continente desértico al otro lado del mar, es riquísimo porque tiene los monopolios de la sal: la sal de calidad del mundo sale de allí. Zhal, como se la llama en corto, es territorio del califa Ṣalāḥ ad-Dīn. Su suelo es tan rico en sal que los muertos no se alzan, y por eso acudían brujas a practicar necromancia; para perseguirlas nació el oficio de los Cazadores de Brujas, que llegó de allá.",
     rumor: "Dicen que sus salinas no se agotan nunca, que el califa cobra la sal al peso del oro y que en las Dunas de huesos se pierden caravanas enteras.",
     erudito: "Las caravanas llevan la sal al Puerto de las Salinas y de ahí por mar a Velmora; la Inquisición y la Llama Gris dependen de ella para el rito de sal y fuego.",
   },

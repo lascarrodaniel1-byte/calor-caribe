@@ -77,6 +77,7 @@ import { agregarCondicion, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
+import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { tragadoPor } from "./condiciones.js";
 import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
@@ -288,6 +289,7 @@ const esquemas = {
     plantilla: z.string().optional().describe("Criatura del bestiario en la que se basa (si el nombre es un alias)"),
     definicion: criatura.optional().describe("Para criaturas nuevas inventadas por ti"),
     repetir: z.boolean().optional().describe("Solo si la trama exige otra vez el mismo tipo de enemigo tras dos encuentros seguidos de su familia"),
+    motivo: z.string().max(200).optional().describe("Solo para un muerto alzado (Hambriento…) en Zhal, donde los muertos no se alzan: el motivo narrativo que lo justifica"),
   }),
   regente: z.object({
     accion: z.enum(["jugada", "relacion", "estado"]).describe("jugada: un regente mueve su política; relacion: fijas cómo están dos regentes; estado: consultas"),
@@ -1680,6 +1682,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           throw new Error(`Llevas dos encuentros seguidos con enemigos de la familia «${rep}»: este sería el tercero. Varía: llama a encuentro (tira de verdad según región, hora y nivel y evita lo reciente). Si la trama exige repetir, vuelve a llamar con repetir=true.`);
         registrarEnemigo(partida, def.nombre);
         let texto = aparecer(partida, def, e.nombre);
+        if (esAlzado(def) && enZhal(partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region)) texto += `\n${avisoAlzadoEnZhal(def.nombre, e.motivo)}`; // aviso, no error: el DM puede forzarlo con un motivo narrativo
         if (def.solo_mar && !enMar(partida)) texto += `\n⚠ ${def.nombre} SOLO vive en el mar: no sale a tierra (0 m en tierra). Colócala en el agua o a pocos metros de la orilla y no la hagas perseguir a nadie tierra adentro (solo el Aliento de marea llega lejos).`;
         // Si ya hay un combate en marcha, la criatura tira su iniciativa y entra en el orden.
         if (partida.combate) {

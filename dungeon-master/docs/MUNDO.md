@@ -15,7 +15,7 @@
 | Tesoro regional y sal | `src/tesoro.ts` (`exclusiva`), `src/botin.ts` |
 | Saber de los PNJ | `src/saber.ts` (temas `califato` y `skandia`) |
 | Ilustración del mapa y su dibujo | `web/mapa-velmora.jpg`, `web/artifact.template.html` (`pintarMapa`) |
-| Pruebas | `tests/motor/t-zonas-nuevas.ts`, `tests/ui/zonas.mjs` |
+| Pruebas | `tests/motor/t-zonas-nuevas.ts`, `tests/motor/t-rutas-zhal.ts`, `tests/ui/zonas.mjs` |
 
 Nada se guarda nuevo en las partidas: las regiones, los lugares fijos y los textos son **datos de código**. Un lugar fijo solo entra en el mapa de una partida cuando el DM lo nombra con `ubicacion`.
 
@@ -87,13 +87,18 @@ La vuelta es al revés: a pie hasta la entrada, 🛶 **río abajo** (a favor de 
 - Dentro de Velmora a pie (p. ej. Agujas → Aldenmar) no hay restricción. `consultar_reglas {tema: "mapa"}` trae la sección «Ruta fluvial a las Agujas de Vahl» y la línea de `REGLAS_MAPA`; ninguna va en el prompt fijo.
 - Prueba: `t-rutas-zhal` (bloque 1).
 
-## Califato zhalsemenida (lore público)
+## Califato zhalsemenida, «Zhal» (lore público)
 
 - **Tierra:** otro continente al suroeste; desierto de dunas con las **Dunas de huesos**, un **oasis** y una **ciudad amurallada**. Calor y calima de día, noches frías y casi sin lluvia.
-- **Gobierno y gente (solo lo público):** lo manda un **califa** desde la capital (nombre y corte por confirmar). Su gente, los **zhalsemenidas** (gentilicio propuesto): mercaderes, salineros, caravaneros, escribas, soldados de aduanas. **No hay facciones ni regentes nuevos con secretos.**
+- **«Zhal»** es el nombre corto del territorio zhalsemenida: alias del Califato en el catálogo de regiones (`REGIONES`, también «Salah ad-Din») y en el lore.
+- **Gobierno y gente (solo lo público):** **Zhal es territorio del califa Ṣalāḥ ad-Dīn** (nombre propio con los signos diacríticos exactos; el normalizador de nombres quita los signos, así que se encuentra también como «Salah ad-Din»: saber, `textoZona`, `buscarRegion` y el registro de PNJ, que ahora compara sin signos). Lo manda desde la capital (su corte, por confirmar). Su gente, los **zhalsemenidas** (gentilicio propuesto): mercaderes, salineros, caravaneros, escribas, soldados de aduanas. **No hay facciones ni regentes nuevos con secretos.**
 - **Riqueza: monopolios de sal.** Toda la sal de calidad del mundo sale de sus salinas y se reparte por caravanas hasta el Puerto de las Salinas y por mar a Velmora. En Velmora la sal es vida (los muertos sin rito de sal y fuego se levantan): **la Llama Gris y la Inquisición dependen de su sal**, y los **Frascos de sal** de los Cazadores de Brujas vienen de allí.
 - **Cazadores de Brujas:** el oficio **nació en el Califato** y llegó a Velmora con **exiliados y mercenarios** zhalsemenidas.
 - **Idioma:** el «zhalsemenida» **queda como propuesta sin implementar** (ver abajo).
+- **El suelo de sal (regla del dueño):** el suelo de Zhal es tan rico en sal que **los muertos no se alzan**. No hay **Hambrientos** y, por eso, allí **no se hacen ritos funerarios** (el rito de sal y fuego que en Velmora impide que los muertos se levanten). Es lore público y regla de encuentro (el proyecto no tiene un sistema de ritos aparte del rito del cadáver de `sal {cadaver}`, que en Velmora sigue igual).
+- **Cadena causal:** sal en el suelo → sin Hambrientos → sin ritos funerarios → muchas **brujas** acuden a practicar **necromancia** (los muertos no se alzaban solos) → para perseguirlas nacen los **Cazadores de Brujas** (el oficio llegó a Velmora con exiliados y mercenarios). Está escrita en el lore de Zhal (`LORE_CALIFATO`), en el rasgo «Origen» del Cazador (`mundo.ts`), en `REGLAS_CAZADOR` (en una frase), en la ambientación y en la capa pública del saber del Califato.
+- **Qué criaturas no existen en Zhal** (marca `alzado: true` en el bestiario: muertos que se alzan solos, sin rito de sal y fuego): **Hambriento, Ghul de las fosas, Gigante de hueso, Ulfhedinn, Hombre oso y La Madre de los Hambrientos**, y las plantillas de esqueletos alzados. **Sí pueden existir** los espectros (Banshee del Velo) y los liches, que no dependen del suelo. Dónde se aplica: `sortearEncuentro` (las plantillas con esas criaturas o con `alzados: true` no entran en el sorteo de Zhal, ni como jefe fuera de zona ni como servidores de un regente; «Zhal» como `region` forzada vale como el Califato), `generar_botin` de una criatura alzada en Zhal (aviso al DM, el botín se genera igual), el estado del DM (`textoMapa`: «En Zhal… NO hay Hambrientos») y `aparecer_criatura` (**aviso, no error**: «no hay hambrientos ni muertos alzados en Zhal: el suelo es tan rico en sal…»; el DM puede forzarlo con el parámetro opcional `motivo` narrativo explícito, que queda anotado).
+- La plantilla `huesos_caravana` («Osamentas de una caravana») dejó de ser un combate de esqueletos: ahora es un **hallazgo** («Restos de una caravana en las Dunas de huesos»), restos que la sal ha conservado y que nunca se levantan; y el bonus de familias del Califato ya no empuja a los no-muertos.
 
 ## Islas del norte (Skandia) (lore público)
 
@@ -113,7 +118,7 @@ Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su
 | `bandidos_dunas` | Califato | humanos | 1 | saqueadores de caravanas a camello |
 | `cazadores_brujas_califato` | Califato | humanos | 2 | cazadores de brujas del oficio original (rastro, «primero se rastrea, luego se juzga») |
 | `tormenta_arena` | Califato | entorno | 1 | tormenta de arena (primavera y verano) |
-| `huesos_caravana` | Califato | no-muertos | 2 | osamentas de una caravana en las Dunas de huesos (noche) |
+| `huesos_caravana` | Califato | hallazgo | 1 | restos de una caravana conservados por la sal en las Dunas de huesos (nunca se levantan; antes, esqueletos) |
 | `manticora_dunas` | Califato | monstruos | 3 | Mantícora (bestiario) |
 | `djinn_dunas` | Califato | monstruos | 3 | Djinn (bestiario) |
 | `lobos_skandia` | Skandia | fauna | 1 | Lobo de Ceniza (otoño e invierno) |
@@ -138,9 +143,9 @@ La sal premium no cambia ninguna mecánica: es un Frasco de sal más caro (los r
 
 ## Lore de las clases (sin cambiar mecánicas)
 
-- **Cazador de Brujas:** el rasgo «Origen» dice ahora que el oficio nació en el Califato zhalsemenida y llegó a Velmora con exiliados y mercenarios (antes: un cuerpo paramilitar creado por la Inquisición; la Inquisición lo sigue tolerando, sin afiliación). La sal de calidad y los Frascos de sal vienen del Califato. Dado, atributos, salvaciones, rasgos y equipo, **sin cambios**.
+- **Cazador de Brujas (ajustado con la cadena de Zhal: sal → sin hambrientos → sin ritos → brujas necromantes → cazadores):** el rasgo «Origen» dice ahora que el oficio nació en el Califato zhalsemenida, Zhal, del califa Ṣalāḥ ad-Dīn, porque allí los muertos no se alzan y por eso acudieron brujas a practicar necromancia y se creó el oficio para perseguirlas, y que llegó a Velmora con exiliados y mercenarios (antes: un cuerpo paramilitar creado por la Inquisición; la Inquisición lo sigue tolerando, sin afiliación). La sal de calidad y los Frascos de sal vienen del Califato. Dado, atributos, salvaciones, rasgos y equipo, **sin cambios**.
 - **Berserker de Ceniza:** nuevo rasgo de lore «Origen: Skandia…». «Elegido de Æsir» y el resto, **intactos**; adaptación al frío (inmune) como siempre.
-- En el prompt fijo, el texto del Cazador pasó de «nació de un cuerpo paramilitar de la Inquisición, que lo tolera» a «nació en el Califato y llegó con exiliados; la Inquisición lo tolera».
+- En el prompt fijo, el texto del Cazador pasó de «nació de un cuerpo paramilitar de la Inquisición, que lo tolera» a «nació en el Califato y llegó con exiliados; la Inquisición lo tolera» y, con la cadena de Zhal, a «nació en el Califato para cazar a las brujas necromantes de Zhal y llegó con exiliados; la Inquisición lo tolera».
 
 ## Buscados
 
@@ -152,4 +157,4 @@ No se crean idiomas nuevos. Propuestas documentadas por si el dueño las confirm
 
 ## Prompt fijo
 
-El prompt fijo pasó de **67.465 a 67.537** caracteres (tope 67.600; margen 63): una frase corta en la línea «Regiones» («por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas)»), compensada acortando «monasterios de flagelantes» a «flagelantes» y el texto del Cazador. Todo el lore largo va bajo demanda: `consultar_reglas {tema: "mapa"}` (regiones, lugares, travesías), `{tema: "ambientacion"}`, `{tema: "razas_clases"}`, `{tema: "clima"}`, `{tema: "lugar", nombre}` (un lugar fijo o una región, aunque aún no esté en el mapa de la partida) y `{tema: "tesoro"}`. Pruebas: `t-zonas-nuevas` vigila el tope y que el lore largo no esté en el prompt fijo.
+El prompt fijo pasó de **67.465 a 67.537** caracteres y, con la cadena de Zhal, a **67.561** (tope 67.600; margen 39: el único texto fijo que cambió es la primera línea de `REGLAS_CAZADOR`, que sustituye «Se parece más a un mercenario que a un inquisidor» por «Más mercenario que inquisidor» y añade «para cazar a las brujas necromantes de Zhal»): una frase corta en la línea «Regiones» («por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas)»), compensada acortando «monasterios de flagelantes» a «flagelantes» y el texto del Cazador. Todo el lore largo va bajo demanda: `consultar_reglas {tema: "mapa"}` (regiones, lugares, travesías), `{tema: "ambientacion"}`, `{tema: "razas_clases"}`, `{tema: "clima"}`, `{tema: "lugar", nombre}` (un lugar fijo o una región, aunque aún no esté en el mapa de la partida) y `{tema: "tesoro"}`. Pruebas: `t-zonas-nuevas` vigila el tope y que el lore largo no esté en el prompt fijo.

@@ -147,6 +147,8 @@ export interface Criatura {
   traga?: Traga;
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
   solo_mar?: boolean;
+  /** Muerto que se alza solo, sin rito de sal y fuego (Hambrientos, ghuls, esqueletos alzados…): no existe en Zhal, donde el suelo es sal y los muertos no se alzan. Los espectros y liches no dependen del suelo y no lo llevan. */
+  alzado?: boolean;
 }
 
 export interface Robo {
@@ -194,6 +196,7 @@ export const BESTIARIO: Criatura[] = [
     nombre: "Hambriento",
     inmunidades: tipos("veneno"),
     temple: "no-muerto torpe",
+    alzado: true,
     categoria: "monstruo",
     peligro: 1,
     region: "Cualquiera; en manadas en la Marca Hueca",
@@ -229,6 +232,7 @@ export const BESTIARIO: Criatura[] = [
     nombre: "Ghul de las fosas",
     inmunidades: tipos("veneno"),
     temple: "no-muerto",
+    alzado: true,
     categoria: "monstruo",
     peligro: 2,
     region: "Fosas comunes de Aldenmar, cementerios",
@@ -424,6 +428,7 @@ export const BESTIARIO: Criatura[] = [
     vulnerabilidades: tipos("contundente"),
     blindaje: ["hueso"],
     temple: "no-muerto torpe",
+    alzado: true,
     categoria: "monstruo",
     peligro: 4,
     region: "Campos de batalla de la Marca Hueca",
@@ -559,6 +564,7 @@ export const BESTIARIO: Criatura[] = [
     vulnerabilidades: [{ tipo: "fuego", soloMaterial: "llama gris" }],
     alias: ["Hombre lobo"],
     temple: "no-muerto",
+    alzado: true,
     personalidad: ["temerario"],
     blindaje: ["pellejo"],
     categoria: "monstruo",
@@ -595,6 +601,7 @@ export const BESTIARIO: Criatura[] = [
     inmunidades: tipos("veneno"),
     vulnerabilidades: [{ tipo: "fuego", soloMaterial: "llama gris" }],
     temple: "no-muerto",
+    alzado: true,
     personalidad: ["temerario"],
     blindaje: ["pellejo"],
     categoria: "monstruo",
@@ -1355,6 +1362,7 @@ export const BESTIARIO: Criatura[] = [
     inmunidadesCondicion: ["asustado"],
     inmunidades: tipos("veneno", "necrótico"),
     temple: "no-muerto",
+    alzado: true,
     categoria: "jefe",
     peligro: 5,
     region: "Una fosa común sin fondo en las Ciénagas de Hollín",

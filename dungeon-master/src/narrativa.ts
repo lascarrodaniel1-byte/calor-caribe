@@ -99,7 +99,9 @@ export function normalizarTrama(t: Trama): Trama {
   return t;
 }
 
-const igual = (a: string, b: string) => a.toLowerCase().trim() === b.toLowerCase().trim();
+/** Nombres iguales sin distinguir mayúsculas ni signos diacríticos («Ṣalāḥ ad-Dīn» = «Salah ad-Din»). */
+const sinSignos = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+const igual = (a: string, b: string) => sinSignos(a) === sinSignos(b);
 
 export interface DatosPnj {
   nombre: string;

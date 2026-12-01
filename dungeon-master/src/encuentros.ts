@@ -6,6 +6,7 @@ import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 import { pesoPorInfluencia } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
+import { enZhal, esAlzado } from "./zonas.js";
 
 export type TipoEncuentro = "combate" | "peligro" | "social" | "hallazgo";
 
@@ -23,6 +24,8 @@ export interface Plantilla {
   /** Por debajo de este nivel medio del grupo sale solo UNO (cuantos [1,1]): criaturas cuya dureza no está medida de dos en dos a niveles bajos. */
   soloUnoHastaNivel?: number;
   momento?: "noche" | "dia";
+  /** Muertos que se alzan solos, sin rito de sal y fuego (esqueletos sin criatura del bestiario): no salen en Zhal, donde el suelo es sal y los muertos no se alzan. Las plantillas con una criatura «alzada» del bestiario (Hambriento, Ghul…) quedan vetadas igual. */
+  alzados?: boolean;
   /** Solo en sus regiones: fuera de ellas la plantilla no entra en el sorteo (no pesa ni 0,25). Así las regiones nuevas no cambian la tabla de las demás. */
   exclusiva?: boolean;
   /** Solo en el mar: la plantilla solo entra en el sorteo si el grupo está en el mar, en una costa o puerto, o a bordo de una nave (ver enMar). */
@@ -60,7 +63,7 @@ export const TABLA: Plantilla[] = [
   { id: "hambrientos", nombre: "Manada de Hambrientos", familia: "no-muertos", tipo: "combate", regiones: ["Marca Hueca", "Aldenmar", "Ciénagas"], peligro: 1, cuantos: [3, 6], estaciones: ["Otoño", "Invierno"], peso: 7, bestiario: "Hambriento", quienes: "Muertos alzados sin rito, atraídos por el olor a carne viva.", quieren: "Comer. No negocian ni huyen.", salida: "El fuego y las sombras los frenan; se puede rodearlos o dejarlos atrás en una fuente de luz." },
   { id: "ghul", nombre: "Ghul de las fosas", familia: "no-muertos", tipo: "combate", regiones: ["Aldenmar", "Marca Hueca"], peligro: 2, cuantos: [1, 2], momento: "noche", peso: 4, bestiario: "Ghul de las fosas", quienes: "Devoradores de cadáveres que merodean cementerios y osarios.", quieren: "Carroña fresca; atacan a quien huela a sangre.", salida: "Prefieren cadáveres a vivos: un cebo los distrae." },
   { id: "banshee", nombre: "Banshee del Velo", familia: "no-muertos", tipo: "peligro", regiones: ["Velo Rojo"], peligro: 4, cuantos: [1, 1], momento: "noche", peso: 2, bestiario: "Banshee del Velo", quienes: "Un espectro que llora entre los árboles rojos y atrae a los viajeros.", quieren: "Que alguien oiga su historia antes de matarlo.", salida: "Escucharla y prometerle un rito la aplaca." },
-  { id: "huesos", nombre: "Esqueletos de un campo de batalla", familia: "no-muertos", tipo: "combate", regiones: ["Marca Hueca"], peligro: 2, cuantos: [3, 5], peso: 3, quienes: "Soldados sin carne que repiten su última orden.", quieren: "Cumplir una orden de hace un siglo (defender un cruce, guardar un puente).", salida: "Si se entiende la orden, se les puede dar otra o pasar sin cruzar su línea.", stats: "ataque +3, CA 13, 13 PV, lanzas y escudos astillados" },
+  { id: "huesos", nombre: "Esqueletos de un campo de batalla", familia: "no-muertos", tipo: "combate", regiones: ["Marca Hueca"], alzados: true, peligro: 2, cuantos: [3, 5], peso: 3, quienes: "Soldados sin carne que repiten su última orden.", quieren: "Cumplir una orden de hace un siglo (defender un cruce, guardar un puente).", salida: "Si se entiende la orden, se les puede dar otra o pasar sin cruzar su línea.", stats: "ataque +3, CA 13, 13 PV, lanzas y escudos astillados" },
   // ---- fauna y monstruos
   { id: "lobos", nombre: "Jauría de lobos de ceniza", familia: "fauna", tipo: "combate", regiones: ["Velo Rojo", "Marca Hueca", "Aldenmar"], peligro: 1, cuantos: [3, 5], estaciones: ["Otoño", "Invierno"], peso: 7, bestiario: "Lobo de Ceniza", quienes: "Lobos flacos de pelaje gris, hambrientos por el invierno largo.", quieren: "Comida; un animal herido o una presa fácil.", salida: "Fuego, carne que lanzar y no correr: prefieren la presa que huye." },
   { id: "ogro", nombre: "Ogro al servicio de un señor de la guerra", familia: "monstruos", tipo: "combate", regiones: ["Marca Hueca", "Aldenmar"], peligro: 2, cuantos: [1, 1], peso: 3, bestiario: "Ogro", quienes: "Un ogro cobrador que vigila un paso o cobra un peaje en carne.", quieren: "Comida y órdenes; es tozudo, no listo.", salida: "Se le puede engañar, sobornar con comida o desviar su atención." },
@@ -108,7 +111,7 @@ export const TABLA: Plantilla[] = [
   { id: "bandidos_dunas", nombre: "Bandidos de las dunas", familia: "humanos", tipo: "combate", regiones: ["Califato"], exclusiva: true, peligro: 1, cuantos: [3, 6], peso: 6, quienes: "Saqueadores de caravanas a camello, con el rostro envuelto en lino y arcos cortos: salen de entre las dunas al caer el sol.", quieren: "El agua, la sal y los camellos del grupo; no quieren morir por un odre.", salida: "Se rinden si su jefe cae; se les puede pagar un peaje, un guía los despista o los espanta una caravana mayor.", stats: "ataque +3, CA 12, 9 PV, arcos cortos y cimitarras" },
   { id: "cazadores_brujas_califato", nombre: "Cazadores de brujas del oficio original", familia: "humanos", tipo: "social", regiones: ["Califato"], exclusiva: true, peligro: 2, cuantos: [2, 3], peso: 3, quienes: "Rastreadores del Califato con shotels, látigos y cuadernos de runas: siguen el rastro de alguien que, según un cartel o un aldeano, practica magia negra.", quieren: "Encontrar a su presa, y comprobar antes de juzgar («primero se rastrea, luego se juzga»); desconfían de quien huele a magia.", salida: "Demostrar que no se es la presa, ayudarlos con el rastro o convencerlos de que el cartel miente; un fugitivo que se les cruza se las verá con ellos.", stats: "ataque +5, CA 14, 24 PV, shotels ribeteados de plata, látigo y sal" },
   { id: "tormenta_arena", nombre: "Tormenta de arena", familia: "entorno", tipo: "peligro", regiones: ["Califato"], exclusiva: true, peligro: 1, cuantos: [1, 1], estaciones: ["Primavera", "Verano"], peso: 5, quienes: "Un muro ocre en el horizonte que borra el cielo: la arena entra por todas partes y se pierde el rumbo y a los que se separan.", quieren: "(Es el entorno) cuesta agua, rumbo, tiempo y animales.", salida: "Refugio detrás de una duna o una ruina, telas húmedas sobre la cara, cuerdas entre todos y esperar a que pase." },
-  { id: "huesos_caravana", nombre: "Osamentas de una caravana", familia: "no-muertos", tipo: "combate", regiones: ["Califato"], exclusiva: true, peligro: 2, cuantos: [3, 5], momento: "noche", peso: 3, quienes: "Los restos de una caravana que el viento destapa en las Dunas de huesos: arrieros y escoltas sin carne que repiten su última ruta.", quieren: "Llegar a un oasis que ya no existe, cobrando el peaje de agua a quien se cruce.", salida: "El rito de sal y fuego los deja descansar; también se les puede rodear o dejarles el agua que piden.", stats: "ataque +3, CA 13, 13 PV, cimitarras melladas y arcos sin cuerda" },
+  { id: "huesos_caravana", nombre: "Restos de una caravana en las dunas", familia: "hallazgo", tipo: "hallazgo", regiones: ["Califato"], exclusiva: true, peligro: 1, cuantos: [1, 1], peso: 3, quienes: "Los restos de una caravana que el viento destapa en las Dunas de huesos: arrieros, camellos y fardos resecos, conservados por la sal del suelo. Los muertos de Zhal no se alzan: aquí solo hay silencio, huesos y cosas que se quedaron.", quieren: "(Es una escena) cuenta qué le pasó a la caravana (sed, bandidos, una tormenta de arena) y qué dejó atrás: agua en un odre, cartas de porte, un mapa de pozos.", salida: "Se registra con calma; si hay algo vivo cerca (bandidos, una bestia de las dunas), se anuncia con otro encuentro, no con muertos que se levantan." },
   { id: "manticora_dunas", nombre: "Mantícora de las dunas", familia: "monstruos", tipo: "combate", regiones: ["Califato"], exclusiva: true, peligro: 3, cuantos: [1, 1], peso: 2, bestiario: "Mantícora", quienes: "Una bestia de rostro casi humano que sigue desde las crestas a las caravanas rezagadas.", quieren: "Presa y conversación cruel.", salida: "Le gustan los acertijos: hablar puede ganar tiempo; una caravana grande la disuade." },
   { id: "djinn_dunas", nombre: "Djinn en una duna", familia: "monstruos", tipo: "peligro", regiones: ["Califato"], exclusiva: true, peligro: 3, cuantos: [1, 1], momento: "dia", peso: 1, bestiario: "Djinn", quienes: "Un remolino de arena con voz que se queda quieto ante el grupo y ofrece un trato.", quieren: "Cumplir un deseo al pie de la letra… y que cueste.", salida: "No pedir nada, pedirlo con precisión o rodear su duna sin mirarlo." },
   // ---- Islas del norte (Skandia): PROPUESTAS a confirmar, solo salen allí
@@ -151,7 +154,7 @@ export const BONUS_REGION: Record<string, BonusRegion> = {
   "Marca Hueca": { familias: { "no-muertos": 2, monstruos: 1.5, corte_palida: 1.5, humanos: 1.1 }, jefe: 5, nota: "campo de batalla de un siglo: muertos alzados, monstruos del páramo y la sombra de la Corte Pálida" },
   Agujas: { familias: { monstruos: 2, entorno: 1.6, culto: 1.2 }, jefe: 3, nota: "cumbres y monasterios: wyvernos y dragones, pasos peligrosos y flagelantes fanáticos" },
   // Zonas nuevas (PROPUESTA a confirmar)
-  Califato: { familias: { humanos: 1.6, social: 1.5, entorno: 1.5, monstruos: 1.2, "no-muertos": 1.2 }, jefe: 2, nota: "desierto de caravanas: bandidos de las dunas, caravanas de sal y sus escoltas, cazadores de brujas, tormentas de arena y osamentas que se levantan" },
+  Califato: { familias: { humanos: 1.6, social: 1.5, entorno: 1.5, monstruos: 1.2 }, jefe: 2, nota: "desierto de caravanas: bandidos de las dunas, caravanas de sal y sus escoltas, cazadores de brujas, tormentas de arena y restos de caravanas (sin Hambrientos: el suelo de sal impide que los muertos se alcen)" },
   Skandia: { familias: { fauna: 1.8, humanos: 1.4, entorno: 1.6, monstruos: 1.3 }, jefe: 3, nota: "islas heladas: lobos, clanes de berserkers, ventiscas y hielo, y de vez en cuando un wyrm o un dragón sobre un poblado" },
 };
 
@@ -265,6 +268,7 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   let candidatos = JEFES_FUERA.filter((j) => !recientes.has(j.corto));
   if (quiere !== "azar") candidatos = JEFES_FUERA.filter((j) => j.corto.toLowerCase().includes(quiere) || j.bestiario.toLowerCase().includes(quiere));
   else candidatos = candidatos.filter((j) => !j.zona.some((z) => region.toLowerCase().includes(z.toLowerCase()))); // fuera de su zona
+  if (enZhal(region)) candidatos = candidatos.filter((j) => { const c = buscarCriatura(j.bestiario); return !(c && esAlzado(c)); }); // en Zhal no salen jefes de muertos alzados (la Madre de los Hambrientos)
   if (!candidatos.length) return null;
   const j = candidatos[tirar(`1d${candidatos.length < 2 ? 2 : candidatos.length}`).total - 1] ?? candidatos[0];
   const tirada = tirar("1d100").total;
@@ -272,7 +276,8 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   // Los regentes delegan: casi nunca dan la cara y casi siempre actúan a través de sus subordinados.
   const enPersona = nivel >= Math.max(j.minNivel, NIVEL_JEFE_EN_PERSONA) && tirada <= (regente ? 8 : 15);
   const emisario = !enPersona && tirada <= (regente ? 75 : nivel >= j.minNivel ? 55 : 45);
-  const servidor = regente ? regente.servidores[tirar(`1d${Math.max(2, regente.servidores.length)}`).total - 1] ?? regente.servidores[0] : null;
+  const servidores = regente ? (enZhal(region) ? regente.servidores.filter((x) => { const c = x.plantilla ? buscarCriatura(x.plantilla) : undefined; return !(c && esAlzado(c)); }) : regente.servidores) : [];
+  const servidor = regente ? servidores[tirar(`1d${Math.max(2, servidores.length)}`).total - 1] ?? servidores[0] ?? regente.servidores[0] : null;
   const usoServidor = servidor ? `${servidor.nombre} (${servidor.cuantos})${servidor.plantilla ? `, plantilla «${servidor.plantilla}»` : ""}: ${servidor.nota}` : "";
   const modo = enPersona ? "EN PERSONA" : emisario ? "EMISARIO" : "INDICIOS";
   partida.encuentros ??= [];
@@ -302,8 +307,16 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   ].filter(Boolean).join("\n");
 }
 
+/** ¿La plantilla trae muertos que se alzan solos (Hambrientos, ghuls, esqueletos alzados)? En Zhal no salen. */
+function plantillaAlzada(t: Plantilla): boolean {
+  const c = t.bestiario ? buscarCriatura(t.bestiario) : undefined;
+  return !!t.alzados || (!!c && esAlzado(c));
+}
+
 export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): string {
-  const region = d.region ?? partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region ?? "";
+  const region0 = d.region ?? partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region ?? "";
+  const zhal = enZhal(region0);
+  const region = zhal && !/califato/i.test(region0) ? "Califato zhalsemenida" : region0; // «Zhal» es el Califato
   const hora = horaDe(partida);
   const noche = hora !== null ? hora >= 19 || hora < 6 : null;
   const pjs = Object.values(partida.personajes);
@@ -327,7 +340,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const ultimas2 = h.slice(-2);
   if (ultimas2.length === 2 && ultimas2[0].familia === ultimas2[1].familia) prohibidas.add(ultimas2[0].familia);
   const pesoInf = pesoPorInfluencia(partida, region);
-  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())))).map((t) => {
+  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
     if (t.momento && noche !== null) w *= (t.momento === "noche") === noche ? 1.6 : 0.3;

@@ -2,17 +2,20 @@
 // oído hablar de ellas), servido bajo demanda con consultar_reglas {tema: "mapa"} / {tema: "lugar"}: nada de esto va en el prompt fijo.
 // Los nombres de lugares, los gentilicios y las coordenadas son PROPUESTAS a confirmar por el dueño (docs/MUNDO.md); no hay regentes ni facciones
 // nuevos con secretos: lo que se cuenta aquí es lo que todo el mundo sabe.
-import { DESEMBOCADURA, ENTRADA_KARAK, KM_POR_PIXEL, KM_RIO, LUGARES_FIJOS, REGIONES, travesia, travesiaCostera, VEL_CARRACA_KMH, VEL_REMONTE_KMH, type LugarFijo } from "./mapa.js";
+import { buscarRegion, DESEMBOCADURA, ENTRADA_KARAK, KM_POR_PIXEL, KM_RIO, LUGARES_FIJOS, REGIONES, travesia, travesiaCostera, VEL_CARRACA_KMH, VEL_REMONTE_KMH, type LugarFijo } from "./mapa.js";
 
 export const CALIFATO = "Califato zhalsemenida";
+/** El califa de Zhal (nombre propio; solo lore público). El normalizador de nombres quita los signos diacríticos: también se encuentra como «Salah ad-Din». */
+export const CALIFA = "Ṣalāḥ ad-Dīn";
 export const SKANDIA = "Islas del norte (Skandia)";
 
-export const LORE_CALIFATO = `### ${CALIFATO} (otro continente, al suroeste; solo se llega por mar)
+export const LORE_CALIFATO = `### ${CALIFATO}, «Zhal» (otro continente, al suroeste; solo se llega por mar; «Zhal» es su nombre corto)
 - Tierra: desierto de dunas anaranjadas (las Dunas de huesos, sembradas de osamentas de caravanas y bestias), con un oasis a los pies de la capital, una ciudad amurallada de torres de piedra clara. De día, calor y calima; de noche, frío seco; casi nunca llueve.
-- Gobierno y gente (solo lo público): lo manda un califa desde la capital (su nombre y su corte, por confirmar). Sus gentes, los zhalsemenidas (gentilicio propuesto), son mercaderes, salineros, caravaneros, escribas y soldados de aduanas.
+- Gobierno y gente (solo lo público): Zhal es territorio del califa ${CALIFA}, que lo manda desde la capital (su corte, por confirmar). Sus gentes, los zhalsemenidas (gentilicio propuesto), son mercaderes, salineros, caravaneros, escribas y soldados de aduanas.
 - Riqueza: son MUY ricos porque tienen los MONOPOLIOS DE SAL. Toda la sal de calidad del mundo sale de sus salinas (Las Salinas del Califato) y se reparte por caravanas hasta el Puerto de las Salinas y de ahí por mar. En Velmora la sal es vida: los muertos sin rito de sal y fuego se levantan, así que la Llama Gris y la Inquisición dependen de esa sal, y los Frascos de sal de los Cazadores de Brujas vienen de allí.
-- Cazadores de Brujas: el OFICIO nació en el Califato. Llegó a Velmora con exiliados y mercenarios zhalsemenidas; allí aún lo conocen bien (y el que vuelve con el oficio a cuestas despierta recelos o respeto).
-- Encuentros típicos: caravanas de sal y sus escoltas, cazadores de brujas, bandidos del desierto, tormentas de arena y bestias de las dunas.`;
+- El suelo de sal: en Zhal el suelo es tan rico en sal que los muertos NO se alzan. No hay Hambrientos (ni esqueletos, ghuls o gigantes de hueso alzados) y por eso allí no se hace el rito funerario de sal y fuego que en Velmora impide que los muertos se levanten. Los espectros y los liches, que no dependen del suelo, no quedan excluidos.
+- Brujas y Cazadores de Brujas: como los muertos no se alzaban solos, acudieron a Zhal muchas BRUJAS a practicar NECROMANCIA, y para perseguirlas nació el oficio de los CAZADORES DE BRUJAS. Cadena: sal → sin hambrientos → sin ritos → brujas necromantes → cazadores. El oficio llegó a Velmora con exiliados y mercenarios zhalsemenidas; allí aún lo conocen bien (y el que vuelve con el oficio a cuestas despierta recelos o respeto).
+- Encuentros típicos: caravanas de sal y sus escoltas, cazadores de brujas, bandidos del desierto, tormentas de arena, bestias de las dunas y restos de caravanas que la sal ha conservado (un hallazgo: nunca se levantan).`;
 
 export const LORE_SKANDIA = `### ${SKANDIA} (archipiélago al noroeste; solo se llega por mar)
 - Tierra: islas de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. Frío extremo: los INVIERNOS son LARGUÍSIMOS (la mayor parte del año) y casi no hay verano; ventiscas, nieve profunda y días muy cortos en invierno.
@@ -20,6 +23,21 @@ export const LORE_SKANDIA = `### ${SKANDIA} (archipiélago al noroeste; solo se 
 - Berserkers: de aquí son los BERSERKERS. La tradición de elegir y criar a los guerreros de furia nació en estas islas; en Velmora se los ve como mercenarios, exiliados o gente que huyó del hielo.
 - Wyrms y dragones: a veces los atacan. Un wyrm o un dragón baja sobre un poblado o una fortaleza (esporádico, peligro alto) y la gente lo cuenta como una desgracia del invierno.
 - Encuentros típicos: lobos, berserkers, hielo y ventisca, wyverno y dragón joven de ceniza (ataque de wyrm).`;
+
+/** ¿Es Zhal (el Califato zhalsemenida)? Por el nombre de su región o por cualquiera de sus alias («Zhal», «Califato»…). */
+export function enZhal(region?: string): boolean {
+  return !!region?.trim() && buscarRegion(region)?.tierra === "Califato";
+}
+/** ¿Es un muerto que se alza solo, sin rito de sal y fuego (Hambrientos, ghuls, esqueletos alzados…)? Los espectros y los liches no lo son: no dependen del suelo. */
+export function esAlzado(c: { nombre: string; alzado?: boolean; temple?: string }): boolean {
+  return c.alzado ?? (/no-?muerto/i.test(c.temple ?? "") && /hambrient|zombi|esquelet|cad[aá]ver|ghul|alzad/i.test(c.nombre));
+}
+/** Aviso al DM (no un error: puede forzarlo con un motivo narrativo explícito) de que un muerto alzado no existe en Zhal. */
+export function avisoAlzadoEnZhal(nombre: string, motivo?: string): string {
+  return motivo
+    ? `🧂 ${nombre} en Zhal, por un motivo narrativo explícito («${motivo}»): el suelo de sal impide que los muertos se alcen solos; debe haber una causa concreta (necromancia, un cuerpo traído de fuera…) y que se note.`
+    : `⚠ Aviso: no hay hambrientos ni muertos alzados en Zhal (el Califato): el suelo es tan rico en sal que los muertos no se alzan (por eso allí no se hace el rito de sal y fuego). ${nombre} no debería estar aquí. Si la historia lo exige (un cuerpo traído de fuera, la necromancia de una bruja), repite la llamada con motivo narrativo explícito; si no, elige otra criatura (encuentro).`;
+}
 
 const km = (n: number) => `${n} km`;
 /** Travesías entre los puertos fijos (en línea recta; escala 1 px ≈ ${KM_POR_PIXEL} km, PROPUESTA). */

@@ -36,8 +36,8 @@ export const REGIONES: Region[] = [
   { nombre: "Aldenmar", x: 1133, y: 430 },
   { nombre: "Las Ciénagas de Hollín", x: 988, y: 770 },
   { nombre: "La Marca Hueca", x: 1308, y: 790 },
-  // Zonas nuevas (nombres de la ilustración; el centro de cada una es una PROPUESTA a confirmar).
-  { nombre: "Califato zhalsemenida", x: 500, y: 800, tierra: "Califato", alias: ["califato", "zhalsemenida"] },
+  // Zonas nuevas (nombres de la ilustración; el centro de cada una es una PROPUESTA a confirmar). «Zhal» es el nombre corto del Califato zhalsemenida (alias).
+  { nombre: "Califato zhalsemenida", x: 500, y: 800, tierra: "Califato", alias: ["califato", "zhalsemenida", "zhal", "salah ad-din"] },
   { nombre: "Islas del norte (Skandia)", x: 530, y: 150, tierra: "Skandia", alias: ["skandia", "islas del norte"] },
 ];
 /** Masa de tierra de una región (por nombre). */
@@ -508,7 +508,7 @@ export function textoMapa(m: EstadoMapa): string {
   const terrAqui = pos ? territorioEn(pos.x, pos.y) : undefined;
   const cruce = m.ruta && m.lugares[m.ruta.desde] && m.lugares[m.ruta.hasta] ? fronterasEnCamino(m.lugares[m.ruta.desde], m.lugares[m.ruta.hasta]) : [];
   const tierra = pos ? tierraDeRegion(pos.region) : "Velmora";
-  const otra = tierra !== "Velmora" ? ` El grupo está en ${tierra}, otra masa de tierra: de ella solo se vuelve por mar (consultar_reglas {tema: "mapa"}).` : "";
+  const otra = tierra !== "Velmora" ? ` El grupo está en ${tierra}, otra masa de tierra: de ella solo se vuelve por mar (consultar_reglas {tema: "mapa"}).${tierra === "Califato" ? " En Zhal (el Califato) el suelo es tan rico en sal que los muertos no se alzan: NO hay Hambrientos ni otros muertos alzados, y no se hace el rito de sal y fuego; no los pongas sin un motivo narrativo explícito." : ""}` : "";
   const fronteras = `\nFronteras de los regentes: ${TERRITORIOS.map((t) => `${t.nombre} (${t.regente}${t.regentePublico ? "" : ", regente SECRETO: no lo nombres a los jugadores"}, en ${t.region})`).join("; ")}. Fuera de ellas, tierra sin regente. ${terrAqui ? `El grupo está DENTRO del ${terrAqui.nombre}.` : "El grupo no está en el dominio de ningún regente."}${otra}${cruce.length ? ` El viaje en curso ${cruce.join(" y ")}.` : ""}`;
   return `El NORTE es ARRIBA del mapa (N arriba, S abajo, E derecha, O izquierda). Posición del grupo: ${donde}${fronteras}${lugares ? `\nLugares conocidos en el mapa (con su rumbo real desde el grupo; no mandes al norte a quien está al sur de su destino):\n${lugares}` : ""}`;
 }
