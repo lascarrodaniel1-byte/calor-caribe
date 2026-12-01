@@ -35,7 +35,7 @@ t(BESTIARIO.every((c) => !!c.botin), "ahora todas las criaturas tienen texto de 
 const REGEX: Record<string, { re: RegExp; permitidos: string[] }> = {
   comer: { re: /raci[oó]n|raciones|provisi[oó]n|pan\b|carne seca|queso/i, permitidos: ["raciones_viaje", "pan_duro", "carne_seca", "queso_curado"] },
   beber: { re: /raci[oó]n|provisi|agua|odre|cantimplora/i, permitidos: ["raciones_viaje", "odre_agua", "agua_pura"] },
-  sal: { re: /\bsal\b/i, permitidos: ["frasco_sal"] },
+  sal: { re: /\bsal\b/i, permitidos: ["frasco_sal", "sal_califato"] },
   hierbas: { re: /hierbas/i, permitidos: ["hierbas_medicinales"] },
   cirugia: { re: /sierra de huesos|herramientas de cirujano/i, permitidos: ["sierra_huesos", "herramientas_cirujano"] },
   ladron: { re: /herramientas? de ladr[oó]n|ganz[uú]a/i, permitidos: ["ganzuas", "herramientas_ladron"] },

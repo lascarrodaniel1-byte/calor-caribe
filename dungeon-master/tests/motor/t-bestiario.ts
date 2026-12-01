@@ -159,7 +159,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
   t([1, 2, 3, 4, 5].map(rango).join(" ") === "0.5-1 2-3 5-7 7-12 14-24", "rangos de VD por peligro hoy: 0,5-1 · 2-3 · 5-7 · 7-12 · 14-24", [1, 2, 3, 4, 5].map(rango).join(" "));
   // tablas por peligro: ninguna vacía ni de una sola criatura; el peligro 3 sigue con varias plantillas con criatura propia
   const porP = (k: number) => TABLA.filter((x) => x.peligro === k);
-  t([1, 2, 3, 4, 5].every((k) => porP(k).length >= 1) && porP(3).filter((x) => x.bestiario).length >= 6 && porP(4).filter((x) => x.bestiario).length === 6, "plantillas por peligro: ninguna tabla vacía; el peligro 3 conserva 7 con criatura propia y el 4 pasa de 3 a 6", [1, 2, 3, 4, 5].map((k) => `${k}:${porP(k).length}`).join(" "));
+  t([1, 2, 3, 4, 5].every((k) => porP(k).length >= 1) && porP(3).filter((x) => x.bestiario).length >= 6 && porP(4).filter((x) => x.bestiario).length === 7, "plantillas por peligro: ninguna tabla vacía; el peligro 3 conserva 7 con criatura propia (más las del Califato y Skandia) y el 4 pasa de 3 a 6 (7 con el dragón de Skandia)", [1, 2, 3, 4, 5].map((k) => `${k}:${porP(k).length}`).join(" "));
   // toda plantilla con criatura en su banda: peligro de la plantilla = peligro de la criatura
   const fuera = TABLA.filter((x) => x.bestiario && buscarCriatura(x.bestiario)!.peligro !== x.peligro).map((x) => `${x.id} ${x.peligro}≠${buscarCriatura(x.bestiario!)!.peligro}`);
   t(fuera.length === 0, "toda plantilla de encuentro con criatura tiene el peligro de su criatura", fuera.join(" | "));

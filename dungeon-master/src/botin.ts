@@ -88,7 +88,7 @@ function entrada(partida: Partida, x: EntradaTesoro, compra: boolean): { dm: str
 }
 
 /** Temas del saber por región (sin Æsir: es secreto del DM). */
-const TEMAS_REGION: Record<string, string[]> = { aldenmar: ["juez", "inquisicion", "cuervo"], cienagas: ["madre", "podre"], "marca hueca": ["ysolde", "podre"], "velo rojo": ["lobo", "caidos"], agujas: ["dioses", "caidos"], karak: ["dioses"] };
+const TEMAS_REGION: Record<string, string[]> = { aldenmar: ["juez", "inquisicion", "cuervo"], cienagas: ["madre", "podre"], "marca hueca": ["ysolde", "podre"], "velo rojo": ["lobo", "caidos"], agujas: ["dioses", "caidos"], karak: ["dioses"], califato: ["califato"], skandia: ["skandia", "caidos"] };
 function rumorHallado(criatura: string | undefined, lugar: string): { nombre: string; texto: string } | undefined {
   const propio = criatura ? buscarTema(criatura) : undefined;
   const clave = Object.keys(TEMAS_REGION).find((k) => lugar.includes(k));
@@ -159,7 +159,8 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
         continue;
       }
       const cand = TESORO.filter((x) => x.categoria === cat && x.peligroMin <= peligro && !vistos.has(x.id) && (!x.unico || !yaHay(partida, x.nombre))
-        && (!x.criaturas || (c && x.criaturas.includes(c.nombre))))
+        && (!x.criaturas || (c && x.criaturas.includes(c.nombre)))
+        && (!x.exclusiva || x.regiones?.some((r) => lugar.includes(norm(r)))))
         .map((x) => {
           let w = 1;
           if (x.regiones?.length) w = x.regiones.some((r) => (r === "mar" ? mar : lugar.includes(norm(r)))) ? 4 : 0.3;

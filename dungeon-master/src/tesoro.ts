@@ -34,6 +34,8 @@ export interface EntradaTesoro {
   material?: "plata" | "hierro frío" | "hierro caliente" | "sal";
   /** Cuántas unidades salen de una vez ([mín, máx]). */
   cant?: [number, number];
+  /** Solo sale en sus `regiones` (no en las demás): lo propio de una tierra lejana (Califato, Skandia). No altera el reparto de las otras regiones. */
+  exclusiva?: boolean;
   /** Objeto único con historia: sale una sola vez por partida y se registra con su [O#]. */
   unico?: boolean;
 }
@@ -262,6 +264,19 @@ export const TESORO: EntradaTesoro[] = [
   e("costuras_madre", "Costuras de la Madre", "objeto_trama", 150, 5, { unico: true, criaturas: ["La Madre de los Hambrientos"], uso: "Tendón vivo: cierra una herida grave (+4 a tratar_herida) pero deja una marca de Podre", sabor: "Un cordón rojo que se mueve" }),
   e("cristal_hondos", "Cristal de los hondos", "objeto_trama", 200, 5, { unico: true, criaturas: ["El Que Golpea Bajo la Piedra"], uso: "Avisa de derrumbes y túneles a 30 m; una vez al día provoca un derrumbe controlado", sabor: "Resuena con las cavidades" }),
   e("planos_fortaleza", "Planos de la Fortaleza Silente", "objeto_trama", 400, 5, { unico: true, criaturas: ["El Que Golpea Bajo la Piedra"], uso: "Puertas, sellos y lo que quedó dentro de Karak-Dûm, grabados por los enanos que huyeron", sabor: "Grabados en un cubil de roca" }),
+
+  // ---- Califato zhalsemenida y Skandia: lo propio de cada tierra (PROPUESTA a confirmar). Solo salen allí (`exclusiva`): no cambian el reparto de las demás regiones.
+  e("sal_califato", "Frascos de sal del Califato", "material", 8, 1, { material: "sal", regiones: ["Califato"], exclusiva: true, cant: [2, 4], uso: "Sal de calidad del monopolio del Califato: funciona como los Frascos de sal y en Velmora vale más del doble", sabor: "Sal blanca y fina, sellada con cera y el precinto del califa" }),
+  e("placa_salina", "Placa salina del Califato", "material", 15, 1, { regiones: ["Califato"], exclusiva: true, uso: "Un bloque de sal de calidad con el precinto del monopolio: un mercader de Velmora lo paga bien (no es un frasco de sal)", sabor: "Pesada, blanca como el hueso, con un sello en relieve" }),
+  e("especias_califato", "Saquitos de especias del Califato", "ingrediente", 10, 1, { regiones: ["Califato"], exclusiva: true, cant: [1, 3], uso: "Los mercaderes y los cocineros de Velmora las pagan bien", sabor: "Pimienta, comino y azafrán en bolsitas de lino" }),
+  e("brazalete_califato", "Brazalete de oro zhalsemenida", "gema_arte", 45, 2, { regiones: ["Califato"], exclusiva: true, sabor: "Oro rojizo con filigrana y una inscripción sin traducir" }),
+  e("opalo_dunas", "Ópalo de las dunas", "gema_arte", 70, 3, { regiones: ["Califato"], exclusiva: true, uso: "Un joyero lo tasa muy alto", sabor: "Un destello de fuego dentro de una piedra lechosa" }),
+  e("salvoconducto_aduana", "Salvoconducto de la aduana del Califato", "documento", 15, 1, { regiones: ["Califato"], exclusiva: true, uso: "Abre el paso de las caravanas; sin sello, es papel", sabor: "Papel de lino con el sello de la aduana" }),
+  e("pieles_skandia", "Pieles de lobo del hielo", "material", 10, 1, { regiones: ["Skandia"], exclusiva: true, cant: [1, 3], uso: "Un peletero las paga; abrigan", sabor: "Piel clara y espesa, aún con la escarcha" }),
+  e("hierro_frio_skandia", "Lingote de hierro frío de Skandia", "material", 25, 2, { material: "hierro frío", regiones: ["Skandia"], exclusiva: true, uso: "Hierro forjado sin fuego a la manera de las islas: sirve de material «hierro frío» (duendes y fatas)", sabor: "Gris azulado, con la marca de un herrero de clan" }),
+  e("colmillo_morsa", "Colmillo de morsa tallado", "gema_arte", 30, 2, { regiones: ["Skandia"], exclusiva: true, sabor: "Con runas de clan y un barco grabado" }),
+  e("ambar_norte", "Ámbar del norte", "gema_arte", 35, 2, { regiones: ["Skandia"], exclusiva: true, sabor: "Dorado y con una mosca de hace siglos dentro" }),
+  e("piedra_clan", "Piedra rúnica de un clan", "documento", 20, 2, { regiones: ["Skandia"], exclusiva: true, uso: "Marca el límite o la deuda de un clan: respetarla o romperla tiene consecuencias", sabor: "Un guijarro con runas rojas" }),
 ];
 
 export const tesoroPorId = (id: string): EntradaTesoro | undefined => TESORO.find((x) => x.id === id);

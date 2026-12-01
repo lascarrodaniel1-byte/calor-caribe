@@ -79,7 +79,7 @@ export const TEMAS: TemaSaber[] = [
   },
   {
     id: "aesir", nombre: "Æsir y el fuego viejo", claves: ["aesir", "æsir", "fuego viejo", "berserker"], delata: /\baesir\b|æsir/i,
-    publico: "Los Berserkers de Ceniza son guerreros que entran en una furia que ennegrece su pelo; los eligen de niños.",
+    publico: "Los Berserkers de Ceniza son guerreros que entran en una furia que ennegrece su pelo; los eligen de niños. Su tradición viene de Skandia, las islas del norte.",
     rumor: "Dicen que el fuego de su furia viene de un dios que nadie nombra.",
     secreto: "Æsir fue el dios más antiguo; su fuego sobrevive como vestigio en los Berserkers de Ceniza, que lo invocan en su furia.",
   },
@@ -110,6 +110,18 @@ export const TEMAS: TemaSaber[] = [
     publico: "Mercenarios que luchan por quien pague, sin preguntas sobre raza ni pasado. Rangos: Polluelo, Cuervo, Garra, Corax, Ala Mayor.",
     erudito: "Su cuartel general está en Aldenmar y la dirigen dos mariscales, Hugin y Munin.",
     restringido: "El puesto de mariscal solo se ocupa por renuncia o muerte de quien lo tiene, y se concursa entre Alas Mayores.",
+  },
+  {
+    id: "califato", nombre: "El Califato zhalsemenida y su sal", claves: ["califato", "zhalsemenida", "monopolio de la sal", "sal del califato", "califa"],
+    publico: "El Califato zhalsemenida, un continente desértico al otro lado del mar, es riquísimo porque tiene los monopolios de la sal: la sal de calidad del mundo sale de allí. De allá llegó también el oficio de los Cazadores de Brujas.",
+    rumor: "Dicen que sus salinas no se agotan nunca, que el califa cobra la sal al peso del oro y que en las Dunas de huesos se pierden caravanas enteras.",
+    erudito: "Las caravanas llevan la sal al Puerto de las Salinas y de ahí por mar a Velmora; la Inquisición y la Llama Gris dependen de ella para el rito de sal y fuego.",
+  },
+  {
+    id: "skandia", nombre: "Skandia, las islas del norte", claves: ["skandia", "islas del norte", "skandio", "skandios"],
+    publico: "Skandia es un archipiélago helado al noroeste: inviernos larguísimos y casi sin verano. De allí vienen los Berserkers.",
+    rumor: "Cuentan que a veces un wyrm o un dragón baja sobre sus poblados y que sus clanes se juran por la sangre y el hacha.",
+    erudito: "Los poblados y fortalezas los mandan jarls de clan; sus naves llegan a Velmora con pieles, hierro frío y mercenarios.",
   },
   {
     id: "razas", nombre: "Razas: nacidos pálidos, cenizos y demás", claves: ["nacido pálido", "nacidos pálidos", "cenizo", "enano", "elfo marchito", "draconiano"],
