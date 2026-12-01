@@ -258,7 +258,7 @@ const pick = <T>(l: readonly T[]): T => (l.length < 2 ? l[0] : l[tirar(`1d${l.le
 
 /** Un cartel nuevo para la región y el peligro dados (1-5). Determinista si los dados están fijados: 5 tiradas más una por cada lista. */
 export function generarBuscado(region: string, peligro: number, id: string): Buscado {
-  const r = REGIONES.some((x) => x.nombre === region) ? region : R.aldenmar;
+  const r = REGIONES.some((x) => x.nombre === region) && DELITOS_POR_REGION[region] ? region : R.aldenmar; // el tablón es de la Llama Gris: el Califato y Skandia (sin cartel propio) caen en el de Aldenmar
   const p = Math.min(5, Math.max(1, Math.round(peligro))) as 1 | 2 | 3 | 4 | 5;
   const delito = pick(DELITOS_POR_REGION[r]);
   const nombre = `${pick(NOMBRES)} ${pick(APELLIDOS)}`;

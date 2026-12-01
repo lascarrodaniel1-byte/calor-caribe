@@ -1,0 +1,64 @@
+// Las dos zonas nuevas del mapa: el Califato zhalsemenida y las Islas del norte (Skandia). Lore PÚBLICO (lo que sabe cualquiera que haya
+// oído hablar de ellas), servido bajo demanda con consultar_reglas {tema: "mapa"} / {tema: "lugar"}: nada de esto va en el prompt fijo.
+// Los nombres de lugares, los gentilicios y las coordenadas son PROPUESTAS a confirmar por el dueño (docs/MUNDO.md); no hay regentes ni facciones
+// nuevos con secretos: lo que se cuenta aquí es lo que todo el mundo sabe.
+import { KM_POR_PIXEL, LUGARES_FIJOS, REGIONES, travesia, VEL_CARRACA_KMH, type LugarFijo } from "./mapa.js";
+
+export const CALIFATO = "Califato zhalsemenida";
+export const SKANDIA = "Islas del norte (Skandia)";
+
+export const LORE_CALIFATO = `### ${CALIFATO} (otro continente, al suroeste; solo se llega por mar)
+- Tierra: desierto de dunas anaranjadas (las Dunas de huesos, sembradas de osamentas de caravanas y bestias), con un oasis a los pies de la capital, una ciudad amurallada de torres de piedra clara. De día, calor y calima; de noche, frío seco; casi nunca llueve.
+- Gobierno y gente (solo lo público): lo manda un califa desde la capital (su nombre y su corte, por confirmar). Sus gentes, los zhalsemenidas (gentilicio propuesto), son mercaderes, salineros, caravaneros, escribas y soldados de aduanas.
+- Riqueza: son MUY ricos porque tienen los MONOPOLIOS DE SAL. Toda la sal de calidad del mundo sale de sus salinas (Las Salinas del Califato) y se reparte por caravanas hasta el Puerto de las Salinas y de ahí por mar. En Velmora la sal es vida: los muertos sin rito de sal y fuego se levantan, así que la Llama Gris y la Inquisición dependen de esa sal, y los Frascos de sal de los Cazadores de Brujas vienen de allí.
+- Cazadores de Brujas: el OFICIO nació en el Califato. Llegó a Velmora con exiliados y mercenarios zhalsemenidas; allí aún lo conocen bien (y el que vuelve con el oficio a cuestas despierta recelos o respeto).
+- Encuentros típicos: caravanas de sal y sus escoltas, cazadores de brujas, bandidos del desierto, tormentas de arena y bestias de las dunas.`;
+
+export const LORE_SKANDIA = `### ${SKANDIA} (archipiélago al noroeste; solo se llega por mar)
+- Tierra: islas de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. Frío extremo: los INVIERNOS son LARGUÍSIMOS (la mayor parte del año) y casi no hay verano; ventiscas, nieve profunda y días muy cortos en invierno.
+- Gobierno y gente (solo lo público): clanes de gente dura, marinera y pescadora, con jarls que mandan cada poblado y fortaleza (los skandios; gentilicio y títulos propuestos). El mayor poblado es el Puerto de Skandia.
+- Berserkers: de aquí son los BERSERKERS. La tradición de elegir y criar a los guerreros de furia nació en estas islas; en Velmora se los ve como mercenarios, exiliados o gente que huyó del hielo.
+- Wyrms y dragones: a veces los atacan. Un wyrm o un dragón baja sobre un poblado o una fortaleza (esporádico, peligro alto) y la gente lo cuenta como una desgracia del invierno.
+- Encuentros típicos: lobos, berserkers, hielo y ventisca, wyverno y dragón joven de ceniza (ataque de wyrm).`;
+
+const km = (n: number) => `${n} km`;
+/** Travesías entre los puertos fijos (en línea recta; escala 1 px ≈ ${KM_POR_PIXEL} km, PROPUESTA). */
+export function textoRutasMaritimas(): string {
+  const p = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
+  const pares: [string, string][] = [["Puerto de Aldenmar", "Puerto de las Salinas"], ["Embarcadero de Hollín", "Puerto de las Salinas"], ["Puerto de Aldenmar", "Puerto de Skandia"]];
+  return pares.map(([a, b]) => {
+    const t = travesia(p(a), p(b))!;
+    return `- ${a} ↔ ${b}: ${km(t.km)} (≈ ${t.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h; con viento favorable, menos; el DM tira el mar con nave {mar} y encuentro).`;
+  }).join("\n");
+}
+
+const lineaLugar = (l: LugarFijo) => `- ${l.nombre} (${l.tipo}, ${l.region}) [x=${l.x}, y=${l.y}]: ${l.descripcion}`;
+
+/** Las regiones del mapa con su lore público y los lugares fijos de las zonas nuevas (consultar_reglas {tema: "mapa"}). */
+export function textoRegiones(): string {
+  return [
+    `## Regiones del mapa (${REGIONES.length}) y las dos tierras de ultramar`,
+    `Velmora (continente central): ${REGIONES.filter((r) => !r.tierra).map((r) => r.nombre).join(", ")}. Su lore: consultar_reglas {tema: "ambientacion"}.`,
+    "Fuera de Velmora hay dos masas de tierra, solo alcanzables por mar. Todo lo siguiente (nombres de lugares, gentilicios, escala y coordenadas) es una PROPUESTA a confirmar.",
+    LORE_CALIFATO,
+    LORE_SKANDIA,
+    "### Lugares fijos de ultramar y puertos de Velmora (si el DM los nombra con ubicacion, se crean en su sitio)",
+    LUGARES_FIJOS.map(lineaLugar).join("\n"),
+    `### Travesías por mar (escala ${KM_POR_PIXEL} km por píxel del mapa, propuesta)`,
+    textoRutasMaritimas(),
+  ].join("\n");
+}
+
+const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+/** Ficha de una región o de un lugar fijo por nombre (para consultar_reglas {tema: "lugar"} cuando el lugar aún no está en el mapa de la partida). */
+export function textoZona(nombre: string): string | null {
+  const n = norm(nombre);
+  if (n.length < 3) return null;
+  const exacto = LUGARES_FIJOS.find((l) => norm(l.nombre) === n);
+  if (!exacto && REGIONES.some((r) => !r.tierra && (norm(r.nombre) === n || norm(r.nombre).replace(/^(las?|el) /, "") === n))) return null; // «Aldenmar» es una región de Velmora, no el puerto
+  const fijo = exacto ?? LUGARES_FIJOS.find((l) => norm(l.nombre).includes(n));
+  if (fijo) return `${lineaLugar(fijo).slice(2)}\n(Lugar fijo del mapa; propuesta a confirmar.)`;
+  const r = REGIONES.find((x) => x.tierra && (norm(x.nombre) === n || x.alias?.some((a) => n.includes(a))));
+  if (r) return r.tierra === "Califato" ? LORE_CALIFATO : LORE_SKANDIA;
+  return null;
+}

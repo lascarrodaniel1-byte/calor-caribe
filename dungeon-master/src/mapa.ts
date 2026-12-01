@@ -1,31 +1,47 @@
 // Mapa de Velmora: regiones fijas, lugares que el DM va descubriendo y la
 // posición del grupo (también a mitad de un viaje). Coordenadas en píxeles de la
-// ilustración del mapa (web/mapa-velmora.jpg, 821 × 953), sobre la que la página
+// ilustración del mapa (web/mapa-velmora.jpg, 1439 × 1536), sobre la que la página
 // dibuja los lugares y el sello del grupo. El NORTE es siempre ARRIBA del mapa: un
-// lugar «al norte» de otro tiene una y menor.
+// lugar «al norte» de otro tiene una y menor. La ilustración incluye tres masas de tierra:
+// el continente de Velmora (centro-este), el Califato zhalsemenida (suroeste) y las islas de Skandia (noroeste);
+// entre masas solo se va por mar (ver `travesia`).
 import { tirar } from "./dados.js";
 
-export const ANCHO = 821;
-export const ALTO = 953;
-/** Versión de las coordenadas guardadas: la 1 era un lienzo de 1000 × 700 y la 2, la ilustración apaisada de 1260 × 832. */
-export const VERSION_MAPA = 3;
+export const ANCHO = 1439;
+export const ALTO = 1536;
+/** Versión de las coordenadas guardadas: la 1 era un lienzo de 1000 × 700, la 2, la ilustración apaisada de 1260 × 832 y la 3, la de Velmora sola (821 × 953; la actual la contiene desplazada 618 px a la derecha). */
+export const VERSION_MAPA = 4;
+/** Cuánto se desplazó a la derecha la ilustración de Velmora (v3) al ampliarse el mapa con el Califato y Skandia (v4). */
+const DESPLAZO_V3 = 618;
 /** Zona útil de la ilustración (el mar rodea la tierra). */
 const MARGEN = { izq: 60, der: 30, arr: 40, aba: 50 };
+
+/** Masas de tierra del mapa: entre ellas solo se viaja por mar. */
+export type Tierra = "Velmora" | "Califato" | "Skandia";
 
 export interface Region {
   nombre: string;
   x: number;
   y: number;
+  /** Masa de tierra donde está (por defecto, el continente de Velmora). */
+  tierra?: Tierra;
+  /** Otros nombres con los que se la busca. */
+  alias?: string[];
 }
 
 export const REGIONES: Region[] = [
-  { nombre: "Las Agujas de Vahl", x: 225, y: 215 },
-  { nombre: "Karak-Dûm", x: 548, y: 135 },
-  { nombre: "El Bosque de Velo Rojo", x: 700, y: 325 },
-  { nombre: "Aldenmar", x: 515, y: 430 },
-  { nombre: "Las Ciénagas de Hollín", x: 370, y: 770 },
-  { nombre: "La Marca Hueca", x: 690, y: 790 },
+  { nombre: "Las Agujas de Vahl", x: 843, y: 215 },
+  { nombre: "Karak-Dûm", x: 1166, y: 135 },
+  { nombre: "El Bosque de Velo Rojo", x: 1318, y: 325 },
+  { nombre: "Aldenmar", x: 1133, y: 430 },
+  { nombre: "Las Ciénagas de Hollín", x: 988, y: 770 },
+  { nombre: "La Marca Hueca", x: 1308, y: 790 },
+  // Zonas nuevas (nombres de la ilustración; el centro de cada una es una PROPUESTA a confirmar)
+  { nombre: "Califato zhalsemenida", x: 500, y: 800, tierra: "Califato", alias: ["califato", "zhalsemenida"] },
+  { nombre: "Islas del norte (Skandia)", x: 530, y: 150, tierra: "Skandia", alias: ["skandia", "islas del norte"] },
 ];
+/** Masa de tierra de una región (por nombre). */
+export const tierraDeRegion = (nombre: string): Tierra => REGIONES.find((r) => r.nombre === nombre)?.tierra ?? "Velmora";
 
 /** Centros de las regiones en la ilustración apaisada de 1260 × 832, para migrar partidas guardadas de la versión 2. */
 const CENTROS_V2: Record<string, [number, number]> = {
@@ -71,17 +87,17 @@ export interface Territorio {
 export const TERRITORIOS: Territorio[] = [
   {
     id: "llama_gris", regente: "Juez Sin Ojos", regentePublico: true, nombre: "Dominio de la Llama Gris", region: "Aldenmar", color: "#c0652a", sede: "la catedral de Aldenmar",
-    puntos: [[340, 340], [420, 305], [520, 300], [600, 300], [615, 380], [690, 440], [700, 510], [610, 555], [480, 560], [400, 525], [335, 440]],
+    puntos: [[958, 340], [1038, 305], [1138, 300], [1218, 300], [1233, 380], [1308, 440], [1318, 510], [1228, 555], [1098, 560], [1018, 525], [953, 440]],
     frontera: "hogueras que nunca se apagan, hitos con el sello de la Llama Gris y patrullas de inquisidores que piden licencias",
   },
   {
     id: "corte_palida", regente: "Ysolde", regentePublico: false, nombre: "Dominio de la Corte Pálida", region: "La Marca Hueca", color: "#5b3f9a", sede: "Vel Morhal",
-    puntos: [[540, 610], [640, 590], [790, 570], [805, 700], [800, 820], [760, 900], [680, 930], [610, 900], [570, 830], [545, 740]],
+    puntos: [[1158, 610], [1258, 590], [1408, 570], [1423, 700], [1418, 820], [1378, 900], [1298, 930], [1228, 900], [1188, 830], [1163, 740]],
     frontera: "postes con cuervos clavados, caminos que se vacían al caer la tarde y aldeas con las contraventanas cerradas: aquí se entra por invitación",
   },
   {
     id: "hambrientos", regente: "Madre de los Hambrientos", regentePublico: false, nombre: "Dominio de los Hambrientos", region: "Las Ciénagas de Hollín", color: "#7c1d2e", sede: "las fosas de la Madre",
-    puntos: [[200, 640], [300, 620], [420, 630], [505, 640], [515, 740], [500, 830], [450, 900], [340, 925], [260, 900], [190, 820], [180, 720]],
+    puntos: [[818, 640], [918, 620], [1038, 630], [1123, 640], [1133, 740], [1118, 830], [1068, 900], [958, 925], [878, 900], [808, 820], [798, 720]],
     frontera: "la niebla se espesa, los árboles aparecen marcados con huesos y no se oye nada hasta que se oye todo",
   },
 ];
@@ -142,6 +158,12 @@ export const mapaVacio = (): EstadoMapa => ({ lugares: {}, rastro: [], v: VERSIO
 /** Pasa los lugares de una partida guardada con el lienzo antiguo al de la ilustración. */
 export function migrarMapa(m: EstadoMapa): EstadoMapa {
   if (m.v === VERSION_MAPA) return m;
+  if (m.v === 3) {
+    // De la ilustración de Velmora sola (821 × 953) a la ampliada con el Califato y Skandia: el mismo mapa, 618 px más a la derecha.
+    for (const l of Object.values(m.lugares)) l.x = Math.min(ANCHO - MARGEN.der, l.x + DESPLAZO_V3);
+    m.v = VERSION_MAPA;
+    return m;
+  }
   for (const l of Object.values(m.lugares)) {
     const nueva = REGIONES.find((r) => r.nombre === l.region);
     const v2 = m.v === 2;
@@ -173,7 +195,47 @@ export function buscarLugar(m: EstadoMapa, nombre: string): Lugar | undefined {
 
 export function buscarRegion(nombre: string): Region | undefined {
   const n = normal(nombre);
-  return REGIONES.find((r) => normal(r.nombre) === n) ?? REGIONES.find((r) => normal(r.nombre).includes(n) || n.includes(normal(r.nombre).replace(/^(las?|el) /, "")));
+  return REGIONES.find((r) => normal(r.nombre) === n) ?? REGIONES.find((r) => r.alias?.some((a) => n.includes(a))) ?? REGIONES.find((r) => normal(r.nombre).includes(n) || n.includes(normal(r.nombre).replace(/^(las?|el) /, "")));
+}
+
+/** Un lugar con nombre y sitio fijos en la ilustración (datos de código, no se guardan hasta que el DM los menciona con `ubicacion`). Todos son PROPUESTAS a confirmar: nombres sobrios y coordenadas leídas de la ilustración. */
+export interface LugarFijo {
+  nombre: string;
+  region: string;
+  tipo: TipoLugar;
+  x: number;
+  y: number;
+  /** Solo lore público. */
+  descripcion: string;
+}
+export const LUGARES_FIJOS: LugarFijo[] = [
+  // Puertos de Velmora desde donde se zarpa (propuesta)
+  { nombre: "Puerto de Aldenmar", region: "Aldenmar", tipo: "puerto", x: 975, y: 410, descripcion: "Muelles en la desembocadura del río de la Ciudad-Faro, en la costa oeste; de aquí zarpan las naves hacia el Califato y Skandia." },
+  { nombre: "Embarcadero de Hollín", region: "Las Ciénagas de Hollín", tipo: "puerto", x: 832, y: 735, descripcion: "Pilotes y barcazas en la costa oeste de las Ciénagas: contrabandistas y la travesía más corta hacia el Califato." },
+  // Califato zhalsemenida (propuesta)
+  { nombre: "Ciudad amurallada del Califato", region: "Califato zhalsemenida", tipo: "ciudad", x: 508, y: 870, descripcion: "La capital del Califato: murallas y torres de piedra clara entre las dunas, junto al oasis." },
+  { nombre: "Dunas de huesos", region: "Califato zhalsemenida", tipo: "otro", x: 600, y: 752, descripcion: "El mar de dunas del interior, sembrado de huesos de caravanas y de bestias que el viento destapa y vuelve a enterrar." },
+  { nombre: "El oasis del Califato", region: "Califato zhalsemenida", tipo: "otro", x: 548, y: 950, descripcion: "Agua dulce y palmerales a los pies de la capital: de él vive la ciudad." },
+  { nombre: "Las Salinas del Califato", region: "Califato zhalsemenida", tipo: "otro", x: 690, y: 590, descripcion: "Las salinas de la costa norte, de donde sale la sal que el Califato vende en todo el mundo." },
+  { nombre: "Puerto de las Salinas", region: "Califato zhalsemenida", tipo: "puerto", x: 770, y: 640, descripcion: "El puerto de la costa este: caravanas de sal, aduanas del Califato y naves que parten hacia Velmora." },
+  // Islas del norte (Skandia) (propuesta)
+  { nombre: "Puerto de Skandia", region: "Islas del norte (Skandia)", tipo: "puerto", x: 583, y: 225, descripcion: "El mayor poblado de las islas: casas de tejado rojo al abrigo de un fiordo, con embarcadero para las naves de Velmora." },
+  { nombre: "Fortaleza de la isla oeste", region: "Islas del norte (Skandia)", tipo: "fortaleza", x: 397, y: 141, descripcion: "Una fortaleza de piedra oscura sobre un islote, contra el hielo y lo que baja del cielo." },
+  { nombre: "Fortaleza del estrecho", region: "Islas del norte (Skandia)", tipo: "fortaleza", x: 466, y: 201, descripcion: "Una fortaleza que vigila el paso entre las islas." },
+  { nombre: "Cumbre de la isla mayor", region: "Islas del norte (Skandia)", tipo: "otro", x: 525, y: 108, descripcion: "La montaña nevada del centro de la isla mayor." },
+];
+const fijoDe = (nombre: string): LugarFijo | undefined => LUGARES_FIJOS.find((f) => normal(f.nombre) === normal(nombre));
+
+/** Escala del mapa: 1 píxel de la ilustración ≈ 1 km (PROPUESTA a confirmar; solo calcula las travesías por mar). */
+export const KM_POR_PIXEL = 1;
+/** Velocidad de una carraca con viento normal (km/h): la de `TIPOS_NAVE` en naves.ts; una prueba vigila que coincidan. */
+export const VEL_CARRACA_KMH = 11;
+/** Travesía en línea recta entre dos puntos del mapa de masas de tierra distintas (null si es la misma masa). */
+export function travesia(a: { x: number; y: number; region: string }, b: { x: number; y: number; region: string }): { km: number; horas: number; desde: Tierra; hasta: Tierra } | null {
+  const desde = tierraDeRegion(a.region), hasta = tierraDeRegion(b.region);
+  if (desde === hasta) return null;
+  const km = Math.round((Math.hypot(a.x - b.x, a.y - b.y) * KM_POR_PIXEL) / 10) * 10;
+  return { km, horas: Math.round(km / VEL_CARRACA_KMH), desde, hasta };
 }
 
 /** Puntos cardinales: el norte es arriba (y menor). */
@@ -268,6 +330,14 @@ export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nue
     }
     return { lugar: existente, nuevo: false };
   }
+  // Un lugar fijo de la ilustración (puertos, Dunas de huesos, la ciudad del Califato…) va siempre en su sitio.
+  const fijo = fijoDe(d.nombre);
+  if (fijo) {
+    const id = `L${Object.keys(m.lugares).length + 1}`;
+    const lugar: Lugar = { id, nombre: fijo.nombre, region: fijo.region, tipo: d.tipo ?? fijo.tipo, x: fijo.x, y: fijo.y, descripcion: d.descripcion ?? fijo.descripcion };
+    m.lugares[id] = lugar;
+    return { lugar, nuevo: true };
+  }
   let ancla = d.cerca_de ? buscarLugar(m, d.cerca_de) : undefined;
   const region = (d.region && buscarRegion(d.region)) || (ancla && buscarRegion(ancla.region)) || buscarRegion(d.nombre) || REGIONES[3];
   // Si la región indicada no es la del lugar de referencia, manda la región.
@@ -297,7 +367,9 @@ export interface DatosUbicacion extends DatosLugar {
   progreso?: number;
 }
 
-export function moverGrupo(m: EstadoMapa, d: DatosUbicacion): string {
+/** `aBordo`: ¿alguien va a bordo de una nave a flote? (solo para avisar al DM al cruzar el mar sin nave). */
+export function moverGrupo(m: EstadoMapa, d: DatosUbicacion, aBordo?: boolean): string {
+  const previo = m.posicion ? m.lugares[m.posicion] : undefined;
   const { lugar, nuevo, movido } = asegurarLugar(m, d);
   const partes: string[] = [];
   if (nuevo) partes.push(`Nuevo lugar en el mapa: ${lugar.nombre} (${lugar.region}${d.direccion ? `, al ${NOMBRE_DIRECCION[d.direccion]}` : ""}).`);
@@ -315,6 +387,11 @@ export function moverGrupo(m: EstadoMapa, d: DatosUbicacion): string {
       distancia: d.destino_distancia,
     });
     if (r.nuevo) partes.push(`Nuevo lugar en el mapa: ${r.lugar.nombre} (${r.lugar.region}).`);
+    const mar = travesia(lugar, r.lugar);
+    if (mar) {
+      partes.push(`🌊 Travesía por mar de ${mar.desde} a ${mar.hasta}: unos ${mar.km} km en línea recta (≈ ${mar.horas} h en carraca con viento normal, ${VEL_CARRACA_KMH} km/h).`);
+      if (aBordo === false) partes.push(`Aviso: ${lugar.nombre} y ${r.lugar.nombre} están en masas de tierra distintas y solo se cruza por mar, pero nadie va a bordo de una nave: crea o aborda una (nave {crear/abordar}) y avanza el viaje con nave {navegar} (horas y viento), no con viajar.`);
+    }
     const progreso = Math.max(0, Math.min(1, d.progreso ?? 0));
     m.posicion = lugar.id;
     m.ruta = { desde: lugar.id, hasta: r.lugar.id, progreso };
@@ -325,6 +402,7 @@ export function moverGrupo(m: EstadoMapa, d: DatosUbicacion): string {
     m.ruta = undefined;
     if (m.rastro[m.rastro.length - 1] !== lugar.id) m.rastro.push(lugar.id);
     partes.unshift(`📍 El grupo está en ${lugar.nombre} (${lugar.region}).`);
+    if (previo && previo.id !== lugar.id && tierraDeRegion(previo.region) !== tierraDeRegion(lugar.region)) partes.push(`🌊 Han llegado por mar a ${tierraDeRegion(lugar.region)}.`);
   }
   return partes.join("\n");
 }
@@ -351,7 +429,9 @@ export function textoMapa(m: EstadoMapa): string {
     .join("\n");
   const terrAqui = pos ? territorioEn(pos.x, pos.y) : undefined;
   const cruce = m.ruta && m.lugares[m.ruta.desde] && m.lugares[m.ruta.hasta] ? fronterasEnCamino(m.lugares[m.ruta.desde], m.lugares[m.ruta.hasta]) : [];
-  const fronteras = `\nFronteras de los regentes: ${TERRITORIOS.map((t) => `${t.nombre} (${t.regente}${t.regentePublico ? "" : ", regente SECRETO: no lo nombres a los jugadores"}, en ${t.region})`).join("; ")}. Fuera de ellas, tierra sin regente. ${terrAqui ? `El grupo está DENTRO del ${terrAqui.nombre}.` : "El grupo no está en el dominio de ningún regente."}${cruce.length ? ` El viaje en curso ${cruce.join(" y ")}.` : ""}`;
+  const tierra = pos ? tierraDeRegion(pos.region) : "Velmora";
+  const otra = tierra !== "Velmora" ? ` El grupo está en ${tierra}, otra masa de tierra: de ella solo se vuelve por mar (consultar_reglas {tema: "mapa"}).` : "";
+  const fronteras = `\nFronteras de los regentes: ${TERRITORIOS.map((t) => `${t.nombre} (${t.regente}${t.regentePublico ? "" : ", regente SECRETO: no lo nombres a los jugadores"}, en ${t.region})`).join("; ")}. Fuera de ellas, tierra sin regente. ${terrAqui ? `El grupo está DENTRO del ${terrAqui.nombre}.` : "El grupo no está en el dominio de ningún regente."}${otra}${cruce.length ? ` El viaje en curso ${cruce.join(" y ")}.` : ""}`;
   return `El NORTE es ARRIBA del mapa (N arriba, S abajo, E derecha, O izquierda). Posición del grupo: ${donde}${fronteras}${lugares ? `\nLugares conocidos en el mapa (con su rumbo real desde el grupo; no mandes al norte a quien está al sur de su destino):\n${lugares}` : ""}`;
 }
 
@@ -362,5 +442,6 @@ Los jugadores ven en todo momento un mapa de Velmora con la posición del grupo.
 - Cuando emprendan un viaje, llama a ubicacion con el lugar de partida y viajando_hacia el destino, y actualiza progreso (0 a 1) en las paradas del camino; al llegar, llama con el destino y sin viajando_hacia.
 - Reutiliza siempre el mismo nombre para el mismo sitio. Para un sitio nuevo, indica su región o cerca_de qué lugar conocido está, su tipo y SIEMPRE su direccion (N, NE, E, SE, S, SO, O, NO) y distancia (pegado, cerca, lejos, muy_lejos) respecto a ese lugar o al centro de su región. El NORTE es ARRIBA del mapa: «la garita norte» va al norte de la ciudad, no al sur. Si un sitio quedó mal colocado, vuelve a llamar con su nombre y la direccion correcta: se recoloca.
 - FRONTERAS: los dominios de los tres regentes (Aldenmar: la Llama Gris; La Marca Hueca: la Corte Pálida; las Ciénagas: los Hambrientos) tienen frontera en el mapa. Al cruzarla narra el cambio (hogueras e inquisidores, postes con cuervos, niebla y huesos) y que sus agentes se enteran de que el grupo ha entrado. Fuera de ellas, nadie manda.
+- OTRAS TIERRAS (solo por mar): el Califato zhalsemenida (desierto, al suroeste) y las Islas del norte, Skandia (archipiélago helado, al noroeste) son masas de tierra aparte. Para ir y volver hay que embarcar (nave {crear/abordar} y nave {navegar} con horas y viento; viajar es solo a pie): al partir pasa viajando_hacia con el puerto de destino y el programa calcula la travesía (≈ 1 km por píxel del mapa, PROPUESTA). Puertos fijos: Puerto de Aldenmar y Embarcadero de Hollín (Velmora), Puerto de las Salinas (Califato) y Puerto de Skandia. Sus lugares y su lore público: abajo.
 - En el estado ves el rumbo real de cada lugar desde el grupo: úsalo cuando mandes a alguien («al norte», «al suroeste»); si dices que algo queda al norte, comprueba que lo esté.
 No hace falta llamarla por moverse dentro del mismo edificio o la misma escena (eso es del plano de la escena).`;

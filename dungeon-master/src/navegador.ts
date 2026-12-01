@@ -18,6 +18,7 @@ import { limpiarNarracion } from "./secuencia.js";
 import * as dados from "./dados.js";
 import { accionesDelTurno, cerrarAsalto, ejecutar, fijarAccionesDelTurno, herramientas, tiempoDeTurno } from "./herramientas.js";
 import { ALTO, ANCHO, REGIONES, TERRITORIOS, territorioEn, textoMapa } from "./mapa.js";
+import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
 import { textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
@@ -104,7 +105,8 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   if (t === "lugar") {
     const l = Object.values(p.mapa.lugares);
     const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
-    return x ? `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}` : `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+    if (x) return `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}`;
+    return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
   return null;
 }

@@ -34,7 +34,7 @@ const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? "");
   t(new Set(ids).size === ids.length, "ids únicos");
   const regiones = new Set(REGIONES.map((r) => r.nombre));
   t(BUSCADOS.every((x) => regiones.has(x.region)), "todas las regiones existen en el mapa");
-  t(REGIONES.every((r) => BUSCADOS.some((x) => x.region === r.nombre)), "cada región tiene al menos un cartel");
+  t(REGIONES.filter((r) => !r.tierra).every((r) => BUSCADOS.some((x) => x.region === r.nombre)) && REGIONES.filter((r) => r.tierra).every((r) => !BUSCADOS.some((x) => x.region === r.nombre)), "cada región de Velmora tiene al menos un cartel (el Califato y Skandia no: el tablón es de la Llama Gris)");
   t(BUSCADOS.every((x) => x.lugar.length > 3 && x.descripcion.length > 20), "lugar y descripción pública");
   t(BUSCADOS.every((x) => !x.perfil.criatura || !!buscarCriatura(x.perfil.criatura)), "criaturas enlazadas existen en el bestiario", BUSCADOS.filter((x) => x.perfil.criatura && !buscarCriatura(x.perfil.criatura)).map((x) => x.id).join());
   t(BUSCADOS.every((x) => !x.perfil.escolta || BESTIARIO.some((c) => norm(x.perfil.escolta!).includes(norm(c.nombre).slice(0, 4)))), "toda escolta nombra una criatura del bestiario", BUSCADOS.filter((x) => x.perfil.escolta).map((x) => x.perfil.escolta).join("|"));
@@ -68,8 +68,8 @@ const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? "");
   const x = JSON.parse(a);
   t(x.region === "Aldenmar" && x.peligro === 3 && x.viva >= 250 && x.viva <= 400 && (x.muerta === null || x.muerta >= Math.ceil(x.viva / 2)) && x.id === "G01", "región, peligro, banda y mitad mínima", `${x.viva}/${x.muerta}`);
   let todoBien = true;
-  for (const r of REGIONES) for (const pe of [1, 2, 3, 4, 5]) { const y = generarBuscado(r.nombre, pe, "G99"); if (y.peligro !== pe || y.viva < BANDA_VIVA[pe as 1][0] || y.viva > BANDA_VIVA[pe as 1][1] || !(y.muerta === null || y.muerta >= Math.ceil(y.viva / 2)) || !Object.keys(DELITOS).includes(y.delito) || y.pistas.length !== 3 || y.region !== r.nombre) todoBien = false; }
-  t(todoBien, "30 generados (6 regiones × 5 peligros) válidos");
+  for (const r of REGIONES) for (const pe of [1, 2, 3, 4, 5]) { const y = generarBuscado(r.nombre, pe, "G99"); if (y.peligro !== pe || y.viva < BANDA_VIVA[pe as 1][0] || y.viva > BANDA_VIVA[pe as 1][1] || !(y.muerta === null || y.muerta >= Math.ceil(y.viva / 2)) || !Object.keys(DELITOS).includes(y.delito) || y.pistas.length !== 3 || y.region !== (r.tierra ? "Aldenmar" : r.nombre)) todoBien = false; }
+  t(todoBien, "40 generados (8 regiones × 5 peligros) válidos (el Califato y Skandia, sin cartel propio, caen en el de Aldenmar)");
   t(generarBuscado("Narnia", 9, "G98").region === "Aldenmar" && generarBuscado("Aldenmar", 9, "G98").peligro === 5, "región desconocida → Aldenmar y peligro acotado a 5");
 }
 

@@ -267,13 +267,13 @@
   .donde small { display: block; font: 400 14px var(--f-ui); color: var(--apagado); }
   .lienzo { border: 6px solid #3b2616; box-shadow: 0 6px 16px #000a, inset 0 0 0 1px #00000055; background: #d9c49a; line-height: 0; }
   .lienzo svg { width: 100%; height: auto; display: block; }
-  .lienzo .etiqueta-lugar { font: 700 23px "Alegreya Sans", system-ui, sans-serif; fill: #2a1a0e; paint-order: stroke; stroke: #f6e8c4; stroke-width: 6px; stroke-linejoin: round; }
-  .lienzo .etiqueta-dominio { font: 800 20px "Alegreya Sans", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; paint-order: stroke; stroke: #f6e8c4; stroke-width: 5px; stroke-linejoin: round; opacity: .92; }
+  .lienzo .etiqueta-lugar { font: 700 calc(23px * var(--s, 1)) "Alegreya Sans", system-ui, sans-serif; fill: #2a1a0e; paint-order: stroke; stroke: #f6e8c4; stroke-width: calc(6px * var(--s, 1)); stroke-linejoin: round; }
+  .lienzo .etiqueta-dominio { font: 800 calc(20px * var(--s, 1)) "Alegreya Sans", system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; paint-order: stroke; stroke: #f6e8c4; stroke-width: calc(5px * var(--s, 1)); stroke-linejoin: round; opacity: .92; }
   .lienzo .leyenda-dominio { font: 700 17px "Alegreya Sans", system-ui, sans-serif; fill: #2a1a0e; }
   .lienzo .lugar { cursor: pointer; outline: none; }
   .lienzo .lugar .oculta { opacity: 0; pointer-events: none; }
   .lienzo .lugar:hover .oculta, .lienzo .lugar:focus .oculta, .lienzo .lugar.ver .oculta { opacity: 1; }
-  .lienzo .etiqueta-lugar.actual { fill: #7a1d15; font-size: 26px; }
+  .lienzo .etiqueta-lugar.actual { fill: #7a1d15; font-size: calc(26px * var(--s, 1)); }
   .lienzo.plano { background: #e9d9b4; }
   .lienzo.plano .pl-etq { font: 700 12px "Alegreya Sans", system-ui, sans-serif; fill: #2a1a0e; paint-order: stroke; stroke: #f6e8c4; stroke-width: 3.5px; stroke-linejoin: round; }
   .lienzo.plano .pl-etq.pj { fill: #7a1d15; }
@@ -1394,30 +1394,31 @@
     const ruta = m.ruta && L[m.ruta.desde] && L[m.ruta.hasta] ? m.ruta : null;
     const partes = [];
     const K = V.ANCHO / 1260; // los tamaños de los símbolos están pensados para un lienzo de 1260 de ancho
+    const S = V.ANCHO / 821; // los demás tamaños (trazos, puntos, etiquetas) están pensados para la ilustración de 821 de ancho; el mapa actual es mayor (con el Califato y Skandia)
     partes.push(`<image href="${MAPA_IMG}" width="${V.ANCHO}" height="${V.ALTO}" preserveAspectRatio="none"/>`);
     // Fronteras de los regentes: el dominio de cada uno, con su linde en doble trazo y mojones en los vértices
     for (const t of V.TERRITORIOS) {
       const pts = t.puntos.map(([x, y]) => `${x},${y}`).join(" ");
       const cx = t.puntos.reduce((a, [x]) => a + x, 0) / t.puntos.length, cy = t.puntos.reduce((a, [, y]) => a + y, 0) / t.puntos.length;
-      partes.push(`<g class="territorio" aria-label="${escapar(t.nombre)}"><polygon points="${pts}" fill="${t.color}" fill-opacity=".14" stroke="#f6e8c4" stroke-opacity=".75" stroke-width="7" stroke-linejoin="round"/><polygon points="${pts}" fill="none" stroke="${t.color}" stroke-width="3.2" stroke-dasharray="14 7" stroke-linejoin="round"/>${t.puntos.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.2" fill="${t.color}" stroke="#f6e8c4" stroke-width="1.6"/>`).join("")}<text class="etiqueta-dominio" x="${cx}" y="${cy + 44}" text-anchor="middle" fill="${t.color}">${escapar(t.nombre.replace("Dominio de ", ""))}</text></g>`);
+      partes.push(`<g class="territorio" aria-label="${escapar(t.nombre)}"><polygon points="${pts}" fill="${t.color}" fill-opacity=".14" stroke="#f6e8c4" stroke-opacity=".75" stroke-width="${7 * S}" stroke-linejoin="round"/><polygon points="${pts}" fill="none" stroke="${t.color}" stroke-width="${3.2 * S}" stroke-dasharray="${14 * S} ${7 * S}" stroke-linejoin="round"/>${t.puntos.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4.2 * S}" fill="${t.color}" stroke="#f6e8c4" stroke-width="${1.6 * S}"/>`).join("")}<text class="etiqueta-dominio" x="${cx}" y="${cy + 44 * S}" text-anchor="middle" fill="${t.color}">${escapar(t.nombre.replace("Dominio de ", ""))}</text></g>`);
     }
     // Rosa de los vientos: el norte es siempre arriba
-    partes.push(`<g transform="translate(${V.ANCHO - 62},62)" aria-label="Norte arriba"><circle r="34" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="2.5"/><path d="M0,-27 L7,0 L0,5 L-7,0 Z" fill="#8a2a1e" stroke="#3a2414" stroke-width="1.5"/><path d="M0,27 L7,0 L0,-5 L-7,0 Z" fill="#3a2414" fill-opacity=".55"/><text y="-40" text-anchor="middle" font-family="Alegreya Sans, system-ui, sans-serif" font-size="19" font-weight="800" fill="#3a2414" stroke="#f6e8c4" stroke-width="4" paint-order="stroke">N</text></g>`);
+    partes.push(`<g transform="translate(${V.ANCHO - 62 * S},${62 * S}) scale(${S})" aria-label="Norte arriba"><circle r="34" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="2.5"/><path d="M0,-27 L7,0 L0,5 L-7,0 Z" fill="#8a2a1e" stroke="#3a2414" stroke-width="1.5"/><path d="M0,27 L7,0 L0,-5 L-7,0 Z" fill="#3a2414" fill-opacity=".55"/><text y="-40" text-anchor="middle" font-family="Alegreya Sans, system-ui, sans-serif" font-size="19" font-weight="800" fill="#3a2414" stroke="#f6e8c4" stroke-width="4" paint-order="stroke">N</text></g>`);
     // Rastro de lo recorrido
     const rastro = (m.rastro || []).slice(-6).map((id) => L[id]).filter(Boolean); // solo el tramo reciente: el mapa no se llena de líneas
-    if (rastro.length > 1) partes.push(`<polyline points="${rastro.map((l) => `${l.x},${l.y}`).join(" ")}" fill="none" stroke="#3a2414" stroke-opacity=".55" stroke-width="2.4" stroke-dasharray="2 8" stroke-linecap="round"/>`);
+    if (rastro.length > 1) partes.push(`<polyline points="${rastro.map((l) => `${l.x},${l.y}`).join(" ")}" fill="none" stroke="#3a2414" stroke-opacity=".55" stroke-width="${2.4 * S}" stroke-dasharray="${2 * S} ${8 * S}" stroke-linecap="round"/>`);
     // Viaje en curso
     let marca = pos ? { x: pos.x, y: pos.y } : null;
     if (ruta) {
       const a = L[ruta.desde], b = L[ruta.hasta];
-      partes.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff3d2" stroke-opacity=".7" stroke-width="7" stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8a2a1e" stroke-width="4" stroke-dasharray="12 8" stroke-linecap="round"/>`);
-      partes.push(`<circle cx="${b.x}" cy="${b.y}" r="12" fill="none" stroke="#8a2a1e" stroke-width="4"/>`);
+      partes.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff3d2" stroke-opacity=".7" stroke-width="${7 * S}" stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8a2a1e" stroke-width="${4 * S}" stroke-dasharray="${12 * S} ${8 * S}" stroke-linecap="round"/>`);
+      partes.push(`<circle cx="${b.x}" cy="${b.y}" r="${12 * S}" fill="none" stroke="#8a2a1e" stroke-width="${4 * S}"/>`);
       marca = { x: a.x + (b.x - a.x) * ruta.progreso, y: a.y + (b.y - a.y) * ruta.progreso };
     }
     // El sello de lacre: dónde estáis
     if (marca) {
-      partes.push(`<circle class="onda" cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.5}" fill="none" stroke="#b02a1e" stroke-width="4"/>`);
-      partes.push(`<circle cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.2}" fill="#9e2b25" stroke="#f6e8c4" stroke-width="3"/><circle cx="${marca.x}" cy="${marca.y}" r="${9 * K * 1.2}" fill="none" stroke="#e8a090" stroke-width="2"/>`);
+      partes.push(`<circle class="onda" cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.5}" fill="none" stroke="#b02a1e" stroke-width="${4 * S}"/>`);
+      partes.push(`<circle cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.2}" fill="#9e2b25" stroke="#f6e8c4" stroke-width="${3 * S}"/><circle cx="${marca.x}" cy="${marca.y}" r="${9 * K * 1.2}" fill="none" stroke="#e8a090" stroke-width="${2 * S}"/>`);
     }
     // Lugares: puntos pequeños y etiquetas repartidas por prioridad sin pisarse; las que no caben salen al pasar el ratón o al pulsar el punto
     const PESO = { ciudad: 60, fortaleza: 55, puerto: 50, templo: 45, aldea: 40, posada: 35, mazmorra: 30, cueva: 30, ruina: 28, bosque: 20, campamento: 12, camino: 8, otro: 5 };
@@ -1427,26 +1428,26 @@
     const lista = Object.values(L).sort((a, b) => prio(b) - prio(a));
     const ocupado = [];
     const choca = (r) => r.x < 4 || r.y < 4 || r.x + r.w > V.ANCHO - 4 || r.y + r.h > V.ALTO - 4 || ocupado.some((o) => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
-    for (const l of lista) ocupado.push({ x: l.x - 9, y: l.y - 9, w: 18, h: 18 }); // los puntos
-    for (const t of V.TERRITORIOS) { const cx = t.puntos.reduce((a, [x]) => a + x, 0) / t.puntos.length, cy = t.puntos.reduce((a, [, y]) => a + y, 0) / t.puntos.length, w = t.nombre.length * 11; ocupado.push({ x: cx - w / 2, y: cy + 26, w, h: 24 }); }
-    if (marca) ocupado.push({ x: marca.x - 24, y: marca.y - 24, w: 48, h: 48 });
+    for (const l of lista) ocupado.push({ x: l.x - 9 * S, y: l.y - 9 * S, w: 18 * S, h: 18 * S }); // los puntos
+    for (const t of V.TERRITORIOS) { const cx = t.puntos.reduce((a, [x]) => a + x, 0) / t.puntos.length, cy = t.puntos.reduce((a, [, y]) => a + y, 0) / t.puntos.length, w = t.nombre.length * 11 * S; ocupado.push({ x: cx - w / 2, y: cy + 26 * S, w, h: 24 * S }); }
+    if (marca) ocupado.push({ x: marca.x - 24 * S, y: marca.y - 24 * S, w: 48 * S, h: 48 * S });
     const dibujo = [];
     for (const l of lista) {
       const actual = esActual(l);
-      const tam = actual ? 26 : 20, w = l.nombre.length * tam * 0.53 + 10, h = tam + 4;
+      const tam = (actual ? 26 : 20) * S, w = l.nombre.length * tam * 0.53 + 10 * S, h = tam + 4 * S;
       const cands = [
-        { x: l.x + 11, y: l.y - h + 6, a: "start" }, { x: l.x - 11 - w, y: l.y - h + 6, a: "end" },
-        { x: l.x - w / 2, y: l.y - h - 8, a: "middle" }, { x: l.x - w / 2, y: l.y + 10, a: "middle" },
+        { x: l.x + 11 * S, y: l.y - h + 6 * S, a: "start" }, { x: l.x - 11 * S - w, y: l.y - h + 6 * S, a: "end" },
+        { x: l.x - w / 2, y: l.y - h - 8 * S, a: "middle" }, { x: l.x - w / 2, y: l.y + 10 * S, a: "middle" },
       ];
       const elegido = cands.find((c) => !choca({ x: c.x, y: c.y, w, h })) || (actual ? cands[0] : null);
       if (elegido) ocupado.push({ x: elegido.x, y: elegido.y, w, h });
       const c = elegido || cands[0];
-      const tx = c.a === "start" ? c.x : c.a === "end" ? c.x + w : c.x + w / 2, ty = c.y + h - 6;
-      dibujo.push(`<g class="lugar" data-id="${escapar(l.id)}" tabindex="0"><title>${escapar(l.nombre)} (${escapar(l.tipo)}, ${escapar(l.region)})</title><circle cx="${l.x}" cy="${l.y}" r="14" fill="transparent"/><circle cx="${l.x}" cy="${l.y}" r="${actual ? 6.5 : 4.5}" fill="${actual ? "#7a1d15" : "#3a2414"}" stroke="#f6e8c4" stroke-width="2"/><text class="etiqueta-lugar${actual ? " actual" : ""}${elegido ? "" : " oculta"}" style="font-size:${tam}px" x="${tx}" y="${ty}" text-anchor="${c.a}">${escapar(l.nombre)}</text></g>`);
+      const tx = c.a === "start" ? c.x : c.a === "end" ? c.x + w : c.x + w / 2, ty = c.y + h - 6 * S;
+      dibujo.push(`<g class="lugar" data-id="${escapar(l.id)}" tabindex="0"><title>${escapar(l.nombre)} (${escapar(l.tipo)}, ${escapar(l.region)})</title><circle cx="${l.x}" cy="${l.y}" r="${14 * S}" fill="transparent"/><circle cx="${l.x}" cy="${l.y}" r="${(actual ? 6.5 : 4.5) * S}" fill="${actual ? "#7a1d15" : "#3a2414"}" stroke="#f6e8c4" stroke-width="${2 * S}"/><text class="etiqueta-lugar${actual ? " actual" : ""}${elegido ? "" : " oculta"}" style="font-size:${tam}px" x="${tx}" y="${ty}" text-anchor="${c.a}">${escapar(l.nombre)}</text></g>`);
     }
     partes.push(...dibujo.reverse()); // las de más prioridad quedan encima
-    partes.push(`<g transform="translate(18,${V.ALTO - 20 - V.TERRITORIOS.length * 22})"><rect x="-8" y="-16" width="236" height="${V.TERRITORIOS.length * 22 + 14}" rx="6" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="1.5"/>${V.TERRITORIOS.map((t, i) => `<line x1="2" y1="${i * 22}" x2="30" y2="${i * 22}" stroke="${t.color}" stroke-width="3.2" stroke-dasharray="8 4"/><text class="leyenda-dominio" x="38" y="${i * 22 + 4}">${escapar(t.nombre.replace("Dominio de ", ""))}</text>`).join("")}</g>`);
-    const svg = `<svg viewBox="0 0 ${V.ANCHO} ${V.ALTO}" role="img" aria-label="Mapa de Velmora con la posición del grupo">${partes.join("")}</svg>`;
+    partes.push(`<g transform="translate(${18 * S},${V.ALTO - (20 + V.TERRITORIOS.length * 22) * S}) scale(${S})"><rect x="-8" y="-16" width="236" height="${V.TERRITORIOS.length * 22 + 14}" rx="6" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="1.5"/>${V.TERRITORIOS.map((t, i) => `<line x1="2" y1="${i * 22}" x2="30" y2="${i * 22}" stroke="${t.color}" stroke-width="3.2" stroke-dasharray="8 4"/><text class="leyenda-dominio" x="38" y="${i * 22 + 4}">${escapar(t.nombre.replace("Dominio de ", ""))}</text>`).join("")}</g>`);
+    const svg = `<svg viewBox="0 0 ${V.ANCHO} ${V.ALTO}" style="--s:${S}" role="img" aria-label="Mapa de Velmora con la posición del grupo">${partes.join("")}</svg>`;
     $("mapa").innerHTML = svg;
     $("mapa-grande").innerHTML = svg;
 

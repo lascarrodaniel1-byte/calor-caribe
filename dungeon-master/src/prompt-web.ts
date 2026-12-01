@@ -13,6 +13,7 @@ import { REGLAS_HERIDAS } from "./heridas.js";
 import { herramientas } from "./herramientas.js";
 import { REGLAS_HECHICERO, REGLAS_MAGIA } from "./magia.js";
 import { REGLAS_MAPA } from "./mapa.js";
+import { textoRegiones } from "./zonas.js";
 import { REGLAS_SABER } from "./saber.js";
 import { REGLAS_NARRATIVA, REGLAS_NARRATIVA_BASE } from "./narrativa.js";
 import { REGLAS_ESPACIO_TIEMPO } from "./espacio.js";
@@ -76,7 +77,7 @@ const INTERPRETACION = `## Interpretar bien las acciones (así se evitan las con
 
 const MUNDO = `## Velmora, el Reino del Sol Herido
 Hace 99 años mataron a los dioses (nadie sabe quién). El sol es un disco gris, los muertos sin rito de sal y fuego se levantan y los huesos de dioses se venden como reliquias. Tono: violencia con peso, recursos escasos, moral gris, humor negro.
-Regiones: Aldenmar (la Ciudad-Faro, último bastión), Ciénagas de Hollín (pantanos, draconianos, contrabando), Karak-Dûm (fortaleza enana sellada), Bosque de Velo Rojo (elfos marchitos, voces de muertos), Marca Hueca (no-muertos, Corte Pálida), Agujas de Vahl (monasterios de flagelantes).
+Regiones: Aldenmar (la Ciudad-Faro, último bastión), Ciénagas de Hollín (pantanos, draconianos, contrabando), Karak-Dûm (fortaleza enana sellada), Bosque de Velo Rojo (elfos marchitos, voces de muertos), Marca Hueca (no-muertos, Corte Pálida), Agujas de Vahl (flagelantes); por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas).
 Facciones: Inquisición de la Llama Gris, Hermanas de la Sutura (cirujanas), Compañía del Cuervo Negro (mercenarios con rangos y cuarteles —el general, en Aldenmar—; la dirigen dos mariscales, Hugin y Munin; su puesto solo cambia por renuncia, muerte o el concurso de méritos cada 4 años: consultar_reglas {tema: "compania"}), Corte Pálida (vampiros), Devotos del Dios Hambriento.
 Brujas: hechiceras de la magia negra, cazadas por los Cazadores de Brujas y la Inquisición.
 Amenazas: los Hambrientos (no-muertos; su mordisco transmite la Podre), la Podre (no siempre se contagia; se quita cortando la carne podrida, cauterizando o con remedios raros, nunca con magia divina), la Ceniza (la deja la magia divina; con 3 marcas es visible, con 6 los no-muertos te sienten suyo, con 10 algo te habla).`;
@@ -230,7 +231,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "bestiario":
       return textoBestiario();
     case "mapa":
-      return REGLAS_MAPA;
+      return `${REGLAS_MAPA}\n\n${textoRegiones()}`;
     case "clima":
       return REGLAS_CLIMA;
     case "saber":
