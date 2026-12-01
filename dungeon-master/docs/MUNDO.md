@@ -1,0 +1,134 @@
+# Mundo: el Califato zhalsemenida y las Islas del norte (Skandia)
+
+> **Encargo confirmado por el dueño:** añadir dos zonas más al mapa. **Confirmado:** que son dos zonas nuevas; el **Califato zhalsemenida** es **otro continente** (se llega por mar), desértico (Dunas de huesos, oasis, ciudad amurallada), **muy rico por los monopolios de sal**, y de él salió el **oficio de los Cazadores de Brujas**; las **Islas del norte (Skandia)** son un archipiélago **muy frío**, de **inviernos larguísimos**, de donde son los **Berserkers**, y que a veces sufre **ataques de wyrms o dragones**.
+> **PROPUESTA a confirmar** (para revisar y corregir): los nombres de lugares y gentilicios, las coordenadas, la escala del mapa (1 píxel ≈ 1 km), las travesías, los climas con su peso, las horas de luz, las plantillas de encuentro, los objetos de tesoro y sus valores, y todos los detalles de gobierno y gente.
+
+## Qué cambia
+
+| Qué | Dónde |
+|---|---|
+| Regiones nuevas y centros, masas de tierra, lugares fijos, travesías por mar | `src/mapa.ts` (`REGIONES`, `Region.tierra`, `LUGARES_FIJOS`, `travesia`) |
+| Lore público de las zonas, texto de `consultar_reglas {tema: "mapa"}` | `src/zonas.ts` |
+| Ambientación (`consultar_reglas {tema: "ambientacion"}`), orígenes de las clases | `src/mundo.ts` (`AMBIENTACION`, `CLASES`), `src/cazador.ts` |
+| Estaciones, clima, luz | `src/clima.ts` (`PERFILES`, `CICLOS`), `docs/CLIMA.md` |
+| Encuentros regionales | `src/encuentros.ts` (`TABLA` con `exclusiva`, `BONUS_REGION`) |
+| Tesoro regional y sal | `src/tesoro.ts` (`exclusiva`), `src/botin.ts` |
+| Saber de los PNJ | `src/saber.ts` (temas `califato` y `skandia`) |
+| Ilustración del mapa y su dibujo | `web/mapa-velmora.jpg`, `web/artifact.template.html` (`pintarMapa`) |
+| Pruebas | `tests/motor/t-zonas-nuevas.ts`, `tests/ui/zonas.mjs` |
+
+Nada se guarda nuevo en las partidas: las regiones, los lugares fijos y los textos son **datos de código**. Un lugar fijo solo entra en el mapa de una partida cuando el DM lo nombra con `ubicacion`.
+
+## El mapa (versión 4 de las coordenadas)
+
+La ilustración que subió el dueño (`web/mapa-velmora.jpg`, ahora **1439 × 1536**) contiene el mapa de Velmora de siempre (821 × 953) **desplazado 618 px a la derecha** (se comprobó píxel a píxel) y las dos zonas nuevas. Por eso:
+
+- `ANCHO = 1439`, `ALTO = 1536`, `VERSION_MAPA = 4`.
+- Las seis regiones de siempre y las fronteras de los regentes (`TERRITORIOS`) conservan su sitio en la ilustración: solo suman 618 a la x.
+- **Partidas antiguas:** un mapa guardado en la versión 3 se migra al cargar (`migrarMapa`): cada lugar suma 618 a la x (queda en el mismo sitio de la ilustración); la posición, el rastro y la ruta no cambian; la migración es idempotente. Las versiones 1 y 2 siguen migrándose como antes, directamente a la 4.
+- La página dibuja el mapa con SVG sobre la imagen: `pintarMapa` escala trazos, puntos y etiquetas con `S = ANCHO / 821` (y el CSS con `--s`) para que se vean del mismo tamaño que antes.
+- Las regiones son 8: `Califato zhalsemenida` (centro propuesto en (500, 800)) e `Islas del norte (Skandia)` ((530, 150)). Se encuentran por alias (`califato`, `zhalsemenida`, `skandia`, `islas del norte`).
+
+### Lugares fijos (PROPUESTA)
+
+Nombres sobrios y coordenadas leídas de la ilustración (si el DM los nombra con `ubicacion`, se crean exactamente ahí).
+
+| Lugar | Región | Tipo | x, y |
+|---|---|---|---|
+| Puerto de Aldenmar | Aldenmar | puerto | 975, 410 |
+| Embarcadero de Hollín | Las Ciénagas de Hollín | puerto | 832, 735 |
+| Ciudad amurallada del Califato | Califato zhalsemenida | ciudad | 508, 870 |
+| Dunas de huesos | Califato zhalsemenida | otro | 600, 752 |
+| El oasis del Califato | Califato zhalsemenida | otro | 548, 950 |
+| Las Salinas del Califato | Califato zhalsemenida | otro | 690, 590 |
+| Puerto de las Salinas | Califato zhalsemenida | puerto | 770, 640 |
+| Puerto de Skandia | Islas del norte (Skandia) | puerto | 583, 225 |
+| Fortaleza de la isla oeste | Islas del norte (Skandia) | fortaleza | 397, 141 |
+| Fortaleza del estrecho | Islas del norte (Skandia) | fortaleza | 466, 201 |
+| Cumbre de la isla mayor | Islas del norte (Skandia) | otro | 525, 108 |
+
+El DM puede inventar más lugares en las zonas con `ubicacion` (región, `direccion` y `distancia` como siempre).
+
+## Cómo se viaja: por mar
+
+El Califato y Skandia son **masas de tierra aparte**: solo se llega y se vuelve **por mar**.
+
+- `viajar` es a pie y no conoce destinos; la travesía se lleva con **`nave`** (`crear`/`abordar`, `navegar` con horas y viento, `mar`, `danar`…) y el mapa con **`ubicacion`**.
+- Al llamar a `ubicacion` con `viajando_hacia` un lugar de **otra masa de tierra**, el programa añade la línea «🌊 Travesía por mar de Velmora a Califato: unos N km en línea recta (≈ H h en carraca con viento normal, 11 km/h)», con la escala 1 px ≈ 1 km (propuesta). Si **nadie va a bordo de una nave**, añade además un «Aviso:» solo para el DM (no se enseña a los jugadores): crea o aborda una nave y navega, no uses `viajar`.
+- Al llegar (otra llamada a `ubicacion` sin `viajando_hacia`) sale «🌊 Han llegado por mar a Califato». Mientras el grupo está fuera de Velmora, el estado del DM lo recuerda.
+- Un puerto es un lugar de tipo `puerto`: ahí valen los encuentros marítimos (Bakunawa, pecio) y el botín náutico.
+
+| Travesía (línea recta) | Distancia | En carraca (11 km/h) |
+|---|---|---|
+| Puerto de Aldenmar ↔ Puerto de las Salinas (Califato) | 310 km | ≈ 28 h |
+| Embarcadero de Hollín ↔ Puerto de las Salinas | 110 km | ≈ 10 h |
+| Puerto de Aldenmar ↔ Puerto de Skandia | 430 km | ≈ 39 h |
+
+(La carraca es la de `TIPOS_NAVE`: una prueba vigila que la velocidad coincida. El viento y la tripulación cambian las horas como siempre.)
+
+## Califato zhalsemenida (lore público)
+
+- **Tierra:** otro continente al suroeste; desierto de dunas con las **Dunas de huesos**, un **oasis** y una **ciudad amurallada**. Calor y calima de día, noches frías y casi sin lluvia.
+- **Gobierno y gente (solo lo público):** lo manda un **califa** desde la capital (nombre y corte por confirmar). Su gente, los **zhalsemenidas** (gentilicio propuesto): mercaderes, salineros, caravaneros, escribas, soldados de aduanas. **No hay facciones ni regentes nuevos con secretos.**
+- **Riqueza: monopolios de sal.** Toda la sal de calidad del mundo sale de sus salinas y se reparte por caravanas hasta el Puerto de las Salinas y por mar a Velmora. En Velmora la sal es vida (los muertos sin rito de sal y fuego se levantan): **la Llama Gris y la Inquisición dependen de su sal**, y los **Frascos de sal** de los Cazadores de Brujas vienen de allí.
+- **Cazadores de Brujas:** el oficio **nació en el Califato** y llegó a Velmora con **exiliados y mercenarios** zhalsemenidas.
+- **Idioma:** el «zhalsemenida» **queda como propuesta sin implementar** (ver abajo).
+
+## Islas del norte (Skandia) (lore público)
+
+- **Tierra:** archipiélago al noroeste, de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. **Inviernos larguísimos** (260 días de 360, casi sin verano), ventiscas, nieve profunda y luz muy corta en invierno; auroras en las noches despejadas (descriptivo).
+- **Gobierno y gente (solo lo público):** clanes de gente dura, marinera y pescadora, con **jarls** que mandan cada poblado y fortaleza (los **skandios**: gentilicio y títulos propuestos). El mayor poblado es el Puerto de Skandia. **Sin facciones ni regentes nuevos con secretos.**
+- **Berserkers:** de aquí viene la tradición de los Berserkers de Ceniza; en Velmora llegaron como mercenarios, exiliados o náufragos del hielo (los detalles, propuesta).
+- **Wyrms y dragones:** a veces atacan un poblado o una fortaleza (esporádico, peligro alto): plantillas `wyverno_skandia` (peligro 3) y `dragon_skandia` (peligro 4, invierno, peso 1). **No se crean criaturas nuevas:** se reutilizan el Wyverno y el Dragón joven de ceniza del bestiario.
+- **Idioma:** el «skandio» **queda como propuesta sin implementar**.
+
+## Encuentros regionales (PROPUESTA)
+
+Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su región** (fuera de ella no pesan ni el 0,25 de las demás plantillas regionales). Así **las tablas de las otras regiones no cambian** y el simulador de balance (`tests/balance/simular.ts --n 40 --rapido`) da la **misma salida línea por línea** (solo difiere el tiempo de ejecución). Los topes de peligro por nivel se respetan (`topePeligro`: 2, 3, 4, 5).
+
+| Id | Región | Familia | Peligro | Quiénes |
+|---|---|---|---|---|
+| `caravana_sal` | Califato | social | 1 | caravana de sal con aduanero y escoltas (comerciar, escoltar, robar) |
+| `bandidos_dunas` | Califato | humanos | 1 | saqueadores de caravanas a camello |
+| `cazadores_brujas_califato` | Califato | humanos | 2 | cazadores de brujas del oficio original (rastro, «primero se rastrea, luego se juzga») |
+| `tormenta_arena` | Califato | entorno | 1 | tormenta de arena (primavera y verano) |
+| `huesos_caravana` | Califato | no-muertos | 2 | osamentas de una caravana en las Dunas de huesos (noche) |
+| `manticora_dunas` | Califato | monstruos | 3 | Mantícora (bestiario) |
+| `djinn_dunas` | Califato | monstruos | 3 | Djinn (bestiario) |
+| `lobos_skandia` | Skandia | fauna | 1 | Lobo de Ceniza (otoño e invierno) |
+| `berserkers_skandia` | Skandia | humanos | 2 | berserkers de un clan |
+| `ventisca_skandia` | Skandia | entorno | 1 | ventisca sobre los fiordos |
+| `hielo_fiordo` | Skandia | entorno | 1 | hielo quebradizo sobre un fiordo |
+| `wyverno_skandia` | Skandia | monstruos | 3 | ataque de wyrm: Wyverno (bestiario) |
+| `dragon_skandia` | Skandia | monstruos | 4 | ataque de dragón: Dragón joven de ceniza (bestiario), invierno, peso 1 |
+
+Cada región tiene su bonus de familias en `BONUS_REGION` (`Califato`, `Skandia`). Se corrigió además un detalle de redondeo del sorteo: una tirada de 1000 ya no puede elegir una plantilla vetada por el tope de peligro (antes solo podía caer en la última de la tabla, que siempre era de peligro 1).
+
+## Tesoro regional y sal (PROPUESTA)
+
+Entradas con `exclusiva: true` y su región: solo salen en `generar_botin {region: "Califato"}` o `{region: "Skandia"}` (en las demás regiones no cambian ni el reparto ni los pesos).
+
+| Región | Objetos (valor en po) |
+|---|---|
+| Califato | **Frascos de sal del Califato** (8; sal de calidad, material «sal», se gasta como la sal corriente), Placa salina del Califato (15), Saquitos de especias (10), Brazalete de oro zhalsemenida (45), Ópalo de las dunas (70), Salvoconducto de la aduana (15) |
+| Skandia | Pieles de lobo del hielo (10), Lingote de hierro frío de Skandia (25; material «hierro frío»), Colmillo de morsa tallado (30), Ámbar del norte (35), Piedra rúnica de un clan (20) |
+
+La sal premium no cambia ninguna mecánica: es un Frasco de sal más caro (los regex de consumo del motor la reconocen por «sal»). El rumor de un hallazgo en estas regiones sale de los temas `califato` o `skandia` del saber (solo capas pública y rumor).
+
+## Lore de las clases (sin cambiar mecánicas)
+
+- **Cazador de Brujas:** el rasgo «Origen» dice ahora que el oficio nació en el Califato zhalsemenida y llegó a Velmora con exiliados y mercenarios (antes: un cuerpo paramilitar creado por la Inquisición; la Inquisición lo sigue tolerando, sin afiliación). La sal de calidad y los Frascos de sal vienen del Califato. Dado, atributos, salvaciones, rasgos y equipo, **sin cambios**.
+- **Berserker de Ceniza:** nuevo rasgo de lore «Origen: Skandia…». «Elegido de Æsir» y el resto, **intactos**; adaptación al frío (inmune) como siempre.
+- En el prompt fijo, el texto del Cazador pasó de «nació de un cuerpo paramilitar de la Inquisición, que lo tolera» a «nació en el Califato y llegó con exiliados; la Inquisición lo tolera».
+
+## Buscados
+
+El tablón de buscados es de la Llama Gris: **no se añade tablón en el Califato ni en Skandia**. `generarBuscado` con una de esas regiones cae en el cartel de Aldenmar (antes habría fallado). Si el dueño quiere carteles propios (p. ej. de las aduanas del Califato), es una ampliación aparte.
+
+## Idiomas (propuesta, sin implementar)
+
+No se crean idiomas nuevos. Propuestas documentadas por si el dueño las confirma: **«zhalsemenida»** (Califato) y **«skandio»** (Skandia). Patrón existente (`src/idiomas_base.ts`): `IDIOMAS_NOMBRES`, `POR_RAZA` y `POR_CLASE`. El Cazador de Brujas ya habla «Sol viejo» por clase; si se confirma el origen en el Califato, podría pasar a hablar zhalsemenida (decisión del dueño). Una prueba vigila que no exista ninguno por error.
+
+## Prompt fijo
+
+El prompt fijo pasó de **67.465 a 67.537** caracteres (tope 67.600; margen 63): una frase corta en la línea «Regiones» («por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas)»), compensada acortando «monasterios de flagelantes» a «flagelantes» y el texto del Cazador. Todo el lore largo va bajo demanda: `consultar_reglas {tema: "mapa"}` (regiones, lugares, travesías), `{tema: "ambientacion"}`, `{tema: "razas_clases"}`, `{tema: "clima"}`, `{tema: "lugar", nombre}` (un lugar fijo o una región, aunque aún no esté en el mapa de la partida) y `{tema: "tesoro"}`. Pruebas: `t-zonas-nuevas` vigila el tope y que el lore largo no esté en el prompt fijo.

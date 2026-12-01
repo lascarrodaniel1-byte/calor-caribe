@@ -157,6 +157,7 @@ export const CLASES: Clase[] = [
       "Trance (niveles 1-4): en furia entra en trance y no distingue aliados de enemigos; su golpe cae sobre quien tenga a su alcance. Desde el nivel 5 la furia se aclara. En el nivel 7 la furia cierra temporalmente las heridas rojas mientras dura (se reabren al terminar)",
       "Defensa sin armadura: CA 10 + DES + CON",
       "Elegido de Æsir: los Berserkers de Ceniza se eligen desde niños mediante un rito de elección y se les enseña a sobrevivir y a luchar. Se reconocen por la mecha gris que les nace en el pelo; con la furia, el pelo entero se vuelve cenizo",
+      "Origen: Skandia, las Islas del norte (un archipiélago helado de inviernos larguísimos, atacado a veces por wyrms y dragones): de allí viene la tradición berserker. En Velmora llegaron como mercenarios, exiliados o náufragos del hielo (los detalles, propuesta a confirmar)",
       "Marcas de Ceniza (confirmado): herir a un compañero en trance deja marcas de Ceniza de verdad (las de la Ceniza del mundo: 3 visibles, 6 los no-muertos lo sienten suyo, 10 algo le habla) en la piel de la víctima y del propio Berserker",
       "Magia del Berserker: puede aprender magia de daño, refuerzo y, con nivel alto o afinidad, encantar sus armas para que regresen; de la elemental solo domina los rayos y el hielo básicos (hasta círculo 2)",
       "Fortaleza de Berserker (propuesto, pendiente de confirmar): lo que los hace especiales es su fiereza y su fortaleza física, y poco más. Gana +1 PV máximo por cada nivel y tiene ventaja en las salvaciones de CON",
@@ -185,10 +186,10 @@ export const CLASES: Clase[] = [
     principal: "DES y SAB",
     salvaciones: "FUE, DES",
     rasgos: [
-      "Origen: el oficio nació de un cuerpo paramilitar que creó la Inquisición; ella lo tolera y le da su beneplácito, pero no están afiliados. Se parece más a los mercenarios: es un arte que se transmite libremente de maestro a aprendiz y no existe una orden central",
+      "Origen: el oficio nació en el Califato zhalsemenida (el continente desértico del suroeste, dueño de los monopolios de sal) y llegó a Velmora con exiliados y mercenarios de allí; la Inquisición lo tolera y le da su beneplácito, pero no están afiliados. Se parece más a los mercenarios: es un arte que se transmite libremente de maestro a aprendiz y no existe una orden central",
       "Enemigo predilecto: no-muertos y brujas (las hechiceras de la magia negra, cazadas por eso) y hechiceros que la practican (ventaja para rastrearlos y recordar saber sobre ellos)",
       "Explorador nato: no se pierde en un tipo de terreno elegido",
-      "Filos de sal y plata: sus shotels van ribeteados de plata y los frota con sal; ignoran la resistencia de los no-muertos",
+      "Filos de sal y plata: sus shotels van ribeteados de plata y los frota con sal (la sal de calidad y sus Frascos de sal vienen del Califato); ignoran la resistencia de los no-muertos",
       "Papeles de runas (papeles): hojas llenas de escritura y runas que no se usan sobre el rival sino alrededor de la zona de la pelea, sobre todo en espacios cerrados, clavadas con estacas. Apagan la regeneración y quitan CD a los poderes de brujas, hechiceros y no-muertos; cuanto más nivel, más fuertes son los seres que mitigan. A nivel alto (8+) curan: cada asalto cierran una herida leve y cada tres bajan una moderada un nivel. Solo hay dos maneras de usarlos directamente sobre un rival: clavándole un papel con una estaca, o, a distancia, con su sangre (la toma al herirlo y la quema con una hoja)",
       "Mascota (mascota): un halcón o un ratón, a elección del jugador",
       "Rastro de la magia (rastro_magico): detecta hechizos y maldiciones y «amarra» un hechizo de magia negra a quien lo lanzó para rastrearlo con solo tener a la víctima o al objeto; cuanto más nivel, más sabe",
@@ -309,6 +310,8 @@ Dark fantasy: violencia con peso, recursos escasos, moral gris, esperanza difíc
 - **El Bosque de Velo Rojo**: árboles que sangran savia roja, elfos marchitos y criaturas que imitan las voces de los muertos queridos.
 - **La Marca Hueca**: llanuras de antiguas batallas, castillos en ruinas y caminos de no-muertos. Ahí gobiernan en secreto los señores de la Corte Pálida.
 - **Las Agujas de Vahl**: monasterios colgados de riscos donde los flagelantes buscan, a través del dolor, la voz de los dioses muertos.
+- **El Califato zhalsemenida** (otro continente, al suroeste; se llega por mar): desierto de dunas (las Dunas de huesos), oasis y una ciudad amurallada. Es riquísimo porque tiene los monopolios de la sal: la sal de calidad del mundo y los Frascos de sal salen de allí, y la Llama Gris y la Inquisición dependen de ella. El oficio de los Cazadores de Brujas nació allí y llegó a Velmora con exiliados y mercenarios.
+- **Las Islas del norte (Skandia)** (archipiélago al noroeste; se llega por mar): inviernos larguísimos y casi sin verano, ventiscas, días cortos de invierno y, a veces, ataques de wyrms o dragones. De allí vienen los Berserkers. (Nombres de lugares y gentilicios, propuesta: consultar_reglas {tema: "mapa"}.)
 
 ## Facciones
 - **La Inquisición de la Llama Gris**: purifican con fuego. Persiguen la brujería, a los varg y a los nacidos pálidos. Necesarios y temidos.
@@ -328,7 +331,7 @@ Dark fantasy: violencia con peso, recursos escasos, moral gris, esperanza difíc
 - **La Ceniza**: la magia divina se alimenta de los restos de los dioses muertos. Cura, pero deja en quien la recibe una marca de Ceniza: vetas grises en la piel, frío en los huesos, sueños con dioses muertos. Con 3 de Ceniza aparecen marcas visibles; con 6, los no-muertos sienten al personaje como uno de los suyos y los animales le rehúyen; con 10, algo empieza a hablarle por las noches. La Ceniza solo se borra con ritos raros y peligrosos.
 
 ## Moneda y economía
-Se paga en piezas de oro (po), aunque en la calle circulan más el pan, la sal, el aceite de lámpara y los dientes de dios. Un día de enfermería con las Hermanas cuesta 5 po; una cirugía mayor, 50 po o un favor.`;
+Se paga en piezas de oro (po), aunque en la calle circulan más el pan, la sal, el aceite de lámpara y los dientes de dios. La sal de buena calidad viene del Califato zhalsemenida, que la vende cara a todo el mundo. Un día de enfermería con las Hermanas cuesta 5 po; una cirugía mayor, 50 po o un favor.`;
 
 export function textoRazasYClases(): string {
   const razas = RAZAS.map(
