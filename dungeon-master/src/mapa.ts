@@ -225,6 +225,7 @@ export const LUGARES_FIJOS: LugarFijo[] = [
   { nombre: "El oasis del Califato", region: "Califato zhalsemenida", tipo: "otro", x: 548, y: 950, descripcion: "Agua dulce y palmerales a los pies de la capital: de él vive la ciudad." },
   { nombre: "Las Salinas del Califato", region: "Califato zhalsemenida", tipo: "otro", x: 690, y: 590, descripcion: "Las salinas de la costa norte, de donde sale la sal que el Califato vende en todo el mundo." },
   { nombre: "Puerto de las Salinas", region: "Califato zhalsemenida", tipo: "puerto", x: 770, y: 640, descripcion: "El puerto de la costa este: caravanas de sal, aduanas del Califato y naves que parten hacia Velmora." },
+  { nombre: "Mercado negro del Califato", region: "Califato zhalsemenida", tipo: "otro", x: 655, y: 835, descripcion: "Un caravasar sin licencia entre las dunas y la costa: contrabando de sal, papeles y sellos falsos, mercancía robada y un mercado de esclavos que todos fingen no ver. Lo tolera quien cobra por ello." },
   // Islas del norte (Skandia) (propuesta)
   { nombre: "Puerto de Skandia", region: "Islas del norte (Skandia)", tipo: "puerto", x: 583, y: 225, descripcion: "El mayor poblado de las islas: casas de tejado rojo al abrigo de un fiordo, con embarcadero para las naves de Velmora." },
   { nombre: "Fortaleza de la isla oeste", region: "Islas del norte (Skandia)", tipo: "fortaleza", x: 397, y: 141, descripcion: "Una fortaleza de piedra oscura sobre un islote, contra el hielo y lo que baja del cielo." },

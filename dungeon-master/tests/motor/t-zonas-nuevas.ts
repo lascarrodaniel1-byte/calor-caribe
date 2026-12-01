@@ -159,7 +159,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
 {
   const nuevas = TABLA.filter((x) => x.exclusiva);
   const deCal = nuevas.filter((x) => x.regiones.includes("Califato")), deSka = nuevas.filter((x) => x.regiones.includes("Skandia"));
-  t(deCal.length === 7 && deSka.length === 6 && nuevas.length === 13, "13 plantillas regionales: 7 del Califato y 6 de Skandia", `${deCal.length}/${deSka.length}`);
+  t(deCal.length === 11 && deSka.length === 6 && nuevas.length === 17, "17 plantillas regionales: 11 del Califato (4 de contrabando y bandidos de las vías, t-rutas-zhal) y 6 de Skandia", `${deCal.length}/${deSka.length}`);
   t(new Set(TABLA.map((x) => x.id)).size === TABLA.length && nuevas.every((x) => x.peso > 0 && x.cuantos[0] <= x.cuantos[1]), "ids únicos, pesos y cuantos válidos");
   t(nuevas.every((x) => !x.bestiario || (!!buscarCriatura(x.bestiario) && buscarCriatura(x.bestiario)!.peligro === x.peligro)), "las que llevan criatura usan una del bestiario existente y su peligro");
   t(!!TABLA.find((x) => x.id === "wyverno_skandia" && x.peligro === 3 && x.bestiario === "Wyverno") && !!TABLA.find((x) => x.id === "dragon_skandia" && x.peligro === 4 && x.bestiario === "Dragón joven de ceniza" && x.peso === 1 && x.estaciones?.join() === "Invierno"), "ataques de wyrm: Wyverno (peligro 3) y Dragón joven de ceniza (peligro 4, peso 1, invierno), sin criaturas nuevas");
@@ -203,9 +203,9 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
 {
   const ex = TESORO.filter((x) => x.exclusiva);
   const cal = ex.filter((x) => x.regiones?.includes("Califato")), ska = ex.filter((x) => x.regiones?.includes("Skandia"));
-  t(cal.length === 6 && ska.length === 5 && ex.every((x) => x.regiones?.length === 1 && x.valor_po > 0 && !x.criaturas), "catálogo: 6 entradas del Califato y 5 de Skandia, cada una con su región");
+  t(cal.length === 12 && ska.length === 5 && ex.every((x) => x.regiones?.length === 1 && x.valor_po > 0 && !x.criaturas), "catálogo: 12 entradas del Califato (6 de contrabando, t-rutas-zhal) y 5 de Skandia, cada una con su región");
   t(cal.some((x) => x.id === "sal_califato" && x.material === "sal" && x.valor_po > (TESORO.find((y) => y.id === "frasco_sal")!.valor_po * 2)) && cal.some((x) => x.id === "especias_califato") && cal.some((x) => x.categoria === "gema_arte") && ska.some((x) => x.id === "pieles_skandia") && ska.some((x) => x.material === "hierro frío"), "sal premium (más del doble que la corriente), especias, joyas, pieles y hierro frío");
-  t(["sal", "mar"].every((k) => !!k) && !TESORO.some((x) => x.id !== "frasco_sal" && x.id !== "sal_califato" && /\bsal\b/i.test(x.nombre)), "solo los frascos de sal (el corriente y el del Califato) disparan el regex de la sal");
+  t(["sal", "mar"].every((k) => !!k) && !TESORO.some((x) => x.id !== "frasco_sal" && x.id !== "sal_califato" && x.id !== "sal_sin_tasar" && /\bsal\b/i.test(x.nombre)), "solo los frascos de sal (el corriente, el del Califato y la sal sin tasar de Zhal) disparan el regex de la sal");
   const ids = (region: string, origen: "saqueo" | "hallazgo" | "compra", n = 300): Set<string> => {
     const s = new Set<string>();
     for (let i = 0; i < n; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen, cantidad: 4, peligro: 3, region }); for (const x of ex) if (r.dm.includes(x.nombre)) s.add(x.id); }

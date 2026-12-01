@@ -42,6 +42,7 @@ Nombres sobrios y coordenadas leídas de la ilustración (si el DM los nombra co
 | El oasis del Califato | Califato zhalsemenida | otro | 548, 950 |
 | Las Salinas del Califato | Califato zhalsemenida | otro | 690, 590 |
 | Puerto de las Salinas | Califato zhalsemenida | puerto | 770, 640 |
+| **Mercado negro del Califato** (bandidos y mercados de Zhal; propuesta a confirmar) | Califato zhalsemenida | otro | 655, 835 |
 | Puerto de Skandia | Islas del norte (Skandia) | puerto | 583, 225 |
 | Fortaleza de la isla oeste | Islas del norte (Skandia) | fortaleza | 397, 141 |
 | Fortaleza del estrecho | Islas del norte (Skandia) | fortaleza | 466, 201 |
@@ -100,6 +101,17 @@ La vuelta es al revés: a pie hasta la entrada, 🛶 **río abajo** (a favor de 
 - **Qué criaturas no existen en Zhal** (marca `alzado: true` en el bestiario: muertos que se alzan solos, sin rito de sal y fuego): **Hambriento, Ghul de las fosas, Gigante de hueso, Ulfhedinn, Hombre oso y La Madre de los Hambrientos**, y las plantillas de esqueletos alzados. **Sí pueden existir** los espectros (Banshee del Velo) y los liches, que no dependen del suelo. Dónde se aplica: `sortearEncuentro` (las plantillas con esas criaturas o con `alzados: true` no entran en el sorteo de Zhal, ni como jefe fuera de zona ni como servidores de un regente; «Zhal» como `region` forzada vale como el Califato), `generar_botin` de una criatura alzada en Zhal (aviso al DM, el botín se genera igual), el estado del DM (`textoMapa`: «En Zhal… NO hay Hambrientos») y `aparecer_criatura` (**aviso, no error**: «no hay hambrientos ni muertos alzados en Zhal: el suelo es tan rico en sal…»; el DM puede forzarlo con el parámetro opcional `motivo` narrativo explícito, que queda anotado).
 - La plantilla `huesos_caravana` («Osamentas de una caravana») dejó de ser un combate de esqueletos: ahora es un **hallazgo** («Restos de una caravana en las Dunas de huesos»), restos que la sal ha conservado y que nunca se levantan; y el bonus de familias del Califato ya no empuja a los no-muertos.
 
+### Bandidos en las vías, mercado negro y esclavitud (confirmado por el dueño; trasfondo sobrio)
+
+Como Zhal es relativamente más pacífica (no hay Hambrientos), **abundan los bandidos en las vías** (caravanas, rutas de sal, caminos a las Salinas y al oasis) y hay **mucho mercado negro** (sal sin tasar, salvoconductos y sellos falsos, mercancía robada) y **mercado de esclavos**. La **esclavitud existe en Zhal como hecho de la ambientación**, tratada como trasfondo de dark fantasy: sin escenas gráficas ni glorificación, con **ganchos de juego** (liberar cautivos, rutas de contrabando, mercaderes sin escrúpulos, cazadores de recompensas). Las aduanas del califa Ṣalāḥ ad-Dīn persiguen el contrabando de sal; con la trata, unos miran a otro lado y otros no. **La Llama Gris no manda en Zhal** (sí el califa). Nada cambia en las mecánicas de las clases.
+
+- **Encuentros:** `bandidos_dunas` pasa de peso 6 a 9, el bonus de la familia «humanos» del Califato de 1,6 a 2 (el mayor de todas las regiones; los topes de peligro no cambian) y hay cuatro plantillas `exclusiva` nuevas (tabla de arriba): `emboscada_ruta_sal`, `esclavistas_caravana`, `contrabandistas_sal` y `mercado_negro`. En 1000 valores del d1000 en Zhal, las emboscadas y los bandidos son más del 20 % de los encuentros; fuera de Zhal no salen nunca.
+- **Lugar:** «Mercado negro del Califato» (655, 835), lugar fijo (propuesta a confirmar).
+- **Tesoro:** 6 entradas `exclusiva` del Califato (ver «Tesoro regional»), en categorías existentes.
+- **Saber:** el rumor del Califato menciona los bandidos y los mercados sin licencia (sin secretos).
+- **Buscados:** el tablón de la Llama no cambia (no manda en Zhal). Un cartel de contrabando o trata en los puertos de Velmora, que sí encajaría, **queda como propuesta sin implementar**.
+- **Prompt fijo:** no cambia; todo va bajo demanda (`consultar_reglas {tema: "mapa"}`).
+
 ## Islas del norte (Skandia) (lore público)
 
 - **Tierra:** archipiélago al noroeste, de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. **Inviernos larguísimos** (260 días de 360, casi sin verano), ventiscas, nieve profunda y luz muy corta en invierno; auroras en las noches despejadas (descriptivo).
@@ -119,6 +131,10 @@ Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su
 | `cazadores_brujas_califato` | Califato | humanos | 2 | cazadores de brujas del oficio original (rastro, «primero se rastrea, luego se juzga») |
 | `tormenta_arena` | Califato | entorno | 1 | tormenta de arena (primavera y verano) |
 | `huesos_caravana` | Califato | hallazgo | 1 | restos de una caravana conservados por la sal en las Dunas de huesos (nunca se levantan; antes, esqueletos) |
+| `emboscada_ruta_sal` | Califato | humanos | 2 | bandas de salteadores que viven de las vías (rutas de sal, caminos a las Salinas y al oasis) |
+| `esclavistas_caravana` | Califato | humanos (social) | 2 | caravana de esclavistas con un carro de cautivos; ganchos: liberar, comprar, denunciar |
+| `contrabandistas_sal` | Califato | social | 1 | arrieros con sal sin tasar, salvoconductos falsos y fardos robados |
+| `mercado_negro` | Califato | hallazgo | 1 | mercado sin licencia en un caravasar entre las dunas (contrabando, papeles falsos, mercado de esclavos al fondo) |
 | `manticora_dunas` | Califato | monstruos | 3 | Mantícora (bestiario) |
 | `djinn_dunas` | Califato | monstruos | 3 | Djinn (bestiario) |
 | `lobos_skandia` | Skandia | fauna | 1 | Lobo de Ceniza (otoño e invierno) |
@@ -136,7 +152,7 @@ Entradas con `exclusiva: true` y su región: solo salen en `generar_botin {regio
 
 | Región | Objetos (valor en po) |
 |---|---|
-| Califato | **Frascos de sal del Califato** (8; sal de calidad, material «sal», se gasta como la sal corriente), Placa salina del Califato (15), Saquitos de especias (10), Brazalete de oro zhalsemenida (45), Ópalo de las dunas (70), Salvoconducto de la aduana (15) |
+| Califato | **Contrabando y trata** (bandidos y mercados): Sal sin tasar (6; material «sal», se gasta como sal), Fardo de mercancía robada (25), Salvoconducto falso de la aduana (12), Sellos falsos de la aduana (30), Grilletes y cadenas de esclavista (6), Llave de grilletes (5) · **Frascos de sal del Califato** (8; sal de calidad, material «sal», se gasta como la sal corriente), Placa salina del Califato (15), Saquitos de especias (10), Brazalete de oro zhalsemenida (45), Ópalo de las dunas (70), Salvoconducto de la aduana (15) |
 | Skandia | Pieles de lobo del hielo (10), Lingote de hierro frío de Skandia (25; material «hierro frío»), Colmillo de morsa tallado (30), Ámbar del norte (35), Piedra rúnica de un clan (20) |
 
 La sal premium no cambia ninguna mecánica: es un Frasco de sal más caro (los regex de consumo del motor la reconocen por «sal»). El rumor de un hallazgo en estas regiones sale de los temas `califato` o `skandia` del saber (solo capas pública y rumor).

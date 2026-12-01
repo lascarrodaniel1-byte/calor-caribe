@@ -7,6 +7,9 @@
 // NO hay Hambrientos (ni los muertos alzados sin rito: ghuls, gigantes de hueso, esqueletos, hombres lobo y oso alzados, la Madre) en los encuentros, el botín de
 // criatura y el estado del DM; `aparecer_criatura` avisa (no es un error: se fuerza con `motivo`). Por eso no se hacen ritos funerarios, había brujas necromantes y
 // nacieron los Cazadores de Brujas (cadena causal en el lore de Zhal y del Cazador). Espectros y liches no se excluyen.
+// Bloque 3, bandidos y mercados: Zhal, más pacífica sin Hambrientos, tiene MÁS BANDIDOS EN LAS VÍAS y mucho mercado negro y de esclavos (trasfondo sobrio de dark
+// fantasy; la esclavitud es un hecho de la ambientación con ganchos de juego): más peso a los bandidos, plantillas regionales nuevas, lugar fijo y tesoro de contrabando.
+// Bloque 4 (en t-bestiario y t-tragado): el Gusano de arena.
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { asegurarLugar, buscarRegion, DESEMBOCADURA, ENTRADA_KARAK, KM_RIO, LUGARES_FIJOS, mapaVacio, moverGrupo, REGION_AGUJAS, REGLAS_MAPA, tierraDeRegion, travesia, travesiaCostera, VEL_REMONTE_KMH, type EstadoMapa } from "../../src/mapa.ts";
@@ -21,6 +24,8 @@ import { buscarTema, TEMAS } from "../../src/saber.ts";
 import { consultaDeEstado } from "../../src/navegador.ts";
 import { textoMapa } from "../../src/mapa.ts";
 import { readFileSync } from "node:fs";
+import { TESORO } from "../../src/tesoro.ts";
+import { generarBotinDe } from "../../src/botin.ts";
 
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
@@ -287,5 +292,49 @@ const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
   t(!/Dunas de huesos|Puerto de las Salinas|zhalsemenidas|OTRAS TIERRAS|Ruta fluvial/.test(s), "ni lo demás del lore de las zonas");
 }
 function REGIONES_ALIAS_OK(): boolean { const r = buscarRegion("Zhal"); return !!r && r === buscarRegion("Salah ad-Din") && r.alias!.includes("zhal"); }
+
+// ---- 13. bandidos en las vías, contrabando y mercados de Zhal
+{
+  const ID = ["emboscada_ruta_sal", "esclavistas_caravana", "contrabandistas_sal", "mercado_negro"];
+  const nuevas = ID.map((i) => TABLA.find((x) => x.id === i)!);
+  t(nuevas.every((x) => !!x && x.exclusiva === true && x.regiones.join() === "Califato" && x.peligro <= 2 && !x.bestiario && !x.alzados), "4 plantillas nuevas: emboscada en la ruta de la sal, caravana de esclavistas, contrabandistas de sal y mercado negro (exclusivas de Zhal, peligro ≤ 2)");
+  t(nuevas.find((x) => x.id === "esclavistas_caravana")!.tipo === "social" && nuevas.find((x) => x.id === "mercado_negro")!.tipo === "hallazgo" && nuevas.find((x) => x.id === "emboscada_ruta_sal")!.tipo === "combate" && /sin escenas gráficas/.test(nuevas.find((x) => x.id === "esclavistas_caravana")!.salida) && /Liberar a los cautivos/.test(nuevas.find((x) => x.id === "esclavistas_caravana")!.salida), "los esclavistas son un encuentro social con ganchos (liberar cautivos) y tono sobrio; el mercado, un hallazgo; la emboscada, un combate");
+  t(TABLA.find((x) => x.id === "bandidos_dunas")!.peso === 9 && BONUS_REGION.Califato.familias.humanos === 2 && BONUS_REGION.Califato.familias.humanos > BONUS_REGION.Aldenmar.familias.humanos, "más peso a los bandidos: bandidos de las dunas de 6 a 9 y bonus de humanos 1,6 → 2 (el mayor de todas las regiones)");
+  const mk = () => { const p = nuevaPartida(); normalizarPartida(p); ejecutar("tirar_don_arcano", { jugador: "Ana" }, p); ejecutar("guardar_personaje", { nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 100, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 10, sab: 10, car: 10 }, inventario: ["Espada larga"], don_arcano: false, dote: "Terco" }, p); return p; };
+  const nom = (x: string) => /Qué es: (.+?) \(/.exec(x)?.[1] ?? "";
+  const fijos = (p: any, d: object) => { const out: string[] = []; for (let v = 1; v <= 1000; v++) { p.encuentros = []; iniciarRegistroDados([{ caras: 1000, valor: v }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }, { caras: 100, valor: 90 }]); out.push(sortearEncuentro(p, d)); } liberarDados(); return out; };
+  const z = fijos(mk(), { sin_jefe: true, region: "Zhal" });
+  const cuenta = (ls: string[], re: RegExp) => ls.filter((x) => re.test(nom(x))).length;
+  const nBand = cuenta(z, /Bandidos de las dunas|Emboscada en la ruta de la sal/), nCar = cuenta(z, /Caravana de sal/);
+  t(ID.every((i, k) => cuenta(z, new RegExp(nuevas[k].nombre.slice(0, 18))) > 0) && nBand / 1000 >= 0.2 && nBand > nCar, "en Zhal (1000 valores del d1000) salen las 4 nuevas y las emboscadas y bandidos son ≥ 20 % de los encuentros y más que las caravanas de sal", `${nBand}/${nCar}`);
+  const fuera = ["Aldenmar", "Las Ciénagas de Hollín", "La Marca Hueca", "El Bosque de Velo Rojo", "Las Agujas de Vahl", "Karak-Dûm", "Islas del norte (Skandia)", "Mar abierto frente a la Ciudad-Faro", ""];
+  const malas = fuera.filter((r) => fijos(mk(), { sin_jefe: true, dificultad: "mortal", ...(r ? { region: r } : {}) }).some((x) => nuevas.some((n) => nom(x) === n.nombre)));
+  t(malas.length === 0, "las 4 plantillas NO salen en ninguna otra región (9 contextos × 1000 valores, dificultad mortal)", malas.join());
+  // topes por nivel: a nivel 1-2 (tope 2) pueden salir; ninguna sube el peligro
+  const n1 = mk(); n1.personajes["Aldo"].nivel = 1; const z1 = fijos(n1, { sin_jefe: true, region: "Zhal" });
+  t(z1.every((x) => { const t0 = TABLA.find((p) => p.nombre === nom(x)); return !t0 || t0.peligro <= 2; }) && cuenta(z1, /Emboscada en la ruta de la sal|Caravana de esclavistas/) > 0, "topes por nivel intactos: a nivel 1 en Zhal solo salen encuentros de peligro ≤ 2 (y las nuevas, de peligro 2, sí)");
+  // contrabando en el tesoro
+  const T = ["sal_sin_tasar", "mercancia_robada", "salvoconducto_aduana_falso", "sellos_falsos", "grilletes_esclavista", "llave_grilletes"].map((i) => TESORO.find((x) => x.id === i)!);
+  t(T.every((x) => !!x && x.exclusiva === true && x.regiones!.join() === "Califato" && x.valor_po > 0 && !x.criaturas) && new Set(T.map((x) => x.categoria)).size >= 4 && T.find((x) => x.id === "sal_sin_tasar")!.material === "sal", "tesoro de contrabando: 6 entradas solo del Califato (sal sin tasar, mercancía robada, salvoconducto y sellos falsos, grilletes y su llave) en categorías existentes");
+  const vistos = new Set<string>(); for (let i = 0; i < 300; i++) { const r = generarBotinDe(mk(), { origen: "saqueo", cantidad: 5, peligro: 2, region: "Califato" }); for (const x of T) if (r.dm.includes(x.nombre)) vistos.add(x.id); }
+  t(vistos.size >= 4, "en un saqueo en Zhal salen los objetos de contrabando", [...vistos].join());
+  const alien = new Set<string>(); for (const reg of ["Aldenmar", "Ciénagas", "Marca Hueca"]) for (let i = 0; i < 100; i++) { const r = generarBotinDe(mk(), { origen: "saqueo", cantidad: 5, peligro: 3, region: reg }); for (const x of T) if (r.dm.includes(x.nombre)) alien.add(x.id); }
+  t(alien.size === 0, "y no salen en Aldenmar, las Ciénagas ni la Marca Hueca");
+  // lugar y lore
+  const mn = LUGARES_FIJOS.find((l) => l.nombre === "Mercado negro del Califato")!;
+  t(!!mn && mn.region === "Califato zhalsemenida" && mn.x < 800 && mn.y > 560 && /esclavos/.test(mn.descripcion) && textoZona("Mercado negro del Califato")!.includes("esclavos"), "lugar fijo «Mercado negro del Califato» (en su sitio, con su descripción sobria) y consultable");
+  t(/ABUNDAN los BANDIDOS en las vías/.test(LORE_CALIFATO) && /MERCADO NEGRO/.test(LORE_CALIFATO) && /MERCADO DE ESCLAVOS/.test(LORE_CALIFATO) && /hecho de la ambientación/.test(LORE_CALIFATO) && /sin escenas gráficas ni glorificación/.test(LORE_CALIFATO) && /liberar cautivos, rutas de contrabando, mercaderes sin escrúpulos y cazadores de recompensas/.test(LORE_CALIFATO), "lore de Zhal: bandidos en las vías, mercado negro y de esclavos como hecho de ambientación, ganchos de juego y tono sobrio");
+  t(/Llama Gris no manda en Zhal/.test(LORE_CALIFATO) && /califa Ṣalāḥ ad-Dīn persiguen el contrabando de sal/.test(LORE_CALIFATO), "la Llama no manda en Zhal; las aduanas del califa persiguen el contrabando de sal");
+  t(/bandidos y los mercados sin licencia/.test(TEMAS.find((x) => x.id === "califato")!.rumor ?? "") && !TEMAS.find((x) => x.id === "califato")!.secreto, "saber: rumor del Califato con bandidos y mercados (sin secretos)");
+  const mapa = consultarReglas("mapa");
+  t(/MERCADO DE ESCLAVOS/.test(mapa) && /Mercado negro del Califato/.test(mapa), "consultar_reglas mapa trae el lore y el lugar");
+  const doc = readFileSync(new URL("../../docs/MUNDO.md", import.meta.url), "utf8");
+  t(/emboscada_ruta_sal/.test(doc) && /mercado negro/i.test(doc) && /esclavos/.test(doc), "docs/MUNDO.md documenta bandidos, mercado negro y esclavos");
+  const sw = sistemaWeb();
+  t(!/esclav|mercado negro|MERCADO DE ESCLAVOS|contrabandistas de sal|Mercado negro del Califato|ruta de la sal/i.test(sw) && sw.length <= 67600, "nada de esto está en el prompt fijo (y sigue ≤ 67.600)", String(sw.length));
+  // el tablón de buscados de la Llama no cambia: sin cartel propio en Zhal
+  const b = nuevaPartida(); normalizarPartida(b);
+  t(!JSON.stringify(b).includes("esclav") && !JSON.stringify(b).includes("contrabando de sal"), "el estado guardado no incluye nada nuevo (todo son datos de código)");
+}
 
 console.log(`${ok} ok, ${mal} fallas`);
