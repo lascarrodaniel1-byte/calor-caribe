@@ -26,7 +26,7 @@ La ilustración que subió el dueño (`web/mapa-velmora.jpg`, ahora **1439 × 15
 - `ANCHO = 1439`, `ALTO = 1536`, `VERSION_MAPA = 4`.
 - Las seis regiones de siempre y las fronteras de los regentes (`TERRITORIOS`) conservan su sitio en la ilustración: solo suman 618 a la x.
 - **Partidas antiguas:** un mapa guardado en la versión 3 se migra al cargar (`migrarMapa`): cada lugar suma 618 a la x (queda en el mismo sitio de la ilustración); la posición, el rastro y la ruta no cambian; la migración es idempotente. Las versiones 1 y 2 siguen migrándose como antes, directamente a la 4.
-- La página dibuja el mapa con SVG sobre la imagen: `pintarMapa` escala trazos, puntos y etiquetas con `S = ANCHO / 821` (y el CSS con `--s`) para que se vean del mismo tamaño que antes.
+- La página dibuja el mapa con SVG sobre la imagen: `pintarMapa` escala trazos, puntos y etiquetas con `S = ANCHO / 821` (y el CSS con `--s`) para que se vean del mismo tamaño que antes. El mapa se puede acercar (hasta ×6) y mover en el visor; lugares, etiquetas y trazos se contra-escalan con `--c` (README, punto 113).
 - Las regiones son 8: `Califato zhalsemenida` (centro propuesto en (500, 800)) e `Islas del norte (Skandia)` ((530, 150)). Se encuentran por alias (`califato`, `zhalsemenida`, `skandia`, `islas del norte`).
 
 ### Lugares fijos (PROPUESTA)

@@ -280,6 +280,20 @@
   .lienzo.plano text.pl-menor { font: 600 10px "Alegreya Sans", system-ui, sans-serif; fill: #6b5233; }
   .plano-pie { font: 400 14px var(--f-ui); color: var(--apagado); margin: 6px 0 0; }
   .lienzo.ampliable { cursor: zoom-in; }
+  /* Zoom y desplazamiento del mapa (solo visor; el plano de la escena no lo usa) */
+  .mapa-caja { position: relative; }
+  .mapa-zoom { overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .mapa-zoom.activo { touch-action: none; }
+  .mapa-zoom.arrastrando { cursor: grabbing; }
+  .mapa-zoom:focus-visible { outline: 3px solid #f0c060; outline-offset: 2px; }
+  .mapa-zoom .contra { transform: scale(var(--c, 1)); }
+  .mapa-botones { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; margin-top: 6px; line-height: 1; }
+  .mapa-botones button { min-width: 36px; height: 36px; padding: 0 8px; font: 700 18px/1 var(--f-ui, system-ui); color: #f4e8cc; background: #4a3220; border: 1px solid #8a6a3a; border-radius: 4px; cursor: pointer; }
+  .mapa-botones button:hover { background: #5c4029; }
+  .mapa-botones button:focus-visible { outline: 3px solid #f0c060; outline-offset: 1px; }
+  .mapa-botones button[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .mapa-botones .mapa-nivel { font: 600 14px var(--f-ui, system-ui); color: var(--apagado); min-width: 3.2em; text-align: right; margin-right: auto; }
+  @media (pointer: coarse), (max-width: 600px) { .mapa-botones button { min-width: 44px; height: 44px; font-size: 20px; } }
   .lista-control { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
   .lista-control .fila-control { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid #8a6a3a; border-radius: 4px; background: #f4e8cc99; }
   .lista-control .fila-control small { display: block; color: #5a4128; }
@@ -321,11 +335,12 @@
   .tablero .cartel ul { margin: 0; padding-left: 20px; }
   .tablero .cartel ul li { font-size: 15px; }
   .velo .mapa-grande { width: min(1100px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
-  .velo .mapa-grande .lienzo svg { width: auto; max-width: 100%; max-height: 82vh; margin: 0 auto; }
+  .velo .mapa-grande .lienzo svg { width: auto; max-width: 100%; max-height: calc(82vh - 56px); margin: 0 auto; }
   .velo .mapa-grande .lienzo { text-align: center; background: #1b110a; }
   .lienzo .onda { animation: onda 2.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
   @keyframes onda { 0% { opacity: .8; transform: scale(.6); } 100% { opacity: 0; transform: scale(2.2); } }
   @media (prefers-reduced-motion: reduce) { .lienzo .onda { animation: none; opacity: .4; } }
+  .velo .mapa-grande .mapa-botones button { background: #3a2616; }
   .franja { display: none; }
   .objetivo-barra {
     padding: 7px 16px; border-bottom: 1px solid var(--nogal); background: linear-gradient(180deg, #2a1d10, #22160c); font: 14px/1.35 var(--f-ui); color: var(--texto);
@@ -572,7 +587,7 @@
       <section class="mapa" aria-labelledby="titulo-mapa">
         <h2 id="titulo-mapa">Mapa de Velmora</h2>
         <div class="donde" id="mapa-donde">Aún no sabemos dónde estáis.<small>El DM os situará al empezar.</small></div>
-        <div class="lienzo ampliable" id="mapa" role="button" tabindex="0" title="Ver el mapa en grande"></div>
+        <div class="lienzo" id="mapa" role="group" aria-label="Mapa de Velmora. Más y menos acercan y alejan, 0 lo encaja, las flechas lo desplazan, Intro lo abre en grande" tabindex="0" title="Arrastra para moverlo · Ctrl + rueda o pellizco para acercar · doble toque para acercar"></div>
         <button class="boton sobrio" id="ver-buscados" type="button" hidden title="Los carteles de busca y captura de la Llama Gris en este lugar (solo lectura)">📜 Tablero de buscados</button>
       </section>
       <details class="diario-seccion" id="seccion-plano" open>
@@ -665,7 +680,7 @@
 <div class="velo" id="velo-mapa" hidden>
   <div class="mapa-grande">
     <div class="botonera"><button class="boton sobrio" id="cerrar-mapa" type="button">Cerrar el mapa</button></div>
-    <div class="lienzo" id="mapa-grande"></div>
+    <div class="lienzo" id="mapa-grande" role="group" aria-label="Mapa de Velmora ampliado. Más y menos acercan y alejan, 0 lo encaja, las flechas lo desplazan" tabindex="0"></div>
   </div>
 </div>
 
@@ -1387,6 +1402,158 @@
   // La ilustración del mapa va incrustada en la página; encima se dibujan los lugares y el sello del grupo.
   const MAPA_IMG = "/*__MAPA__*/";
 
+  // Zoom y desplazamiento de un visor del mapa (el panel y el mapa grande tienen cada uno el suyo). Estado {k, tx, ty} en unidades de la ilustración:
+  // todo el dibujo está dentro de <g class="vista"> y solo se cambia su transform (CSS) y la variable --c (contra-escala de lugares, etiquetas y
+  // trazos: tamaño en pantalla ≈ k^-0.25 de lo normal, para que sigan legibles sin tapar el mapa). Un solo requestAnimationFrame por cambio.
+  function montarZoom(lienzo, { grande = false, ampliar = null } = {}) {
+    const MIN = 1, MAX = 6, W = V.ANCHO, H = V.ALTO;
+    const e = { k: 1, tx: 0, ty: 0 };
+    let marco = 0, animacion = 0, suprimir = 0, ultimoToque = null, arrastre = null, pellizco = null;
+    const punteros = new Map();
+    const reducido = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
+    const tope = (v, a, b) => Math.min(b, Math.max(a, v));
+    const limitar = (z) => { z.k = tope(z.k, MIN, MAX); z.tx = tope(z.tx, W * (1 - z.k), 0); z.ty = tope(z.ty, H * (1 - z.k), 0); return z; }; // el contenido siempre cubre el marco
+    const caja = document.createElement("div"); caja.className = "mapa-caja";
+    lienzo.parentNode.insertBefore(caja, lienzo); caja.appendChild(lienzo);
+    lienzo.classList.add("mapa-zoom");
+    const barra = document.createElement("div"); barra.className = "mapa-botones"; barra.setAttribute("role", "group"); barra.setAttribute("aria-label", "Zoom del mapa");
+    const nivel = document.createElement("span"); nivel.className = "mapa-nivel"; barra.appendChild(nivel);
+    const boton = (txt, etiqueta, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.setAttribute("aria-label", etiqueta); b.title = etiqueta; b.onclick = () => { if (b.getAttribute("aria-disabled") !== "true") fn(); }; barra.appendChild(b); return b; };
+    const centro = () => ({ x: W / 2, y: H / 2 });
+    const bMas = boton("＋", "Acercar el mapa", () => zoomEn(centro().x, centro().y, e.k * 1.6));
+    const bMenos = boton("−", "Alejar el mapa", () => zoomEn(centro().x, centro().y, e.k / 1.6));
+    const bTodo = boton("⟲", "Restablecer el mapa: encajarlo entero", () => encajar(true));
+    const bGrupo = boton("◎", "Centrar y acercar el mapa al punto del grupo", () => centrarGrupo());
+    if (ampliar) boton("⤢", "Ver el mapa en grande", ampliar);
+    caja.appendChild(barra);
+
+    const svg = () => lienzo.querySelector("svg");
+    const ctm = () => { const s = svg(); const m = s?.getScreenCTM?.(); return m && m.a > 0 ? m : null; };
+    const aVista = (cx, cy) => { const m = ctm(); return m ? { x: (cx - m.e) / m.a, y: (cy - m.f) / m.d } : centro(); }; // pantalla → coordenadas de la ilustración (sin zoom)
+    const escala = () => ctm()?.a || 1; // píxeles de pantalla por unidad de la ilustración
+
+    const pintar = () => {
+      marco = 0;
+      const g = lienzo.querySelector(".vista"), s = svg();
+      if (!g || !s) return;
+      g.style.transform = `translate(${e.tx}px, ${e.ty}px) scale(${e.k})`;
+      s.style.setProperty("--c", String(Math.pow(e.k, -0.75)));
+      lienzo.dataset.zoom = e.k.toFixed(2);
+      lienzo.classList.toggle("activo", e.k > 1.001);
+      nivel.textContent = `×${e.k.toFixed(1).replace(".", ",")}`;
+      bMas.setAttribute("aria-disabled", String(e.k >= MAX - 0.001));
+      bMenos.setAttribute("aria-disabled", String(e.k <= MIN + 0.001));
+      bTodo.setAttribute("aria-disabled", String(e.k <= MIN + 0.001 && e.tx === 0 && e.ty === 0));
+      bGrupo.setAttribute("aria-disabled", String(!marcaGrupo));
+    };
+    const programar = () => { if (!marco) marco = requestAnimationFrame(pintar); };
+    const parar = () => { if (animacion) { cancelAnimationFrame(animacion); animacion = 0; } };
+    // Lleva la vista a `dest`, con una animación corta (sin ella si el sistema pide menos movimiento)
+    const ir = (dest, animar = true) => {
+      parar(); limitar(dest);
+      if (!animar || reducido()) { Object.assign(e, dest); programar(); return; }
+      const a = { ...e }, t0 = performance.now(), dur = 180;
+      const paso = (t) => {
+        const f = Math.min(1, (t - t0) / dur), q = 1 - (1 - f) * (1 - f);
+        e.k = a.k + (dest.k - a.k) * q; e.tx = a.tx + (dest.tx - a.tx) * q; e.ty = a.ty + (dest.ty - a.ty) * q;
+        pintar(); animacion = f < 1 ? requestAnimationFrame(paso) : 0;
+      };
+      animacion = requestAnimationFrame(paso);
+    };
+    // El punto (vx, vy) de la pantalla (en coordenadas de la ilustración) se queda donde está al cambiar el zoom
+    const conZoom = (z, vx, vy, k2) => { k2 = tope(k2, MIN, MAX); const px = (vx - z.tx) / z.k, py = (vy - z.ty) / z.k; return limitar({ k: k2, tx: vx - px * k2, ty: vy - py * k2 }); };
+    const zoomEn = (vx, vy, k2, animar = true) => ir(conZoom(e, vx, vy, k2), animar);
+    const encajar = (animar = true) => ir({ k: 1, tx: 0, ty: 0 }, animar);
+    const centrarGrupo = () => { if (!marcaGrupo) return; const k2 = Math.max(e.k, 3); ir({ k: k2, tx: W / 2 - marcaGrupo.x * k2, ty: H / 2 - marcaGrupo.y * k2 }); };
+    const mover = (dx, dy) => { e.tx += dx; e.ty += dy; limitar(e); programar(); };
+
+    // Rueda: con Ctrl (o ⌘, o el pellizco del trackpad) zoom; sin Ctrl la página sigue desplazándose con normalidad (salvo en el mapa grande, que no se desplaza)
+    lienzo.addEventListener("wheel", (ev) => {
+      if (!grande && !ev.ctrlKey && !ev.metaKey) return;
+      ev.preventDefault(); parar();
+      const dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? 400 : 1);
+      const p = aVista(ev.clientX, ev.clientY);
+      Object.assign(e, conZoom(e, p.x, p.y, e.k * Math.exp(-dy * (ev.ctrlKey && Math.abs(dy) < 40 ? 0.012 : 0.0025))));
+      programar();
+    }, { passive: false });
+
+    // Arrastre con ratón o dedo (con umbral: un arrastre no es un clic) y pellizco con dos punteros
+    const umbral = (ev) => (ev.pointerType === "mouse" ? 4 : 9);
+    lienzo.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      parar(); punteros.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (punteros.size === 2) {
+        const [a, b] = [...punteros.values()], m = aVista((a.x + b.x) / 2, (a.y + b.y) / 2);
+        pellizco = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: { ...e }, m0: m };
+        if (arrastre) arrastre.movido = true;
+        lienzo.classList.add("arrastrando");
+      } else if (punteros.size === 1) arrastre = { x0: ev.clientX, y0: ev.clientY, tx0: e.tx, ty0: e.ty, movido: false, id: ev.pointerId };
+    });
+    lienzo.addEventListener("pointermove", (ev) => {
+      const p = punteros.get(ev.pointerId); if (!p) return;
+      p.x = ev.clientX; p.y = ev.clientY;
+      if (pellizco && punteros.size >= 2) {
+        const [a, b] = [...punteros.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = aVista((a.x + b.x) / 2, (a.y + b.y) / 2);
+        const k2 = tope(pellizco.z0.k * d / pellizco.d0, MIN, MAX), px = (pellizco.m0.x - pellizco.z0.tx) / pellizco.z0.k, py = (pellizco.m0.y - pellizco.z0.ty) / pellizco.z0.k;
+        Object.assign(e, limitar({ k: k2, tx: m.x - px * k2, ty: m.y - py * k2 })); programar(); suprimir = 1;
+        return;
+      }
+      if (!arrastre || arrastre.id !== ev.pointerId) return;
+      const dx = ev.clientX - arrastre.x0, dy = ev.clientY - arrastre.y0;
+      if (!arrastre.movido) {
+        if (Math.hypot(dx, dy) < umbral(ev)) return;
+        arrastre.movido = true; lienzo.classList.add("arrastrando");
+        try { lienzo.setPointerCapture(ev.pointerId); } catch { /* puntero sintético: sin captura */ }
+      }
+      suprimir = 1;
+      if (e.k > 1.001) { const r = escala(); e.tx = arrastre.tx0 + dx / r; e.ty = arrastre.ty0 + dy / r; limitar(e); programar(); }
+    });
+    const soltar = (ev, cancelado) => {
+      if (!punteros.has(ev.pointerId)) return;
+      punteros.delete(ev.pointerId);
+      if (pellizco && punteros.size < 2) { pellizco = null; const resto = [...punteros.values()][0]; if (resto && arrastre) { arrastre.x0 = resto.x; arrastre.y0 = resto.y; arrastre.tx0 = e.tx; arrastre.ty0 = e.ty; } }
+      if (punteros.size) return;
+      const a = arrastre; arrastre = null;
+      lienzo.classList.remove("arrastrando");
+      try { lienzo.releasePointerCapture(ev.pointerId); } catch { /* sin captura */ }
+      if (suprimir) setTimeout(() => { suprimir = 0; }, 60); // el clic que sigue a un arrastre se descarta
+      if (cancelado || !a || a.movido) { ultimoToque = null; return; }
+      // Doble clic / doble toque: acerca (o, sobre el sello del grupo, lo centra); con el zoom al máximo vuelve a encajar
+      const ahora = performance.now();
+      if (ultimoToque && ahora - ultimoToque.t < 340 && Math.hypot(ev.clientX - ultimoToque.x, ev.clientY - ultimoToque.y) < 30) {
+        ultimoToque = null;
+        const q = aVista(ev.clientX, ev.clientY);
+        const cercaDelSello = marcaGrupo && Math.hypot((q.x - e.tx) / e.k - marcaGrupo.x, (q.y - e.ty) / e.k - marcaGrupo.y) * e.k * escala() < 24; // a ≤ 24 px de pantalla del sello
+        if (cercaDelSello) centrarGrupo();
+        else if (e.k >= MAX - 0.01) encajar(true);
+        else zoomEn(q.x, q.y, e.k * 2.2);
+      } else ultimoToque = { t: ahora, x: ev.clientX, y: ev.clientY };
+    };
+    lienzo.addEventListener("pointerup", (ev) => soltar(ev, false));
+    lienzo.addEventListener("pointercancel", (ev) => soltar(ev, true));
+    lienzo.addEventListener("click", (ev) => { if (suprimir) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+    lienzo.addEventListener("dragstart", (ev) => ev.preventDefault());
+
+    // Teclado (con el mapa enfocado): + − 0 y flechas; Intro abre el mapa grande desde el panel
+    lienzo.addEventListener("keydown", (ev) => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const c = centro(), paso = 0.15 * W;
+      if (ev.key === "+" || ev.key === "=" || ev.key === "Add") zoomEn(c.x, c.y, e.k * 1.6);
+      else if (ev.key === "-" || ev.key === "_" || ev.key === "Subtract") zoomEn(c.x, c.y, e.k / 1.6);
+      else if (ev.key === "0") encajar(true);
+      else if (e.k > 1.001 && ev.key === "ArrowLeft") mover(paso, 0);
+      else if (e.k > 1.001 && ev.key === "ArrowRight") mover(-paso, 0);
+      else if (e.k > 1.001 && ev.key === "ArrowUp") mover(0, paso * H / W);
+      else if (e.k > 1.001 && ev.key === "ArrowDown") mover(0, -paso * H / W);
+      else if (ampliar && ev.target === lienzo && (ev.key === "Enter" || ev.key === " ")) ampliar();
+      else return;
+      ev.preventDefault();
+    });
+    pintar();
+    return { repintar: pintar, encajar, estado: e };
+  }
+
+  let marcaGrupo = null, zoomPanel = null, zoomGrande = null; // posición del sello del grupo en la ilustración y los visores con zoom (panel y mapa grande)
   function pintarMapa(p) {
     const m = p.mapa || { lugares: {}, rastro: [] };
     const L = m.lugares || {};
@@ -1395,30 +1562,33 @@
     const partes = [];
     const K = V.ANCHO / 1260; // los tamaños de los símbolos están pensados para un lienzo de 1260 de ancho
     const S = V.ANCHO / 821; // los demás tamaños (trazos, puntos, etiquetas) están pensados para la ilustración de 821 de ancho; el mapa actual es mayor (con el Califato y Skandia)
+    // Zoom del visor: todo el dibujo va dentro de <g class="vista"> (una sola transformación); los trazos y los símbolos se contra-escalan con --c
+    // (ver montarZoom) para que mantengan un tamaño legible al acercar. Con --c = 1 (mapa encajado) se ven exactamente como antes.
+    const trz = (w, d) => `stroke-width="${w * S}" ${d ? `stroke-dasharray="${d[0] * S} ${d[1] * S}" ` : ""}style="stroke-width:calc(${w * S}px * var(--c, 1));${d ? `stroke-dasharray:calc(${d[0] * S}px * var(--c, 1)) calc(${d[1] * S}px * var(--c, 1))` : ""}"`;
+    const contra = (x, y, dentro, extra = "") => `<g class="contra${extra}" style="transform-origin:${x}px ${y}px">${dentro}</g>`;
     partes.push(`<image href="${MAPA_IMG}" width="${V.ANCHO}" height="${V.ALTO}" preserveAspectRatio="none"/>`);
     // Fronteras de los regentes: el dominio de cada uno, con su linde en doble trazo y mojones en los vértices
     for (const t of V.TERRITORIOS) {
       const pts = t.puntos.map(([x, y]) => `${x},${y}`).join(" ");
       const cx = t.puntos.reduce((a, [x]) => a + x, 0) / t.puntos.length, cy = t.puntos.reduce((a, [, y]) => a + y, 0) / t.puntos.length;
-      partes.push(`<g class="territorio" aria-label="${escapar(t.nombre)}"><polygon points="${pts}" fill="${t.color}" fill-opacity=".14" stroke="#f6e8c4" stroke-opacity=".75" stroke-width="${7 * S}" stroke-linejoin="round"/><polygon points="${pts}" fill="none" stroke="${t.color}" stroke-width="${3.2 * S}" stroke-dasharray="${14 * S} ${7 * S}" stroke-linejoin="round"/>${t.puntos.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${4.2 * S}" fill="${t.color}" stroke="#f6e8c4" stroke-width="${1.6 * S}"/>`).join("")}<text class="etiqueta-dominio" x="${cx}" y="${cy + 44 * S}" text-anchor="middle" fill="${t.color}">${escapar(t.nombre.replace("Dominio de ", ""))}</text></g>`);
+      partes.push(`<g class="territorio" aria-label="${escapar(t.nombre)}"><polygon points="${pts}" fill="${t.color}" fill-opacity=".14" stroke="#f6e8c4" stroke-opacity=".75" ${trz(7)} stroke-linejoin="round"/><polygon points="${pts}" fill="none" stroke="${t.color}" ${trz(3.2, [14, 7])} stroke-linejoin="round"/>${t.puntos.map(([x, y]) => contra(x, y, `<circle cx="${x}" cy="${y}" r="${4.2 * S}" fill="${t.color}" stroke="#f6e8c4" stroke-width="${1.6 * S}"/>`)).join("")}${contra(cx, cy + 44 * S, `<text class="etiqueta-dominio" x="${cx}" y="${cy + 44 * S}" text-anchor="middle" fill="${t.color}">${escapar(t.nombre.replace("Dominio de ", ""))}</text>`)}</g>`);
     }
     // Rosa de los vientos: el norte es siempre arriba
-    partes.push(`<g transform="translate(${V.ANCHO - 62 * S},${62 * S}) scale(${S})" aria-label="Norte arriba"><circle r="34" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="2.5"/><path d="M0,-27 L7,0 L0,5 L-7,0 Z" fill="#8a2a1e" stroke="#3a2414" stroke-width="1.5"/><path d="M0,27 L7,0 L0,-5 L-7,0 Z" fill="#3a2414" fill-opacity=".55"/><text y="-40" text-anchor="middle" font-family="Alegreya Sans, system-ui, sans-serif" font-size="19" font-weight="800" fill="#3a2414" stroke="#f6e8c4" stroke-width="4" paint-order="stroke">N</text></g>`);
+    partes.push(`<g class="contra" style="transform-origin:${V.ANCHO - 62 * S}px ${62 * S}px"><g transform="translate(${V.ANCHO - 62 * S},${62 * S}) scale(${S})" aria-label="Norte arriba"><circle r="34" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="2.5"/><path d="M0,-27 L7,0 L0,5 L-7,0 Z" fill="#8a2a1e" stroke="#3a2414" stroke-width="1.5"/><path d="M0,27 L7,0 L0,-5 L-7,0 Z" fill="#3a2414" fill-opacity=".55"/><text y="-40" text-anchor="middle" font-family="Alegreya Sans, system-ui, sans-serif" font-size="19" font-weight="800" fill="#3a2414" stroke="#f6e8c4" stroke-width="4" paint-order="stroke">N</text></g></g>`);
     // Rastro de lo recorrido
     const rastro = (m.rastro || []).slice(-6).map((id) => L[id]).filter(Boolean); // solo el tramo reciente: el mapa no se llena de líneas
-    if (rastro.length > 1) partes.push(`<polyline points="${rastro.map((l) => `${l.x},${l.y}`).join(" ")}" fill="none" stroke="#3a2414" stroke-opacity=".55" stroke-width="${2.4 * S}" stroke-dasharray="${2 * S} ${8 * S}" stroke-linecap="round"/>`);
+    if (rastro.length > 1) partes.push(`<polyline points="${rastro.map((l) => `${l.x},${l.y}`).join(" ")}" fill="none" stroke="#3a2414" stroke-opacity=".55" ${trz(2.4, [2, 8])} stroke-linecap="round"/>`);
     // Viaje en curso
     let marca = pos ? { x: pos.x, y: pos.y } : null;
     if (ruta) {
       const a = L[ruta.desde], b = L[ruta.hasta];
-      partes.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff3d2" stroke-opacity=".7" stroke-width="${7 * S}" stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8a2a1e" stroke-width="${4 * S}" stroke-dasharray="${12 * S} ${8 * S}" stroke-linecap="round"/>`);
-      partes.push(`<circle cx="${b.x}" cy="${b.y}" r="${12 * S}" fill="none" stroke="#8a2a1e" stroke-width="${4 * S}"/>`);
+      partes.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff3d2" stroke-opacity=".7" ${trz(7)} stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8a2a1e" ${trz(4, [12, 8])} stroke-linecap="round"/>`);
+      partes.push(contra(b.x, b.y, `<circle cx="${b.x}" cy="${b.y}" r="${12 * S}" fill="none" stroke="#8a2a1e" stroke-width="${4 * S}"/>`));
       marca = { x: a.x + (b.x - a.x) * ruta.progreso, y: a.y + (b.y - a.y) * ruta.progreso };
     }
     // El sello de lacre: dónde estáis
     if (marca) {
-      partes.push(`<circle class="onda" cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.5}" fill="none" stroke="#b02a1e" stroke-width="${4 * S}"/>`);
-      partes.push(`<circle cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.2}" fill="#9e2b25" stroke="#f6e8c4" stroke-width="${3 * S}"/><circle cx="${marca.x}" cy="${marca.y}" r="${9 * K * 1.2}" fill="none" stroke="#e8a090" stroke-width="${2 * S}"/>`);
+      partes.push(contra(marca.x, marca.y, `<circle class="onda" cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.5}" fill="none" stroke="#b02a1e" stroke-width="${4 * S}"/><circle cx="${marca.x}" cy="${marca.y}" r="${19 * K * 1.2}" fill="#9e2b25" stroke="#f6e8c4" stroke-width="${3 * S}"/><circle cx="${marca.x}" cy="${marca.y}" r="${9 * K * 1.2}" fill="none" stroke="#e8a090" stroke-width="${2 * S}"/>`, " grupo-sello"));
     }
     // Lugares: puntos pequeños y etiquetas repartidas por prioridad sin pisarse; las que no caben salen al pasar el ratón o al pulsar el punto
     const PESO = { ciudad: 60, fortaleza: 55, puerto: 50, templo: 45, aldea: 40, posada: 35, mazmorra: 30, cueva: 30, ruina: 28, bosque: 20, campamento: 12, camino: 8, otro: 5 };
@@ -1443,13 +1613,16 @@
       if (elegido) ocupado.push({ x: elegido.x, y: elegido.y, w, h });
       const c = elegido || cands[0];
       const tx = c.a === "start" ? c.x : c.a === "end" ? c.x + w : c.x + w / 2, ty = c.y + h - 6 * S;
-      dibujo.push(`<g class="lugar" data-id="${escapar(l.id)}" tabindex="0"><title>${escapar(l.nombre)} (${escapar(l.tipo)}, ${escapar(l.region)})</title><circle cx="${l.x}" cy="${l.y}" r="${14 * S}" fill="transparent"/><circle cx="${l.x}" cy="${l.y}" r="${(actual ? 6.5 : 4.5) * S}" fill="${actual ? "#7a1d15" : "#3a2414"}" stroke="#f6e8c4" stroke-width="${2 * S}"/><text class="etiqueta-lugar${actual ? " actual" : ""}${elegido ? "" : " oculta"}" style="font-size:${tam}px" x="${tx}" y="${ty}" text-anchor="${c.a}">${escapar(l.nombre)}</text></g>`);
+      dibujo.push(`<g class="lugar contra" data-id="${escapar(l.id)}" tabindex="0" style="transform-origin:${l.x}px ${l.y}px"><title>${escapar(l.nombre)} (${escapar(l.tipo)}, ${escapar(l.region)})</title><circle cx="${l.x}" cy="${l.y}" r="${14 * S}" fill="transparent"/><circle cx="${l.x}" cy="${l.y}" r="${(actual ? 6.5 : 4.5) * S}" fill="${actual ? "#7a1d15" : "#3a2414"}" stroke="#f6e8c4" stroke-width="${2 * S}"/><text class="etiqueta-lugar${actual ? " actual" : ""}${elegido ? "" : " oculta"}" style="font-size:${tam}px" x="${tx}" y="${ty}" text-anchor="${c.a}">${escapar(l.nombre)}</text></g>`);
     }
     partes.push(...dibujo.reverse()); // las de más prioridad quedan encima
-    partes.push(`<g transform="translate(${18 * S},${V.ALTO - (20 + V.TERRITORIOS.length * 22) * S}) scale(${S})"><rect x="-8" y="-16" width="236" height="${V.TERRITORIOS.length * 22 + 14}" rx="6" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="1.5"/>${V.TERRITORIOS.map((t, i) => `<line x1="2" y1="${i * 22}" x2="30" y2="${i * 22}" stroke="${t.color}" stroke-width="3.2" stroke-dasharray="8 4"/><text class="leyenda-dominio" x="38" y="${i * 22 + 4}">${escapar(t.nombre.replace("Dominio de ", ""))}</text>`).join("")}</g>`);
-    const svg = `<svg viewBox="0 0 ${V.ANCHO} ${V.ALTO}" style="--s:${S}" role="img" aria-label="Mapa de Velmora con la posición del grupo">${partes.join("")}</svg>`;
+    const ley = { x: 18 * S, y: V.ALTO - (20 + V.TERRITORIOS.length * 22) * S };
+    partes.push(`<g class="contra" style="transform-origin:${ley.x}px ${ley.y}px"><g transform="translate(${ley.x},${ley.y}) scale(${S})"><rect x="-8" y="-16" width="236" height="${V.TERRITORIOS.length * 22 + 14}" rx="6" fill="#f6e8c4" fill-opacity=".82" stroke="#3a2414" stroke-width="1.5"/>${V.TERRITORIOS.map((t, i) => `<line x1="2" y1="${i * 22}" x2="30" y2="${i * 22}" stroke="${t.color}" stroke-width="3.2" stroke-dasharray="8 4"/><text class="leyenda-dominio" x="38" y="${i * 22 + 4}">${escapar(t.nombre.replace("Dominio de ", ""))}</text>`).join("")}</g></g>`);
+    const svg = `<svg viewBox="0 0 ${V.ANCHO} ${V.ALTO}" style="--s:${S}" role="img" aria-label="Mapa de Velmora con la posición del grupo"><g class="vista">${partes.join("")}</g></svg>`;
     $("mapa").innerHTML = svg;
     $("mapa-grande").innerHTML = svg;
+    marcaGrupo = marca;
+    zoomPanel?.repintar(); zoomGrande?.repintar(); // el zoom y el desplazamiento del visor se conservan al redibujar
 
     let titulo, detalle;
     if (ruta) {
@@ -2882,15 +3055,16 @@
   $("bestiario-buscar").oninput = pintarBestiario;
   $("bestiario-orden").onchange = pintarBestiario;
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("velo-bestiario").hidden) $("velo-bestiario").hidden = true; });
-  const ampliarMapa = () => { $("velo-mapa").hidden = false; $("cerrar-mapa").focus(); };
-  $("mapa").onclick = ampliarMapa; // pulsar el mapa pequeño lo abre en grande (el zoom)
+  const ampliarMapa = () => { $("velo-mapa").hidden = false; zoomGrande.encajar(false); $("cerrar-mapa").focus(); };
+  // Zoom y desplazamiento del mapa (solo del visor: no toca la partida). Ver montarZoom.
+  zoomPanel = montarZoom($("mapa"), { ampliar: ampliarMapa });
+  zoomGrande = montarZoom($("mapa-grande"), { grande: true });
   // El nombre de un lugar con la etiqueta oculta aparece al pasar el ratón y, en el mapa grande, también al pulsar el punto
-  // (se pone por encima de los demás). Son escuchas añadidas una vez: no pisan el onclick de ampliar.
+  // (se pone por encima de los demás). Son escuchas añadidas una vez. Arrastrar el mapa no cuenta como pulsar un lugar (montarZoom lo filtra).
   const alPasar = (ev) => { const g = ev.target.closest?.(".lugar"); if (g && g.parentNode.lastChild !== g) g.parentNode.appendChild(g); };
   $("mapa").addEventListener("mouseover", alPasar);
   $("mapa-grande").addEventListener("mouseover", alPasar);
   $("mapa-grande").addEventListener("click", (ev) => { const g = ev.target.closest?.(".lugar"); if (!g) return; if (g.classList.toggle("ver")) g.parentNode.appendChild(g); });
-  $("mapa").onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ampliarMapa(); } };
   $("cerrar-mapa").onclick = () => { $("velo-mapa").hidden = true; };
   $("velo-mapa").onclick = (ev) => { if (ev.target === $("velo-mapa")) $("velo-mapa").hidden = true; };
   $("nivel").value = nivelLocal();
