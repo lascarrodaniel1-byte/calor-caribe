@@ -124,6 +124,10 @@ Monstruo de las **Dunas de huesos** y los desiertos de Zhal: un gusano Gargantua
 - **Wyrms y dragones:** a veces atacan un poblado o una fortaleza (esporádico, peligro alto): plantillas `wyverno_skandia` (peligro 3) y `dragon_skandia` (peligro 4, invierno, peso 1). **No se crean criaturas nuevas:** se reutilizan el Wyverno y el Dragón joven de ceniza del bestiario.
 - **Idioma:** el «skandio» **queda como propuesta sin implementar**.
 
+## Falsa hidra (Ciénagas de Hollín y ríos; propuesta a confirmar)
+
+En las Ciénagas y los ríos lentos vive la **falsa hidra**, o «pseudohidra»: una serpiente de agua de cuatro cuellos que los aldeanos confunden con la Hidra y por eso se cuentan tantos mitos (cabezas que se duplican, colmillos que sanan, fuego que sella cuellos). No es sobrenatural: más pequeña, más lenta y más frágil que la Hidra, sus cabezas cortadas no vuelven a crecer. Asusta de verdad por cómo se mueve: cuatro cabezas a la vez, el agua que se agita sin ver el cuerpo y siseos desde varias direcciones. Lore público sobrio (el origen vive en su ficha, solo para el DM). Peligro 3, VD 5; ficha, mecánica de cabezas, aterradora y calibración en `docs/BALANCE.md` §27. Plantilla `falsa_hidra` y hallazgo `restos_hidra` exclusivas de las Ciénagas, Hollín y los ríos; se sirve bajo demanda (`consultar_reglas {tema: "criatura", nombre: "Falsa hidra"}`); el prompt fijo no la menciona.
+
 ## Encuentros regionales (PROPUESTA)
 
 Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su región** (fuera de ella no pesan ni el 0,25 de las demás plantillas regionales). Así **las tablas de las otras regiones no cambian** y el simulador de balance (`tests/balance/simular.ts --n 40 --rapido`) da la **misma salida línea por línea** (solo difiere el tiempo de ejecución). Los topes de peligro por nivel se respetan (`topePeligro`: 2, 3, 4, 5).

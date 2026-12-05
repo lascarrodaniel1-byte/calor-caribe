@@ -96,4 +96,13 @@ function normalizarPartidaNueva() { const p = nuevaPartida(); normalizarPartida(
   t(visto.size === 3, "generar_botin {criatura: Gusano de arena}: salen las tres piezas", [...visto].join());
   const ajeno = new Set<string>(); for (let i = 0; i < 100; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen: "saqueo", criatura: "Ogro", cantidad: 3, peligro: 3, region: "Califato" }); for (const id of ids) if (r.dm.includes(tesoroPorId(id)!.nombre)) ajeno.add(id); }
   t(ajeno.size === 0, "y el botín de otra criatura en Zhal no las trae"); }
+
+// Falsa hidra (Ciénagas): piezas propias (colmillo, piel de pantano, hiel de cabeza), solo de ella y de las Ciénagas, más baratas que las de la Hidra
+{ const ids = ["colmillo_falsa_hidra", "piel_pantano", "hiel_cabeza"], visto = new Set<string>();
+  t(ids.every((id) => { const x = tesoroPorId(id)!; return x.criaturas?.join() === "Falsa hidra" && x.regiones?.join() === "Ciénagas" && x.valor_po > 0; }), "piezas de la Falsa hidra: solo salen de su cuerpo y con región Ciénagas");
+  t(tesoroPorId("colmillo_falsa_hidra")!.valor_po < tesoroPorId("colmillo_hidra")!.valor_po && tesoroPorId("colmillo_falsa_hidra")!.nombre === "Colmillo de falsa hidra" && tesoroPorId("piel_pantano")!.nombre === "Piel de pantano" && tesoroPorId("hiel_cabeza")!.nombre === "Hiel de cabeza", "nombres propios y el colmillo vale menos que el de la Hidra verdadera");
+  for (let i = 0; i < 200; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen: "saqueo", criatura: "Falsa hidra", cantidad: 1, peligro: 3, region: "Ciénagas" }); for (const id of ids) if (r.dm.includes(tesoroPorId(id)!.nombre)) visto.add(id); }
+  t(visto.size === 3, "generar_botin {criatura: Falsa hidra}: salen las tres piezas", [...visto].join());
+  const ajeno = new Set<string>(); for (let i = 0; i < 100; i++) { const p = nuevaPartida(); normalizarPartida(p); const r = generarBotinDe(p, { origen: "saqueo", criatura: "Hidra", cantidad: 3, peligro: 4, region: "Ciénagas" }); for (const id of ids) if (r.dm.includes(tesoroPorId(id)!.nombre)) ajeno.add(id); }
+  t(ajeno.size === 0, "y el botín de la Hidra verdadera no las trae"); }
 console.log(`${ok} ok, ${mal} fallas`);

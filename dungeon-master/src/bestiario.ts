@@ -1293,7 +1293,7 @@ export const BESTIARIO: Criatura[] = [
       "Sin sobrenatural: no le vuelven a crecer las cabezas cortadas (ni dos más, ni una), no se cura sola ni resiste el fuego ni el ácido, y no tiene aliento ni magia; sellar los cuellos con fuego no cambia nada (a diferencia de la Hidra verdadera)",
       "Más lenta y más frágil que la Hidra: pellejo grueso en lugar de escamas, 6 m por asalto en tierra, nada 9 m y trepa 6 m; anfibia, respira aire y agua",
       "Resistencia al veneno (vive de su propia ponzoña); vulnerable al daño de frío (es de sangre fría: el frío la deja lenta y torpe)",
-      "Presencia aterradora: al verla por primera vez en un encuentro (cabezas que se mueven a la vez, el agua que se agita, siseos desde varias direcciones) cada aventurero hace una salvación de SAB CD 13 o queda asustado 1 minuto (ver la habilidad); además cuenta como rival terrible para los nervios (presión al atacarla) aunque sea de peligro 3. Los inmunes al miedo no la sufren, y los de carácter arrogante, temerario o fanático no se achantan",
+      "Presencia aterradora: al verla por primera vez en un encuentro (cabezas que se mueven a la vez, el agua que se agita, siseos desde varias direcciones) cada aventurero hace una salvación de SAB CD 13 o queda asustado 1 minuto (ver la habilidad); además cuenta como rival terrible para los nervios (presión al atacarla) aunque sea de peligro 3. Quien no puede sentir miedo no la sufre, y los de carácter arrogante, temerario o fanático no se achantan",
       "Emboscada en el agua: oculta bajo el agua negra con solo los ojos fuera (Percepción CD 14 para notarla); en su primer asalto de combate, si no la notaron, ataca con ventaja y los sorprendidos no pueden actuar en la primera ronda; fuera del agua pierde esa ventaja",
       "Constrictora: con una cabeza que acierta puede enroscarse al objetivo (ver Constricción); quien está agarrado no se mueve y puede ser arrastrado al agua",
     ],
@@ -1301,7 +1301,7 @@ export const BESTIARIO: Criatura[] = [
       {
         nombre: "Presencia aterradora",
         descripcion:
-          "Al verla por primera vez en el encuentro (las cabezas que se mueven a la vez, el agua que se agita, los siseos desde varias direcciones): cada aventurero que la ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras la vea); quien la supera es inmune a su presencia el resto del encuentro. Los inmunes al miedo no tiran. No es magia ni aliento: es el miedo a lo que se mueve en el agua.",
+          "Al verla por primera vez en el encuentro (las cabezas que se mueven a la vez, el agua que se agita, los siseos desde varias direcciones): cada aventurero que la ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras la vea); quien la supera es inmune a su presencia el resto del encuentro. Quien no puede sentir miedo no tira. No es magia ni aliento: es el miedo a lo que se mueve en el agua.",
         salvacion: "sab",
         cd: 13,
         condicion: "asustado 1 minuto",
