@@ -145,6 +145,8 @@ export interface Criatura {
   blindaje?: string[];
   /** Puede tragar a un personaje (ver Traga y tragado.ts). */
   traga?: Traga;
+  /** Cabezas cortables (la Falsa hidra; ver cabezas.ts): empieza con `max`; un crítico, o `umbral` o más de daño de un solo golpe apuntado a una cabeza, le quita una para siempre (un ataque menos por asalto, sin regenerar). */
+  cabezas?: { max: number; umbral: number };
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
   solo_mar?: boolean;
   /** Muerto que se alza solo, sin rito de sal y fuego (Hambrientos, ghuls, esqueletos alzados…): no existe en Zhal, donde el suelo es sal y los muertos no se alzan. Los espectros y liches no dependen del suelo y no lo llevan. */
@@ -177,6 +179,8 @@ export interface EstadoJefe {
   ceniza?: number;
   /** Asalto de combate en que entró en escena (0 = sin combate). Su descripción literaria solo se muestra al DM hasta ese asalto; sin el campo (partidas antiguas) se da por ya descrita. */
   descritaEn?: number;
+  /** Cabezas que le quedan (solo las criaturas con `cabezas`; sin el campo, todas): cada una cortada es un ataque menos, para siempre. */
+  cabezas?: number;
   /** Tragar: lo que ha recibido este asalto (para decidir si escupe). */
   trago?: { ronda: number; fuera: number; dentro: number; probado: boolean };
   /** Tipos de daño a los que se ha adaptado (Kuru) y desde qué asalto vale la resistencia. */
@@ -1261,6 +1265,63 @@ export const BESTIARIO: Criatura[] = [
     botin:
       "Dientes de gusano (los talladores del Califato los pagan bien), placas de sílice de su lomo y, con cuidado, una glándula de ácido (se rompe en la mano de quien la extrae mal)",
   },
+  {
+    nombre: "Falsa hidra",
+    alias: ["Pseudohidra"],
+    resistencias: tipos("veneno"),
+    vulnerabilidades: tipos("frío"),
+    blindaje: ["pellejo"],
+    temple: "bestia",
+    categoria: "monstruo",
+    peligro: 3,
+    region: "Ciénagas de Hollín, lagos negros y los ríos lentos; casi siempre dentro del agua",
+    cabezas: { max: 4, umbral: 12 },
+    descripcion:
+      "Un cuerpo largo de serpiente de agua, verdinegro y cubierto de limo, del que salen cuatro cuellos con cuatro cabezas chatas que se miran entre sí y silban a destiempo. Parece una Hidra, y por eso los aldeanos de las ciénagas la llaman Hidra y le atribuyen cien mitos; pero es más pequeña y más lenta, y a quien le corta una cabeza no le nace otra. Espera bajo el agua negra, con solo los ojos fuera, y se enrosca a lo que pasa por la orilla.",
+    ca: 13,
+    pv: "8d10+24",
+    velocidad: "6 m, nadar 9 m, trepar 6 m",
+    atributos: "FUE 17 DES 12 CON 16 INT 2 SAB 10 CAR 5",
+    ataques: ["Cabezas (x4): +5, 1d6+3 perforante cada una (un ataque por cabeza viva; una puede ser Constricción)"],
+    rasgos: [
+      "Origen (secreto del DM, PROPUESTA a confirmar): un reptil de pantano que nunca fue de la estirpe de la Hidra; sus cuatro cuellos son un defecto de nacimiento que se repite en la camada, y su aspecto basta para que el miedo haga el resto. Todo lo que cuentan de la Hidra de las ciénagas (cabezas que se duplican, fuego que sella cuellos, colmillos mágicos) es mito aplicado a esta bestia corriente",
+      "Ataque múltiple (4): una mordedura por cabeza viva; cada cabeza que pierde le quita un ataque por asalto",
+      "Cabezas cortables: empieza con cuatro cabezas (las hay de tres y de cinco: el DM resta o suma una cabeza, un ataque y 10 PV). Cada cabeza cortada o destruida le quita un ataque por asalto PARA SIEMPRE: un crítico a cualquier cabeza, o 12 o más de daño de un solo golpe apuntado a una cabeza (apuntar «cabeza», −4 a atacar). El programa lleva la cuenta en atacar. Con la última cabeza cortada ya no puede atacar",
+      "Sin sobrenatural: no le vuelven a crecer las cabezas cortadas (ni dos más, ni una), no se cura sola ni resiste el fuego ni el ácido, y no tiene aliento ni magia; sellar los cuellos con fuego no cambia nada (a diferencia de la Hidra verdadera)",
+      "Más lenta y más frágil que la Hidra: pellejo grueso en lugar de escamas, 6 m por asalto en tierra, nada 9 m y trepa 6 m; anfibia, respira aire y agua",
+      "Resistencia al veneno (vive de su propia ponzoña); vulnerable al daño de frío (es de sangre fría: el frío la deja lenta y torpe)",
+      "Emboscada en el agua: oculta bajo el agua negra con solo los ojos fuera (Percepción CD 14 para notarla); en su primer asalto de combate, si no la notaron, ataca con ventaja y los sorprendidos no pueden actuar en la primera ronda; fuera del agua pierde esa ventaja",
+      "Constrictora: con una cabeza que acierta puede enroscarse al objetivo (ver Constricción); quien está agarrado no se mueve y puede ser arrastrado al agua",
+    ],
+    habilidades: [
+      {
+        nombre: "Constricción",
+        descripcion:
+          "Una cabeza se enrosca al cuello o al torso de un objetivo Mediano o menor que ya ha mordido: salvación de FUE; si falla, queda agarrado (FUE CD 13 para zafarse) y sufre el daño; mientras lo tenga agarrado, sus mordiscos contra él son con ventaja. Quien está agarrado puede ser arrastrado al agua (ver la regla de ahogarse).",
+        salvacion: "fue",
+        cd: 13,
+        dano: "2d6",
+        tipo_dano: "contundente",
+        condicion: "agarrado (FUE CD 13 para zafarse)",
+        recarga: 5,
+      },
+      {
+        nombre: "Mordisco de cieno",
+        descripcion:
+          "Una cabeza muerde con colmillos untados de baba de pantano: ponzoña suave, nada que se parezca al veneno de la Hidra. Quien falla la salvación de CON recibe el daño de veneno y queda envenenado (desventaja en ataques y pruebas) hasta que acabe el combate; quien la supera, solo la mitad y sin estado.",
+        salvacion: "con",
+        cd: 13,
+        dano: "2d6",
+        tipo_dano: "veneno",
+        mitad_si_exito: true,
+        condicion: "envenenado",
+        recarga: 5,
+      },
+    ],
+    botinItems: [{ id: "colmillo_falsa_hidra", probabilidad: 80 }, { id: "piel_pantano", probabilidad: 70 }, { id: "hiel_cabeza", probabilidad: 45 }],
+    botin:
+      "Colmillos de falsa hidra (los boticarios los pagan menos que los de la Hidra verdadera, pero los pagan), piel de pantano (un curtidor la compra) y, de cada cabeza, una hiel de cabeza (un boticario la paga; se rompe en la mano de quien la extrae mal)",
+  },
   // ------------------------------------------------------------ jefes
   {
     nombre: "Vaskar, el Lobo del Eclipse",
@@ -1784,7 +1845,7 @@ export const VD: Record<string, string> = {
   "Troll de ciénaga": "6", Wyverno: "6", Basilisco: "5", "Mantícora": "5", Gorgon: "7", "Banshee del Velo": "7", Ulfhedinn: "7", "Hombre oso": "7",
   "Golem de carne": "5", "Elemental de fuego": "7", "Elemental de agua": "6", "Elemental de aire": "7", Grifo: "5", Sirena: "5",
   "Gigante de hueso": "10", "Dragón joven de ceniza": "11", "Apóstol": "12", Wendigo: "9", "Golem de piedra": "10", "Elemental de tierra": "9",
-  Djinn: "6", Hidra: "10", Leshen: "9", Moira: "9", Lich: "16", Bakunawa: "18", "Gusano de arena": "10",
+  Djinn: "6", Hidra: "10", Leshen: "9", Moira: "9", Lich: "16", Bakunawa: "18", "Gusano de arena": "10", "Falsa hidra": "5",
   "Hugin, el Pensamiento": "12", "Munin, la Memoria": "11", "Vaskar, el Lobo del Eclipse": "15", "El Juez Sin Ojos": "14", "Ysolde, la Reina Pálida": "16",
   "La Madre de los Hambrientos": "16", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
   "Kharoth, Dragón Antiguo del Sol Herido": "24", "Kuru, el Cazador de Leyendas": "15",
@@ -1834,18 +1895,19 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
 
 export function estadoTexto(e: EstadoJefe): string {
   const f = e.pv / e.pv_max;
+  const cab = e.definicion.cabezas && e.cabezas !== undefined && e.cabezas < e.definicion.cabezas.max ? ` · ${e.cabezas} de ${e.definicion.cabezas.max} cabezas` : "";
   if (e.pv <= 0) return "caído";
-  if (f > 0.9) return "intacto";
-  if (f > 0.6) return "herido";
-  if (f > 0.3) return "malherido, sangrando";
-  return "al borde de la muerte";
+  if (f > 0.9) return `intacto${cab}`;
+  if (f > 0.6) return `herido${cab}`;
+  if (f > 0.3) return `malherido, sangrando${cab}`;
+  return `al borde de la muerte${cab}`;
 }
 
 export function aparecer(partida: Partida, c: Criatura, alias?: string): string {
   const nombre = alias ?? c.nombre;
   const pv = /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv);
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
-  partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0 };
+  partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
   return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c)}`;
 }
 

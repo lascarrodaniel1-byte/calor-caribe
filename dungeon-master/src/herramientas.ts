@@ -79,6 +79,7 @@ import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
+import { cortarCabeza } from "./cabezas.js";
 import { tragadoPor } from "./condiciones.js";
 import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
@@ -1256,6 +1257,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
     const ob = Object.values(partida.jefes).find((x) => x.nombre.toLowerCase() === e.objetivo.toLowerCase());
     const pres = ob ? presionDeDano(partida, ob, r.dano ?? 0, e.atacante) : [];
     if (pres.length) { r.texto += `\n${pres.join("\n")}`; r.aviso += `\n${pres.join("\n")}`; }
+    const cab = ob ? cortarCabeza(ob, { resultado: r.resultado, dano: r.dano, apuntar: e.apuntar }) : []; // Falsa hidra: una cabeza cortada es un ataque menos, para siempre
+    if (cab.length) { r.texto += `\n${cab.join("\n")}`; r.aviso += `\n${cab.join("\n")}`; }
   }
   const nervio = golpeNervio(partida, e, r);
   if (nervio) { r.texto += `\n${nervio}`; r.aviso += `\n${nervio}`; }

@@ -524,12 +524,12 @@ export function condsDe(c: Combatiente): string[] {
   return c.tipo === "pj" ? c.p.condiciones : c.tipo === "criatura" ? (c.j.condiciones ??= []) : (c.n.condiciones ??= []);
 }
 
-/** Ataques de la acción de Atacar de una criatura: el «(xN)» de su ficha (el mayor) o un «Ataque múltiple» de sus rasgos; por defecto 1. */
-export function ataquesDeCriatura(c: Criatura): number {
+/** Ataques de la acción de Atacar de una criatura: el «(xN)» de su ficha (el mayor) o un «Ataque múltiple» de sus rasgos; por defecto 1; con cabezas cortables (`cabezas` = las que le quedan), nunca más que ellas. */
+export function ataquesDeCriatura(c: Criatura, cabezas?: number): number {
   let n = 1;
   for (const l of c.ataques) { const m = /\(x\s*(\d+)/i.exec(l); if (m) n = Math.max(n, Number(m[1])); }
   for (const r of c.rasgos) { const m = /(?:ataque m[uú]ltiple|multiataque)\D{0,40}?(\d+)/i.exec(r); if (m) n = Math.max(n, Number(m[1])); }
-  return n;
+  return c.cabezas && cabezas !== undefined ? Math.min(n, cabezas) : n; // cada cabeza cortada es un ataque menos (cabezas.ts)
 }
 
 /** Acciones legendarias por ronda de una criatura («2 acciones legendarias por ronda» en sus rasgos); 0 si no tiene. */
@@ -541,7 +541,7 @@ export function legendariasDe(c: Criatura): number {
 /** Ataques que puede hacer un combatiente con su acción de Atacar en un asalto. */
 function ataquesPorAsalto(c: Combatiente, t: EstadoTurno): number {
   if (c.tipo === "pj") return ataquesPorAccion(c.p) * (t.subita ? 2 : 1);
-  if (c.tipo === "criatura") return ataquesDeCriatura(c.j.definicion);
+  if (c.tipo === "criatura") return ataquesDeCriatura(c.j.definicion, c.j.cabezas);
   return Math.max(1, Math.min(4, c.n.ataques_por_asalto ?? 1));
 }
 
