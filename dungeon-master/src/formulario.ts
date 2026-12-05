@@ -6,6 +6,7 @@ import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { ESTILOS } from "./estilos.js";
 import { RAZA_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { avisoFormularioFuria } from "./furia_base.js";
 import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
 
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
@@ -145,6 +146,9 @@ export function validarFicha(f: DatosFicha): string[] {
   return e;
 }
 
+/** Aviso corto del formulario: el equipo inicial de la clase más el extra, ¿bloquean la furia de un Berserker (armadura de CA > 14)? "" si no. */
+export const avisoFuriaFormulario = (clase: string, extra: string): string => avisoFormularioFuria(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
+
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
 export function textoFicha(f: DatosFicha): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
@@ -167,6 +171,7 @@ export function textoFicha(f: DatosFicha): string {
     subsp ? `Subespecie: ${subsp.nombre} (guárdala con guardar_personaje {subespecie: «${subsp.id}»}; no cambia los atributos, que ya llevan el bono racial). Aspecto: ${subsp.aspecto}` : "",
     f.raza === "Humano del Faro" ? `Dote gratis del Humano del Faro: «${f.dote}»${f.opcion_dote ? ` (opción ${f.opcion_dote})` : ""} (pásala a guardar_personaje como dote${f.opcion_dote ? " y opcion_dote" : ""}).` : "",
     f.estilo ? `Estilo marcial: ${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo} (guárdalo con arte_marcial {accion: aprender, quien: «${f.nombre.trim()}», arte: «${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo}», via: «clase»} justo después de guardar_personaje)` : "",
+    avisoFuriaFormulario(f.clase, f.extra) ? avisoFuriaFormulario(f.clase, f.extra) : "",
     f.clase === "Cazador de Brujas" ? "Mascota: si el jugador nombró un halcón o un ratón (en el trasfondo o en el equipo extra), ese; si no, elige tú según su trasfondo, y guárdala con mascota {accion: elegir} justo después de guardar la ficha." : "",
     f.clase === "Caballero Juramentado" ? "Juramento: elige tú, sin preguntar, 1 a 3 votos de Ka'i (Verdad, Amparo, Lealtad, Luz, Descanso, Merced) acordes a su trasfondo y guárdalos con juramento {accion: jurar} justo después de guardar la ficha." : "",
   ]

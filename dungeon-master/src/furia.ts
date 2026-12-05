@@ -11,6 +11,7 @@ import { distanciaPlano } from "./espacio.js";
 import { agregarCondicion } from "./condiciones.js";
 import { salvacion } from "./reglas.js";
 import { RECURSOS_CLASE } from "./recursos.js";
+import { armaduraBloqueaFuria, textoBloqueoFuria } from "./furia_base.js";
 
 import { nvl } from "./niveles.js";
 RECURSOS_CLASE["Berserker de Ceniza"] = [
@@ -35,6 +36,8 @@ export const usosFuria = (nivel: number) => (nivel >= nvl(12) ? 5 : nivel >= nvl
 
 export function entrarFuria(p: Personaje): string {
   if (enFuria(p)) throw new Error(`${p.nombre} ya está en furia.`);
+  const pesada = armaduraBloqueaFuria(p);
+  if (pesada) throw new Error(textoBloqueoFuria(pesada)); // no se gasta el uso: el error corta antes
   p.furia = { activa: true, asaltos: ASALTOS_FURIA };
   const base = `${p.nombre} invoca la furia: su pelo se vuelve del color de la ceniza y los ojos le arden como brasas. Durante 1 minuto: +2 al modificador de FUE (a cambio, INT y CAR a la mitad), +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante, y las penalizaciones de sus heridas no cuentan.`;
   if (p.nivel < nvl(3))
@@ -73,11 +76,19 @@ export function terminarFuria(p: Personaje, motivo = "se apaga"): string {
   return lineas.join("\n");
 }
 
+/** Si está en furia y lleva una armadura de CA > 14 (se la puso, o la partida es antigua), la furia termina. Devuelve el aviso o "". */
+export function furiaPorArmadura(p: Personaje): string {
+  const a = enFuria(p) ? armaduraBloqueaFuria(p) : null;
+  return a ? `🚫 ${terminarFuria(p, `se apaga: con ${a.nombre} (CA ${a.ca}) el Berserker no puede mantener la furia (solo con armadura de CA 14 o menos)`)}` : "";
+}
+
 /** Cada asalto nuevo, la furia se acorta; al llegar a 0 se apaga. */
 export function pasarAsaltoFuria(partida: Partida): string[] {
   const out: string[] = [];
   for (const p of Object.values(partida.personajes)) {
     if (!enFuria(p)) continue;
+    const pesada = furiaPorArmadura(p);
+    if (pesada) { out.push(pesada); continue; }
     p.furia!.asaltos -= 1;
     if (p.furia!.asaltos <= 0) out.push(terminarFuria(p, "se acaba (ha pasado un minuto)"));
   }

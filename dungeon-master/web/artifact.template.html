@@ -3408,6 +3408,7 @@
     dotes.append(fila4); raiz.append(dotes);
 
     raiz.append(campo("pj-extra", "Equipo extra (opcional)", texto("pj-extra", 150, "Además del equipo inicial de tu clase")));
+    const avisoFuria = document.createElement("p"); avisoFuria.className = "ayuda aviso-raza"; avisoFuria.id = "pj-aviso-furia"; avisoFuria.hidden = true; raiz.append(avisoFuria);
     const ta = document.createElement("textarea"); ta.id = "pj-trasfondo"; ta.maxLength = 700; ta.rows = 4; ta.placeholder = "De dónde vienes, qué hiciste antes, qué buscas en Aldenmar y cómo eres.";
     raiz.append(campo("pj-trasfondo", "Trasfondo", ta, true));
     const res = document.createElement("div"); res.className = "resumen"; res.id = "pj-resumen"; raiz.append(res);
@@ -3458,6 +3459,8 @@
         : `Tu personaje no nace con ningún don arcano (d20 = ${tirada.tirada}).`;
       $("pj-aviso-draco").hidden = $("pj-raza").value !== DF.avisoDraconiano.raza;
       $("pj-aviso-draco").textContent = $("pj-aviso-draco").hidden ? "" : DF.avisoDraconiano.texto + ($("pj-clase").value === "Hechicero" ? " Elige otra clase: el Hechicero está cerrado para él." : "");
+      $("pj-aviso-furia").textContent = FM.avisoFuriaFormulario($("pj-clase").value, $("pj-extra").value); // Berserker con armadura de CA > 14: sin furia
+      $("pj-aviso-furia").hidden = !$("pj-aviso-furia").textContent;
       $("pj-magia").hidden = !clase?.mago;
       $("pj-dotes").hidden = $("pj-raza").value !== "Humano del Faro";
       const dt = DF.dotes.find((d) => d.id === $("pj-dote").value);

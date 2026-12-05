@@ -904,3 +904,7 @@ Lectura: encaja en su banda (peligro 4, VD 7-12; VD 10 como la Hidra, el Golem d
 
 **Celdas del simulador que cambian** (`--n 40 --rapido`, semilla 1): solo «1 criatura, peligro 4», porque la celda rota por las criaturas de peligro 4 y ahora hay una más (N1 0% → 3%, N5 70% → 57%, N7 100% → 95%; N9 y N13 iguales). El resto de la salida es idéntico.
 
+
+## 27. Furia y armadura: CA base máxima 14 (propuesta a confirmar)
+
+Regla del dueño: el bárbaro (en el motor, el Berserker de Ceniza) no usa protección de más de CA 14; si la usa, no puede entrar en furia. Se implementa como bloqueo de la Furia, no como prohibición de ponerse la armadura: bloquean la Cota de mallas (16) y la Armadura de placas (18); Cuero (11), Tachonado (12), Escamas (14) y Coraza (14) y el escudo no. Efecto de equilibrio: el Berserker no puede combinar CA de armadura pesada con resistencia física y +2 al daño; con Coraza (CA 14 + DES máx. 2 = 16 como mucho) sigue teniendo una opción de CA alta con furia. El simulador (`--n 40 --rapido`) no equipa armaduras pesadas al Berserker (lleva pieles, CA 14): resultado idéntico. Detalle en README 114.

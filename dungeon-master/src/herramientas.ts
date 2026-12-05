@@ -47,7 +47,7 @@ import { aprenderTipo, avisoLicencia, comprenderMagia, HORAS_ESTUDIO, inventarHe
 import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizoDe, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
 import { DIRECCIONES, DISTANCIAS, moverGrupo, NOMBRE_DIRECCION as NOMBRES_DIR, NOMBRES_REGIONES, TIPOS_LUGAR } from "./mapa.js";
 import { actualizarPlano, actualizarReloj, adelantoDeFijar, avanzarSiHay, distanciaPlano, textoReloj } from "./espacio.js";
-import { pasarAsaltoFuria, redirigirTrance, terminarFuria, terminarTodas } from "./furia.js";
+import { furiaPorArmadura, pasarAsaltoFuria, redirigirTrance, terminarFuria, terminarTodas } from "./furia.js";
 import { ajustarAtaque, empunar, ESTILOS, estiloCombate } from "./manos.js";
 import { curarConRunas, esMagiaNegra, mascota, mitigacion, papeles, rastroMagico, registrarMagia } from "./cazador.js";
 import { gastarReserva, imponerManos, juramento, romperJuramento } from "./juramento.js";
@@ -1572,6 +1572,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (e.notas !== undefined) p.notas = e.notas;
         if (partida.botinPendiente && !partida.botinPendiente.oro && !partida.botinPendiente.objetos.length) delete partida.botinPendiente;
         if (p.pv === 0) cambios.push("¡a 0 PV! (inconsciente)");
+        { const fa = furiaPorArmadura(p); if (fa) { lineasEstadoMod.push(fa); avisoEstadoMod = [avisoEstadoMod, fa].filter(Boolean).join("\n"); } } // se puso una armadura de CA > 14 en plena furia: la furia termina
         return {
           contenido: `Ficha actualizada:\n${fichaTexto(p)}${lineasEstadoMod.length ? `\n${lineasEstadoMod.join("\n")}` : ""}`,
           aviso: [cambios.length ? `✏️  ${p.nombre}: ${cambios.join(" · ")}` : "", avisoEstadoMod].filter(Boolean).join("\n") || null,
