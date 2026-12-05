@@ -564,7 +564,7 @@ function exigirAccionDisponible(partida: Partida, d: DatosAtaque, at: Combatient
   }
   const max = ataquesPorAsalto(at, t);
   if ((t.ataques ?? 0) >= max)
-    throw new Error(`${at.nombre} ya ha actuado este asalto (${t.ataques} de ${max} ataque${max > 1 ? "s" : ""}). Cada criatura actúa UNA vez por asalto, en su iniciativa: no la hagas atacar de nuevo en el turno de otro. Si es una reacción (ataque de oportunidad, etc.) pasa reaccion: true; ${leg ? `si es una acción legendaria (${leg} por asalto), legendaria: true; ` : ""}${pie}`);
+    throw new Error(`${at.nombre} ya ha actuado este asalto (${t.ataques ?? 0} de ${max} ataque${max > 1 ? "s" : ""}). Cada criatura actúa UNA vez por asalto, en su iniciativa: no la hagas atacar de nuevo en el turno de otro. Si es una reacción (ataque de oportunidad, etc.) pasa reaccion: true; ${leg ? `si es una acción legendaria (${leg} por asalto), legendaria: true; ` : ""}${pie}`);
 }
 
 /** Habilidad de criatura: una por asalto salvo las de acción adicional o legendarias (esas, por su pozo). Lanza el error SIN tocar nada. */
@@ -1139,7 +1139,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   // Nervios: cada fuente de presión suma; cuánto pesan depende de la veteranía.
   const presiones: string[] = [];
   if (!primero) presiones.push("golpea después");
-  const terrible = ob.tipo === "criatura" && (ob.j.definicion.categoria === "jefe" || ob.j.definicion.peligro >= 4);
+  const terrible = ob.tipo === "criatura" && (ob.j.definicion.categoria === "jefe" || ob.j.definicion.peligro >= 4 || !!ob.j.definicion.aterrador);
   if (terrible && !pers.some((x) => x.sinTerror)) presiones.push("rival terrible");
   if (at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && !sinDolor) presiones.push("malherido"); // al Flagelante el dolor no lo achica
   const presionCaracter = suma(pers, "presion");

@@ -157,7 +157,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
 
 // ---- 5. encuentros
 {
-  const nuevas = TABLA.filter((x) => x.exclusiva);
+  const nuevas = TABLA.filter((x) => x.exclusiva && x.regiones.some((r) => r === "Califato" || r === "Skandia")); // las exclusivas de las Ciénagas (Falsa hidra, t-bestiario) son de otra región
   const deCal = nuevas.filter((x) => x.regiones.includes("Califato")), deSka = nuevas.filter((x) => x.regiones.includes("Skandia"));
   t(deCal.length === 12 && deSka.length === 6 && nuevas.length === 18, "18 plantillas regionales: 12 del Califato (4 de contrabando y bandidos de las vías y el Gusano de arena, t-rutas-zhal y t-bestiario) y 6 de Skandia", `${deCal.length}/${deSka.length}`);
   t(new Set(TABLA.map((x) => x.id)).size === TABLA.length && nuevas.every((x) => x.peso > 0 && x.cuantos[0] <= x.cuantos[1]), "ids únicos, pesos y cuantos válidos");

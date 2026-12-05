@@ -105,9 +105,9 @@ const E = (p: any, n: string, d: object): any => ejecutar(n, d, p);
 {
   const por = (id: string) => TABLA.find((x) => x.id === id)!;
   t(por("bakunawa").peligro === 5 && por("sirena").peligro === 3 && por("hombres_pez").peligro === 2 && por("bakunawa").mar === true, "peligros intactos: Bakunawa 5, Sirena 3, Hombre pez 2");
-  t(["bakunawa", "sirena", "hombres_pez", "pecio"].every((id) => !!por(id).botin), "los encuentros marítimos y acuáticos traen su botín sugerido");
+  t(["bakunawa", "sirena", "hombres_pez", "pecio", "falsa_hidra"].every((id) => !!por(id).botin), "los encuentros marítimos y acuáticos traen su botín sugerido");
   t(por("pecio").mar === true && por("pecio").tipo === "hallazgo" && por("pecio").peligro === 1, "pecio a la deriva: hallazgo en el mar, peligro 1");
-  t(TABLA.filter((x) => x.botin).length === 4, "solo esos cuatro llevan la línea de botín (no engorda los demás)");
+  t(TABLA.filter((x) => x.botin).length === 5, "solo esos cinco llevan la línea de botín (no engorda los demás)");
   const p = nueva(); let pec = 0, hint = 0, bak = 0;
   for (let i = 0; i < 400; i++) {
     const q = nueva(); const r = sortearEncuentro(q, { region: "el mar abierto" });

@@ -145,6 +145,8 @@ export interface Criatura {
   blindaje?: string[];
   /** Puede tragar a un personaje (ver Traga y tragado.ts). */
   traga?: Traga;
+  /** Rival aterrador sin ser de peligro 4+ ni jefe (la Falsa hidra, peligro 3): en `atacar` cuenta como «rival terrible» para los nervios del PJ (combate.ts), igual que un jefe o un peligro 4+. No toca la XP ni el Flagelante (que miran el peligro). */
+  aterrador?: boolean;
   /** Cabezas cortables (la Falsa hidra; ver cabezas.ts): empieza con `max`; un crítico, o `umbral` o más de daño de un solo golpe apuntado a una cabeza, le quita una para siempre (un ataque menos por asalto, sin regenerar). */
   cabezas?: { max: number; umbral: number };
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
@@ -1276,8 +1278,9 @@ export const BESTIARIO: Criatura[] = [
     peligro: 3,
     region: "Ciénagas de Hollín, lagos negros y los ríos lentos; casi siempre dentro del agua",
     cabezas: { max: 4, umbral: 12 },
+    aterrador: true,
     descripcion:
-      "Un cuerpo largo de serpiente de agua, verdinegro y cubierto de limo, del que salen cuatro cuellos con cuatro cabezas chatas que se miran entre sí y silban a destiempo. Parece una Hidra, y por eso los aldeanos de las ciénagas la llaman Hidra y le atribuyen cien mitos; pero es más pequeña y más lenta, y a quien le corta una cabeza no le nace otra. Espera bajo el agua negra, con solo los ojos fuera, y se enrosca a lo que pasa por la orilla.",
+      "Un cuerpo largo de serpiente de agua, verdinegro y cubierto de limo, del que salen cuatro cuellos con cuatro cabezas chatas que se miran entre sí y silban a destiempo. Parece una Hidra, y por eso los aldeanos de las ciénagas la llaman Hidra y le atribuyen cien mitos; pero es más pequeña y más lenta, y a quien le corta una cabeza no le nace otra. Espera bajo el agua negra, con solo los ojos fuera, y se enrosca a lo que pasa por la orilla. Da miedo de verdad: cuatro cabezas que se mueven a la vez sin mirar al mismo sitio, el agua que se agita sin que se vea el cuerpo y siseos que vienen de varias direcciones hacen que hasta los veteranos duden.",
     ca: 13,
     pv: "8d10+24",
     velocidad: "6 m, nadar 9 m, trepar 6 m",
@@ -1290,10 +1293,19 @@ export const BESTIARIO: Criatura[] = [
       "Sin sobrenatural: no le vuelven a crecer las cabezas cortadas (ni dos más, ni una), no se cura sola ni resiste el fuego ni el ácido, y no tiene aliento ni magia; sellar los cuellos con fuego no cambia nada (a diferencia de la Hidra verdadera)",
       "Más lenta y más frágil que la Hidra: pellejo grueso en lugar de escamas, 6 m por asalto en tierra, nada 9 m y trepa 6 m; anfibia, respira aire y agua",
       "Resistencia al veneno (vive de su propia ponzoña); vulnerable al daño de frío (es de sangre fría: el frío la deja lenta y torpe)",
+      "Presencia aterradora: al verla por primera vez en un encuentro (cabezas que se mueven a la vez, el agua que se agita, siseos desde varias direcciones) cada aventurero hace una salvación de SAB CD 13 o queda asustado 1 minuto (ver la habilidad); además cuenta como rival terrible para los nervios (presión al atacarla) aunque sea de peligro 3. Los inmunes al miedo no la sufren, y los de carácter arrogante, temerario o fanático no se achantan",
       "Emboscada en el agua: oculta bajo el agua negra con solo los ojos fuera (Percepción CD 14 para notarla); en su primer asalto de combate, si no la notaron, ataca con ventaja y los sorprendidos no pueden actuar en la primera ronda; fuera del agua pierde esa ventaja",
       "Constrictora: con una cabeza que acierta puede enroscarse al objetivo (ver Constricción); quien está agarrado no se mueve y puede ser arrastrado al agua",
     ],
     habilidades: [
+      {
+        nombre: "Presencia aterradora",
+        descripcion:
+          "Al verla por primera vez en el encuentro (las cabezas que se mueven a la vez, el agua que se agita, los siseos desde varias direcciones): cada aventurero que la ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras la vea); quien la supera es inmune a su presencia el resto del encuentro. Los inmunes al miedo no tiran. No es magia ni aliento: es el miedo a lo que se mueve en el agua.",
+        salvacion: "sab",
+        cd: 13,
+        condicion: "asustado 1 minuto",
+      },
       {
         nombre: "Constricción",
         descripcion:

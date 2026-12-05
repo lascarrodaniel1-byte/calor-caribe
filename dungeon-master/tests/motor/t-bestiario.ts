@@ -77,7 +77,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
 // Gorgon: bestia con forma de toro, aliento petrificante (retenido y luego petrificado) y embestida
 { const G = BESTIARIO.find((c) => c.nombre === "Gorgon")!;
   const buscar = (n: string) => BESTIARIO.find((c) => c.nombre.toLowerCase() === n.toLowerCase()) ?? BESTIARIO.find((c) => c.alias?.some((a) => a.toLowerCase() === n.toLowerCase()));
-  t(!!G && G.categoria === "bestia" && G.temple === "bestia" && G.peligro === 3 && G.vd === "7" && BESTIARIO.length === 47, "el Gorgon es una bestia de peligro 3, VD 7 (47 criaturas)");
+  t(!!G && G.categoria === "bestia" && G.temple === "bestia" && G.peligro === 3 && G.vd === "7" && BESTIARIO.length === 48, "el Gorgon es una bestia de peligro 3, VD 7 (48 criaturas)");
   t(buscar("Gorgona")?.nombre === "Gorgon" && buscar("Toro de hierro")?.nombre === "Gorgon" && buscarCriatura("Gorgona")?.nombre === "Gorgon", "«Gorgona» y «Toro de hierro» son alias del Gorgon");
   const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite entre criaturas");
   t((G.blindaje ?? []).length > 0 && G.blindaje!.every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && !G.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
@@ -114,7 +114,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
   t(textoBestiario().includes("- Gorgon (peligro 3, VD 7"), "textoBestiario (consultar_reglas bestiario) lista al Gorgon"); }
 // Bakunawa: serpiente-dragón marina (monstruo de peligro 5, VD 18), legendaria, con Eclipse, Aliento de marea y retirada al agua
 { const B = BESTIARIO.find((c) => c.nombre === "Bakunawa")!;
-  t(!!B && B.categoria === "monstruo" && B.peligro === 5 && B.vd === "18" && B.temple === "bestia" && BESTIARIO.length === 47, "la Bakunawa es un monstruo de peligro 5, VD 18 (47 criaturas)");
+  t(!!B && B.categoria === "monstruo" && B.peligro === 5 && B.vd === "18" && B.temple === "bestia" && BESTIARIO.length === 48, "la Bakunawa es un monstruo de peligro 5, VD 18 (48 criaturas)");
   t(buscarCriatura("Devoralunas")?.nombre === "Bakunawa" && buscarCriatura("Serpiente de la luna")?.nombre === "Bakunawa", "«Devoralunas» y «Serpiente de la luna» son alias de la Bakunawa");
   const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite (con la Bakunawa)");
   t((B.blindaje ?? []).length > 0 && B.blindaje!.every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && !B.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
@@ -171,7 +171,7 @@ const g = bestiarioGrupo(nuevaPartida() as any); t(nuevos.every((n) => g.entrada
 // Gusano de arena (Zhal): monstruo de las dunas, peligro 4, VD 10, Gargantuano, sin ojos; emboscada desde la arena; Tragar con vías de escape (t-tragado), sin muerte instantánea
 { const G = BESTIARIO.find((c) => c.nombre === "Gusano de arena")!;
   const media = (pv: string) => { const m = /^(\d+)d(\d+)(?:\+(\d+))?$/.exec(pv)!; return Number(m[1]) * (Number(m[2]) + 1) / 2 + Number(m[3] ?? 0); };
-  t(!!G && G.categoria === "monstruo" && G.temple === "bestia" && G.peligro === 4 && G.vd === "10" && BESTIARIO.length === 47, "el Gusano de arena es un monstruo de peligro 4, VD 10 (47 criaturas)");
+  t(!!G && G.categoria === "monstruo" && G.temple === "bestia" && G.peligro === 4 && G.vd === "10" && BESTIARIO.length === 48, "el Gusano de arena es un monstruo de peligro 4, VD 10 (48 criaturas)");
   t(buscarCriatura("Devoradunas")?.nombre === "Gusano de arena" && buscarCriatura("Gusano de las dunas")?.nombre === "Gusano de arena", "«Devoradunas» y «Gusano de las dunas» son alias");
   const alias = BESTIARIO.flatMap((c) => [c.nombre, ...(c.alias ?? [])].map((a) => a.toLowerCase())); t(new Set(alias).size === alias.length, "ningún nombre ni alias se repite (con el Gusano)");
   t((G.blindaje ?? []).every((b) => (NOMBRES_PIEZAS as string[]).includes(b)) && (G.blindaje ?? []).length > 0 && !G.blindaje!.includes("placas_completas"), "blindaje válido (escamas naturales), sin ser inmune");
