@@ -86,7 +86,8 @@ const bajo = (m: ReturnType<typeof mk>, n: string) => m.cond(n).some((c) => /^ba
   t(m.cond("Aldo").some((x) => /asustad/.test(x)), "el terror: Aldo falla la salvación de SAB y queda asustado");
   t(/Cala[^\n]*con ventaja/.test(txt(r)), "el de carácter temerario (sinTerror) tira con ventaja", txt(r).slice(-260));
   t(m.p.canto?.despertados.join() === "Aldo,Cala", "se anota quién despertó durante el silencio");
-  const sin = m.E("habilidad_criatura", { criatura: "Falsa hidra", habilidad: "Silencio del festín", objetivos: ["Aldo"] });
+  iniciarRegistroDados(Array.from({ length: 12 }, () => ({ caras: 6, valor: 1 }))); // la recarga (d6) fija: sin 6 no se recarga (antes era una prueba intermitente, 1 de cada 6)
+  const sin = m.E("habilidad_criatura", { criatura: "Falsa hidra", habilidad: "Silencio del festín", objetivos: ["Aldo"] }); liberarDados();
   t(/no se ha recargado|Elige otra acción/.test(txt(sin)) || !!sin.error, "no repite el silencio sin recargarlo (1 vez por combate, recarga 6)", txt(sin).slice(0, 100));
   const r2 = cantar(m, ["Aldo"], 2); t(bajo(m, "Aldo") && m.p.olvidos?.some((o) => /lo vivido/.test(o.suceso ?? "") && o.quienes.includes("Aldo")) && /Olvida lo que vio/.test(txt(r2)), "retoma el canto: quien lo falla olvida lo vivido durante el silencio (olvidos)", JSON.stringify(m.p.olvidos));
   t(/lo vivido/.test(estadoParaDM(m.p)), "y el estado del DM lo recoge"); }
