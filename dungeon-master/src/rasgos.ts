@@ -6,6 +6,7 @@ import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
+import { modoMiedoDe } from "./personalidades.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
@@ -56,6 +57,11 @@ export const aplicarDanoAPersonaje = (p: Personaje, cantidad: number, tipo?: Tip
 const MIEDO = /asust|miedo|terror|pavor|pánico|panico|intimid|aterr/i;
 const HECHIZO = /hechiz|encant|embrujo|domin(a|ar|io)|fascin/i;
 const VENENO = /veneno|ponzoñ|ponzon|toxin|envenen/i;
+
+/** Ventaja o desventaja de CARÁCTER en una salvación contra el miedo (asustado, terror, pánico): sinTerror, sereno, fanático y valiente, con ventaja; cobarde, con desventaja. Nombre del rasgo, o null. */
+export function modoMiedoPersonaje(p: Personaje, contra?: string): { ventaja: string | null; desventaja: string | null } {
+  return contra && MIEDO.test(contra) ? modoMiedoDe(p.personalidad) : { ventaja: null, desventaja: null };
+}
 
 /** Ventaja racial en una salvación según contra qué sea (el texto del motivo). Devuelve el nombre del rasgo. */
 export function ventajaRacial(p: Personaje, contra?: string): string | null {

@@ -5,7 +5,7 @@ import type { Personaje } from "./estado.js";
 import { clase } from "./mundo.js";
 import { efectos } from "./condiciones.js";
 
-import { desventajaRacial, sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
+import { desventajaRacial, modoMiedoPersonaje, sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
 import { tieneArte } from "./estilos_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
@@ -51,10 +51,11 @@ export function salvacion(
   if (ef.falla.has(a))
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };
   const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0);
-  const debil = desventajaRacial(p, opciones.contra);
+  const miedo = modoMiedoPersonaje(p, opciones.contra); // el carácter ante el miedo: sereno, fanático, valiente, sin terror (ventaja) o cobarde (desventaja)
+  const debil = desventajaRacial(p, opciones.contra) ?? miedo.desventaja;
   const desv = !!opciones.desventaja || !!debil || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)
   // La fortaleza del Berserker (CON) y la esquiva del Degollador (DES): ventaja en esas salvaciones.
-  const racial = ventajaRacial(p, opciones.contra);
+  const racial = ventajaRacial(p, opciones.contra) ?? miedo.ventaja;
   const vent = !!opciones.ventaja || (a === "con" && p.clase === "Berserker de Ceniza") || (a === "des" && (p.clase === "Degollador" || sentidoDelPeligro(p) || tieneArte(p, "danza"))) || !!racial;
   const modo = vent && !desv ? "ventaja" : desv && !vent ? "desventaja" : "normal";
   const t = tirar(`1d20${signo(bono)}`, modo);

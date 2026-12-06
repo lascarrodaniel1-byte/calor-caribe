@@ -21,4 +21,15 @@ const aullar = (m: ReturnType<typeof mk>, ...dados: number[]) => { m.E("aparecer
   const e = mk("Enano de Karak-Dûm"); const r2 = aullar(e, 2, 3);
   t(!/ventaja/.test(r2.split("\n").find((l) => /salvación/.test(l)) ?? ""), "un Enano no recibe esa ventaja", r2.slice(0, 160)); }
 
+// ---- 2. el carácter ante «asustado»: ventaja (sin terror, sereno, fanático), desventaja (cobarde), nada (el resto) y anulación
+{ const linea = (pers: string[] | undefined) => { const m = mk("Enano de Karak-Dûm", pers ? { personalidad: pers } : {}); return aullar(m, 2, 3).split("\n").find((l) => /salvación de SAB/.test(l)) ?? ""; };
+  for (const [pers, quiere] of [[["arrogante"], "ventaja"], [["temerario"], "ventaja"], [["fanatico"], "ventaja"], [["sereno"], "ventaja"], [["cobarde"], "desventaja"], [["cobarde", "sereno"], "normal"], [["prudente"], "normal"], [undefined, "normal"]] as [string[] | undefined, string][]) {
+    const l = linea(pers); const modo = /\(ventaja/.test(l) ? "ventaja" : /\(desventaja/.test(l) ? "desventaja" : "normal";
+    t(modo === quiere, `${pers?.join("+") ?? "sin carácter"}: ${quiere} en la salvación contra «asustado»`, l.slice(0, 110)); }
+  const m = mk("Enano de Karak-Dûm", { personalidad: ["cobarde"] }); m.E("aparecer_criatura", { nombre: "Gigante de hueso" });
+  d20(2, 3); const r = txt(m.E("prueba", { quien: "Aldo", tipo: "salvacion", atributo: "sab", cd: 12, motivo: "una voz que paraliza de terror" })); liberarDados();
+  t(/desventaja: carácter cobarde/.test(r), "la herramienta salvacion también aplica el carácter ante un motivo de miedo", r.slice(0, 160));
+  d20(2, 3); const r2 = txt(m.E("prueba", { quien: "Aldo", tipo: "salvacion", atributo: "sab", cd: 12, motivo: "un hechizo de sueño" })); liberarDados();
+  t(!/carácter/.test(r2), "…y no ante otros motivos (sueño)", r2.slice(0, 120)); }
+
 console.log(`${ok} ok, ${mal} fallas`);

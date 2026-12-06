@@ -15,6 +15,9 @@
 //     --solo-primero las criaturas atacan una sola vez con su PRIMER ataque (versión estricta); por defecto usan su acción de Atacar
 //                    completa (la línea con «(xN)» N veces, o el primer ataque una vez)
 //     --niveles 1,5,9,13   niveles del grupo
+//     --miedo        solo la tabla de MIEDO Y NERVIOS (BALANCE §28): encuentros del sorteo real (sortearEncuentro, sin jefes) a cualquier hora, y qué %
+//                    de combates tienen «miedo real» (nervios por rival terrible, inferioridad, aliado caído, oscuridad…) o cualquier nervio
+//     --n-miedo N / --niveles-miedo 1,2,3…   combates por nivel (120 por defecto) y niveles de la tabla de miedo
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -31,7 +34,8 @@
 //  - Sin objetos mágicos ni mejoras de equipo por nivel: la CA de los PJ es fija por clase (tabla CA_CLASE).
 import { nuevaPartida, normalizarPartida, type Partida, type Personaje } from "../../src/estado.ts";
 import { ejecutar, type Resultado } from "../../src/herramientas.ts";
-import { BESTIARIO, type Criatura } from "../../src/bestiario.ts";
+import { BESTIARIO, buscarCriatura, type Criatura } from "../../src/bestiario.ts";
+import { TABLA, sortearEncuentro } from "../../src/encuentros.ts";
 import { CLASES, RAZAS, clase as buscarClase } from "../../src/mundo.ts";
 import { ESTILOS } from "../../src/estilos.ts";
 import { ataquesPorAccion } from "../../src/rasgos.ts";
@@ -159,9 +163,14 @@ function parsearAtaque(c: Criatura): AtaqueCr {
 }
 
 // ------------------------------------------------------------------ combate
+/** Presiones de los nervios que NO son miedo (rutina del combate o carácter): el resto cuenta como «miedo real». */
+const CAUSAS_NO_MIEDO = new Set(["golpea después", "malherido", "carácter tenso"]);
 export interface Resultado1 {
   victoria: boolean; derrota: boolean; empate: boolean; asaltos: number; pjCaidos: number; pjMuertos: number; pjTotal: number;
   pvRestantes: number; pvTotal: number; rechazadas: number; acciones: number; anomalias: string[];
+  /** Algún PJ sufrió una penalización de nervios (cualquier causa). */ nervios: boolean;
+  /** Algún PJ sufrió nervios con una causa de MIEDO (rival terrible, inferioridad, aliado caído, oscuridad, presión extra): «miedo real». */ miedo: boolean;
+  /** Cuántas veces salió cada causa (por ataque con nervios). */ causas: Record<string, number>;
 }
 /** Activo = vivo, con PV y consciente. (Una herida de zona roja puede dejar inconsciente a un PJ con PV; Terco ya no lo deja inconsciente: ver docs/BALANCE.md.) */
 const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente");
@@ -189,7 +198,8 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   posicionar(sc, nombres);
   if (opciones.agua) { const r = E("agua", { accion: opciones.agua, quienes: [...pjs, ...nombres] }); if (r.error) anotar(`agua rechazada: ${r.contenido.slice(0, 80)}`); }
 
-  let rechazadas = 0, acciones = 0;
+  let rechazadas = 0, acciones = 0, nervios = false, miedo = false;
+  const causas: Record<string, number> = {};
   const anomalias: string[] = [];
   const pos = (n: string) => p.plano?.puntos[n];
   const dist = (a: string, b: string) => { const x = pos(a), y = pos(b); return x && y ? Math.hypot(x.x - y.x, x.y - y.y) : Infinity; };
@@ -200,6 +210,10 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const llamar = (nombre: string, datos: object): Resultado => {
     acciones++;
     const r = E(nombre, datos);
+    if (nombre === "atacar" && pjs.includes((datos as { atacante: string }).atacante)) {
+      const m = /nervios [−-]\d+ \(([^)]*)\)/.exec(r.contenido);
+      if (m) { nervios = true; for (const c of m[1].split(", ")) { causas[c] = (causas[c] ?? 0) + 1; if (!CAUSAS_NO_MIEDO.has(c)) miedo = true; } }
+    }
     if (process.env.BALANCE_TRACE) console.log(`  [${nombre}] ${r.contenido.split("\n").filter((l) => /^→|^Daño|−.*PV|^[A-Za-zÁ-ú0-9 ]+ ataca|Torpeza|ventaja|desventaja/.test(l)).join(" | ").slice(0, 260)}`);
     if (r.error && process.env.BALANCE_DEBUG) console.log("RECHAZO", nombre, JSON.stringify(datos), r.contenido.slice(0, 200));
     if (r.error) { rechazadas++; anotar(`${nombre} rechazado: ${r.contenido.replace(/\s+/g, " ").replace(/\d+(\.\d+)?/g, "#").slice(0, 90)}`); }
@@ -285,7 +299,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   return {
     victoria, derrota, empate: !victoria && !derrota, asaltos, pjCaidos: caidos, pjMuertos: muertos, pjTotal: pjs.length,
     pvRestantes: pjs.reduce((s, n) => s + Math.max(0, p.personajes[n].pv), 0), pvTotal: pjs.reduce((s, n) => s + p.personajes[n].pv_max, 0),
-    rechazadas, acciones, anomalias,
+    rechazadas, acciones, anomalias, nervios, miedo, causas,
   };
 }
 
@@ -293,6 +307,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
 export interface Celda {
   id: string; etiqueta: string; n: number; victorias: number; derrotas: number; empates: number; asaltos: number; caidos: number; muertos: number; pjs: number;
   pvFrac: number; pvFracVictorias: number; rechazadas: number; acciones: number; anomalias: string[];
+  conNervios: number; conMiedo: number;
 }
 function agregar(id: string, etiqueta: string, rs: Resultado1[]): Celda {
   const n = rs.length, vic = rs.filter((r) => r.victoria);
@@ -302,6 +317,7 @@ function agregar(id: string, etiqueta: string, rs: Resultado1[]): Celda {
     asaltos: sum((r) => r.asaltos) / n, caidos: sum((r) => r.pjCaidos), muertos: sum((r) => r.pjMuertos), pjs: sum((r) => r.pjTotal),
     pvFrac: sum((r) => r.pvRestantes / r.pvTotal) / n, pvFracVictorias: vic.length ? sum((r) => r.pvRestantes / r.pvTotal, vic) / vic.length : NaN,
     rechazadas: sum((r) => r.rechazadas), acciones: sum((r) => r.acciones), anomalias: [...new Set(rs.flatMap((r) => r.anomalias))],
+    conNervios: sum((r) => (r.nervios ? 1 : 0)), conMiedo: sum((r) => (r.miedo ? 1 : 0)),
   };
 }
 const semaforo = (v: number) => (v < 0.2 ? "🔴" : v < 0.4 || v > 0.95 ? "🟡" : "🟢");
@@ -350,6 +366,45 @@ function tablaPrincipal() {
     console.log(pad(enc.etiqueta, 28) + cs.map((c) => pad(`${semaforo(c.victorias / c.n)} ${pct(c.victorias / c.n)} · ${c.asaltos.toFixed(1)}a · ${pct(c.caidos / c.pjs)} · ${pct(c.pvFrac)} · r${c.rechazadas}${c.empates ? ` · E${c.empates}` : ""}`, 46)).join(""));
   }
   resultados.principal = celdas;
+  console.log(`(${seg()})`);
+}
+
+/** Miedo y nervios (BALANCE §28): encuentros del SORTEO REAL a una hora cualquiera, y cuántos combates dejan a algún PJ con nervios por una causa de miedo. */
+function tablaMiedo() {
+  const nm = Number(opt("n-miedo", String(Math.max(N, RAPIDO ? 40 : 120))));
+  const niveles = opt("niveles-miedo", "1,2,3,4,5,7,9,13").split(",").map(Number);
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  console.log(`\n=== MIEDO Y NERVIOS (encuentros del sorteo real sin jefes, hora al azar, n=${nm}/nivel, semilla ${SEMILLA}) ===`);
+  console.log("terrible = el encuentro trae un rival terrible (jefe, peligro 4+ o aterrador) · miedo real = algún PJ con nervios por causa de miedo · nervios = cualquier nervio (también «golpea después», «malherido»)\n");
+  console.log(pad("Nivel", 7) + pad("%vic", 7) + pad("terrible", 10) + pad("miedo real", 12) + pad("nervios", 9) + "causas (ataques de PJ con nervios)");
+  const filas: Celda[] = [];
+  let sumaMiedo = 0, sumaTerrible = 0, sumaNervios = 0;
+  for (const nv of niveles) {
+    let terribles = 0; const causas: Record<string, number> = {};
+    const c = correrCelda(`miedo|n${nv}`, `miedo · nivel ${nv}`, nm, (i) => {
+      const sc = montarGrupo({ nivel: nv, indice: i });
+      sc.p.reloj = { segundos: Math.floor(azar() * 24) * 3600 + Math.floor(azar() * 3600), auto: false };
+      const region = regiones[Math.floor(azar() * regiones.length)];
+      let defs: Criatura[] = [];
+      for (let k = 0; k < 15 && !defs.length; k++) {
+        const t = sortearEncuentro(sc.p, { sin_jefe: true, region });
+        const m = /plantilla «([^»]+)» \((\d+);/.exec(t);
+        const cr = m ? buscarCriatura(m[1]) : undefined;
+        if (cr && m) defs = Array.from({ length: Number(m[2]) }, () => cr);
+      }
+      if (!defs.length) defs = [MONSTRUOS[0]];
+      if (defs.some((d) => d.categoria === "jefe" || d.peligro >= 4 || !!d.aterrador)) terribles++;
+      const r = simularCombate(sc, nombresUnicos(defs));
+      for (const [k, v] of Object.entries(r.causas)) causas[k] = (causas[k] ?? 0) + v;
+      return r;
+    }, `miedo|n${nv}`);
+    filas.push(c);
+    sumaMiedo += c.conMiedo / c.n; sumaTerrible += terribles / c.n; sumaNervios += c.conNervios / c.n;
+    console.log(pad(`${nv}`, 7) + pad(pct(c.victorias / c.n), 7) + pad(pct(terribles / c.n), 10) + pad(pct(c.conMiedo / c.n), 12) + pad(pct(c.conNervios / c.n), 9) + Object.entries(causas).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · "));
+  }
+  const k = niveles.length;
+  console.log(pad("MEDIA", 7) + pad("", 7) + pad(pct(sumaTerrible / k), 10) + pad(pct(sumaMiedo / k), 12) + pad(pct(sumaNervios / k), 9) + "(media simple de los niveles; meta del miedo real ≈ 25 %)");
+  resultados.miedo = filas;
   console.log(`(${seg()})`);
 }
 
@@ -427,9 +482,11 @@ function comparar() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-if (!soloComparar && !opt("criatura", "")) tablaPrincipal();
-if (flag("detalle") || opt("criatura", "")) tablaDetalle();
-if (flag("comparar") || soloComparar) comparar();
+const soloMiedo = flag("miedo");
+if (soloMiedo) tablaMiedo();
+if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
+if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
+if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();
 
 console.log("\n=== INTEGRACIÓN: errores del motor y acciones rechazadas (agrupados) ===");
 const claves = Object.entries(errores).sort((a, b) => b[1] - a[1]);

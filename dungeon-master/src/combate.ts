@@ -42,6 +42,7 @@ import { bonoClima } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, tipoHeridaDe, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
 import { bajoElCanto, cdCanto, intentarRecuperar, recordar, recuperacionesDelAsalto } from "./canto.js";
+import { PERSONALIDADES, NOMBRES_PERSONALIDADES, type Personalidad } from "./personalidades.js";
 import { aplicarDanoAPersonaje, ataquesPorAccion, criticoVeterano, desviaProyectiles, presaMarcada, temerarioActivo } from "./rasgos.js";
 export const VETERANIAS = ["recluta", "curtido", "veterano", "leyenda"] as const;
 export type Veterania = (typeof VETERANIAS)[number];
@@ -128,34 +129,8 @@ export const ESTILO_CLASE: Record<string, { iniciativa: number; cuerpo: number; 
 };
 const SIN_ESTILO = { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" };
 
-interface Personalidad {
-  /** Para notar emboscadas. */
-  deteccion: number;
-  /** Para leer planes, fintas y trampas. */
-  lectura: number;
-  iniciativa: number;
-  /** Presión extra (o menos) para los nervios. */
-  presion: number;
-  /** No se achanta ante monstruos terribles. */
-  sinTerror?: boolean;
-  torpeza?: number;
-  nota: string;
-}
-
-/** Rasgos de carácter que pesan en el combate. */
-export const PERSONALIDADES: Record<string, Personalidad> = {
-  arrogante: { deteccion: -4, lectura: -4, iniciativa: 0, presion: 0, sinTerror: true, nota: "subestima a todos: −4 para notar emboscadas y leer planes; no se achanta ante monstruos" },
-  confiado: { deteccion: -2, lectura: -2, iniciativa: 0, presion: 0, nota: "baja la guardia: −2 para notar emboscadas y leer planes" },
-  impulsivo: { deteccion: 0, lectura: -3, iniciativa: 2, presion: 0, nota: "+2 iniciativa, pero cae en fintas y trampas (−3 para leer planes)" },
-  temerario: { deteccion: 0, lectura: 0, iniciativa: 1, presion: 0, sinTerror: true, torpeza: 1, nota: "+1 iniciativa y sin miedo a los monstruos, pero se lanza sin cubrirse (una torpeza más)" },
-  prudente: { deteccion: 2, lectura: 2, iniciativa: -1, presion: 0, nota: "+2 para notar emboscadas y leer planes, −1 iniciativa" },
-  calculador: { deteccion: 1, lectura: 3, iniciativa: -1, presion: 0, nota: "+3 para leer planes, +1 para notar emboscadas, −1 iniciativa" },
-  paranoico: { deteccion: 4, lectura: 2, iniciativa: 0, presion: 1, nota: "+4 para notar emboscadas, +2 para leer planes, pero siempre tenso (una presión más)" },
-  sereno: { deteccion: 0, lectura: 1, iniciativa: 0, presion: -1, nota: "una presión menos y +1 para leer planes" },
-  cobarde: { deteccion: 2, lectura: 0, iniciativa: 0, presion: 1, nota: "siempre buscando el peligro (+2 para notar emboscadas), pero los nervios lo comen (una presión más)" },
-  fanatico: { deteccion: -1, lectura: -2, iniciativa: 0, presion: -1, sinTerror: true, nota: "su fe no conoce el miedo (una presión menos, sin terror), pero no ve más allá (−1 y −2)" },
-};
-export const NOMBRES_PERSONALIDADES = Object.keys(PERSONALIDADES) as [string, ...string[]];
+/** Carácter de combate: tabla y reglas en personalidades.ts (se reexporta aquí por compatibilidad). */
+export { PERSONALIDADES, NOMBRES_PERSONALIDADES };
 
 export const PLANES = {
   improvisado: { iniciativa: 1, sigilo: 0, cd: 0, nota: "+1 iniciativa al bando" },
