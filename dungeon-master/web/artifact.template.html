@@ -2593,7 +2593,7 @@
         try {
           const antesRepaso = llamadasTurno.length;
           enRepaso = true;
-          await conCorte(sample(V.promptRepaso({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, estado: V.estadoParaDM(copia, focoDe(infoTurno)) }), { tools: [motor], modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
+          await conCorte(sample(V.promptRepaso({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, estado: V.estadoParaRepaso(copia, focoDe(infoTurno)) }), { tools: [motor], modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
           // Queda anotado cuándo el repaso tuvo que completar el registro: así se ve cuánto se le olvida al DM.
           if (llamadasTurno.length > antesRepaso && db) db.doc("repasos/r" + Date.now().toString(36)).set({ ts: Date.now(), pistas, completo: llamadasTurno.slice(antesRepaso) }).catch(() => {});
         } catch { /* si el repaso falla o se pasa de tiempo no pasa nada: el turno ya está narrado */ }

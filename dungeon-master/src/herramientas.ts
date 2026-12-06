@@ -974,15 +974,15 @@ const descripciones: Record<Nombre, string> = {
   nave:
     "Botes, balsas y barcos: crear, abordar, desembarcar, navegar (horas y viento), mar, danar el casco, reparar (achicar, remendar, apagar) y abordaje. Navegar 6 h o más exige cita literal de lo que pidieron los jugadores. Se hunde, arde y tira gente por la borda.",
   trampa:
-    "Trampas secretas: colocar (CD de detectar y de desarmar, efecto), detectar (Percepción pasiva del grupo o búsqueda activa), desarmar (Juego de manos), disparar y abrir (el cofre con tesoro de una trampa con contiene). Nunca avises de una trampa que nadie ha descubierto.",
+    "Trampas secretas: colocar, detectar, desarmar, disparar y abrir. Colocar (CD de detectar y de desarmar, efecto), detectar (Percepción pasiva del grupo o búsqueda activa), desarmar (Juego de manos), disparar y abrir (el cofre con tesoro de una trampa con contiene). Nunca avises de una trampa que nadie ha descubierto.",
   sustento:
     "Comer, beber o ver el sustento del grupo. Gasta raciones y agua del inventario (o libre=true si come en una posada o bebe de un río). El hambre y la sed las cuenta el reloj solas: sin comer 3 + mod. CON días, sin beber 1 día, y luego agotamiento por día.",
   clima:
-    "Estaciones y clima (solo si la partida tiene calendario): ver el de hoy, pronostico (3 días, vago), anomalia (alarga o intensifica una estación por una causa de la historia; exige cita) o terminar_anomalia. El estado ya trae la estación y el clima de hoy.",
+    "Estaciones y clima (solo con calendario): ver, pronostico, anomalia (exige cita) o terminar_anomalia. Pronóstico a 3 días, vago; la anomalía alarga o intensifica una estación por una causa de la historia. El estado ya trae la estación y el clima de hoy.",
   viajar:
     "Caminar: horas, ritmo (lento, normal, rápido) y terreno (camino, abierto, difícil). Avanza el reloj, calcula los km y cobra la marcha forzada pasadas 8 horas. Un viaje de 6 horas o más exige cita literal de lo que pidieron los jugadores.",
   idioma:
-    "Idiomas: lista, ver los del grupo, comprobar quién entiende uno (quien no lo entiende oye sonidos sin sentido) o aprender uno con un maestro (30 días, prueba de INT; exige cita literal de lo que pidieron los jugadores).",
+    "Idiomas: lista, ver los del grupo, comprobar quién entiende uno o aprender uno con un maestro. Quien no entiende un idioma oye sonidos sin sentido; aprender uno cuesta 30 días y una prueba de INT, y exige cita literal de lo que pidieron los jugadores.",
   guarida:
     "Combate en la guarida de un jefe: declararla y, en la iniciativa 20 de cada asalto, una acción de guarida (el lugar ataca) sin repetir la misma dos asaltos seguidos. ver enseña las acciones y los efectos regionales.",
   sal:
@@ -1031,9 +1031,9 @@ const descripciones: Record<Nombre, string> = {
   ubicacion:
     "Mueve al grupo en el mapa que ven los jugadores: el lugar donde están, o el viaje en curso con su destino y progreso (de 0 a 1). Un lugar nuevo se crea y el grupo se coloca ahí al instante: si solo quieres anotarlo, vuelve a llamar con el lugar donde siguen. Crea los lugares nuevos con su direccion (el norte es arriba del mapa); con direccion recoloca uno mal puesto.",
   encuentro:
-    "Tira un encuentro aleatorio de verdad (tabla por región, hora, nivel y dificultad) que evita repetir lo reciente: enemigos de varias familias, peligros, escenas sociales y hallazgos. Úsalo siempre que necesites un encuentro que no esté ya decidido por la historia.",
+    "Tira un encuentro aleatorio de verdad (tabla por región, hora, nivel y dificultad) que evita repetir lo reciente. Enemigos de varias familias, peligros, escenas sociales y hallazgos. Úsalo siempre que necesites un encuentro que no esté ya decidido por la historia.",
   regente:
-    "Política de los regentes (Juez Sin Ojos, Ysolde, Madre de los Hambrientos) en segundo plano: comprar voluntades, espías, sabotajes, chantaje, propaganda, emisarios, alianzas y traiciones; y la relación entre ellos, que cambia por conveniencia y situación.",
+    "Política de los regentes (Juez Sin Ojos, Ysolde, Madre de los Hambrientos) en segundo plano. Comprar voluntades, espías, sabotajes, chantaje, propaganda, emisarios, alianzas y traiciones; y la relación entre ellos, que cambia por conveniencia y situación.",
   accion_combate:
     "Acción de combate que no es un ataque: esquivar, correr, retirarse (evita ataques de oportunidad), ayudar a un aliado (ventaja), preparar una acción, esconderse o usar un objeto. El programa recuerda sus efectos.",
   reaccion:
@@ -1043,7 +1043,7 @@ const descripciones: Record<Nombre, string> = {
   empunar:
     "Dice qué empuña un personaje en cada mano: un arma a dos manos (o una versátil a dos manos) ocupa ambas; el escudo da +2 a la CA mientras está en la mano. El programa lo comprueba al atacar y calcula la CA.",
   sangre_ajena:
-    "Flagelante de Haema (acción adicional): bebe o se unta la sangre de un enemigo vivo y herido a su alcance: recupera 2d6 + nivel PV y cierra la hemorragia de sus heridas, bajando la más grave un nivel. No sirve con no-muertos.",
+    "Flagelante de Haema (acción adicional): bebe o se unta la sangre de un enemigo vivo y herido a su alcance y recupera PV. Recupera 2d6 + nivel PV y cierra la hemorragia de sus heridas, bajando la más grave un nivel. No sirve con no-muertos.",
   diagnosticar:
     "Barbero-Cirujano: examina las heridas de un paciente y dice su estructura, zona, reloj, dificultad de tratarlas y riesgo de infección.",
   amputar:
@@ -1055,7 +1055,7 @@ const descripciones: Record<Nombre, string> = {
   descarga:
     "Segador: descarga sobrenatural (1d10 de fuerza a 36 m, ataque de CAR; dos rayos desde el nivel 7). Gasta un uso por descanso corto y suma Deuda de Neter.",
   sellar_alma:
-    "Segador (nivel 4+, acción adicional): tras herir a un vivo con la guadaña este asalto, sella su alma (salvación de CAR): pierde su habilidad firma (la furia, el Ataque adicional…) mientras el Segador la sostenga. Suma 3 de Deuda.",
+    "Segador (nivel 4+, acción adicional): tras herir a un vivo con la guadaña este asalto, sella su alma (salvación de CAR). Pierde su habilidad firma (la furia, el Ataque adicional…) mientras el Segador la sostenga. Suma 3 de Deuda.",
   liberar_alma:
     "Segador: libera un alma sellada por su voluntad o por un rito de las Hermanas; también cuando él muere.",
   entregar_almas:
@@ -1065,7 +1065,7 @@ const descripciones: Record<Nombre, string> = {
   invocacion:
     "Segador: ver, elegir (nivel 4: dos) o usar una invocación de Neter: Ojos del dios muerto, Presencia sepulcral, Voz de los muertos o Piel de hueso (+2 CA).",
   paso_elusivo:
-    "Flagelante (nivel 7): declara su Paso elusivo (gasta su reacción) ANTES de que lo ataquen: el siguiente ataque que fuera a acertar se esquiva si su tirada de Acrobacias lo iguala o supera. Con el dolor al máximo (4/4) es una esquiva automática que no falla nunca y no hace falta declararla.",
+    "Flagelante (nivel 7): declara su Paso elusivo (gasta su reacción) ANTES de que lo ataquen. El siguiente ataque que fuera a acertar se esquiva si su tirada de Acrobacias lo iguala o supera. Con el dolor al máximo (4/4) es una esquiva automática que no falla nunca y no hace falta declararla.",
   cadenas:
     "Flagelante: lanza las cadenas (hasta 6 m) con prueba de Atletismo enfrentada para atar a un enemigo (agarrado) o atraerlo hasta su alcance; también soltarlo. Las criaturas de peligro 4+ no se arrastran.",
   estudiar_presa:
@@ -1073,9 +1073,9 @@ const descripciones: Record<Nombre, string> = {
   dardos:
     "Degollador: ver, reponer o impregnar los dardos de su cerbatana con un vial de Hiel de Víbora Gris o de Leche de Amapola Negra (3 dardos por vial). Se sopla con atacar {arma: «cerbatana»}.",
   forzar_acceso:
-    "Degollador (Entrar y salir): abre una ventana, puerta atrancada, cerradura, reja, cadenas o ataduras con ventaja en Juego de manos; desde el nivel 5 no falla hasta CD 15; desde el 4, en combate es acción adicional.",
+    "Degollador (Entrar y salir): abre ventanas, puertas atrancadas, cerraduras, rejas, cadenas o ataduras con ventaja en Juego de manos. Desde el nivel 5 no falla hasta CD 15; desde el 4, en combate es acción adicional.",
   aprender_tipo:
-    "Hechicero: estudia él mismo un capítulo de su grimorio, un nuevo tipo de magia (el segundo desde el nivel 7, el tercero desde el 11), sin maestro: 8 h de reloj y cita del jugador. Los licenciados dan licencia de la Inquisición; la sombra y la necromancia son magia negra. El del don ya los domina todos.",
+    "Hechicero: estudia él mismo un nuevo tipo de magia (el segundo desde el nivel 7, el tercero desde el 11), sin maestro. Cuesta 8 h de reloj y cita del jugador. Los licenciados dan licencia de la Inquisición; la sombra y la necromancia son magia negra. El del don ya los domina todos.",
   inventar_hechizo:
     "Hechicero: inventa un hechizo de su primer tipo, de por vida (maestro, círculo hasta 3; archimago, hasta 4; máximo 2); exige cita y respeta la tabla de daño por círculo (consultar_reglas magia).",
   comprender_magia:
@@ -1085,9 +1085,9 @@ const descripciones: Record<Nombre, string> = {
   estilo_combate:
     "Elige el estilo de lucha (arquería, defensa, duelo, lucha con arma a dos manos, protección o lucha con dos armas) de un Mercenario, un Caballero (nivel 4+) o un Cazador de Brujas (nivel 4+).",
   papeles:
-    "Cazador de Brujas: dispone papeles de runas alrededor de la zona de la pelea (apagan la regeneración y quitan CD a los poderes de brujas, hechiceros y no-muertos; a nivel alto curan), los recoge, escribe más, o los usa sobre un rival: clavándole uno con una estaca o, a distancia, con su sangre (tomar_sangre, marcar_sangre).",
+    "Cazador de Brujas: papeles de runas (disponerlos en la pelea, recogerlos, escribir más o usarlos sobre un rival). Los dispuestos alrededor de la zona apagan la regeneración y quitan CD a los poderes de brujas, hechiceros y no-muertos (a nivel alto curan); sobre un rival, clavándole uno con una estaca o, a distancia, con su sangre (tomar_sangre, marcar_sangre).",
   arte_marcial:
-    "Artes marciales: catálogo de los estilos (Haemajitsu, Callejón de Aldenmar, Piedra de Karak, Danza marchita, Filo del Cuervo, Presa de Hollín y Contracorriente), lo que sabe un personaje, o aprender un estilo por su clase, con un maestro o por historia.",
+    "Artes marciales: catálogo de los 7 estilos, lo que sabe un personaje o aprender un estilo (por clase, con un maestro o por historia). Estilos: Haemajitsu, Callejón de Aldenmar, Piedra de Karak, Danza marchita, Filo del Cuervo, Presa de Hollín y Contracorriente.",
   mascota:
     "Cazador de Brujas: elige su mascota (halcón o ratón, a elección del jugador) o consulta lo que hace.",
   rastro_magico:
@@ -1099,15 +1099,15 @@ const descripciones: Record<Nombre, string> = {
   imposicion_manos:
     "Imposición de manos: el Caballero gasta PV de su reserva para curar PV a alguien (sin Ceniza). Para cerrar una herida usa tratar_herida con magia divina (5 PV de la reserva).",
   concurso_compania:
-    "Puntúa el concurso de méritos de la Compañía del Cuervo Negro (hazañas, clamor de la tropa, combate de prueba y decisión de los mariscales, 0-10 cada uno; mínimo 24 de 40) y dice quién cede el puesto a quién.",
+    "Puntúa el concurso de méritos de la Compañía del Cuervo Negro (mínimo 24 de 40) y dice quién cede el puesto a quién. Cuatro pruebas de 0-10: hazañas, clamor de la tropa, combate de prueba y decisión de los mariscales.",
   hazana:
     "Anota una hazaña (una gesta concreta con su magnitud 1-5 y su tono, gloria o infamia) de uno o varios personajes: construye su fama. Sé muy tacaño con las magnitudes altas.",
   coronar_leyenda:
-    "Convierte en LEYENDA a un personaje (nivel extra para cualquier clase o raza) si tiene nivel 5 y hazañas enormes: da título, fama, competencia +1, PV, +2 a una característica y el Aliento de leyenda. Muy difícil.",
+    "Convierte en LEYENDA a un personaje de nivel 5 con hazañas enormes (nivel extra para cualquier clase o raza). Da título, fama, competencia +1, PV, +2 a una característica y el Aliento de leyenda. Muy difícil.",
   usar_recurso:
     "Gasta un uso de un rasgo de clase con usos limitados (Segundo aliento y Acción súbita del Mercenario…) y aplica su efecto; con accion ver lista los usos que quedan.",
   grabar_runa:
-    "Enano de Karak-Dûm (nivel 7+): graba una runa de forja en un arma (+1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño) o en una armadura (protección leve a un tipo). Gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11).",
+    "Enano de Karak-Dûm (nivel 7+): graba una runa de forja en un arma o en una armadura. Arma: +1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño; armadura: protección leve a un tipo. Gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11).",
   descanso:
     "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan heridas ni PV.",
   caida:

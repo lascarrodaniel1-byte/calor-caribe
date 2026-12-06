@@ -226,6 +226,19 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   return partes.join("\n\n");
 }
 
+/** Bloques del estado que el REPASO no necesita: solo registra lo narrado (hora, lugar, PNJ, fichas, objetos, oro, heridas, condiciones, trama, notas) y no tira dados ni resuelve combate. */
+const SIN_REPASO = /^## (Secuencia de turnos|Rasgos que el MOTOR|Rasgos de subespecie|Rasgos de raza|Variedad de enemigos|Regentes|Criaturas en escena)/;
+
+/** Estado reducido para la segunda pasada de registro (repaso): el mismo estado del DM sin la secuencia de turnos, los rasgos automáticos de las fichas,
+ *  la variedad de enemigos, la política de los regentes y las fichas completas de las criaturas (una línea con su PV y condiciones). Todo lo que se registra
+ *  (personajes, tablero, mapa, plano, PNJ, trama, notas, libro de sucesos, objetos, sustento, idiomas, combate) sigue entero. */
+export function estadoParaRepaso(p: Partida, foco?: string, sinFicha?: string[], config?: { linea?: unknown } | null): string {
+  const partes = estadoParaDM(p, foco, sinFicha, config).split(/\n\n(?=## )/).filter((x) => !SIN_REPASO.test(x));
+  const jefes = Object.values(p.jefes);
+  if (jefes.length) partes.push(`## Criaturas en escena (resumen: el repaso no las toca)\n${jefes.map((j) => `- ${j.nombre}: ${j.pv}/${j.pv_max} PV (${estadoTexto(j)})${j.condiciones?.length ? ` · ${j.condiciones.join(", ")}` : ""}`).join("\n")}`);
+  return partes.join("\n\n");
+}
+
 export { clima, linea };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;

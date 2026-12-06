@@ -1154,7 +1154,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (!primero) presiones.push("golpea después");
   const terror = ob.tipo === "criatura" ? nivelAterrador(ob.j.definicion) : 0; // marca `aterrador` de la ficha (BALANCE §28.3)
   const terrible = ob.tipo === "criatura" && (ob.j.definicion.categoria === "jefe" || ob.j.definicion.peligro >= 4 || terror > 0);
-  const sinMiedo = pers.some((x) => x.sinTerror); // arrogante, temerario, fanático, valiente: no se achantan ante ningún monstruo
+  const sinMiedo = pers.some((x) => x.sinTerror); // arrogante, temerario, fanático: no se achantan ante ningún monstruo (valiente y sereno solo tienen ventaja en la salvación)
   if (terrible && !sinMiedo) presiones.push("rival terrible");
   if (terror >= 2 && !sinMiedo) presiones.push("horror");
   if (!sinMiedo) { presiones.push(...presionesDeSituacion(partida, at, d)); if (at.tipo === "pj" && (d.presion_extra ?? 0) > 0) presiones.push(...Array.from({ length: Math.min(2, Math.trunc(d.presion_extra!)) }, (_, i) => (i ? "presión del DM (otra)" : "presión del DM"))); }

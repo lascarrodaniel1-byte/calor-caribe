@@ -50,7 +50,8 @@ export function sucesoDeHerramienta(partida: Partida, nombre: string, entrada: u
 export function textoSucesos(partida: Partida, n = 12): string {
   // Los 📖 (arcos y pistas) ya están en la trama; el resto, recortado: lo largo (diálogos, actitudes) vive en PNJ y secuencia.
   const l = (partida.sucesos ?? []).filter((x) => !/^📖|: 📖/.test(x)).slice(-n);
-  const corto = (x: string) => (x.length > 150 ? x.slice(0, 149).trimEnd() + "…" : x);
+  // Lo dicho por un PNJ ya está en su ficha («Ya ha dicho»): el libro solo anota que se registró.
+  const corto = (x: string) => { x = x.replace(/ · dijo: «[^»]*»?$/, ""); return x.length > 150 ? x.slice(0, 149).trimEnd() + "…" : x; };
   return l.length ? `## Libro de sucesos (lo que ya has registrado, en orden; los últimos ${l.length})\n${l.map((x) => `- ${corto(x)}`).join("\n")}` : "";
 }
 
