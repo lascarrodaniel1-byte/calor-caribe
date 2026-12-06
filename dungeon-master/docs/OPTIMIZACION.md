@@ -237,3 +237,70 @@ Revisados (a) Draconiano, (b) subespecies del Tritón, (c) línea de la historia
 - **Baja.** `guardar_personaje` acepta un Tritón sin `subespecie` (el selector solo es obligatorio en el formulario): queda neutral y no rompe nada, como las partidas antiguas.
 - **Baja.** «YA TIRADO» (`claveDeTirada`, `src/repaso.ts:118`) bloquea dos `tirar_dados` idénticos (misma expresión y motivo) del mismo turno; el aviso explica `repetir: true`, que funciona (comprobado). Dos pruebas distintas del mismo jugador (otra habilidad, motivo o CD) no se bloquean.
 - Sin hallazgos: **Draconiano** (no queda ningún Mediano como raza; «mediano» solo aparece como talla en el bestiario y la guarida; `buscados.ts` solo nombra «Hollín» como topónimo; idioma, clima, ayuda y purga con prueba), **tiempo automático** (no corre en creación ni en combate; si el DM movió el reloj, no suma), **línea de la historia** (Reiniciar la vacía y conserva el nivel: `guardarConfig` mezcla con lo guardado), **magia inventada** (`magia.inventados` viaja en exportar/importar, sobrevive a `normalizarPartida`, a `aprender_tipo`, a subir de nivel y a descansar, y se lanza tras recargar).
+
+## 9. Cuarta ronda: medir tras el canto, el miedo y las personalidades; arreglos pendientes y recortes seguros
+
+**Encargo (dueño).** «Revisa, optimiza y arregla. ¿Qué podemos hacer para economizar aún más los usos sin afectar la calidad?» Restricciones: no se baja el nivel del modelo de narración, no se quita ninguna herramienta, no se tocan reglas ni equilibrio y el prompt fijo `sistemaWeb()` no pasa de 67.600 (hoy **67.561**, sin cambios en esta ronda). Datos reales de la partida: solo en local; todo lo de abajo sale de las partidas sintéticas (`tests/fixtures/generadores/mk-larga.ts`, 3 jugadores, 33 PNJ, 50 notas, 25 lugares). Tokens ≈ caracteres / 4. «Antes» = commit `7a74199` (fin de la §8); «después» = esta rama.
+
+### 9.1 Arreglos pendientes de §8.5 (cada uno con prueba)
+
+| Hallazgo | Arreglo | Prueba |
+|---|---|---|
+| Contrato vencido sin avisar hasta la siguiente acción `buscados` | `lineaBuscados` (estado del DM) añade «VENCIDO (era el día N)» y `vistaTablon` marca `contrato.vencido` (la página lo pinta «· VENCIDO») cuando `diaDe(p) > vence`. No cambia reputación ni contrato: sigue fracasando, como siempre, al llamar a `buscados`. | `t-buscados` (+4: en curso sin marca; el día del plazo aún vale; pasado el plazo con el reloj movido a mano; la siguiente acción lo hace fracasar) |
+| Tiburón: la cabecera de la ficha enseñaba 14 y el ataque usaba 15 | `caTexto` (`src/estado.ts`) usa `caEfectiva` (la del ataque: escudo, Defensa, Tiburón…) y conserva «(CA de ficha, −N corroído)». | `t-subespecies` (+2: Tritón Tiburón nv. 7, DES 15, placas: 15 en la ficha y en el estado; la Orca sigue en 14) |
+| «Importar» no vaciaba la línea de la historia | Tras `vaciarMesa()` se llama a `guardarConfig({linea: undefined})` igual que en «Reiniciar» (el nivel se conserva). | `tests/ui/linea-historia.mjs` (+3: guardada antes, vacía y nivel «default» tras importar, caja editable) |
+
+**Revisión de lo reciente (Falsa hidra, canto, miedo, personalidades, nervios).** Leídos `canto.ts`, `personalidades.ts`, `rasgos.modoMiedoPersonaje`, `reglas.salvacion` y el diff de `combate.ts`. Sin fallos reproducibles. Dos observaciones sin efecto en el juego: `canto.silencio` repite con su lista `SIN_TERROR` una ventaja que `salvacion` ya da por el carácter (el resultado es el mismo: ventaja y desventaja se anulan igual en ambos caminos), y un comentario de `combate.ts` decía que «valiente» no se achanta (solo tiene ventaja en la salvación; el comentario se corrigió). Las 70 suites, la auditoría y el simulador siguen en verde.
+
+### 9.2 Medición (partida sintética; entrada del DM por turno, sin la memoria)
+
+| Parte | Antes (`7a74199`) | Después | Δ | Comentario |
+|---|---:|---:|---:|---|
+| `sistemaWeb` (3 clases) + instrucciones + secuencia | 54.374 | 54.675 | +301 | reglas nuevas del canto, el miedo y las personalidades (el tope 67.600 se respeta: 67.561) |
+| Catálogo de acciones (3 clases) | 26.499 | 25.742 | **−757** | las acciones nuevas habían sumado +532; el recorte P3 resta −1.289 |
+| Catálogo completo (todas las clases) | 29.727 | 28.618 | −1.109 | |
+| Estado del DM, turno 12 | 15.529 | 15.719 | +190 | rasgos del Barbero-Cirujano (+287) y ficha (+115) menos el libro de sucesos (−234) |
+| Estado del DM, turno 100 | 33.831 | 34.002 | +171 | idem |
+| **Fijo + estado, turno 12** | 96.402 | 96.136 | **−266** | el crecimiento de las funciones nuevas (≈ +1.100 car. por turno, +1,1 %) queda absorbido |
+| **Fijo + estado, turno 100** | 114.704 | 114.419 | **−285** | |
+| Estado del **repaso**, exploración (turno 12 / 100) | 15.529 / 33.831 | 11.661 / 29.938 | **−3.868 / −3.893 (−25 % / −12 %)** | solo cuando se lanza el repaso (≈ 15 % de los turnos, nivel «quick») |
+| Estado del **repaso**, combate con 3 criaturas (turno 12 / 100) | 18.359 / 36.660 | 12.363 / 30.641 | **−5.996 / −6.019 (−33 % / −16 %)** | |
+
+**¿Creció el estado del DM con el canto, el miedo y las personalidades?** Muy poco: +171 a +190 caracteres (+0,5 a +1,2 %). Las personalidades y el miedo son datos en el código y reglas en el prompt fijo; el canto solo añade su bloque («EL CANTO») cuando hay alguien bajo él o un olvido. **El catálogo** sí creció (+532 por las acciones y descripciones nuevas) y **el prompt fijo** también (+301, de 67.260 a 67.561): ambos son bloque estable y de caché.
+
+**Reparto estimado del turno 100 (≈ 150.000 caracteres, ≈ 37.500 tokens):** reglas + instrucciones 54.700 (36 %), catálogo 25.700 (17 %), estado 34.000 (23 %), memoria (anales hasta 6.500 + situación 3.200 + detalles hasta 14.400 + crónica hasta 3.200 = cotas, no medidas) ≈ 15-27.000 (10-18 %), historial ≈ 5.000 (3 %), acciones, frases usadas y bloque de turnos ≈ 5.000 (3 %). El panel «📊 Consumo del DM» (`resumenConsumo`) da el reparto real de la mesa; en el mock no hay datos reales de una partida larga, así que aquí solo hay cotas.
+
+**Dato clave sobre el coste real (hipótesis, no medible desde la página).** Si el proveedor sirve desde caché el prefijo idéntico, lo caro no es el bloque fijo (≈ 80.400 car., idéntico en todos los turnos, se lee de caché) sino **lo que cambia cada turno: el estado (23 %), la memoria, el historial y las acciones**, que se cobran a precio completo. Por eso el estado y la memoria son el único sitio donde todavía hay ahorro de verdad.
+
+### 9.3 Aplicado y verificado
+
+1. **Estado reducido para el repaso** (`estadoParaRepaso`, `src/navegador.ts`; la página lo usa solo en la segunda pasada de registro). El repaso no tira dados ni resuelve combate (`REPASO_PERMITIDAS`), así que no recibe: la secuencia de turnos, los «Rasgos que el MOTOR aplica solo» (y los de subespecie y raza), la variedad de enemigos, la política de los regentes ni las fichas completas de las criaturas (una línea por criatura con su PV y condiciones). Todo lo que registra sigue entero: tablero y hora, mapa con el lugar actual, plano, personajes, sustento, idiomas, libro de sucesos, trama, PNJ, notas, objetos y el combate en curso. Ahorro medido en la tabla (−12 a −33 % del estado del repaso). **La red de seguridad de la narración (`promptNarrar`) sigue con el estado completo.** Prueba `t-estado-repaso` (27 comprobaciones: lo que queda es idéntico al estado completo, solo se quitan esas secciones, PV y fichas, hora, trama, lugar actual, PNJ, notas, libro y plano presentes, criaturas con nombre y PV, y que la página usa el reducido solo en el repaso).
+2. **P3, parcial: descripciones del catálogo.** 15 acciones poco frecuentes (papeles, regente, arte_marcial, idioma, trampa, forzar_acceso, sellar_alma, concurso_compania, clima, sangre_ajena, coronar_leyenda, paso_elusivo, grabar_runa, aprender_tipo, encuentro) tienen ahora una primera frase corta (la única que viaja en el catálogo) y **conservan todo el texto original a continuación**: `consultar_reglas {tema: "accion", nombre}` sigue devolviendo la descripción completa y el esquema. Catálogo −1.289 caracteres (−4,8 %) en una mesa de 3 clases, −1.641 en el completo. No se tocan firmas, enums ni esquemas. Las 61 descripciones restantes de más de 120 caracteres no se han tocado (son de uso frecuente: atacar, prueba, pnj, trama, iniciativa…).
+3. **Libro de sucesos sin lo que dijo el PNJ.** Las líneas `👤 nombre · actitud · dijo: «…»` repetían la frase que ya está en «Ya ha dicho» de la ficha del PNJ activo; ahora el libro anota que se registró y su actitud, sin la frase (−234 caracteres en la sintética, ≈ −1,5 % del estado). La frase sigue en la ficha del PNJ (prueba incluida).
+4. **Caché del prefijo estable: comprobado, sin cambios.** Con `armarHistorial` y turnos sintéticos (770 car. de narración): el primer mensaje (reglas + catálogo, ≈ 78.850 car.) es **idéntico byte a byte entre turnos** (no hay marcas de tiempo ni contadores; solo cambia con la composición de la mesa o al aprender un arte). Todo lo volátil (anales, estado, frases, bloque de turnos, ausentes, acciones) va en el último mensaje. El historial se reutiliza solo en parte: ≈ 3.300 de ≈ 8.000 caracteres, porque cada turno cambia al envejecer (los avisos largos pasan de 350 a 220 caracteres al salir de los 4 últimos) y porque la compactación (cada ≈ 5 turnos) quita los más viejos. Con avisos de 300 caracteres el historial reutilizable baja a ≈ 1.950. Es poco (≈ 2 % de la entrada) y arreglarlo toca lo que ve el DM: ver propuesta Q3.
+
+### 9.4 Descartado (con la medición)
+
+| Idea | Veredicto | Razón |
+|---|---|---|
+| Duplicados entre `sistemaWeb`, instrucciones de la mesa, reglas de secuencia y catálogo | **No quedan** | Frases repetidas de más de 50 caracteres en todo el bloque fijo: 1 (129 caracteres, la lista de personalidades en dos firmas); ventanas repetidas de 14 palabras: ≈ 50 caracteres. Los enums repetidos del catálogo (regiones, personalidades, armaduras) sumarían como máximo 534 caracteres y obligarían a un alias que el modelo debe resolver: no compensa. |
+| Boilerplate fijo dentro del estado | **Poco** | Las líneas idénticas entre dos partidas distintas suman ≈ 3.100 caracteres (9 %) y son encabezados con instrucción útil, los regentes y el bonus de región; nada que recortar sin perder una pista. |
+| Quitar la lista «frases que ya has usado» (≤ 30 × 140 = 4.200) | Descartado | Duplica el historial no compactado, pero es la función explícita contra la repetición: afecta a la calidad narrativa. |
+| Acortar «Rasgos que el MOTOR aplica solo» del Barbero (432 car.) | Descartado | −110 caracteres; no merece el cambio de redacción. |
+
+### 9.5 Propuestas a confirmar (no aplicadas)
+
+| # | Propuesta | Ahorro estimado | Riesgo |
+|---|---|---|---|
+| Q1 | **Memoria estable en el prefijo cacheable.** Anales, situación, detalles y aventuras previas (≈ 15-25.000 car., cotas) cambian solo al compactar (cada ≈ 5 turnos) pero hoy van en el último mensaje, **después** del historial, y se cobran enteros cada turno. Colocarlos justo tras las instrucciones (con la crónica, que cambia con `actualizar_cronica`, en el último mensaje) los dejaría en la caché. | Si el proveedor cachea: ≈ −10 a −15 % del coste ponderado por turno; en caracteres, 0 | **Medio**: cambia el orden de lo que lee el DM, y `sample()` no expone los puntos de caché; si el prefijo cacheado cambia más a menudo de lo previsto (cada compactación) se paga la escritura de ≈ 80.000 car. Hay que medir con el panel antes y después, y probarlo con narración real. |
+| Q2 | **Resto de P1/P2/catálogo por fases** (sin cambios respecto a §5 y §8.3): bloques de situación (naves 2.120, agua 1.546, enfermedades 1.279, trampas 1.077, montura 797, guarida 734 = 7.553 car., −7,5 % del bloque fijo); fase de creación con el prompt típico (−16.483 de reglas y −2.876 de catálogo ≈ −19.400 car. ≈ −17 % en los turnos de creación); catálogo por fases (≈ −3.000). | −2 a −17 % según el caso, solo del bloque cacheable | Medio-alto (el DM no tiene la regla la primera vez; invalida la caché cada vez que aparece o desaparece la situación). Siguen sin aplicarse. |
+| Q3 | **Estabilizar el historial.** Aplicar el mismo recorte de avisos (220) a los 4 últimos turnos o no recortar al envejecer: el historial reutilizable pasa de ≈ 2.000-3.300 a ≈ 8.000 car. | ≈ −2 % de coste de entrada; con avisos largos hasta −5 % | Bajo-medio: el DM vería avisos recientes más cortos (220 en vez de 350). |
+| Q4 | **Tablero y secuencia sin duplicar** (el «ACABA DE» de cada jugador repite los 3-4 últimos pasos enteros de la secuencia). | ≈ −900 car. por turno (−0,6 %) | Medio: el tablero es lo que el DM lee primero para no mezclar personajes. |
+| Q5 | **Notas de campaña: 12 enteras en vez de 20** (las demás a 120). | ≈ −1.000 car. (−0,7 %), crece con la partida | Medio: continuidad de lo que el DM debe recordar siempre; todo sigue en `consultar_reglas notas`. |
+| Q6 | **Medir antes de recortar la memoria real**: con 50-100 turnos jugados en esta versión, `resumenConsumo` dará `cronica` (anales + situación + detalles + crónica) real; hasta entonces `LIMITE_DETALLES` y `LIMITE_ANALES` se quedan como en §8. | — | — |
+
+El resto (bajar el nivel del modelo, saltar el repaso, historial más corto) sigue descartado por las mismas razones que en §5 y §8.3.
+
+### 9.6 Comprobaciones
+
+`npx tsc --noEmit --noUnusedLocals -p .` limpio; `npm test` 71/71 (nueva `t-estado-repaso`); `npm run audit` sin problemas (prompt 67.561 ≤ 67.600); `npm run dead-exports` sin exports muertos; `npm run test:ui` completo al final de la ronda.
