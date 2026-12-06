@@ -26,6 +26,8 @@ export interface Habilidad {
   muerte_si_falla_por?: number;
   /** Condición que sufre quien falla (sin morir). */
   condicion?: string;
+  /** Miedo de su sola presencia (Presencia terrible, Rugido de la luna…; ver `aterrador`): el DM la usa al verla por primera vez. No cuenta para la CD de los estados por daño de la criatura (cdDeEstado). */
+  presencia?: boolean;
   /** Estado por tipo de daño (estados.ts): false = esta habilidad no deja estado aunque su daño sea elemental; un texto = deja ESE estado (condición del catálogo). Por defecto, el del tipo de daño (y ninguno si ya trae `condicion`). */
   estado?: false | string;
   /** Herida que causa al fallar (usa la tabla de esa causa). */
@@ -145,8 +147,8 @@ export interface Criatura {
   blindaje?: string[];
   /** Puede tragar a un personaje (ver Traga y tragado.ts). */
   traga?: Traga;
-  /** Rival aterrador sin ser de peligro 4+ ni jefe (la Falsa hidra, peligro 3): en `atacar` cuenta como «rival terrible» para los nervios del PJ (combate.ts), igual que un jefe o un peligro 4+. No toca la XP ni el Flagelante (que miran el peligro). */
-  aterrador?: boolean;
+  /** Rival aterrador (BALANCE §28.3): en `atacar` pesa en los nervios del PJ (combate.ts). `1` (o `true`, la Falsa hidra) = cuenta como «rival terrible» (una presión), igual que un jefe o un peligro 4+: solo cambia algo en las de peligro 3 o menos (Gorgon, Basilisco, Mantícora, Falsa hidra); en una de peligro 4+ o jefe es solo la marca. `2` = además «horror» (una presión más): el miedo es su arma (Banshee, Wendigo, Dragón joven, Kharoth, Bakunawa). Quien no se achanta (arrogante, temerario, fanático, valiente) no sufre ninguna. No toca la XP ni el Flagelante (que miran el peligro). */
+  aterrador?: boolean | 1 | 2;
   /** Canta un canto que borra la memoria (la Falsa hidra; ver canto.ts): sus habilidades «Canto de olvido», «Silencio del festín» y «Devorar» activan las reglas del canto. */
   canto?: boolean;
   /** Cabezas cortables (la Falsa hidra; ver cabezas.ts): empieza con `max`; un crítico, o `umbral` o más de daño de un solo golpe apuntado a una cabeza, le quita una para siempre (un ataque menos por asalto, sin regenerar). */
@@ -325,6 +327,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 3,
+    aterrador: 1,
     region: "Cuevas bajo Karak-Dûm, ruinas antiguas",
     botin: "Su ojo (un erudito lo compra), el oro de los viajeros que petrificó y alguna gema bruta",
     botinItems: [{ id: "ojo_basilisco", probabilidad: 60 }, { id: "bolsa_cambio", probabilidad: 45 }, { id: "gema_bruta", probabilidad: 25 }],
@@ -346,6 +349,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 3,
+    aterrador: 1,
     region: "Páramos de la Marca Hueca",
     botin: "Púas de su cola (puntas de dardo de calidad) y las pertenencias de sus víctimas",
     botinItems: [{ id: "puas_manticora", probabilidad: 70 }, { id: "bolsa_cambio", probabilidad: 35 }],
@@ -368,6 +372,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "bestia",
     peligro: 3,
+    aterrador: 1,
     region: "Páramos de la Marca Hueca, canteras y laderas de las Agujas de Vahl, pozos de Karak-Dûm; fuentes y minas abandonadas",
     descripcion:
       "Un toro del tamaño de una carreta, cubierto de escamas de color herrumbre que tintinean al andar. Resuella un vaho gris que huele a piedra mojada y raspa la garganta, y escarba el suelo antes de cargar. Alrededor de su coto hay estatuas de ciervos, mulas y viajeros, todas con el gesto de quien acaba de darse la vuelta.",
@@ -415,6 +420,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "espectro",
     categoria: "monstruo",
     peligro: 4,
+    aterrador: 2,
     region: "Bosque de Velo Rojo",
     botin: "Un mechón de su cabello, que suena con el viento, y una joya de cuando vivía",
     botinItems: [{ id: "mechon_banshee", probabilidad: 65 }, { id: "pendiente_ambar", probabilidad: 25 }],
@@ -460,6 +466,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 4,
+    aterrador: 2,
     region: "Cumbres y ruinas; anidan en templos de dioses muertos",
     descripcion: "Un dragón que creció lamiendo el cadáver de un dios. Sus escamas son grises y su aliento, fuego mezclado con ceniza sagrada.",
     ca: 18,
@@ -470,6 +477,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: ["Inmune al fuego", "Presencia terrible: SAB CD 16 o asustado 1 minuto"],
     habilidades: [
       { nombre: "Aliento de ceniza", descripcion: "Cono de 9 m.", salvacion: "des", cd: 17, dano: "16d6", tipo_dano: "fuego", mitad_si_exito: true, ceniza: 1, recarga: 5 },
+      { nombre: "Presencia terrible", presencia: true, descripcion: "Al verlo por primera vez en el encuentro: cada aventurero que lo ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras lo vea); quien la supera es inmune a su presencia el resto del encuentro. Quien no puede sentir miedo no tira. No es magia: es el miedo a algo tan grande y antiguo que se alimentó de un dios.", salvacion: "sab", cd: 16, condicion: "asustado 1 minuto" },
     ],
     botinItems: [{ id: "tesoro_dragon", probabilidad: 100 }, { id: "escama_dragon", probabilidad: 60 }, { id: "rubi_ojo", probabilidad: 25 }],
     botin: "Tesoro de dragón: monedas antiguas, gemas, reliquias, armas de los que intentaron matarlo y alguna de sus escamas (las paga un armero)",
@@ -541,6 +549,7 @@ export const BESTIARIO: Criatura[] = [
     blindaje: ["pellejo"],
     categoria: "monstruo",
     peligro: 4,
+    aterrador: 2,
     region: "Las Agujas de Vahl y el Bosque de Velo Rojo, en inviernos largos y años de hambruna",
     descripcion:
       "Alguien que comió carne de los suyos para sobrevivir al hambre y no volvió a saciarse. Alto, famélico, con la piel pegada a las costillas y astas de hueso hundidas en el cráneo; huele a frío y a carne vieja. Sigue a los grupos a distancia y los llama con la voz de quienes han perdido.",
@@ -1130,6 +1139,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 5,
+    aterrador: 2,
     region: "Solo en el mar: mar abierto frente a la Ciudad-Faro, aguas del estuario de Hollín y cuevas costeras con agua; nunca sale a tierra",
     solo_mar: true,
     traga: { max: 1, dano: "4d6", tipo_dano: "eléctrico", umbral_dentro: 25, umbral_asalto: 50, cd_vomito: 17, cd_escape: 20 },
@@ -1164,6 +1174,15 @@ export const BESTIARIO: Criatura[] = [
           "Se traga la luz: una esfera de oscuridad mágica de 36 m de radio centrada en ella, que dura 1 minuto (10 asaltos) o hasta que un ruido estruendoso la rompa. Quien esté dentro y no vea con magia tiene desventaja en los ataques y las pruebas que dependan de la vista (un conjuro de luz de nivel 3 o más la disipa en su área). Sin salvación; el DM aplica la condición a quien esté dentro.",
         condicion: "bajo el eclipse (oscuridad mágica: desventaja en ataques y pruebas que dependan de la vista; solo sin visión mágica)",
         recarga: 6,
+      },
+      {
+        nombre: "Rugido de la luna",
+        presencia: true,
+        descripcion:
+          "Acción legendaria: un rugido que viene de todo el cielo a la vez. Todos los que lo oigan a 36 m hacen una salvación de SAB; quien falla queda asustado hasta el final de su siguiente turno (desventaja en pruebas y ataques mientras la vea). Quien no puede sentir miedo no tira.",
+        salvacion: "sab",
+        cd: 19,
+        condicion: "asustado hasta el final de su siguiente turno",
       },
       {
         nombre: "Aliento de marea",
@@ -1201,6 +1220,7 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 4,
+    aterrador: 1,
     region: "Solo en Zhal (el Califato): las Dunas de huesos y los desiertos de arena; nunca fuera de ellos",
     traga: { max: 1, dano: "3d6", tipo_dano: "ácido", umbral_dentro: 20, umbral_asalto: 40, cd_vomito: 15, cd_escape: 17 },
     descripcion:
@@ -1325,6 +1345,7 @@ export const BESTIARIO: Criatura[] = [
       },
       {
         nombre: "Presencia aterradora",
+        presencia: true,
         descripcion:
           "Al verla por primera vez en el encuentro (las cabezas que se mueven a la vez, el agua que se agita, los siseos desde varias direcciones): cada aventurero que la ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras la vea); quien la supera es inmune a su presencia el resto del encuentro. Quien no puede sentir miedo no tira. No es magia ni aliento: es el miedo a lo que se mueve en el agua.",
         salvacion: "sab",
@@ -1731,6 +1752,7 @@ export const BESTIARIO: Criatura[] = [
     personalidad: ["arrogante"],
     categoria: "jefe",
     peligro: 5,
+    aterrador: 2,
     region: "Durmiendo sobre el corazón del dios Solar, en las Agujas de Vahl",
     descripcion: "El dragón que se comió la mitad del sol cuando cayó. Lleva un siglo dormido y digiriendo.",
     ca: 22,
@@ -1742,6 +1764,7 @@ export const BESTIARIO: Criatura[] = [
     habilidades: [
       { nombre: "Aliento del sol muerto", descripcion: "Cono de 27 m de luz gris y fuego.", salvacion: "des", cd: 24, dano: "26d6", tipo_dano: "fuego", mitad_si_exito: true, muerte_si_falla_por: 10, ceniza: 2, recarga: 5 },
       { nombre: "Palabra del dios devorado", descripcion: "Pronuncia una palabra que no debería existir. Todos a 18 m.", salvacion: "sab", cd: 21, dano: "10d10", tipo_dano: "psíquico", mitad_si_exito: true, muerte_si_falla_por: 5, recarga: 6 },
+      { nombre: "Presencia terrible", presencia: true, descripcion: "Al verlo por primera vez en el encuentro: cada aventurero que lo ve hace una salvación de SAB; quien falla queda asustado 1 minuto (desventaja en pruebas y ataques mientras lo vea); quien la supera es inmune a su presencia el resto del encuentro. Quien no puede sentir miedo no tira. No es magia: es el miedo a un dragón que se comió la mitad del sol.", salvacion: "sab", cd: 21, condicion: "asustado 1 minuto" },
     ],
     botinItems: [{ id: "tesoro_dragon", probabilidad: 100 }],
     botin: "Corazón del dios Solar (reliquia definitiva); un tesoro de un siglo",
@@ -1910,6 +1933,7 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
     `CA ${c.ca} · PV ${c.pv} · Vel. ${c.velocidad} · ${c.atributos}${c.temple ? ` · temple: ${c.temple}` : ""}${c.personalidad?.length ? ` · carácter: ${c.personalidad.join(", ")}` : ""}${c.blindaje?.length ? ` · blindaje: ${c.blindaje.join(", ")}` : ""}`,
     `Ataques: ${c.ataques.join(" | ")}`,
     c.rasgos.length ? `Rasgos: ${c.rasgos.join(" | ")}` : "",
+    nivelAterrador(c) ? `Terror (lo aplica el programa en atacar): cuenta como rival terrible para los nervios del PJ${nivelAterrador(c) >= 2 ? " y suma «horror» (otra presión)" : ""}; quien no se achanta (arrogante, temerario, fanático, valiente) no lo sufre.${c.habilidades.some((h) => h.presencia) ? " Su presencia es una habilidad: úsala con habilidad_criatura al verla por primera vez." : ""}` : "",
     lineaResistencias(c) ? `Daño por tipo (lo aplica el programa en atacar y en danar_criatura con tipo_dano; no lo restes tú): ${lineaResistencias(c)}.` : "",
     c.trasfondo
       ? `TRASFONDO (secreto del DM; los PNJ solo saben rumores): ${c.trasfondo.origen}${c.trasfondo.enemigos ? ` ENEMIGOS: ${c.trasfondo.enemigos}` : ""}${c.trasfondo.propuesto?.length ? ` PROPUESTO (sin confirmar; úsalo con criterio): ${c.trasfondo.propuesto.join(" · ")}` : ""}${c.trasfondo.pistas?.length ? ` PISTAS para revelarlo poco a poco: ${c.trasfondo.pistas.join(" · ")}.` : ""}${c.trasfondo.abierto?.length ? ` AÚN ABIERTO: ${c.trasfondo.abierto.join(" ")}` : ""}${c.trasfondo.mision ? ` MISIÓN SEMILLA «${c.trasfondo.mision.nombre}» (${c.trasfondo.mision.estado}): INICIO: ${c.trasfondo.mision.inicio} NUDO: ${c.trasfondo.mision.nudo} DESENLACES POSIBLES: ${c.trasfondo.mision.desenlaces.join(" | ")} PNJ: ${c.trasfondo.mision.pnjs.join(" | ")} GANCHOS: ${c.trasfondo.mision.ganchos.join(" | ")}. Para jugarla: trama abrir_arco con su premisa, registra a los PNJ con agenda (pnj) y avanza el arco con avanzar_arco.` : ""}`
@@ -2062,6 +2086,9 @@ export function danar(e: EstadoJefe, cantidad: number): string {
   e.pv = Math.max(0, Math.min(e.pv_max, e.pv - cantidad));
   return `${e.nombre}: ${cantidad >= 0 ? `−${cantidad}` : `+${-cantidad}`} PV → ${e.pv}/${e.pv_max} (${estadoTexto(e)}).`;
 }
+
+/** Nivel de terror de una criatura: 0 (ninguno), 1 (rival terrible) o 2 (rival terrible y horror). `true` equivale a 1. */
+export const nivelAterrador = (c: Criatura): 0 | 1 | 2 => (c.aterrador === 2 ? 2 : c.aterrador ? 1 : 0);
 
 export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos: Personaje[], cdMenos = 0, esquivan: string[] = [], alFallar?: (p: Personaje, log: string[]) => void, alDanar?: (p: Personaje, info: { tipo: TipoDano; final: number; falla: boolean }, log: string[]) => void): string {
   const log: string[] = [];

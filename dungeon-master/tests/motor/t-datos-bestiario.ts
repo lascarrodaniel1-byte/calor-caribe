@@ -92,7 +92,7 @@ t(condicionInmune(["agotado"], "agotamiento 2") === "agotado" && condicionInmune
 // ---- 4. Defensas condicionadas: la Bakunawa «varada» es vulnerable al fuego
 {
   const b = mk("Bakunawa");
-  const golpe = (tipo: string) => { iniciarRegistroDados([...dados(20, 15), ...dados(6, 5, 5, 5, 5)]); const a = b.perdida(); const r = b.E("atacar", { atacante: "Aldo", objetivo: b.j.nombre, dano: "2d6", bono: 80, tipo_dano: tipo, apuntar: "torso", temerario: false }); liberarDados(); return { d: b.perdida() - a, s: txt(r) }; };
+  const golpe = (tipo: string) => { iniciarRegistroDados([...dados(20, 17), ...dados(6, 5, 5, 5, 5)]); const a = b.perdida(); const r = b.E("atacar", { atacante: "Aldo", objetivo: b.j.nombre, dano: "2d6", bono: 80, tipo_dano: tipo, apuntar: "torso", temerario: false }); liberarDados(); return { d: b.perdida() - a, s: txt(r) }; };
   const g1 = golpe("fuego"); t(g1.d === 10 && !/vulnerable/.test(g1.s), "Bakunawa en el agua: el fuego pasa normal", String(g1.d));
   const c = cond(b, "varada"); t(/Bakunawa: varada/.test(c) && !/texto libre/.test(c), "«varada» está en el catálogo de condiciones", c.slice(0, 80));
   const g2 = golpe("fuego"); t(g2.d === 20 && /vulnerable a fuego: 10 → 20/.test(g2.s), "varada: el fuego le hace doble daño");

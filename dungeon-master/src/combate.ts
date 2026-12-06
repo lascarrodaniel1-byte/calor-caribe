@@ -7,7 +7,7 @@
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
 import { tiene } from "./dotes_base.js";
-import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
+import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { armaduraDe, proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, type TipoDanoArmadura } from "./armadura.js";
@@ -1119,8 +1119,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   // Nervios: cada fuente de presión suma; cuánto pesan depende de la veteranía.
   const presiones: string[] = [];
   if (!primero) presiones.push("golpea después");
-  const terrible = ob.tipo === "criatura" && (ob.j.definicion.categoria === "jefe" || ob.j.definicion.peligro >= 4 || !!ob.j.definicion.aterrador);
-  if (terrible && !pers.some((x) => x.sinTerror)) presiones.push("rival terrible");
+  const terror = ob.tipo === "criatura" ? nivelAterrador(ob.j.definicion) : 0; // marca `aterrador` de la ficha (BALANCE §28.3)
+  const terrible = ob.tipo === "criatura" && (ob.j.definicion.categoria === "jefe" || ob.j.definicion.peligro >= 4 || terror > 0);
+  const sinMiedo = pers.some((x) => x.sinTerror); // arrogante, temerario, fanático, valiente: no se achantan ante ningún monstruo
+  if (terrible && !sinMiedo) presiones.push("rival terrible");
+  if (terror >= 2 && !sinMiedo) presiones.push("horror");
   if (at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && !sinDolor) presiones.push("malherido"); // al Flagelante el dolor no lo achica
   const presionCaracter = suma(pers, "presion");
   if (presionCaracter > 0) presiones.push("carácter tenso");

@@ -81,7 +81,7 @@ export function cdDeEstado(atacante: Combatiente | undefined, atributo?: string)
   }
   if (atacante.tipo === "criatura") {
     const d = atacante.j.definicion;
-    const cds = d.habilidades.map((h) => h.cd).filter((x): x is number => typeof x === "number").sort((a, b) => a - b);
+    const cds = d.habilidades.filter((h) => !h.presencia).map((h) => h.cd).filter((x): x is number => typeof x === "number").sort((a, b) => a - b); // el miedo de la presencia no fija la CD de sus estados
     if (cds.length) return cds[Math.floor((cds.length - 1) / 2)];
     return 8 + (PROF_PELIGRO[d.peligro] ?? 3) + Math.max(...["FUE", "DES", "CON", "INT", "SAB", "CAR"].map((a) => modTexto(d.atributos, a)));
   }
