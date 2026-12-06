@@ -117,6 +117,25 @@ const TXT = "Un regreso a casa que descubre que su familia es investigada por la
   await pg.context().close();
 }
 
+// 4b. Importar también la vacía (como Reiniciar) y conserva el nivel
+{
+  const pg = await montar();
+  await narrar(pg, "Miro la sala");
+  const run = await pg.evaluate(() => { const e = JSON.parse(JSON.stringify(window.__store.get("mesa/estado"))); delete e.pendiente; return { formato: "velmora-partida", version: 1, exportado: new Date().toISOString(), estado: e, memoria: null, turnos: [] }; });
+  await menu(pg);
+  await pg.selectOption("#nivel", "default"); await pg.waitForTimeout(300);
+  await pg.fill("#linea-txt", TXT); await pg.click("#linea-guardar"); await pg.waitForTimeout(300);
+  t(!!(await cfg(pg))?.linea, "importar: la línea de la partida anterior está guardada antes de importar");
+  await pg.setInputFiles("#archivo-importar", { name: "run.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(run)) }); await pg.waitForTimeout(500);
+  await pg.click("#confirmar-importar"); await pg.waitForTimeout(1500);
+  const c = await cfg(pg);
+  t(c && !c.linea && c.nivel === "default", "Importar vacía la línea y conserva el nivel");
+  await menu(pg);
+  const k = await caja(pg);
+  t(k.visible && k.v === "" && k.guardar, "tras Importar la caja vuelve vacía y editable");
+  await pg.context().close();
+}
+
 // 5. Borrar
 {
   const pg = await montar();

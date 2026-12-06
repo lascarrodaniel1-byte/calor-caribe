@@ -161,6 +161,16 @@ const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? "");
   const v = m.B({ accion: "ver" });
   t(/Venció el plazo del contrato B01/.test(txt(v)) && m.p.buscados!.rep === -1 && m.p.buscados!.estados.B01 === "activo" && !m.p.buscados!.contratos.B01, "plazo vencido (día 1 > día 0): el contrato fracasa (−1) y el cartel vuelve a estar activo", txt(v).slice(0, 120));
   m.p.buscados!.rep = 0;
+  { // vencido sin llamar a buscados: el estado del DM y el tablón lo marcan al correr el reloj
+    const q = mk(); q.B({ accion: "ver" }); const id = vistaTablon(q.p)!.carteles.find((c) => c.plazo !== null)!.id; q.B({ accion: "aceptar", id, quien: "Aldo" });
+    const dia = q.p.buscados!.contratos[id].vence!;
+    t(!/VENCIDO/.test(lineaBuscados(q.p)) && !vistaTablon(q.p)!.carteles.some((c) => c.contrato?.vencido), "plazo en curso: sin marca de vencido");
+    q.p.reloj!.segundos = (dia - 1) * 86400 + 3600; // aún es el día «vence»: vale
+    t(!/VENCIDO/.test(lineaBuscados(q.p)), "el día del plazo aún no está vencido");
+    q.p.reloj!.segundos = (dia + 2) * 86400; // días después, sin tocar buscados
+    const l = lineaBuscados(q.p), vt = vistaTablon(q.p)!.carteles.find((c) => c.id === id);
+    t(/VENCIDO \(era el día \d+\)/.test(l) && /VENCIDO/.test(estadoParaDM(q.p)) && vt?.contrato?.vencido === true && !!q.p.buscados!.contratos[id] && q.p.buscados!.rep === 0, "pasado el plazo se marca VENCIDO en el estado del DM y en el tablón, sin cambiar reputación ni contrato", l.slice(0, 120));
+    t(/Venció el plazo/.test(txt(q.B({ accion: "ver" }))) && !/VENCIDO/.test(lineaBuscados(q.p)), "la siguiente acción buscados lo hace fracasar como siempre"); }
   m.B({ accion: "aceptar", id: "B02", quien: "Aldo" });
   const cap = m.B({ accion: "capturar", id: "B02" });
   t(m.p.buscados!.estados.B02 === "capturado" && /custodia/.test(txt(cap)), "capturar: «capturado»");

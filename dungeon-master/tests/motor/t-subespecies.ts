@@ -172,6 +172,12 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
     fijar(dado(20, 10)); const ra = inic(a); liberarDados(); fijar(dado(20, 10)); const rb = inic(b); liberarDados();
     t(/DES \+2/.test(ra) && /DES \+1/.test(rb), "la prueba de DES usa el modificador nuevo (+2 frente a +1)", ra.slice(0, 60) + " | " + rb.slice(0, 60)); }
   { const o = mk("orca", { nivel: nvl(5), combate: false, atr: { ...ATRS, des: 13 } }); t(caEfectiva(o.nerea()) === 12, "otra subespecie: CA sin cambio"); }
+  { // la cabecera de la ficha enseña la CA que usa el ataque (antes: 14 en la ficha y 15 en combate)
+    const m = mk("tiburon", { nivel: nvl(7), combate: false, atr: { ...ATRS, des: 15 } }); const n = m.nerea(); n.ca = 14; n.inventario.push("Cota de placas");
+    const ef = caEfectiva(n);
+    t(ef === 15 && new RegExp(`CA ${ef}\\b`).test(fichaTexto(n)) && new RegExp(`CA ${ef}\\b`).test(estadoParaDM(m.p)), "Tiburón nv. 7, DES 15: la ficha y el estado del DM muestran la CA efectiva (15), la del ataque", (/CA \d+/.exec(fichaTexto(n)) ?? [""])[0]);
+    const o = mk("orca", { nivel: nvl(7), combate: false, atr: { ...ATRS, des: 15 } }); o.nerea().ca = 14;
+    t(/CA 14\b/.test(fichaTexto(o.nerea())), "otra subespecie: la cabecera sigue con 14"); }
 }
 
 // ---- 4. Raya: Aguijón con veneno, estado y uso por descanso corto; Aplanarse

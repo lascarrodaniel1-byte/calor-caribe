@@ -274,8 +274,7 @@ export function normalizarPartida(partida: Partida): Partida {
   return partida;
 }
 
-/** La CA de la ficha; con «corroído» (el ácido come el equipo), la efectiva y por qué: «CA 11 (12, −1 corroído)». */
-/** CA de la cabecera = la que usa el ataque (`caEfectiva`: escudo, Defensa, Tiburón…), menos la corrosión. */
+/** La CA que usa el ataque (`caEfectiva`: escudo, Defensa, Tiburón…); con «corroído» (el ácido come el equipo), la efectiva y por qué: «CA 11 (12, −1 corroído)». */
 const caTexto = (p: Personaje): string => { const ca = caEfectiva(p), m = efectos(p.condiciones).caMenos; return m > 0 ? `${Math.max(0, ca - m)} (${ca}, −${m} corroído)` : String(ca); };
 
 /** Ficha abreviada: lo que el DM necesita de un jugador que no actúa en este turno (la completa, con consultar_reglas ficha). */
