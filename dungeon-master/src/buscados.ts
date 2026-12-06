@@ -351,7 +351,8 @@ export function lineaBuscados(p: Partida): string {
   const b = p.buscados;
   const cs = Object.values(b?.contratos ?? {});
   if (!b || !cs.length) return "";
-  const l = cs.map((c) => `${cartelPorId(p, c.id)?.nombre ?? c.id} (${c.quien}${c.vence !== null ? `, vence día ${c.vence}` : ""}${estadoCartel(p, c.id) === "capturado" ? ", capturado" : ""})`);
+  const hoy = diaDe(p);
+  const l = cs.map((c) => `${cartelPorId(p, c.id)?.nombre ?? c.id} (${c.quien}${c.vence !== null ? `, ${hoy > c.vence ? `VENCIDO (era el día ${c.vence})` : `vence día ${c.vence}`}` : ""}${estadoCartel(p, c.id) === "capturado" ? ", capturado" : ""})`);
   return `## Cazarrecompensas\nContratos de la Llama: ${l.join("; ")}. Rango ${textoRango(b.rep)}. (buscados)`;
 }
 
@@ -362,7 +363,7 @@ export interface VistaCartel {
   /** Pistas ya reveladas (texto). */
   pistas: string[];
   /** Contrato en curso: quién y hasta qué día. */
-  contrato?: { quien: string; vence: number | null };
+  contrato?: { quien: string; vence: number | null; vencido?: boolean };
 }
 export interface VistaTablon { rango: string; puntos: number; lugar?: string; hay: boolean; carteles: VistaCartel[] }
 
@@ -380,7 +381,7 @@ export function vistaTablon(p: Partida): VistaTablon | undefined {
         id: x.id, nombre: x.nombre, ...(x.alias ? { alias: x.alias } : {}), delito: DELITOS[x.delito].nombre, descripcion: x.descripcion, lugar: x.lugar, region: x.region, peligro: x.peligro,
         viva: x.viva, muerta: x.muerta, firma: `${x.emisor.oficial}, ${x.emisor.rango}`, estado: estadoCartel(p, x.id), plazo: x.plazo,
         pistas: x.pistas.slice(0, b.pistas[x.id] ?? 0).map((y) => y.texto),
-        ...(c ? { contrato: { quien: c.quien, vence: c.vence } } : {}),
+        ...(c ? { contrato: { quien: c.quien, vence: c.vence, ...(c.vence !== null && diaDe(p) > c.vence ? { vencido: true } : {}) } } : {}),
       };
     }),
   };

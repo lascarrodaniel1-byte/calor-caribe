@@ -3003,7 +3003,7 @@
       a.append(h, el("p", "delito", `${c.delito} · peligro ${"☠".repeat(c.peligro)}`), el("p", "", c.descripcion));
       a.append(el("p", "ubicacion", `📍 Última ubicación conocida: ${c.lugar} (${c.region})`));
       a.append(el("p", "recompensa", `💰 Vivo ${c.viva} po · ${c.muerta === null ? "solo vivo" : `muerto ${c.muerta} po`}`));
-      if (c.estado !== "activo") a.append(el("span", "estado", c.contrato ? `${c.estado} · ${c.contrato.quien}${c.contrato.vence !== null ? ` · plazo hasta el día ${c.contrato.vence}` : ""}` : c.estado));
+      if (c.estado !== "activo") a.append(el("span", "estado", c.contrato ? `${c.estado} · ${c.contrato.quien}${c.contrato.vence !== null ? ` · plazo hasta el día ${c.contrato.vence}${c.contrato.vencido ? " · VENCIDO" : ""}` : ""}` : c.estado));
       else if (c.plazo) a.append(el("p", "ubicacion", `⏳ Plazo: ${c.plazo} días desde que se acepta el contrato`));
       if (c.pistas.length) { const ul = el("ul"); for (const t of c.pistas) ul.append(el("li", "", t)); a.append(el("p", "ubicacion", "🔎 Pistas reveladas:"), ul); }
       a.append(el("p", "firma", `Firma: ${c.firma} · sello de la Llama Gris`));
@@ -3248,6 +3248,8 @@
     boton.disabled = true; boton.textContent = "Importando…";
     try {
       await vaciarMesa();
+      // Importar también empieza otra historia: la línea de la anterior se vacía como en «Reiniciar» (el nivel y lo demás de mesa/config se conservan).
+      if (V.linea.textoGuardado(nivelMesa)) { try { await guardarConfig({ linea: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
       const version = Math.max(Date.now(), versionEstado + 1);
       await reintentar(() => db.doc("mesa/estado").set({ ...run.estado, actualizado: version }));
       if (run.memoria) await reintentar(() => db.doc("mesa/memoria").set(run.memoria));

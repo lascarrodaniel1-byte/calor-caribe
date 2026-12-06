@@ -11,7 +11,7 @@ import { textoArtes } from "./estilos.js";
 import { textoCompetencia } from "./pruebas.js";
 import { textoSegador, type AlmaSellada, type Sello } from "./segador_base.js";
 import { textoBarbero } from "./barbero_base.js";
-import { textoManos } from "./manos.js";
+import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
@@ -275,7 +275,8 @@ export function normalizarPartida(partida: Partida): Partida {
 }
 
 /** La CA de la ficha; con «corroído» (el ácido come el equipo), la efectiva y por qué: «CA 11 (12, −1 corroído)». */
-const caTexto = (p: Personaje): string => { const m = efectos(p.condiciones).caMenos; return m > 0 ? `${Math.max(0, p.ca - m)} (${p.ca}, −${m} corroído)` : String(p.ca); };
+/** CA de la cabecera = la que usa el ataque (`caEfectiva`: escudo, Defensa, Tiburón…), menos la corrosión. */
+const caTexto = (p: Personaje): string => { const ca = caEfectiva(p), m = efectos(p.condiciones).caMenos; return m > 0 ? `${Math.max(0, ca - m)} (${ca}, −${m} corroído)` : String(ca); };
 
 /** Ficha abreviada: lo que el DM necesita de un jugador que no actúa en este turno (la completa, con consultar_reglas ficha). */
 export function fichaCorta(p: Personaje): string {
