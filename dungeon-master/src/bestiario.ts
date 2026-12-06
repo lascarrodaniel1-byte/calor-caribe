@@ -147,6 +147,8 @@ export interface Criatura {
   traga?: Traga;
   /** Rival aterrador sin ser de peligro 4+ ni jefe (la Falsa hidra, peligro 3): en `atacar` cuenta como «rival terrible» para los nervios del PJ (combate.ts), igual que un jefe o un peligro 4+. No toca la XP ni el Flagelante (que miran el peligro). */
   aterrador?: boolean;
+  /** Canta un canto que borra la memoria (la Falsa hidra; ver canto.ts): sus habilidades «Canto de olvido», «Silencio del festín» y «Devorar» activan las reglas del canto. */
+  canto?: boolean;
   /** Cabezas cortables (la Falsa hidra; ver cabezas.ts): empieza con `max`; un crítico, o `umbral` o más de daño de un solo golpe apuntado a una cabeza, le quita una para siempre (un ataque menos por asalto, sin regenerar). */
   cabezas?: { max: number; umbral: number };
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
@@ -1276,28 +1278,51 @@ export const BESTIARIO: Criatura[] = [
     temple: "bestia",
     categoria: "monstruo",
     peligro: 3,
-    region: "Ciénagas de Hollín, lagos negros y los ríos lentos; casi siempre dentro del agua",
+    region: "Ciénagas de Hollín, lagos negros y los ríos lentos; también bajo el suelo: subterráneos, alcantarillas, sótanos y bodegas con agua",
     cabezas: { max: 4, umbral: 12 },
     aterrador: true,
+    canto: true,
     descripcion:
-      "Un cuerpo largo de serpiente de agua, verdinegro y cubierto de limo, del que salen cuatro cuellos con cuatro cabezas chatas que se miran entre sí y silban a destiempo. Parece una Hidra, y por eso los aldeanos de las ciénagas la llaman Hidra y le atribuyen cien mitos; pero es más pequeña y más lenta, y a quien le corta una cabeza no le nace otra. Espera bajo el agua negra, con solo los ojos fuera, y se enrosca a lo que pasa por la orilla. Da miedo de verdad: cuatro cabezas que se mueven a la vez sin mirar al mismo sitio, el agua que se agita sin que se vea el cuerpo y siseos que vienen de varias direcciones hacen que hasta los veteranos duden.",
+      "Un cuerpo largo de serpiente de agua, verdinegro y cubierto de limo, del que salen cuatro cuellos con cuatro cabezas chatas que se miran entre sí y silban a destiempo. Parece una Hidra, y por eso los aldeanos de las ciénagas la llaman Hidra y le atribuyen cien mitos; pero es más pequeña y más lenta, y a quien le corta una cabeza no le nace otra. Espera bajo el agua negra, con solo los ojos fuera, y se enrosca a lo que pasa por la orilla. Y canta: un canto lento que se oye sin saber de dónde, y que borra de la cabeza lo que se ve. Los aldeanos de Hollín cuentan «desapariciones sin nadie que las llore»: gente que se va al agua y de la que nadie se acuerda, ni su casa ni su nombre. Da miedo de verdad cuando calla: cuatro cabezas que se mueven a la vez sin mirar al mismo sitio, el agua que se agita sin que se vea el cuerpo y siseos que vienen de varias direcciones hacen que hasta los veteranos duden.",
     ca: 13,
     pv: "8d10+24",
     velocidad: "6 m, nadar 9 m, trepar 6 m",
     atributos: "FUE 17 DES 12 CON 16 INT 2 SAB 10 CAR 5",
     ataques: ["Cabezas (x4): +5, 1d6+3 perforante cada una (un ataque por cabeza viva; una puede ser Constricción)"],
     rasgos: [
-      "Origen (secreto del DM, PROPUESTA a confirmar): un reptil de pantano que nunca fue de la estirpe de la Hidra; sus cuatro cuellos son un defecto de nacimiento que se repite en la camada, y su aspecto basta para que el miedo haga el resto. Todo lo que cuentan de la Hidra de las ciénagas (cabezas que se duplican, fuego que sella cuellos, colmillos mágicos) es mito aplicado a esta bestia corriente",
+      "Origen (secreto del DM, PROPUESTA a confirmar): un reptil de agua que nunca fue de la estirpe de la Hidra (su parecido es de forma, no de sangre); lo sobrenatural de esta criatura es solo su CANTO, que borra la memoria de quien lo oye. Todo lo que cuentan de la Hidra de las ciénagas (cabezas que se duplican, fuego que sella cuellos, colmillos mágicos) es mito aplicado a esta bestia; la Hidra verdadera existe, es otra y vive más al fondo",
       "Ataque múltiple (4): una mordedura por cabeza viva; cada cabeza que pierde le quita un ataque por asalto",
       "Cabezas cortables: empieza con cuatro cabezas (las hay de tres y de cinco: el DM resta o suma una cabeza, un ataque y 10 PV). Cada cabeza cortada o destruida le quita un ataque por asalto PARA SIEMPRE: un crítico a cualquier cabeza, o 12 o más de daño de un solo golpe apuntado a una cabeza (apuntar «cabeza», −4 a atacar). El programa lleva la cuenta en atacar. Con la última cabeza cortada ya no puede atacar",
-      "Sin sobrenatural: no le vuelven a crecer las cabezas cortadas (ni dos más, ni una), no se cura sola ni resiste el fuego ni el ácido, y no tiene aliento ni magia; sellar los cuellos con fuego no cambia nada (a diferencia de la Hidra verdadera)",
+      "Solo su canto es sobrenatural: no le vuelven a crecer las cabezas cortadas (ni dos más, ni una), no se cura sola ni resiste el fuego ni el ácido, y no tiene aliento ni más magia que el canto; sellar los cuellos con fuego no cambia nada (a diferencia de la Hidra verdadera)",
       "Más lenta y más frágil que la Hidra: pellejo grueso en lugar de escamas, 6 m por asalto en tierra, nada 9 m y trepa 6 m; anfibia, respira aire y agua",
       "Resistencia al veneno (vive de su propia ponzoña); vulnerable al daño de frío (es de sangre fría: el frío la deja lenta y torpe)",
-      "Presencia aterradora: al verla por primera vez en un encuentro (cabezas que se mueven a la vez, el agua que se agita, siseos desde varias direcciones) cada aventurero hace una salvación de SAB CD 13 o queda asustado 1 minuto (ver la habilidad); además cuenta como rival terrible para los nervios (presión al atacarla) aunque sea de peligro 3. Quien no puede sentir miedo no la sufre, y los de carácter arrogante, temerario o fanático no se achantan",
-      "Emboscada en el agua: oculta bajo el agua negra con solo los ojos fuera (Percepción CD 14 para notarla); en su primer asalto de combate, si no la notaron, ataca con ventaja y los sorprendidos no pueden actuar en la primera ronda; fuera del agua pierde esa ventaja",
+      "Presencia aterradora: al verla por primera vez, y sobre todo cuando calla el canto (cabezas que se mueven a la vez, el agua que se agita, siseos desde varias direcciones) cada aventurero que la percibe hace una salvación de SAB CD 13 o queda asustado 1 minuto (ver la habilidad; quien está bajo el canto no la percibe); además cuenta como rival terrible para los nervios (presión al atacarla) aunque sea de peligro 3. Quien no puede sentir miedo no la sufre, y los de carácter arrogante, temerario o fanático no se achantan",
+      "CANTO DE OLVIDO (reglas que aplica el programa; ver canto.ts): mientras canta (casi siempre), en 36 m a la redonda quien lo OYE hace una salvación de SAB CD 13 con la habilidad Canto de olvido; quien falla queda «bajo el canto»: no la percibe ni sabe que existe, aunque la tenga delante (no la puede designar como objetivo, no siente miedo de ella ni acumula presión; el DM lo narra sin mencionarla), y si ella devora a alguien (Devorar), olvida que esa persona existió. Los sordos, quienes llevan los oídos tapados (tapones de cera, tela) y los que están fuera del alcance NO se ven afectados. Repite la salvación (con ventaja) al empezar el asalto si deja de oírlo, y una vez por hora o escena si sigue oyéndolo; tapar los oídos, la sordera, alejarse o romper el canto devuelven la conciencia y la memoria (el DM narra el horror de recordar)",
+      "SILENCIO DEL FESTÍN: solo calla para alimentarse o cazar en momentos clave (habilidad Silencio del festín, 1-2 asaltos, recarga 6): quien estaba bajo el canto despierta de golpe y VE lo que está pasando; entonces entra el TERROR (presión máxima: salvación de SAB o asustado; los de carácter sin terror, con ventaja) y ella muerde, constriñe y devora con ventaja y emboscada. Luego retoma el canto y el ciclo se repite: quien vuelve a fallar la salvación olvida lo vivido",
+      "Emboscada en el agua: oculta bajo el agua negra con solo los ojos fuera (Percepción CD 14 para notarla; también bajo el suelo: el barro y el agua de subterráneos, sótanos y alcantarillas la ocultan igual); en su primer asalto de combate, si no la notaron, ataca con ventaja y los sorprendidos no pueden actuar en la primera ronda; fuera del agua pierde esa ventaja",
       "Constrictora: con una cabeza que acierta puede enroscarse al objetivo (ver Constricción); quien está agarrado no se mueve y puede ser arrastrado al agua",
     ],
     habilidades: [
+      {
+        nombre: "Canto de olvido",
+        descripcion:
+          "Canta (alcance 36 m, solo a quien lo oye): salvación de SAB de cada oyente; quien falla queda bajo el canto (no la percibe ni sabe que existe, y olvida a quien ella devore); quien la supera sí la percibe. No afecta a sordos, a quien lleva los oídos tapados ni a quien está fuera del alcance. Es un aura continua: se resuelve al entrar en el alcance, al empezar el canto o cuando cambia, y de nuevo una vez por hora o escena.",
+        salvacion: "sab",
+        cd: 13,
+        condicion: "bajo el canto",
+        magica: true,
+      },
+      {
+        nombre: "Silencio del festín",
+        descripcion:
+          "Deja de cantar 1-2 asaltos para alimentarse o cazar en un momento clave: todos los que estaban bajo el canto despiertan de golpe y ven lo que pasa (salvación de SAB CD 13 o asustado 1 minuto; sin terror, con ventaja). Ella muerde, constriñe y devora con ventaja. Después retoma el canto.",
+        recarga: 6,
+      },
+      {
+        nombre: "Devorar",
+        descripcion:
+          "Devora a una víctima ya incapacitada, tragada o muerta (no a quien aún pelea): desaparece, y quienes estaban bajo el canto olvidan que esa persona existió. Los que no lo oían lo han visto todo.",
+      },
       {
         nombre: "Presencia aterradora",
         descripcion:

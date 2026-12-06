@@ -125,6 +125,7 @@ export const TESORO: EntradaTesoro[] = [
   e("estacas_madera", "Estacas de madera", "herramienta", 1, 1, { cant: [3, 6], sabor: "Afiladas a cuchillo" }),
   e("cadenas_hierro", "Cadenas de hierro", "herramienta", 10, 2, { uso: "Una buena cadena de combate o para atar; las usan los flagelantes", sabor: "Eslabones cortos y gruesos" }),
   e("linterna_sorda", "Linterna sorda", "herramienta", 8, 1, { uso: "Luz tapable; gasta aceite de lámpara", sabor: "Con el cristal ahumado" }),
+  e("tapones_cera", "Tapones de cera", "herramienta", 1, 1, { cant: [1, 2], regiones: ["Aldenmar", "Ciénagas", "mar"], uso: "Puestos en los oídos, no se oye el canto de la Falsa hidra (condicion «oídos tapados»: inmune a él)", sabor: "Dos bolitas de cera de abeja, tibias y amarillas" }),
   e("cuerda_canamo", "Cuerda de cáñamo (15 m)", "herramienta", 1, 1, { sabor: "Gruesa y sin nudos" }),
   e("aparejos_navegante", "Aparejos de navegante", "herramienta", 25, 2, { regiones: MAR, uso: "Brújula, compás y tablas: ayudan a no perderse en el mar", sabor: "Latón verdoso por la sal" }),
   e("daga_plata", "Daga de plata", "herramienta", 100, 3, { material: "plata", uso: "Arma 1d4 perforante, sutil: atacar con material «plata» (no es mágica)", sabor: "Un filo blanco que no pierde el brillo" }),

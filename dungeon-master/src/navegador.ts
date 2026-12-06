@@ -1,6 +1,7 @@
 // Punto de entrada de la versión web (artifact de claude.ai): el mismo motor que
 // la terminal, empaquetado para el navegador. El DM es Claude a través de la
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
+import { textoOlvidos } from "./canto.js";
 import { describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
 import { tiradaPendiente } from "./magia.js";
 import { sustentoVisible, textoSustento } from "./sustento.js";
@@ -127,6 +128,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   if (cazar) partes.push(cazar);
   const runas = textoRunas(p);
   if (runas) partes.push(runas);
+  const canto = textoOlvidos(p);
+  if (canto) partes.push(canto);
   const plano = espacio.textoPlano(p.plano);
   if (plano) partes.push(plano);
   else partes.push("## PLANO DE LA ESCENA\n(vacío: si hay una escena con varios actores —combate, calle, sala—, ábrela con plano y coloca a los presentes)");

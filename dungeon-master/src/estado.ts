@@ -214,6 +214,10 @@ export interface Partida {
   regentes?: EstadoRegentes;
   /** Tablero de buscados de la Llama Gris: contratos, carteles de la trama y reputación (ver buscados.ts). Falta hasta que se usa. */
   buscados?: import("./buscados.js").EstadoBuscados;
+  /** El canto de la Falsa hidra (canto.ts): lo que los que estaban bajo el canto han olvidado. */
+  olvidos?: import("./canto.js").Olvido[];
+  /** Quiénes despertaron durante un silencio de la criatura (si vuelven a caer bajo el canto, olvidan lo vivido). */
+  canto?: { despertados: string[] };
 }
 
 export function nuevaPartida(): Partida {

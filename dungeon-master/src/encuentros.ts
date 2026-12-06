@@ -26,6 +26,8 @@ export interface Plantilla {
   momento?: "noche" | "dia";
   /** Muertos que se alzan solos, sin rito de sal y fuego (esqueletos sin criatura del bestiario): no salen en Zhal, donde el suelo es sal y los muertos no se alzan. Las plantillas con una criatura «alzada» del bestiario (Hambriento, Ghul…) quedan vetadas igual. */
   alzados?: boolean;
+  /** Solo sale bajo el suelo (cueva, mazmorra, alcantarilla, sótano, mina…): ver `enSubterraneo`. No pesa por región. */
+  subterraneo?: boolean;
   /** Solo en sus regiones: fuera de ellas la plantilla no entra en el sorteo (no pesa ni 0,25). Así las regiones nuevas no cambian la tabla de las demás. */
   exclusiva?: boolean;
   /** Solo en el mar: la plantilla solo entra en el sorteo si el grupo está en el mar, en una costa o puerto, o a bordo de una nave (ver enMar). */
@@ -44,6 +46,12 @@ export interface Plantilla {
   stats?: string;
 }
 
+const PALABRAS_SUBSUELO = /alcantarill|cloaca|s[oó]tano|bodega|\bminas?\b|catacumba|cripta|cueva|caverna|subterr[aá]ne|t[uú]nel|galer[ií]a/i;
+/** ¿Está el grupo (o la región forzada) bajo el suelo? Por el texto de la región o por el lugar actual (tipo cueva o mazmorra, o un nombre de sótano, alcantarilla, mina…). */
+export function enSubterraneo(partida: Partida, region?: string): boolean {
+  const l = partida.mapa.lugares[partida.mapa.posicion ?? ""];
+  return PALABRAS_SUBSUELO.test(region ?? "") || (!!l && (l.tipo === "cueva" || l.tipo === "mazmorra" || PALABRAS_SUBSUELO.test(l.nombre)));
+}
 const PALABRAS_MAR = /\b(mar|mares|oc[eé]ano|costa|costero|costera|litoral|bah[ií]a|golfo|estuario|arrecife|puerto|muelle|embarcadero|isla|islote|faro)\b/i;
 
 /**
@@ -75,6 +83,7 @@ export const TABLA: Plantilla[] = [
   { id: "hidra", nombre: "Hidra en la ciénaga", familia: "monstruos", tipo: "combate", regiones: ["Hollín"], peligro: 4, cuantos: [1, 1], peso: 1, bestiario: "Hidra", quienes: "Una masa de cabezas que acecha bajo la niebla negra.", quieren: "Presas que crucen sus aguas.", salida: "Fuego para sellar los cuellos, un rodeo largo o un señuelo." },
   { id: "falsa_hidra", nombre: "Falsa hidra en el agua", familia: "monstruos", tipo: "combate", regiones: ["Ciénagas", "Hollín", "río"], exclusiva: true, peligro: 3, cuantos: [1, 1], peso: 3, bestiario: "Falsa hidra", quienes: "Una cabeza chata asoma sin ruido a ras del agua negra y luego otra, y otra: parece una Hidra y los aldeanos la llaman así, pero es una serpiente de pantano de cuatro cuellos que no regenera y no tiene aliento.", quieren: "Comer lo que pase por la orilla o el vado, enroscarlo y arrastrarlo al agua.", salida: "Alejarse del agua, cruzar por tierra firme, tirarle carroña como señuelo o cortarle las cabezas una a una (cada una le quita un ataque y no le vuelve a crecer); a diferencia de la Hidra, el fuego no hace nada especial.", botin: 'origen: "saqueo", criatura: "Falsa hidra", region: "Ciénagas"' },
   { id: "restos_hidra", nombre: "Restos de una «hidra» en la orilla", familia: "hallazgo", tipo: "hallazgo", regiones: ["Ciénagas", "Hollín"], exclusiva: true, peligro: 1, cuantos: [1, 1], peso: 2, quienes: "Un esqueleto largo y enroscado al borde del agua, con cuatro cráneos chatos clavados en estacas por los aldeanos como aviso: «la Hidra», dicen. Quien sabe de bestias ve que son demasiado pequeños y que ninguno tiene muñones quemados: es una falsa hidra muerta, de las que no regeneran.", quieren: "(Es una escena) cuenta que el mito de la Hidra es medio cierto y medio miedo: en la ciénaga hay una bestia peor de lo que parece y mejor de lo que cuentan, y quizá la Hidra verdadera esté más al fondo.", salida: "Se examina con calma (Naturaleza o Supervivencia CD 12 para saber qué eran); se pueden recoger colmillos y piel (generar_botin {origen: saqueo, criatura: Falsa hidra, region: Ciénagas}) o llevar un cráneo a un erudito; los aldeanos creen aún que la Hidra ronda y pueden pagar por «matarla»." },
+  { id: "falsa_hidra_subsuelo", nombre: "Falsa hidra bajo el suelo", familia: "monstruos", tipo: "combate", regiones: [], subterraneo: true, peligro: 3, cuantos: [1, 1], peso: 1, bestiario: "Falsa hidra", quienes: "En el agua negra y el barro de un subterráneo (alcantarilla, sótano inundado, mina, bodega) algo canta muy bajito, y quien lo oye deja de ver lo que tiene delante: una falsa hidra de cuatro cuellos que asoman del cieno cuando calla.", quieren: "Cazar a quien baje al agua del subsuelo, enroscarlo y arrastrarlo al fondo sin que nadie lo recuerde.", salida: "Taparse los oídos con cera o tela, no bajar al agua, salir del alcance del canto (36 m), o atacar a ciegas cuando calle; cortarle las cabezas (cada una le quita un ataque).", botin: 'origen: "saqueo", criatura: "Falsa hidra", region: "Ciénagas"' },
   { id: "hombres_pez", nombre: "Banco de hombres pez", familia: "monstruos", tipo: "combate", regiones: ["Hollín", "Aldenmar"], peligro: 2, cuantos: [2, 4], estaciones: ["Verano", "Primavera"], peso: 2, bestiario: "Hombre pez", quienes: "Escamas verdegrises que asoman a ras del agua: gorgoteos y ojos sin párpados.", quieren: "Arrastrar a quien se acerque a la orilla (a menudo, guiados por una sirena cercana).", salida: "Alejarse del agua, fuego o sal; si hay una sirena, el banco no huye sin ella.", botin: 'origen: "saqueo", criatura: "Hombre pez", region: "costa"' },
   { id: "hombres_lagarto", nombre: "Partida de caza de hombres lagarto", familia: "monstruos", tipo: "combate", regiones: ["Hollín", "Ciénagas"], peligro: 2, cuantos: [2, 4], estaciones: ["Verano", "Primavera"], peso: 3, bestiario: "Hombre lagarto", quienes: "Una tribu de la ciénaga: figuras de escamas pardas que se mueven entre las cañas, con lanzas de hueso y redes.", quieren: "Comida (lo que cace o lo que muera) o su territorio libre de intrusos; escuchan si les ofrecen sal, hierro o un trato.", salida: "Negociar (piden sal o hierro), alejarse de su ciénaga o espantarlos con fuego." },
   { id: "sirena", nombre: "Sirena en el estuario", familia: "monstruos", tipo: "peligro", regiones: ["Hollín", "Aldenmar"], peligro: 3, cuantos: [1, 2], estaciones: ["Verano", "Primavera"], peso: 1, bestiario: "Sirena", quienes: "Una voz hermosa que llama desde el agua en la niebla.", quieren: "Que alguien se acerque a la orilla.", salida: "Tapones en los oídos, no responder o negociar (piden un nombre o un amante).", botin: 'origen: "saqueo", criatura: "Sirena", region: "costa"' },
@@ -347,7 +356,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const ultimas2 = h.slice(-2);
   if (ultimas2.length === 2 && ultimas2[0].familia === ultimas2[1].familia) prohibidas.add(ultimas2[0].familia);
   const pesoInf = pesoPorInfluencia(partida, region);
-  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
+  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
     if (t.momento && noche !== null) w *= (t.momento === "noche") === noche ? 1.6 : 0.3;

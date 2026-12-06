@@ -41,6 +41,7 @@ import { distanciaPlano } from "./espacio.js";
 import { bonoClima } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, tipoHeridaDe, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
+import { bajoElCanto, cdCanto, intentarRecuperar, recordar, recuperacionesDelAsalto } from "./canto.js";
 import { aplicarDanoAPersonaje, ataquesPorAccion, criticoVeterano, desviaProyectiles, presaMarcada, temerarioActivo } from "./rasgos.js";
 export const VETERANIAS = ["recluta", "curtido", "veterano", "leyenda"] as const;
 export type Veterania = (typeof VETERANIAS)[number];
@@ -467,7 +468,8 @@ export function siguienteAsalto(partida: Partida): string {
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, retirarse, correr, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
   for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.heridos; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
-  return `Asalto ${c.ronda}.${fin}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
+  const canto = recuperacionesDelAsalto(partida);
+  return `Asalto ${c.ronda}.${fin}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
 }
 
 /** ¿Actúa el atacante antes que el objetivo en este combate? */
@@ -636,6 +638,7 @@ export function aplicarCondicion(
     const resto = lista.filter((x) => !mismaCondicion(x, d.condicion!) && !x.toLowerCase().includes(d.condicion!.toLowerCase()));
     lista.splice(0, lista.length, ...resto);
     const cq = reconocer(d.condicion); if (cq) olvidarEstado(partida, c.nombre, cq.id);
+    if (cq?.id === "canto" && c.tipo === "pj" && lista.length !== antes) return `${c.nombre} ya no está ${d.condicion}.\n${recordar(partida, c.p)}`;
     return lista.length === antes ? `${c.nombre} no tenía «${d.condicion}».` : `${c.nombre} ya no está ${d.condicion}.`;
   }
   const inmune = c.tipo === "criatura" ? condicionInmune(inmunidadesCondicionDe(c.j), d.condicion) : c.tipo === "pnj" ? condicionInmune(inmunidadesCondicionDe(c.n), d.condicion) : undefined;
@@ -666,8 +669,9 @@ export function aplicarCondicion(
   // «Quemado» puesto a mano también arde y caduca como el de un golpe de fuego (3 asaltos; fuera de combate, por reloj): queda registrado.
   if (cat?.id === "quemado") registrarEstado(partida, { nombre: c.nombre, id: "quemado", texto, tipo: "fuego", asaltos: 3 });
   // Quien queda incapacitado suelta a todos los que tenía agarrados.
+  const recupera = (cat?.id === "ensordecido" || cat?.id === "tapones") && c.tipo === "pj" && bajoElCanto(c.p) ? intentarRecuperar(partida, c.p, cdCanto(partida), "deja de oír el canto").join("\n") : "";
   const soltados = cat?.incapacitado ? soltarAgarrados(partida, c.nombre) : [];
-  const t = textoEfectos([texto]) + (soltados.length ? `${textoEfectos([texto]) ? "\n" : ""}${c.nombre} suelta a ${soltados.join(", ")}.` : "");
+  const t = (recupera ? `${recupera}\n` : "") + textoEfectos([texto]) + (soltados.length ? `${textoEfectos([texto]) ? "\n" : ""}${c.nombre} suelta a ${soltados.join(", ")}.` : "");
   return `${c.nombre}: ${texto}.${t ? `\nEfecto: ${t}` : cat ? "" : "\n(No está en el catálogo: es texto libre, sin efecto automático.)"}${esAgot && nivelAgotamiento(lista) >= 6 ? "\n☠ Agotamiento 6: muere." : ""}`;
 }
 
@@ -933,6 +937,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   let notaRedir = "";
   if (redir) { ob = localizar(partida, redir.objetivo); d = { ...d, objetivo: redir.objetivo, desventaja: d.desventaja || redir.desventaja }; notaRedir = redir.nota; }
   if (ob.tipo === "pj" && ob.p.condiciones.includes("muerto")) throw new Error(`${ob.nombre} ya está muerto: no se le puede atacar.`);
+  if (at.tipo === "pj" && ob.tipo === "criatura" && ob.j.definicion.canto && bajoElCanto(at.p)) throw new Error(`${at.nombre} está bajo el canto: no percibe a ${ob.nombre} ni sabe que existe, así que no puede designarla como objetivo. No la menciones al narrarle; que lo rompan sus compañeros o los oídos tapados (condicion quitar «bajo el canto»).`);
   // Tragado: cobertura total frente a lo de fuera, y desde dentro solo se ataca a quien lo tragó (cuerpo a cuerpo, con arma cortante o perforante).
   const tragaOb = tragadoPor(condsDe(ob)), tragaAt = tragadoPor(condsDe(at));
   if (tragaOb && !igual(tragaOb, at.nombre)) throw new Error(`${ob.nombre} está tragado por ${tragaOb}: tiene cobertura total frente a todo lo de fuera. Los aliados solo pueden ayudarlo dañando a ${tragaOb} (cada daño cuenta como presión para que lo escupa).`);

@@ -80,6 +80,7 @@ import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentro
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { cortarCabeza } from "./cabezas.js";
+import { alFallarElCanto, devorar, esDelCanto, filtrarObjetivos, silencio } from "./canto.js";
 import { tragadoPor } from "./condiciones.js";
 import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
@@ -1733,14 +1734,25 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const hay = j?.definicion.habilidades.map((x) => x.nombre).join(", ") || "ninguna registrada";
           throw new Error(`No encuentro esa habilidad. Habilidades de ${e.criatura}: ${hay}. Usa habilidad_nueva para improvisar.`);
         }
-        const objetivos = e.objetivos.map((n) => buscar(partida, n));
+        const canta = !!(j && j.definicion.canto && esDelCanto(h.nombre)) || !!(j && j.definicion.canto && h.nombre === "Presencia aterradora");
+        const devora = !!(j && j.definicion.canto && h.nombre === "Devorar");
+        const victimasPnj: string[] = []; // Devorar también vale con un PNJ que no es ficha de jugador
+        const objetivos0 = e.objetivos.flatMap((n) => { try { return [buscar(partida, n)]; } catch (err) { if (devora) { victimasPnj.push(n); return []; } throw err; } });
+        const objetivos = j && canta ? filtrarObjetivos(partida, j, h, objetivos0).validos : objetivos0;
+        const avisosCanto = j && canta ? filtrarObjetivos(partida, j, h, objetivos0).avisos : [];
         for (const o of objetivos) { const dentro = tragadoPor(o.condiciones); if (dentro && !(j && dentro.toLowerCase() === j.nombre.toLowerCase())) throw new Error(`${o.nombre} está tragado por ${dentro}: tiene cobertura total, ninguna habilidad de fuera lo alcanza.`); }
         const tragando = !!(j && j.definicion.traga && h.nombre === "Tragar");
         if (j && tragando) validarTragar(partida, j, objetivos);
         const gasto = j ? exigirHabilidadDisponible(partida, j, h, !!e.legendaria) : null; // antes de tirar nada: si se excede, se rechaza sin efecto
         const mit = j ? mitigacion(partida, j) : null;
         const esquivan = Object.entries(partida.combate?.turnos ?? {}).filter(([, t]) => t.esquiva).map(([k]) => k.toLowerCase());
-        const texto = usarHabilidad(j, h, objetivos, mit?.cdMenos ?? 0, esquivan, tragando ? (p, log) => tragarA(partida, j!, p, log) : undefined, ganchoEstados(partida, j, h)) + (mit ? `\n📜 Runas: ${mit.texto}.` : "");
+        const alFallar = tragando ? (p: Personaje, log: string[]) => tragarA(partida, j!, p, log) : j && j.definicion.canto && h.nombre === "Canto de olvido" ? (p: Personaje, log: string[]) => alFallarElCanto(partida, j, p, log) : undefined;
+        let texto = usarHabilidad(j, h, objetivos, mit?.cdMenos ?? 0, esquivan, alFallar, ganchoEstados(partida, j, h)) + (mit ? `\n📜 Runas: ${mit.texto}.` : "");
+        if (j && j.definicion.canto && !texto.includes("Elige otra acción.")) {
+          if (h.nombre === "Silencio del festín") texto += `\n${silencio(partida, j)}`;
+          if (h.nombre === "Devorar") { for (const p of objetivos) texto += `\n${devorar(partida, j, p.nombre, p)}`; for (const n of victimasPnj) texto += `\n${devorar(partida, j, n)}`; }
+          if (avisosCanto.length) texto += `\n${avisosCanto.join("\n")}`;
+        }
         if (j && gasto && !texto.includes("Elige otra acción.")) gastarHabilidad(partida, j, gasto); // si no se recargó o está sellada, no se gasta
         if (j) registrarMagia(partida, { hechizo: h.nombre, lanzador: j.nombre, victima: objetivos[0]?.nombre, negra: esMagiaNegra(undefined, `${h.nombre} ${h.descripcion} ${h.condicion ?? ""}`) && /no-muerto|vampiro|espectro|hechic|brujo|bruja|mago|culti/i.test(`${j.definicion.temple ?? ""} ${j.definicion.nombre}`), lugar: partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion]?.nombre : undefined });
         return { contenido: texto, aviso: `💀 ${texto}` };
