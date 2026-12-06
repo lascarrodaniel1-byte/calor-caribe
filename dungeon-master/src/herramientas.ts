@@ -722,6 +722,8 @@ const esquemas = {
     material: z.string().optional().describe("Material del arma para «salvo plata» o vulnerabilidades a un material (plata, llama gris…)"),
     cobertura: z.enum(["media", "tres_cuartos", "total"]).optional().describe("Cobertura del objetivo: +2 CA, +5 CA o no se le puede atacar"),
     nervio: z.enum(["brazo", "pierna", "columna"]).optional().describe("Barbero-Cirujano: golpea un nervio (−2, columna −3): si hiere, CON o brazo entumecido, pierna entumecida o paralizado un asalto"),
+    oscuridad: z.boolean().optional().describe("Nervios del PJ: true = pelea a oscuras (sin luz); false = hay luz (antorchas, hoguera) aunque sea de noche. Por defecto, de noche y sin visión en la oscuridad ni luz en el grupo (antorcha, linterna) cuenta como oscuridad (una presión de miedo)"),
+    presion_extra: z.number().int().min(1).max(2).optional().describe("Nervios del PJ: presión de miedo que añades tú por lo que ve (1 = escena de horror, 2 = algo devastador). Solo PJ; quien no se achanta (arrogante, temerario, fanático, valiente) no la sufre"),
     dardo: z.enum(["sano", "impregnado"]).optional().describe("Cerbatana del Degollador: qué dardo sopla (por defecto, uno impregnado si tiene)"),
     temerario: z.boolean().optional().describe("Berserker: false = NO ataca con temeridad. Por defecto el motor lo hace solo en sus ataques cuerpo a cuerpo de FUE (ventaja para él y para quien lo ataque hasta su próximo turno)"),
     yunque: z.boolean().optional().describe("Piedra de Karak (Practicante, Golpe de yunque): el golpe aplasta la armadura (como un martillo)"),

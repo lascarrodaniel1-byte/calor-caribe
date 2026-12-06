@@ -38,10 +38,11 @@ import { nvl } from "./niveles.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { dadoHaemajitsu } from "./estilos_base.js";
 import { distanciaPlano } from "./espacio.js";
-import { bonoClima } from "./clima.js";
+import { bonoClima, luzActual } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, tipoHeridaDe, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
 import { bajoElCanto, cdCanto, intentarRecuperar, recordar, recuperacionesDelAsalto } from "./canto.js";
+import { visionEnOscuridad } from "./degollador_base.js";
 import { PERSONALIDADES, NOMBRES_PERSONALIDADES, type Personalidad } from "./personalidades.js";
 import { aplicarDanoAPersonaje, ataquesPorAccion, criticoVeterano, desviaProyectiles, presaMarcada, temerarioActivo } from "./rasgos.js";
 export const VETERANIAS = ["recluta", "curtido", "veterano", "leyenda"] as const;
@@ -736,6 +737,10 @@ export interface DatosAtaque {
   rasgo?: "descarga" | "embestida" | "manada";
   /** CD fija del estado que deja este golpe (la pone el motor: Aguijón de la Raya). */
   cd_estado?: number;
+  /** Nervios (BALANCE §28.4): true = pelea a oscuras (sin luz); false = hay luz aunque sea de noche. Por defecto, de noche (calendario o reloj), sin visión en la oscuridad y sin que nadie en pie lleve una antorcha, linterna o farol, cuenta como oscuridad. */
+  oscuridad?: boolean;
+  /** Nervios (BALANCE §28.4): presión de miedo que el DM añade por lo que ve el PJ (1 = escena de horror; 2 = algo devastador). Quien no se achanta (sinTerror) no la sufre. */
+  presion_extra?: number;
   /** Ataque natural que es una ACCIÓN ADICIONAL (Golpe de cola del Draconiano): la pone el motor; gasta la acción adicional del asalto. */
   adicional_racial?: string;
 }
@@ -866,6 +871,34 @@ function aliadosJuntoA(partida: Partida, c: Combatiente, de: Combatiente): Comba
     const dd = distanciaPlano(partida, x.nombre, de.nombre);
     if (dd && dd.metros <= 2.2) out.push(x);
   }
+  return out;
+}
+
+const LUZ = /antorcha|linterna|farol|l[aá]mpara|\bvela\b/i;
+const activoPJ = (p: Personaje) => p.pv > 0 && !p.condiciones.includes("muerto") && !p.condiciones.includes("inconsciente");
+/** ¿Es de noche cerrada? Con calendario, por la luz de su región y estación; sin él, de las 21:00 a las 05:00 (noche y madrugada del reloj). */
+function esDeNoche(partida: Partida): boolean {
+  const luz = luzActual(partida);
+  if (luz) return luz.estado === "noche cerrada";
+  if (!partida.reloj) return false;
+  const h = Math.floor((partida.reloj.segundos % 86400) / 3600);
+  return h >= 21 || h < 5;
+}
+/** Presiones de MIEDO por la situación que sufre un PJ al atacar (BALANCE §28.4), además del rival terrible: inferioridad numérica (los rivales superan en 2 o más a los PJ en pie), un aliado caído en este combate y oscuridad
+ *  (sin visión en la oscuridad). Solo los PJ en combate: las criaturas nunca sufren nervios. */
+function presionesDeSituacion(partida: Partida, at: Combatiente, d: DatosAtaque): string[] {
+  if (at.tipo !== "pj" || !partida.combate) return [];
+  if (veteraniaDe(at.p) === "veterano" || veteraniaDe(at.p) === "leyenda") return []; // niveles bajos: al veterano estas presiones no lo mueven (el miedo a un rival terrible, sí)
+  let aliados = 0, caidos = 0, rivales = 0;
+  for (const o of partida.combate.orden) {
+    let c: Combatiente; try { c = localizar(partida, o.nombre); } catch { continue; }
+    if (c.tipo === "pj") { if (activoPJ(c.p)) aliados++; else caidos++; } else if (estaVivo(c)) rivales++;
+  }
+  const out: string[] = [];
+  if (rivales >= aliados + 2 && rivales * 2 > aliados * 3) out.push("inferioridad numérica"); // 2 o más de diferencia y la mitad más (4 PJ: desde 7 rivales; 2 PJ: desde 4; 1 PJ: desde 3)
+  if (caidos > 0 && caidos * 2 >= caidos + aliados) out.push("aliado caído"); // la mitad del grupo o más está en el suelo (4 PJ: 2 caídos; 2 PJ: 1)
+  const conLuz = Object.values(partida.personajes).some((p) => activoPJ(p) && p.inventario.some((x) => LUZ.test(x))); // alguien en pie lleva una antorcha, linterna o farol
+  if ((d.oscuridad ?? (esDeNoche(partida) && !conLuz)) && visionEnOscuridad(at.p) <= 0) out.push("oscuridad");
   return out;
 }
 
@@ -1124,6 +1157,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const sinMiedo = pers.some((x) => x.sinTerror); // arrogante, temerario, fanático, valiente: no se achantan ante ningún monstruo
   if (terrible && !sinMiedo) presiones.push("rival terrible");
   if (terror >= 2 && !sinMiedo) presiones.push("horror");
+  if (!sinMiedo) { presiones.push(...presionesDeSituacion(partida, at, d)); if (at.tipo === "pj" && (d.presion_extra ?? 0) > 0) presiones.push(...Array.from({ length: Math.min(2, Math.trunc(d.presion_extra!)) }, (_, i) => (i ? "presión del DM (otra)" : "presión del DM"))); }
   if (at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && !sinDolor) presiones.push("malherido"); // al Flagelante el dolor no lo achica
   const presionCaracter = suma(pers, "presion");
   if (presionCaracter > 0) presiones.push("carácter tenso");
@@ -1508,7 +1542,7 @@ export const REGLAS_COMBATE = `## Combate (iniciativa y ataques los resuelve el 
 - Cada ataque con armas (de PJ, criatura o PNJ) va con atacar. Si pasas dano (p. ej. "1d8+3", con el modificador ya sumado), se tira, pasa por la armadura y se aplica solo: a las criaturas en escena y a los PJ, con su herida si toca (no repitas infligir_herida). Los hechizos van con lanzar_hechizo.
 - Veteranía (ponla en guardar_personaje según el trasfondo: quien lleva años en el oficio NO es recluta aunque sea nivel 1; sin ella se deduce del nivel). Los PNJ también la tienen: un capitán de la Compañía es veterano o leyenda, un miliciano es recluta.
 ${Object.entries(OFICIO).map(([k, o]) => `  - ${k}: ${o.descripcion}.`).join("\n")}
-- Nervios: cada presión suma (golpear después que el rival, un rival terrible —jefe o peligro 4+—, estar malherido, un carácter tenso); cuánto restan depende de la veteranía (arriba). Actuar antes que el rival quita una presión y la torpeza extra. Los no-muertos no sienten nervios.
+- Nervios: cada presión suma (golpear después que el rival, un rival terrible —jefe, peligro 4+ o una criatura marcada «aterrador», que si es de horror suma otra—, estar malherido, un carácter tenso y, en el combate, la situación: inferioridad numérica —los rivales superan en 2 o más a los PJ en pie—, un aliado caído y la oscuridad —de noche, sin visión en la oscuridad y sin antorcha ni linterna en el grupo; atacar {oscuridad: false} si hay luz, {oscuridad: true} si es una cueva a oscuras—; además atacar {presion_extra: 1-2} suma tú el miedo de una escena de horror); quien no se achanta (arrogante, temerario, fanático, valiente) no sufre ninguna de las de miedo. Cuánto restan depende de la veteranía (arriba). Actuar antes que el rival quita una presión y la torpeza extra. Las criaturas y los no-muertos no sienten nervios.
 - Emboscadas y planes (iniciativa con tactica: bando, emboscada, plan, alerta de los rivales): el sigilo del más torpe del bando contra la percepción de cada rival (10 + SAB + oficio + sentidos + carácter; dormidos, distraídos o en guardia cuentan). A un veterano cuesta mucho más sorprenderlo. Los sorprendidos no actúan en el primer asalto y se les ataca con ventaja. Planes:
 ${Object.entries(PLANES).map(([k, p]) => `  - ${k}: ${p.nota}.`).join("\n")}
   Juzga tú la calidad del plan de los jugadores (o de los PNJ) por lo que han preparado. Al empezar cada asalto nuevo, siguiente_asalto (salvo que «TURNOS DE COMBATE» diga que lo avanza el programa: en la mesa por turnos lo hace él).

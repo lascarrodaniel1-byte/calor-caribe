@@ -65,4 +65,42 @@ const MARCADAS: Record<string, number> = { "Falsa hidra": 1, "Gusano de arena": 
   t(cdDeEstado(localizar(dr.p, j.nombre)) === 17, "la presencia no cambia la CD de los estados por daño de la criatura (sigue en 17)");
   t(sistemaWeb().length <= 67600, "el prompt fijo no pasa de 67.600", String(sistemaWeb().length)); }
 
+// ---- 5. nuevas fuentes de presión de miedo (BALANCE §28.4): inferioridad numérica, aliado caído, oscuridad y presion_extra
+{ const grupo = (n: number, enemigos: number, opc: { vet?: string; hora?: number; inv?: string[]; raza?: string; pers?: string[] } = {}) => {
+    const p = nuevaPartida(); normalizarPartida(p); const E = (a: string, x: object): any => ejecutar(a, x, p);
+    const noms = ["Aldo", "Brisa", "Cala", "Dara"].slice(0, n);
+    for (const nom of noms) E("guardar_personaje", { don_arcano: false, nombre: nom, jugador: nom, raza: opc.raza ?? "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 40, ca: 12, veterania: opc.vet ?? "recluta", ...(opc.pers ? { personalidad: opc.pers } : {}), atributos: { fue: 12, des: 12, con: 12, int: 10, sab: 10, car: 10 }, inventario: opc.inv ?? ["Daga"], dote: opc.raza && opc.raza !== "Humano del Faro" ? undefined : "Terco" });
+    if (opc.hora !== undefined) E("tiempo", { fijar: { hora: opc.hora } });
+    const cr: string[] = [];
+    for (let i = 0; i < enemigos; i++) { const r = E("aparecer_criatura", { nombre: `Hambriento ${i + 1}`, plantilla: "Hambriento", repetir: true }); void r; cr.push(`Hambriento ${i + 1}`); Object.values(p.jefes)[i]!.pv = 900; (Object.values(p.jefes)[i] as any).pv_max = 900; }
+    E("iniciativa", { participantes: [...noms, ...cr] });
+    const ataca = (quien = "Aldo", extra: object = {}) => { d20(14); const r = txt(E("atacar", { atacante: quien, objetivo: cr[0], dano: "1d4", ...extra })); liberarDados(); return r.split("\n").find((l) => /nervios/.test(l)) ?? "(sin nervios)"; };
+    return { p, E, noms, cr, ataca };
+  };
+  // cada comprobación con un grupo nuevo (un PJ solo ataca una vez por asalto)
+  type Op = Parameters<typeof grupo>[2];
+  const L = (n: number, e: number, opc: Op = {}, extra: object = {}, antes?: (g: ReturnType<typeof grupo>) => void) => { const g = grupo(n, e, opc); antes?.(g); return g.ataca("Aldo", extra); };
+  const cae = (...nombres: string[]) => (g: ReturnType<typeof grupo>) => { for (const n of nombres) (g.p.personajes[n] as any).pv = 0; };
+  t(/inferioridad numérica/.test(L(1, 3)), "inferioridad numérica: 1 PJ contra 3 rivales (diferencia de 2 y mitad más)", L(1, 3));
+  t(!/inferioridad/.test(L(4, 6)), "4 PJ contra 6 no es inferioridad (4 PJ: desde 7)");
+  t(/inferioridad numérica/.test(L(4, 7)), "4 PJ contra 7 sí");
+  t(/aliado caído/.test(L(2, 1, {}, {}, cae("Brisa"))), "aliado caído: con 2 PJ, uno a 0 PV", L(2, 1, {}, {}, cae("Brisa")));
+  t(!/aliado caído/.test(L(4, 1, {}, {}, cae("Brisa"))), "con 4 PJ, uno caído no basta (la mitad del grupo)");
+  t(/aliado caído/.test(L(4, 1, {}, {}, cae("Brisa", "Cala"))), "…con dos caídos sí (la mitad)");
+  t(/oscuridad/.test(L(1, 1, { hora: 23 })), "oscuridad: de noche (23:00) y sin luz", L(1, 1, { hora: 23 }));
+  t(!/oscuridad/.test(L(1, 1, { hora: 12 })), "de día no hay oscuridad…");
+  t(/oscuridad/.test(L(1, 1, { hora: 12 }, { oscuridad: true })), "…salvo con oscuridad: true (cueva sin luz)");
+  t(!/oscuridad/.test(L(1, 1, { hora: 23, inv: ["Daga", "Antorcha"] })), "con una antorcha en el grupo no hay oscuridad");
+  t(!/oscuridad/.test(L(1, 1, { hora: 23 }, { oscuridad: false })), "oscuridad: false (hay hoguera) la quita aunque sea de noche");
+  t(!/oscuridad/.test(L(1, 1, { hora: 23, raza: "Elfo Marchito" })), "con visión en la oscuridad (Elfo Marchito) no cuenta", L(1, 1, { hora: 23, raza: "Elfo Marchito" }));
+  t(/presión del DM/.test(L(1, 1, {}, { presion_extra: 1 })) && !/presión del DM/.test(L(1, 1)), "presion_extra: 1 suma una presión, solo en ese ataque", L(1, 1, {}, { presion_extra: 1 }));
+  t(/presión del DM, presión del DM \(otra\)/.test(L(1, 1, {}, { presion_extra: 2 })), "presion_extra: 2 suma dos", L(1, 1, {}, { presion_extra: 2 }));
+  { const v = L(3, 6, { vet: "veterano", hora: 23 }, { presion_extra: 2, oscuridad: true }, (g) => { cae("Brisa", "Cala")(g); (g.p.personajes["Aldo"] as any).pv = 10; }); t(!/inferioridad|aliado|oscuridad/.test(v) && /presión del DM/.test(v), "el veterano no sufre inferioridad, aliado caído ni oscuridad (sí la presión del DM, que pone el DM)", v); }
+  for (const pers of ["arrogante", "temerario", "fanatico"]) t(!/inferioridad|oscuridad|presión del DM/.test(L(1, 3, { hora: 23, pers: [pers] }, { presion_extra: 2 })), `${pers} (sinTerror) no sufre inferioridad, oscuridad ni presión del DM`);
+  // las criaturas nunca sufren nervios
+  const cn = grupo(2, 1, { hora: 23 }); (cn.p.personajes["Brisa"] as any).pv = 0; d20(14);
+  const rc = txt(cn.E("atacar", { atacante: cn.cr[0], objetivo: "Aldo", dano: "1d4", bono: 5, presion_extra: 2 })); liberarDados();
+  t(!/nervios/.test(rc) && /ataca/.test(rc), "una criatura nunca sufre nervios (ni con aliado caído, oscuridad ni presion_extra)", rc.slice(0, 120));
+  t(!/inferioridad|aliado|oscuridad/.test(L(1, 1)), "sin ninguna de las tres, ninguna aparece"); }
+
 console.log(`${ok} ok, ${mal} fallas`);

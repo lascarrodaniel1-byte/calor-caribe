@@ -110,7 +110,7 @@ function pvMax(c: string, nivel: number, con: number): number {
   return Math.max(1, d + m + (nivel - 1) * (Math.floor(d / 2) + 1 + m));
 }
 
-interface OpcionesGrupo { nivel: number; indice: number; razas?: string[]; composicion?: string[] }
+interface OpcionesGrupo { nivel: number; indice: number; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean }
 interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: string[]; plantillas: Record<string, Plantilla> }
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
@@ -137,7 +137,7 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     const extra: Record<string, unknown> = {};
     if (cl === "Hechicero") { extra.tipos_magia = ["fuego"]; extra.linaje = "noble"; }
     if (raza === "Humano del Faro") extra.dote = "Terco";
-    const r = E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: t.inventario, ...extra });
+    const r = E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: o.luz && j === 0 ? [...t.inventario, "Antorcha"] : t.inventario, ...extra });
     if (r.error) anotar(`guardar_personaje rechazado (${cl}/${raza}): ${r.contenido.slice(0, 80)}`);
     const e = E("empunar", t.dosManos ? { quien: nombre, principal: t.principalArma, a_dos_manos: true } : { quien: nombre, principal: t.principalArma, ...(t.secundaria ? { secundaria: t.secundaria } : {}) });
     if (e.error) anotar(`empunar rechazado (${cl}): ${e.contenido.slice(0, 80)}`);
@@ -170,7 +170,7 @@ export interface Resultado1 {
   pvRestantes: number; pvTotal: number; rechazadas: number; acciones: number; anomalias: string[];
   /** Algún PJ sufrió una penalización de nervios (cualquier causa). */ nervios: boolean;
   /** Algún PJ sufrió nervios con una causa de MIEDO (rival terrible, inferioridad, aliado caído, oscuridad, presión extra): «miedo real». */ miedo: boolean;
-  /** Cuántas veces salió cada causa (por ataque con nervios). */ causas: Record<string, number>;
+  /** Qué causas de nervios salieron en el combate (una vez cada una, aunque se repitan). */ causas: string[];
 }
 /** Activo = vivo, con PV y consciente. (Una herida de zona roja puede dejar inconsciente a un PJ con PV; Terco ya no lo deja inconsciente: ver docs/BALANCE.md.) */
 const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente");
@@ -199,7 +199,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   if (opciones.agua) { const r = E("agua", { accion: opciones.agua, quienes: [...pjs, ...nombres] }); if (r.error) anotar(`agua rechazada: ${r.contenido.slice(0, 80)}`); }
 
   let rechazadas = 0, acciones = 0, nervios = false, miedo = false;
-  const causas: Record<string, number> = {};
+  const causas = new Set<string>();
   const anomalias: string[] = [];
   const pos = (n: string) => p.plano?.puntos[n];
   const dist = (a: string, b: string) => { const x = pos(a), y = pos(b); return x && y ? Math.hypot(x.x - y.x, x.y - y.y) : Infinity; };
@@ -212,7 +212,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     const r = E(nombre, datos);
     if (nombre === "atacar" && pjs.includes((datos as { atacante: string }).atacante)) {
       const m = /nervios [−-]\d+ \(([^)]*)\)/.exec(r.contenido);
-      if (m) { nervios = true; for (const c of m[1].split(", ")) { causas[c] = (causas[c] ?? 0) + 1; if (!CAUSAS_NO_MIEDO.has(c)) miedo = true; } }
+      if (m) { nervios = true; for (const c of m[1].split(", ")) { causas.add(c); if (!CAUSAS_NO_MIEDO.has(c)) miedo = true; } }
     }
     if (process.env.BALANCE_TRACE) console.log(`  [${nombre}] ${r.contenido.split("\n").filter((l) => /^→|^Daño|−.*PV|^[A-Za-zÁ-ú0-9 ]+ ataca|Torpeza|ventaja|desventaja/.test(l)).join(" | ").slice(0, 260)}`);
     if (r.error && process.env.BALANCE_DEBUG) console.log("RECHAZO", nombre, JSON.stringify(datos), r.contenido.slice(0, 200));
@@ -299,7 +299,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   return {
     victoria, derrota, empate: !victoria && !derrota, asaltos, pjCaidos: caidos, pjMuertos: muertos, pjTotal: pjs.length,
     pvRestantes: pjs.reduce((s, n) => s + Math.max(0, p.personajes[n].pv), 0), pvTotal: pjs.reduce((s, n) => s + p.personajes[n].pv_max, 0),
-    rechazadas, acciones, anomalias, nervios, miedo, causas,
+    rechazadas, acciones, anomalias, nervios, miedo, causas: [...causas],
   };
 }
 
@@ -376,13 +376,13 @@ function tablaMiedo() {
   const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
   console.log(`\n=== MIEDO Y NERVIOS (encuentros del sorteo real sin jefes, hora al azar, n=${nm}/nivel, semilla ${SEMILLA}) ===`);
   console.log("terrible = el encuentro trae un rival terrible (jefe, peligro 4+ o aterrador) · miedo real = algún PJ con nervios por causa de miedo · nervios = cualquier nervio (también «golpea después», «malherido»)\n");
-  console.log(pad("Nivel", 7) + pad("%vic", 7) + pad("terrible", 10) + pad("miedo real", 12) + pad("nervios", 9) + "causas (ataques de PJ con nervios)");
+  console.log(pad("Nivel", 7) + pad("%vic", 7) + pad("terrible", 10) + pad("miedo real", 12) + pad("nervios", 9) + "% de combates con cada causa de miedo");
   const filas: Celda[] = [];
   let sumaMiedo = 0, sumaTerrible = 0, sumaNervios = 0;
   for (const nv of niveles) {
-    let terribles = 0; const causas: Record<string, number> = {};
+    let terribles = 0; const causas: Record<string, number> = {}; // combates (no ataques) con cada causa
     const c = correrCelda(`miedo|n${nv}`, `miedo · nivel ${nv}`, nm, (i) => {
-      const sc = montarGrupo({ nivel: nv, indice: i });
+      const sc = montarGrupo({ nivel: nv, indice: i, luz: azar() < 0.5 }); // la mitad de los grupos lleva una antorcha (sin ella, de noche es oscuridad)
       sc.p.reloj = { segundos: Math.floor(azar() * 24) * 3600 + Math.floor(azar() * 3600), auto: false };
       const region = regiones[Math.floor(azar() * regiones.length)];
       let defs: Criatura[] = [];
@@ -395,12 +395,12 @@ function tablaMiedo() {
       if (!defs.length) defs = [MONSTRUOS[0]];
       if (defs.some((d) => d.categoria === "jefe" || d.peligro >= 4 || !!d.aterrador)) terribles++;
       const r = simularCombate(sc, nombresUnicos(defs));
-      for (const [k, v] of Object.entries(r.causas)) causas[k] = (causas[k] ?? 0) + v;
+      for (const k of r.causas) causas[k] = (causas[k] ?? 0) + 1;
       return r;
     }, `miedo|n${nv}`);
     filas.push(c);
     sumaMiedo += c.conMiedo / c.n; sumaTerrible += terribles / c.n; sumaNervios += c.conNervios / c.n;
-    console.log(pad(`${nv}`, 7) + pad(pct(c.victorias / c.n), 7) + pad(pct(terribles / c.n), 10) + pad(pct(c.conMiedo / c.n), 12) + pad(pct(c.conNervios / c.n), 9) + Object.entries(causas).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" · "));
+    console.log(pad(`${nv}`, 7) + pad(pct(c.victorias / c.n), 7) + pad(pct(terribles / c.n), 10) + pad(pct(c.conMiedo / c.n), 12) + pad(pct(c.conNervios / c.n), 9) + Object.entries(causas).filter(([k]) => k !== "golpea después" && k !== "malherido").sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v / c.n)}`).join(" · "));
   }
   const k = niveles.length;
   console.log(pad("MEDIA", 7) + pad("", 7) + pad(pct(sumaTerrible / k), 10) + pad(pct(sumaMiedo / k), 12) + pad(pct(sumaNervios / k), 9) + "(media simple de los niveles; meta del miedo real ≈ 25 %)");

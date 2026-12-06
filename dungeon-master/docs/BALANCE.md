@@ -968,3 +968,29 @@ La tabla de personalidades sale de `combate.ts` a un módulo sin dependencias (`
 - **El miedo ya escrito en prosa pasa a datos** (habilidades con `presencia: true`, que el DM usa con `habilidad_criatura` al verla por primera vez; no cuentan para la CD de los estados por daño de la criatura, que no cambia): **Presencia terrible** del Dragón joven (SAB CD 16, asustado 1 minuto) y de Kharoth (CD 21), y **Rugido de la luna** de la Bakunawa (acción legendaria, SAB CD 19, asustado hasta el final de su siguiente turno). La Falsa hidra ya la tenía y se marca igual. En el código no había miedo escrito a mano para esas criaturas: solo la prosa de sus rasgos, que se conserva.
 - **Efecto en el simulador `--miedo`** (mismos 300 combates por nivel): miedo real de 0-10 % → 24 % (nivel 3), 23 % (4), 31 % (5), 37 % (6), 8-9 % (7-8; el veterano solo nota nervios con tres presiones) y media de las 11 filas 6 % → **13 %**; niveles 1-2 siguen en 0 %. Las victorias del simulador no se mueven (el simulador no ve habilidades y las criaturas no sufren nervios).
 - Pruebas que cambian: los golpes con dados fijos contra Bakunawa (`t-datos-bestiario`, `t-resistencias`) suben el d20 de 15 a 17 (el «horror» resta un punto más a un curtido); `t-bestiario` ya no exige que la Falsa hidra sea la única marcada y el Gorgon deja de ser el ejemplo de «no terrible» (ahora el Ogro).
+
+### 28.4 Nuevas fuentes de presión de miedo en niveles bajos (`presionesDeSituacion`, `atacar {oscuridad, presion_extra}`)
+Todo el miedo salía del «rival terrible»; el tope de peligro del sorteo (2 hasta el nivel 2, 3 hasta el 4) lo dejaba en **0 %** en los niveles 1-2. Tres presiones de la **situación** (solo a **PJ en combate**: las criaturas nunca sufren nervios; solo a **recluta y curtido**: el veterano y la leyenda apenas notan nervios) y un parámetro del DM:
+- **Inferioridad numérica**: los rivales vivos superan a los PJ en pie por 2 o más **y** por la mitad (4 PJ: desde 7 rivales; 2 PJ: desde 4; 1 PJ: desde 3). Se recalcula en cada ataque (si caen PJ, crece).
+- **Aliado caído**: al menos la mitad del grupo está a 0 PV, inconsciente o muerto en este combate (4 PJ: 2 caídos; 2 PJ: 1).
+- **Oscuridad**: de noche (con calendario, la «noche cerrada» de su región y estación; sin él, de 21:00 a 05:00 del reloj), sin visión en la oscuridad (`visionEnOscuridad`: Elfo, Enano, Degollador…) y sin que nadie en pie lleve una antorcha, linterna, farol, lámpara o vela. `atacar {oscuridad: false}` (hay hoguera) la quita; `{oscuridad: true}` la pone de día (una cueva sin luz).
+- **`atacar {presion_extra: 1 | 2}`**: el DM suma 1 o 2 presiones de miedo a un PJ por lo que ve (una escena de horror, algo devastador). Vale para cualquier veteranía (la tabla de nervios ya las suaviza); no para un PJ de carácter sin terror.
+- **Quien no se achanta** (`sinTerror`: arrogante, temerario, fanático) no sufre ninguna: ni el rival terrible, ni el horror, ni estas. Las presiones siguen sumando hasta un máximo de 4 como antes; actuar antes que el rival quita «golpea después».
+- **Calibración** (la primera versión de «aliado caído» con un solo caído y la oscuridad por reloj sin mirar la luz dejaban el miedo real en 41-55 %: se subieron los umbrales y se añadió la antorcha): el simulador lo ve así (`--miedo`, 300 combates por nivel, la mitad de los grupos con antorcha, hora al azar, sin jefes).
+
+| Nivel | miedo real antes | después |
+|---|---|---|
+| 1 | 0 % | 56 % |
+| 2 | 0 % | 44 % |
+| 3 | 10 % | 49 % |
+| 4 | 9 % | 40 % |
+| 5 | 16 % | 44 % |
+| 6 | 23 % | 44 % |
+| 7 | 3 % | 7 % |
+| 8 | 3 % | 8 % |
+| 9 | 2 % | 5 % |
+| 11 | 1 % | 5 % |
+| 13 | 0 % | 0 % |
+| **media de los 11 niveles** | **6 %** | **27 %** |
+
+Los niveles 1-2 son altos porque en el simulador los PJ caen a 0 PV sin que nadie los levante ni estabilice (77 % de los combates del nivel 1 tienen un PJ en el suelo antes de que acabe): es un techo, no lo que se espera en mesa. Victorias de la tabla principal (`--n 100`, niveles 1-5 y 9, sin oscuridad porque el simulador arranca a las 08:00): ninguna celda se mueve más de 5 puntos; las que cambian son las de peligro 3-5 por la marca `aterrador` (§28.3) y por «aliado caído»/«inferioridad»: «1 criatura, peligro 3» nivel 1: 32 % → 30 %, nivel 2: 52 % → 49 %, nivel 3: 80 % → 78 %; «1 criatura, peligro 4» nivel 5: 66 % → 61 %; «1 criatura, peligro 5» nivel 5: 47 % → 45 %; «3 criaturas, peligro 1-2» nivel 3: 94 % → 92 %; «1 jefe» nivel 5: 39 % → 36 %.
