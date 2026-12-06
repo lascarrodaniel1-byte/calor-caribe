@@ -297,7 +297,7 @@ function personalidadDe(c: Combatiente): Personalidad[] {
   const lista = c.tipo === "pj" ? c.p.personalidad : c.tipo === "criatura" ? c.j.definicion.personalidad : c.n.personalidad;
   return (lista ?? []).map((x) => PERSONALIDADES[x.toLowerCase()]).filter(Boolean);
 }
-const suma = (ps: Personalidad[], k: "deteccion" | "lectura" | "iniciativa" | "presion" | "torpeza") => ps.reduce((s, p) => s + (p[k] ?? 0), 0);
+const suma = (ps: Personalidad[], k: "deteccion" | "lectura" | "iniciativa" | "presion" | "torpeza" | "torpezaDespues") => ps.reduce((s, p) => s + (p[k] ?? 0), 0);
 
 /** Bonificador para notar emboscadas (sentidos) o leer planes (lectura). */
 function bonoAlerta(c: Combatiente, que: "deteccion" | "lectura"): { bono: number; detalle: string } {
@@ -1147,7 +1147,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const torpezaBase = at.tipo === "criatura" ? 1 : of.torpeza;
   // Flagelante: el dolor no lo entorpece (nunca tiene más torpeza que el 1 natural).
   const sinDolor = at.tipo === "pj" && esFlagelante(at.p);
-  const torpeza = sinDolor ? 1 : Math.max(1, (primero ? 1 : torpezaBase) + tp.torpeza + estilo.torpeza + suma(pers, "torpeza"));
+  const torpeza = sinDolor ? 1 : Math.max(1, (primero ? 1 : torpezaBase) + tp.torpeza + estilo.torpeza + suma(pers, "torpeza") + (primero ? 0 : suma(pers, "torpezaDespues")));
 
   // Nervios: cada fuente de presión suma; cuánto pesan depende de la veteranía.
   const presiones: string[] = [];
@@ -1159,9 +1159,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (terror >= 2 && !sinMiedo) presiones.push("horror");
   if (!sinMiedo) { presiones.push(...presionesDeSituacion(partida, at, d)); if (at.tipo === "pj" && (d.presion_extra ?? 0) > 0) presiones.push(...Array.from({ length: Math.min(2, Math.trunc(d.presion_extra!)) }, (_, i) => (i ? "presión del DM (otra)" : "presión del DM"))); }
   if (at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && !sinDolor) presiones.push("malherido"); // al Flagelante el dolor no lo achica
+  // Carácter y presión (BALANCE §28.5): un carácter tenso (paranoico, cobarde) suma una presión cuando ya hay una de MIEDO (no la crea de la nada); uno sereno o confiado quita presiones de MIEDO (no el golpear después ni estar malherido).
   const presionCaracter = suma(pers, "presion");
-  if (presionCaracter > 0) presiones.push("carácter tenso");
-  const presion = Math.max(0, Math.min(4, presiones.length - (presionCaracter < 0 ? -presionCaracter : 0)));
+  const deMiedo = presiones.filter((x) => x !== "golpea después" && x !== "malherido").length;
+  if (presionCaracter > 0 && deMiedo) presiones.push("carácter tenso");
+  const presion = Math.max(0, Math.min(4, presiones.length - (presionCaracter < 0 ? Math.min(-presionCaracter, deMiedo) : 0)));
   const nervios = at.tipo === "criatura" || tp.sinNervios ? 0 : of.nervios[presion];
   if (nervios) {
     bono += nervios;
@@ -1542,7 +1544,7 @@ export const REGLAS_COMBATE = `## Combate (iniciativa y ataques los resuelve el 
 - Cada ataque con armas (de PJ, criatura o PNJ) va con atacar. Si pasas dano (p. ej. "1d8+3", con el modificador ya sumado), se tira, pasa por la armadura y se aplica solo: a las criaturas en escena y a los PJ, con su herida si toca (no repitas infligir_herida). Los hechizos van con lanzar_hechizo.
 - Veteranía (ponla en guardar_personaje según el trasfondo: quien lleva años en el oficio NO es recluta aunque sea nivel 1; sin ella se deduce del nivel). Los PNJ también la tienen: un capitán de la Compañía es veterano o leyenda, un miliciano es recluta.
 ${Object.entries(OFICIO).map(([k, o]) => `  - ${k}: ${o.descripcion}.`).join("\n")}
-- Nervios: cada presión suma (golpear después que el rival, un rival terrible —jefe, peligro 4+ o una criatura marcada «aterrador», que si es de horror suma otra—, estar malherido, un carácter tenso y, en el combate, la situación: inferioridad numérica —los rivales superan en 2 o más a los PJ en pie—, un aliado caído y la oscuridad —de noche, sin visión en la oscuridad y sin antorcha ni linterna en el grupo; atacar {oscuridad: false} si hay luz, {oscuridad: true} si es una cueva a oscuras—; además atacar {presion_extra: 1-2} suma tú el miedo de una escena de horror); quien no se achanta (arrogante, temerario, fanático, valiente) no sufre ninguna de las de miedo. Cuánto restan depende de la veteranía (arriba). Actuar antes que el rival quita una presión y la torpeza extra. Las criaturas y los no-muertos no sienten nervios.
+- Nervios: cada presión suma (golpear después que el rival, un rival terrible —jefe, peligro 4+ o una criatura marcada «aterrador», que si es de horror suma otra—, estar malherido, un carácter tenso y, en el combate, la situación: inferioridad numérica —los rivales superan en 2 o más a los PJ en pie—, un aliado caído y la oscuridad —de noche, sin visión en la oscuridad y sin antorcha ni linterna en el grupo; atacar {oscuridad: false} si hay luz, {oscuridad: true} si es una cueva a oscuras—; además atacar {presion_extra: 1-2} suma tú el miedo de una escena de horror); quien no se achanta (arrogante, temerario, fanático) no sufre ninguna de las de miedo; el sereno y el confiado quitan una presión de miedo, y el cobarde, el paranoico y el supersticioso se ponen más tensos. Ventaja ante «asustado»: impulsivo, sereno, valiente y los que no se achantan; desventaja: cobarde y supersticioso. El temerario, si golpea después que su rival, suma dos torpezas más. Cuánto restan depende de la veteranía (arriba). Actuar antes que el rival quita una presión y la torpeza extra. Las criaturas y los no-muertos no sienten nervios.
 - Emboscadas y planes (iniciativa con tactica: bando, emboscada, plan, alerta de los rivales): el sigilo del más torpe del bando contra la percepción de cada rival (10 + SAB + oficio + sentidos + carácter; dormidos, distraídos o en guardia cuentan). A un veterano cuesta mucho más sorprenderlo. Los sorprendidos no actúan en el primer asalto y se les ataca con ventaja. Planes:
 ${Object.entries(PLANES).map(([k, p]) => `  - ${k}: ${p.nota}.`).join("\n")}
   Juzga tú la calidad del plan de los jugadores (o de los PNJ) por lo que han preparado. Al empezar cada asalto nuevo, siguiente_asalto (salvo que «TURNOS DE COMBATE» diga que lo avanza el programa: en la mesa por turnos lo hace él).

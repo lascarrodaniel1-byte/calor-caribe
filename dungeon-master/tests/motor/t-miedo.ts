@@ -6,6 +6,9 @@ import { BESTIARIO, buscarCriatura, nivelAterrador, fichaCriatura } from "../../
 import { cdDeEstado } from "../../src/estados.ts";
 import { localizar } from "../../src/combate.ts";
 import { sistemaWeb } from "../../src/prompt-web.ts";
+import { PERSONALIDADES, NOMBRES_PERSONALIDADES, modoMiedoDe } from "../../src/personalidades.ts";
+import { ayuda, fichaClicable } from "../../src/ayuda.ts";
+import { DATOS_FORMULARIO } from "../../src/formulario.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
@@ -102,5 +105,43 @@ const MARCADAS: Record<string, number> = { "Falsa hidra": 1, "Gusano de arena": 
   const rc = txt(cn.E("atacar", { atacante: cn.cr[0], objetivo: "Aldo", dano: "1d4", bono: 5, presion_extra: 2 })); liberarDados();
   t(!/nervios/.test(rc) && /ataca/.test(rc), "una criatura nunca sufre nervios (ni con aliado caído, oscuridad ni presion_extra)", rc.slice(0, 120));
   t(!/inferioridad|aliado|oscuridad/.test(L(1, 1)), "sin ninguna de las tres, ninguna aparece"); }
+
+// ---- 6. el rebalanceo de personalidades (BALANCE §28.5)
+{ const N = [...NOMBRES_PERSONALIDADES];
+  t(N.length === 12 && ["valiente", "supersticioso"].every((n) => N.includes(n)), "12 personalidades, con las nuevas «valiente» y «supersticioso»", N.join());
+  const v = (x: (typeof PERSONALIDADES)[string]) => [x.deteccion, x.lectura, x.iniciativa, -x.presion, x.sinTerror ? 1 : 0, x.sinTerror ? 1 : (x.miedo ?? 0), -(x.torpeza ?? 0), -(x.torpezaDespues ?? 0)];
+  const dominadas: string[] = [];
+  for (const a of N) for (const b of N) if (a !== b) { const x = v(PERSONALIDADES[a]), y = v(PERSONALIDADES[b]); if (x.every((q, i) => q <= y[i]) && x.some((q, i) => q < y[i])) dominadas.push(`${a}<${b}`); }
+  t(dominadas.length === 0, "ninguna personalidad es estrictamente peor que otra en todo (antes: arrogante<fanático, confiado<sereno, confiado<fanático, cobarde<paranoico)", dominadas.join());
+  t(N.every((n) => PERSONALIDADES[n].nota.length > 20 && PERSONALIDADES[n].nota.length < 400) && DATOS_FORMULARIO.personalidades.length === 12 && DATOS_FORMULARIO.personalidades.every((x) => x.nota === PERSONALIDADES[x.nombre].nota), "el formulario ofrece las 12 con su nota");
+  const mm = (...n: string[]) => modoMiedoDe(n);
+  t(mm("valiente").ventaja === "carácter valiente" && mm("supersticioso").desventaja === "carácter supersticioso" && mm("cobarde", "valiente").ventaja === null && mm("cobarde", "valiente").desventaja === null && mm("temerario", "supersticioso").ventaja === null, "valiente (ventaja) y supersticioso (desventaja) contra el miedo; ventaja y desventaja se anulan");
+  // temerario: torpezaDespues solo si golpea después (antes torpeza 2 siempre: 6 criaturas)
+  const torpeza = (primero: boolean, pers: string[]) => { const m = mk("Humano del Faro", { veterania: "recluta", nivel: 1, personalidad: pers }); m.E("aparecer_criatura", { nombre: "Hambriento 1", plantilla: "Hambriento", repetir: true });
+    iniciarRegistroDados((primero ? [20, 1] : [1, 20]).map((valor) => ({ caras: 20, valor })).concat(Array.from({ length: 10 }, () => ({ caras: 20, valor: 14 })))); m.E("iniciativa", { participantes: ["Aldo", "Hambriento 1"] });
+    const r = txt(m.E("atacar", { atacante: "Aldo", objetivo: "Hambriento 1", dano: "1d4" })); liberarDados(); return r; };
+  t(/Torpeza con 1-4 natural/.test(torpeza(false, ["temerario"])) && !/Torpeza con/.test(torpeza(true, ["temerario"])) && /no se enreda/.test(torpeza(true, ["temerario"])), "temerario (recluta): golpeando después, torpeza 1-4 (2 + 2); actuando antes, ninguna extra");
+  t(PERSONALIDADES.temerario.torpeza === undefined && PERSONALIDADES.temerario.torpezaDespues === 2, "el temerario ya no tiene torpeza fija (sus 6 criaturas dejaban de tener torpeza 2 siempre)");
+  const crTemerarias = BESTIARIO.filter((c) => c.personalidad?.includes("temerario")).length;
+  t(crTemerarias === 6, "hay 6 criaturas temerarias en el bestiario", String(crTemerarias));
+  // el carácter tenso solo amplifica el miedo; sereno y confiado quitan una presión de miedo (no «golpea después» ni «malherido»)
+  const nerv = (pers: string[], extra: object, hora?: number) => { const g = (() => { const q = nuevaPartida(); normalizarPartida(q); const E = (a: string, x: object): any => ejecutar(a, x, q);
+      E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Aldo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 40, ca: 12, veterania: "recluta", personalidad: pers, atributos: { fue: 12, des: 12, con: 12, int: 10, sab: 10, car: 10 }, inventario: ["Daga"], dote: "Terco" });
+      if (hora !== undefined) E("tiempo", { fijar: { hora } });
+      E("aparecer_criatura", { nombre: "Hambriento 1", plantilla: "Hambriento", repetir: true }); iniciarRegistroDados([1, 20].map((valor) => ({ caras: 20, valor })).concat(Array.from({ length: 10 }, () => ({ caras: 20, valor: 14 })))); E("iniciativa", { participantes: ["Aldo", "Hambriento 1"] });
+      return E; })();
+    const r = txt(g("atacar", { atacante: "Aldo", objetivo: "Hambriento 1", dano: "1d4", ...extra })); liberarDados(); return (r.split("\n").find((l) => /1d20/.test(l)) ?? "").replace(/^.*\[FUE/, "[FUE"); };
+  const sin = nerv(["prudente"], {}), pa = nerv(["paranoico"], {}), pa2 = nerv(["paranoico"], { presion_extra: 1 });
+  t(/nervios -2 \(golpea después\)/.test(sin) && !/carácter tenso/.test(pa) && /nervios -2 \(golpea después\)/.test(pa), "paranoico: sin ningún miedo presente no suma «carácter tenso» (solo «golpea después»)", pa);
+  t(/nervios -4 \(golpea después, presión del DM, carácter tenso\)/.test(pa2) && /nervios -3 \(golpea después, presión del DM\)/.test(nerv(["prudente"], { presion_extra: 1 })), "paranoico con un miedo presente: una presión más (−4 contra −3)", pa2);
+  const se = nerv(["sereno"], { presion_extra: 1 }), co = nerv(["confiado"], { presion_extra: 1 }), se0 = nerv(["sereno"], {});
+  t(/nervios -2 \(golpea después, presión del DM\)/.test(se) && /nervios -2 \(golpea después, presión del DM\)/.test(co), "sereno y confiado: quitan una presión de miedo (−2 en vez de −3)", se);
+  t(/nervios -2 \(golpea después\)/.test(se0), "…pero no quitan «golpea después» (sigue −2 sin miedo)", se0);
+  // ayuda de la ficha
+  const ay = mk("Humano del Faro", { personalidad: ["sereno", "valiente"] });
+  t(fichaClicable(ay.p.personajes["Aldo"]).flat().filter((x) => x.k?.tipo === "personalidad").map((x) => x.t).join() === "sereno,valiente", "la ficha ofrece pulsar cada personalidad");
+  const a1 = ayuda(ay.p, "Aldo", "personalidad", "sereno");
+  t(a1.titulo === "Sereno" && /ventaja contra el miedo/.test(a1.cuerpo.join(" ")), "la ayuda de «sereno» dice qué hace", a1.cuerpo[0].slice(0, 80));
+  t(sistemaWeb().length <= 67600, "el prompt fijo sigue ≤ 67.600", String(sistemaWeb().length)); }
 
 console.log(`${ok} ok, ${mal} fallas`);

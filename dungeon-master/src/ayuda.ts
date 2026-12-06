@@ -19,9 +19,10 @@ import { IDIOMAS } from "./idiomas.js";
 import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
 import { artesDe, ESTILOS, maestria, NOMBRE_MAESTRIA } from "./estilos.js";
 import { nvl } from "./niveles.js";
+import { PERSONALIDADES } from "./personalidades.js";
 import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
 
-export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo";
+export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo" | "personalidad";
 export interface Segmento { t: string; k?: { tipo: TipoAyuda; nombre: string } }
 export interface Tabla { cabecera: string[]; filas: string[][]; /** Fila (0 = la primera) que se resalta: el nivel actual. */ resaltar?: number }
 export interface Ayuda { titulo: string; cuerpo: string[]; tabla?: Tabla }
@@ -37,6 +38,7 @@ export function fichaClicable(p: Personaje): Segmento[][] {
   for (const h of p.magia?.hechizos ?? []) poner(h, "hechizo");
   for (const d of p.dotes ?? []) poner(rotuloDote(d), "dote", d.split(":")[0]);
   for (const r of recursosDe(p)) poner(r.def.nombre, "recurso");
+  for (const x of p.personalidad ?? []) poner(x, "personalidad");
   for (const c of p.condiciones) poner(c, "condicion");
   for (const h of p.heridas) poner(h.id, "herida");
   for (const i of p.idiomas ?? []) poner(IDIOMAS_NOMBRES[i] ?? i, "idioma", i);
@@ -213,6 +215,10 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
       return i ? { titulo: i.nombre, cuerpo: [i.nota, `Lo hablan: ${i.quienes}.`, "Quien no lo habla no entiende a quien lo usa: solo capta el tono y los gestos. Se aprende con un maestro y unos 30 días."] } : { titulo: nombre, cuerpo: ["Idioma sin descripción."] };
     }
     case "nivel": return ayudaNiveles(p);
+    case "personalidad": {
+      const x = PERSONALIDADES[norm(nombre)];
+      return x ? { titulo: nombre[0].toUpperCase() + nombre.slice(1), cuerpo: [x.nota[0].toUpperCase() + x.nota.slice(1) + ".", "El carácter pesa en notar emboscadas y leer planes, en la iniciativa, en los nervios (presión) y en las salvaciones contra el miedo. Tabla completa: consultar_reglas {tema: combate}."] } : { titulo: nombre, cuerpo: ["Un rasgo de carácter."] };
+    }
     case "estilo": return nombre === "ninguno" ? { titulo: "Sin estilo marcial", cuerpo: AYUDA_SIN_ESTILO } : ayudaEstilo(p, nombre);
     case "sustento": {
       const v = sustentoVisible(partida, p);

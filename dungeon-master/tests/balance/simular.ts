@@ -17,6 +17,8 @@
 //     --niveles 1,5,9,13   niveles del grupo
 //     --miedo        solo la tabla de MIEDO Y NERVIOS (BALANCE §28): encuentros del sorteo real (sortearEncuentro, sin jefes) a cualquier hora, y qué %
 //                    de combates tienen «miedo real» (nervios por rival terrible, inferioridad, aliado caído, oscuridad…) o cualquier nervio
+//     --personalidades  solo la tabla de PERSONALIDADES (BALANCE §28.5): cada rasgo en los cuatro PJ contra «ninguno», mismos dados; Δ victorias y Δ PV por veteranía
+//                    (--tramos recluta:1,recluta:2,curtido:4 · --n-pers N · --solo nombre,nombre · --ajuste "nombre:campo=valor,campo=valor;…" para probar valores sin editar la tabla)
 //     --n-miedo N / --niveles-miedo 1,2,3…   combates por nivel (120 por defecto) y niveles de la tabla de miedo
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
@@ -39,6 +41,7 @@ import { TABLA, sortearEncuentro } from "../../src/encuentros.ts";
 import { CLASES, RAZAS, clase as buscarClase } from "../../src/mundo.ts";
 import { ESTILOS } from "../../src/estilos.ts";
 import { ataquesPorAccion } from "../../src/rasgos.ts";
+import { PERSONALIDADES } from "../../src/personalidades.ts";
 import { rumbo } from "../../src/espacio.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
@@ -110,7 +113,7 @@ function pvMax(c: string, nivel: number, con: number): number {
   return Math.max(1, d + m + (nivel - 1) * (Math.floor(d / 2) + 1 + m));
 }
 
-interface OpcionesGrupo { nivel: number; indice: number; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean }
+interface OpcionesGrupo { nivel: number; indice: number; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean; /** Rasgos de personalidad de los cuatro PJ. */ personalidad?: string[]; /** Veteranía de los cuatro PJ (por defecto, la del nivel). */ veterania?: string }
 interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: string[]; plantillas: Record<string, Plantilla> }
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
@@ -137,6 +140,8 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     const extra: Record<string, unknown> = {};
     if (cl === "Hechicero") { extra.tipos_magia = ["fuego"]; extra.linaje = "noble"; }
     if (raza === "Humano del Faro") extra.dote = "Terco";
+    if (o.personalidad) extra.personalidad = o.personalidad;
+    if (o.veterania) extra.veterania = o.veterania;
     const r = E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: o.luz && j === 0 ? [...t.inventario, "Antorcha"] : t.inventario, ...extra });
     if (r.error) anotar(`guardar_personaje rechazado (${cl}/${raza}): ${r.contenido.slice(0, 80)}`);
     const e = E("empunar", t.dosManos ? { quien: nombre, principal: t.principalArma, a_dos_manos: true } : { quien: nombre, principal: t.principalArma, ...(t.secundaria ? { secundaria: t.secundaria } : {}) });
@@ -369,6 +374,22 @@ function tablaPrincipal() {
   console.log(`(${seg()})`);
 }
 
+/** Un combate del sorteo real (BALANCE §28): grupo de 4 del nivel, hora al azar (la mitad lleva antorcha) y encuentro de `sortearEncuentro` sin jefes. */
+function encuentroReal(nv: number, i: number, regiones: string[], opc: { personalidad?: string[]; veterania?: string } = {}): { sc: Escena; defs: Criatura[] } {
+  const luz = azar() < 0.5;
+  const sc = montarGrupo({ nivel: nv, indice: i, luz, ...opc });
+  sc.p.reloj = { segundos: Math.floor(azar() * 24) * 3600 + Math.floor(azar() * 3600), auto: false };
+  const region = regiones[Math.floor(azar() * regiones.length)];
+  let defs: Criatura[] = [];
+  for (let k = 0; k < 15 && !defs.length; k++) {
+    const t = sortearEncuentro(sc.p, { sin_jefe: true, region });
+    const m = /plantilla «([^»]+)» \((\d+);/.exec(t);
+    const cr = m ? buscarCriatura(m[1]) : undefined;
+    if (cr && m) defs = Array.from({ length: Number(m[2]) }, () => cr);
+  }
+  return { sc, defs: defs.length ? defs : [MONSTRUOS[0]] };
+}
+
 /** Miedo y nervios (BALANCE §28): encuentros del SORTEO REAL a una hora cualquiera, y cuántos combates dejan a algún PJ con nervios por una causa de miedo. */
 function tablaMiedo() {
   const nm = Number(opt("n-miedo", String(Math.max(N, RAPIDO ? 40 : 120))));
@@ -382,17 +403,7 @@ function tablaMiedo() {
   for (const nv of niveles) {
     let terribles = 0; const causas: Record<string, number> = {}; // combates (no ataques) con cada causa
     const c = correrCelda(`miedo|n${nv}`, `miedo · nivel ${nv}`, nm, (i) => {
-      const sc = montarGrupo({ nivel: nv, indice: i, luz: azar() < 0.5 }); // la mitad de los grupos lleva una antorcha (sin ella, de noche es oscuridad)
-      sc.p.reloj = { segundos: Math.floor(azar() * 24) * 3600 + Math.floor(azar() * 3600), auto: false };
-      const region = regiones[Math.floor(azar() * regiones.length)];
-      let defs: Criatura[] = [];
-      for (let k = 0; k < 15 && !defs.length; k++) {
-        const t = sortearEncuentro(sc.p, { sin_jefe: true, region });
-        const m = /plantilla «([^»]+)» \((\d+);/.exec(t);
-        const cr = m ? buscarCriatura(m[1]) : undefined;
-        if (cr && m) defs = Array.from({ length: Number(m[2]) }, () => cr);
-      }
-      if (!defs.length) defs = [MONSTRUOS[0]];
+      const { sc, defs } = encuentroReal(nv, i, regiones);
       if (defs.some((d) => d.categoria === "jefe" || d.peligro >= 4 || !!d.aterrador)) terribles++;
       const r = simularCombate(sc, nombresUnicos(defs));
       for (const k of r.causas) causas[k] = (causas[k] ?? 0) + 1;
@@ -405,6 +416,36 @@ function tablaMiedo() {
   const k = niveles.length;
   console.log(pad("MEDIA", 7) + pad("", 7) + pad(pct(sumaTerrible / k), 10) + pad(pct(sumaMiedo / k), 12) + pad(pct(sumaNervios / k), 9) + "(media simple de los niveles; meta del miedo real ≈ 25 %)");
   resultados.miedo = filas;
+  console.log(`(${seg()})`);
+}
+
+/** Personalidades (BALANCE §28.5): cada rasgo en los cuatro PJ contra «ninguno», con los MISMOS dados y encuentros; Δ victorias y Δ PV (puntos) por veteranía. El simulador no ve emboscadas ni lectura de planes (detección y lectura): solo iniciativa, torpeza, nervios y terror. */
+function tablaPersonalidades() {
+  const nm = Number(opt("n-pers", String(Math.max(N, RAPIDO ? 100 : 400))));
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  const tramos: [string, number, string][] = opt("tramos", "recluta:1,recluta:2,curtido:4,veterano:8").split(",").map((x) => { const [v, n] = x.split(":"); return [v, Number(n), v]; });
+  // --ajuste "confiado:iniciativa=1,miedo=1;temerario:torpezaDespues=1": sustituye campos de PERSONALIDADES (solo para probar valores; no escribe nada)
+  for (const parte of opt("ajuste", "").split(";").filter(Boolean)) { const [nom, campos] = parte.split(":"); for (const kv of campos.split(",")) { const [k, v] = kv.split("="); (PERSONALIDADES[nom] as unknown as Record<string, unknown>)[k] = v === "true" ? true : v === "false" ? false : Number(v); } }
+  const solo = opt("solo", "").split(",").filter(Boolean);
+  const nombres = ["(ninguna)", ...Object.keys(PERSONALIDADES).filter((k) => !solo.length || solo.includes(k))];
+  console.log(`\n=== PERSONALIDADES (cada rasgo en los 4 PJ; mismos dados y encuentros que «ninguna»; n=${nm} por celda, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (Δ puntos vs ninguna) · PV restantes% (Δ). Tramos: " + tramos.map(([v, n]) => `${v} nivel ${n}`).join(" · ") + "\n");
+  const base: Record<string, Celda> = {};
+  const salida: Record<string, Celda[]> = {};
+  console.log(pad("Rasgo", 14) + tramos.map(([v, n]) => pad(`${v} n${n}`, 26)).join("") + pad("Δ vic medio", 13) + "Δ PV medio");
+  for (const nombre of nombres) {
+    const cs = tramos.map(([vet, nv]) => correrCelda(`pers|${nombre}|${vet}|n${nv}`, `${nombre} · ${vet} nivel ${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania: vet, ...(nombre === "(ninguna)" ? {} : { personalidad: [nombre] }) });
+      return simularCombate(sc, nombresUnicos(defs));
+    }, `pers|${vet}|n${nv}`));
+    if (nombre === "(ninguna)") cs.forEach((c, k) => { base[String(k)] = c; });
+    salida[nombre] = cs;
+    let dv = 0, dp = 0;
+    const celdas = cs.map((c, k) => { const b = base[String(k)]; const a = 100 * (c.victorias - b.victorias) / c.n, p = 100 * (c.pvFrac - b.pvFrac); dv += a; dp += p;
+      return pad(`${pct(c.victorias / c.n)} (${a >= 0 ? "+" : ""}${a.toFixed(0)}) · ${pct(c.pvFrac)} (${p >= 0 ? "+" : ""}${p.toFixed(0)})`, 26); });
+    console.log(pad(nombre, 14) + celdas.join("") + pad(`${(dv / cs.length).toFixed(1)}`, 13) + (dp / cs.length).toFixed(1));
+  }
+  resultados.personalidades = Object.values(salida).flat();
   console.log(`(${seg()})`);
 }
 
@@ -482,8 +523,9 @@ function comparar() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo");
-if (soloMiedo) tablaMiedo();
+const soloMiedo = flag("miedo") || flag("personalidades");
+if (flag("miedo")) tablaMiedo();
+if (flag("personalidades")) tablaPersonalidades();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();

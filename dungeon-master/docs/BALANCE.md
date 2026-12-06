@@ -994,3 +994,15 @@ Todo el miedo salía del «rival terrible»; el tope de peligro del sorteo (2 ha
 | **media de los 11 niveles** | **6 %** | **27 %** |
 
 Los niveles 1-2 son altos porque en el simulador los PJ caen a 0 PV sin que nadie los levante ni estabilice (77 % de los combates del nivel 1 tienen un PJ en el suelo antes de que acabe): es un techo, no lo que se espera en mesa. Victorias de la tabla principal (`--n 100`, niveles 1-5 y 9, sin oscuridad porque el simulador arranca a las 08:00): ninguna celda se mueve más de 5 puntos; las que cambian son las de peligro 3-5 por la marca `aterrador` (§28.3) y por «aliado caído»/«inferioridad»: «1 criatura, peligro 3» nivel 1: 32 % → 30 %, nivel 2: 52 % → 49 %, nivel 3: 80 % → 78 %; «1 criatura, peligro 4» nivel 5: 66 % → 61 %; «1 criatura, peligro 5» nivel 5: 47 % → 45 %; «3 criaturas, peligro 1-2» nivel 3: 94 % → 92 %; «1 jefe» nivel 5: 39 % → 36 %.
+
+### 28.5 Rebalanceo de las personalidades (`src/personalidades.ts`, `simular.ts --personalidades`)
+
+**Método.** Cada rasgo se pone en los cuatro PJ y se compara con «ninguna» con los mismos dados y encuentros (n=400, semilla 1; recluta n1 y n2, curtido n4, veterano n8). La puntuación es el Δ de victorias y de PV medio en los cuatro tramos. Antes había cuatro pares estrictamente dominados: confiado < impulsivo, cobarde < paranoico (novato), temerario < fanático y arrogante < fanático; ahora hay cero (prueba en `t-miedo` §6).
+
+**Cambios.**
+- La presión de carácter (`presion` ±1) solo cuenta si ya hay presión de miedo: el carácter tenso no inventa miedo y el sereno/confiado solo quitan lo que haya. Con `presion` plana valía +3,5/-3,0 puntos en recluta y desequilibraba todo.
+- Campos nuevos: `miedo` (+1 ventaja / -1 desventaja ante «asustado») y `torpezaDespues` (torpezas extra si golpea después; temerario: 2).
+- Personalidades nuevas: valiente (miedo +1, +1 detección, +1 iniciativa) y supersticioso (miedo -1, +3 detección, +1 iniciativa).
+- Ajustes de detección, lectura e iniciativa: arrogante -4/-3/+1, confiado -3/-2/+1, impulsivo lectura -1, temerario -4/-2/+1, fanático -3/-3/0.
+
+**Cifras (Δ victorias medio / Δ PV medio, en puntos).** arrogante +1,4/+0,9 · confiado +1,3/+0,8 · impulsivo +0,3/+1,0 · temerario +1,4/+0,8 · prudente +0,4/-0,3 · calculador +0,4/-0,3 · paranoico -0,9/-0,2 · sereno +1,0/+0,1 · cobarde 0,0/+0,7 · fanático +1,4/+0,7 · valiente -0,3/+0,1 · supersticioso -0,3/+0,1. Rango total -0,9..+1,4: ninguna domina ni queda inútil. El efecto de `torpezaDespues` es poco sensible (temerario n=1000: Δvic 2,8/2,4/1,8 con 2/4/6), así que se deja en 2. El paranoico queda algo bajo a propósito (su coste es la tensión).
