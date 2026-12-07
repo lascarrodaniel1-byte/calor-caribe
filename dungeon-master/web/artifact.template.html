@@ -220,6 +220,11 @@
   }
   .fichas .nota { color: var(--apagado); }
   .mesa-jugadores { margin-bottom: 26px; }
+  .arte-escena { margin-bottom: 26px; }
+  .arte-escena ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 148px)); gap: 10px; }
+  .arte-escena figure { margin: 0; width: 100%; border: 1px solid var(--lumbre-suave); border-radius: 4px; background: #0000004d; overflow: hidden; }
+  .arte-escena img { display: block; width: 100%; aspect-ratio: 1 / 1; height: auto; background: #00000066; image-rendering: pixelated; }
+  .arte-escena figcaption { font: 500 15px/1.3 var(--f-ui); color: #f4e8d0; padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mesa-jugadores ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   .mesa-jugadores li { display: flex; align-items: center; gap: 10px; font: 500 18px/1.3 var(--f-ui); color: #f4e8d0; min-width: 0; }
   .mesa-jugadores .nombre-j { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -584,6 +589,7 @@
         <ul id="lista-mesa"></ul>
         <label class="opcion-turnos" for="modo-turnos"><input type="checkbox" id="modo-turnos" checked> Jugar por turnos</label>
       </section>
+      <section class="arte-escena" id="arte-escena" aria-label="Criaturas en escena" hidden><ul id="arte-lista"></ul></section>
       <section class="mapa" aria-labelledby="titulo-mapa">
         <h2 id="titulo-mapa">Mapa de Velmora</h2>
         <div class="donde" id="mapa-donde">Aún no sabemos dónde estáis.<small>El DM os situará al empezar.</small></div>
@@ -1245,7 +1251,40 @@
     if (chipActual && chipActual.offsetLeft + chipActual.offsetWidth > ord.clientWidth) ord.scrollLeft = Math.max(0, chipActual.offsetLeft - 60);
   }
 
+  // Arte de criaturas (prueba): la página lo pinta sola con las criaturas que ya muestra la iniciativa pública (T.ordenDeCombate: en escena y con PV), sin tocar al DM.
+  // ARTE_CRIATURAS lo genera el build desde web/criaturas/<clave>.webp; urlArte es el único punto donde se decide de dónde sale la imagen (hoy data URI; mañana, recursos externos).
+  const ARTE_CRIATURAS = /*__ARTE__*/{};
+  const claveArte = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const urlArte = (clave) => ARTE_CRIATURAS[clave] || "";
+  let firmaArte = "";
+  function pintarArte() {
+    const sec = $("arte-escena"), lista = $("arte-lista");
+    const vistas = new Map(); // clave → { nombre, cuantos }
+    try {
+      for (const e of partida?.combate ? T.ordenDeCombate(partida, [], controles) : []) {
+        if (e.tipo !== "enemigo") continue;
+        const j = partida.jefes?.[e.nombre] || Object.values(partida.jefes || {}).find((x) => String(x.nombre).toLowerCase() === String(e.nombre).toLowerCase());
+        const base = j?.definicion?.nombre || e.nombre, clave = claveArte(base);
+        if (!urlArte(clave)) continue;
+        const v = vistas.get(clave) || { nombre: base, cuantos: 0 };
+        v.cuantos++; vistas.set(clave, v);
+      }
+    } catch { vistas.clear(); }
+    const firma = [...vistas].map(([c, v]) => c + ":" + v.cuantos).join("|");
+    if (firma === firmaArte) return; // sin cambios: no se repinta (la imagen no parpadea)
+    firmaArte = firma;
+    lista.textContent = "";
+    for (const [clave, v] of vistas) {
+      const li = document.createElement("li"), fig = document.createElement("figure"), img = document.createElement("img"), cap = document.createElement("figcaption");
+      img.loading = "lazy"; img.decoding = "async"; img.alt = v.nombre; img.width = 148; img.height = 148; img.src = urlArte(clave);
+      cap.textContent = v.cuantos > 1 ? `${v.nombre} ×${v.cuantos}` : v.nombre;
+      fig.append(img, cap); li.append(fig); lista.append(li);
+    }
+    sec.hidden = vistas.size === 0;
+  }
+
   function pintarMesa() {
+    try { pintarArte(); } catch { /* el arte es un adorno: un fallo no debe romper la mesa */ }
     $("detener-dm").hidden = !narrandoYo;
     const t = ahora();
     const lista = T.ordenar(jugadores);
