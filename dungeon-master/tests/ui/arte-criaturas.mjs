@@ -28,7 +28,7 @@ async function poner(pg, enemigos, combate) {
     await window.__db.doc("mesa/estado").set({ partida: p, cronica: "", actualizado: t });
     await window.__db.doc("mesa/orden").set({ modo: "turnos", turno: "u1", ronda: 1, desde: t });
   }, [JSON.parse(JSON.stringify(partida0)), Date.now(), enemigos, combate]);
-  await pg.waitForTimeout(1500);
+  await pg.waitForTimeout(700);
 }
 const tarjetas = (pg) => pg.evaluate(async () => {
   const sec = document.getElementById("arte-escena");
@@ -45,7 +45,7 @@ const sinDesborde = (pg) => pg.evaluate(() => document.documentElement.scrollWid
 /** Quita el combate y vuelve a poner otro con las criaturas dadas (otro combate). */
 async function otroCombate(pg, enemigos) {
   await pg.evaluate(async () => { const e = window.__store.get("mesa/estado"); const p = JSON.parse(JSON.stringify(e.partida)); delete p.combate; p.jefes = {}; await window.__db.doc("mesa/estado").set({ ...e, partida: p, actualizado: Date.now() }); });
-  await pg.waitForTimeout(800);
+  await pg.waitForTimeout(400);
   await poner(pg, enemigos, true);
 }
 const cerrarTodas = (pg) => pg.evaluate(() => document.querySelectorAll("#arte-escena .cerrar-arte").forEach((b) => b.click()));
@@ -103,7 +103,7 @@ for (const nombre of ["Duende", "Hambriento", "Lobo de Ceniza"]) {
   t(!enPartida, "nada de esto entra en el estado compartido de la partida");
   // recarga: mismo navegador (el almacenamiento persiste) → no vuelve, y el estado rehidratado tampoco la muestra
   await pg.reload(); await pg.waitForTimeout(800);
-  await pg.click("#form-tutorial button[type=submit]").catch(() => {}); await pg.fill("#nombre", "Ana").catch(() => {}); await pg.click("#form-nombre button").catch(() => {}); await pg.waitForTimeout(500);
+  await pg.click("#form-tutorial button[type=submit]", { timeout: 1500 }).catch(() => {}); await pg.fill("#nombre", "Ana", { timeout: 1500 }).catch(() => {}); await pg.click("#form-nombre button", { timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(500);
   await poner(pg, ["Duende", "Hambriento"], true); // la partida con el combate en curso se rehidrata
   t((await alts(pg)) === "", "tras recargar y rehidratar el combate en curso: no vuelve");
   await otroCombate(pg, ["Lobo de Ceniza"]);
