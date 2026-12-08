@@ -23,6 +23,8 @@ export interface Raza {
   notaCuracion: string;
   /** Velocidad de caminar en metros por asalto (9 si no se dice). */
   velocidad?: number;
+  /** Velocidad de natación base en metros por asalto, si la raza nada mejor que camina (la usa quien está en el agua). */
+  velocidadNado?: number;
 }
 
 export interface Clase {
@@ -68,7 +70,8 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Sus bosques murieron con los dioses. Su piel es grisácea, su memoria larguísima y su carne apenas se renueva: un elfo herido arrastra la herida durante meses.",
     atributos: "+2 DES, +1 SAB",
-    rasgos: ["Visión en la oscuridad (18 m)", "Trance: 4 h de meditación equivalen a dormir", "Ventaja contra ser hechizado", "Memoria larguísima: ventaja en Historia y en pruebas de saber o de recordar el pasado; una vez por arco recibe una pista erudita sin tirada", "Savia marchita: resistencia al daño necrótico", "Disparo certero: +1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate"],
+    velocidad: 10.5,
+    rasgos: ["Velocidad 10,5 m", "Visión en la oscuridad (18 m)", "Trance: 4 h de meditación equivalen a dormir", "Ventaja contra ser hechizado", "Memoria larguísima: ventaja en Historia y en pruebas de saber o de recordar el pasado; una vez por arco recibe una pista erudita sin tirada", "Savia marchita: resistencia al daño necrótico", "Disparo certero: +1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate"],
     curacion: { ...CURACION_NORMAL, inmunePodre: true, recuperacion: -2 },
     notaCuracion: "Inmune a la Podre, pero −2 en las tiradas de recuperación.",
   },
@@ -77,8 +80,9 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Humanoides de talla mediana con escamas oscuras como el hollín, cuernos cortos y una cola larga, como los kobolds. Viven en los bordes quemados y junto a las fumarolas de las Ciénagas de Hollín, donde el hollín los marca. Tienen fama de negociadores implacables y de cumplir su palabra de dragón: en un trato, nadie les gana el precio.",
     atributos: "+2 CAR, +1 DES",
+    velocidad: 10.5,
     rasgos: [
-      "Talla mediana, velocidad 9 m",
+      "Talla mediana, velocidad 10,5 m",
       "Cuernos: Cabezazo 1d6 + FUE contundente, sin arma",
       "Cola: ventaja para no ser derribado y Golpe de cola 1d4 contundente (sin FUE) como acción adicional (una vez por asalto)",
       "Aliento de ácido: una vez por descanso corto, línea de 4,5 m, 2d6 de ácido (3d6 al nivel 5, 4d6 al 9, 5d6 al 13); salvación de DES contra CD 8 + competencia + CON, mitad si la supera",
@@ -95,8 +99,8 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Humanos marcados por la Maldición del Lobo: ojos amarillos, colmillos, vello espeso. La Inquisición los quema si los atrapa; la Compañía del Cuervo los contrata sin preguntar.",
     atributos: "+2 FUE, +1 CON",
-    velocidad: 10.5,
-    rasgos: ["Velocidad 10,5 m (zancada de lobo)", "Olfato de lobo: ventaja en Percepción basada en el olfato", "Mordisco: 1d6 + FUE perforante", "Furia de la luna: una vez por descanso largo, +2 al daño cuerpo a cuerpo durante 1 minuto"],
+    velocidad: 12,
+    rasgos: ["Velocidad 12 m (zancada de lobo)", "Olfato de lobo: ventaja en Percepción basada en el olfato", "Mordisco: 1d6 + FUE perforante", "Furia de la luna: una vez por descanso largo, +2 al daño cuerpo a cuerpo durante 1 minuto"],
     curacion: { ...CURACION_NORMAL, recuperacion: 2, levesRapidas: true, magia: "doble" },
     notaCuracion: "Las heridas leves sanan en 1 día; +2 en recuperación; la magia divina le quema (2 de Ceniza).",
   },
@@ -114,7 +118,8 @@ export const RAZAS: Raza[] = [
     descripcion:
       "Gente de piel azul pizarra o verde mar, con branquias bajo las orejas, dedos palmeados y ojos de pez: viven en los estuarios, las costas y los ríos negros de Hollín, en aldeas de caracolas y cascos hundidos. Se dicen hermanos de los ahogados que sí supieron volver. Desconfían de las sirenas, y las sirenas, de ellos: algo se rompió entre las dos gentes del agua hace mucho. Siglos de desprecio de los Humanos del Faro y los Elfos Marchitos los apartan de leyes, puertos y gremios, y aprenden a no fiarse de nadie de tierra. Aun así, su cuerpo, hecho para la corriente, los cuenta entre los más fuertes del reino: cargadores, remeros, estibadores y luchadores de arpón.",
     atributos: "+2 CON, +2 FUE, −1 CAR",
-    rasgos: ["Anfibio: respira aire y agua; bajo el agua no se ahoga y nada con soltura (sin desventaja al luchar sumergido)", "Nada 9 m por asalto; en tierra, 9 m", "Visión en la oscuridad (18 m), también en aguas turbias", "Resistencia al daño de frío", "Piel que pide agua: en tierra tiene sed el doble de rápido (sin beber, con sed a las 6 h, deshidratado a las 12 h y agotamiento al cabo de un día de tierra seca…) y, tras un día entero sin mojarse, la piel se agrieta (desventaja en pruebas de característica hasta que se moje)", "Lluvia: con llovizna, lluvia o tormenta no pasa sed y gana +1 (+2 en tormenta) a ataques, pruebas y salvaciones (con estaciones activas)"],
+    velocidadNado: 12,
+    rasgos: ["Anfibio: respira aire y agua; bajo el agua no se ahoga y nada con soltura (sin desventaja al luchar sumergido)", "Nada 12 m por asalto; en tierra, 9 m", "Visión en la oscuridad (18 m), también en aguas turbias", "Resistencia al daño de frío", "Piel que pide agua: en tierra tiene sed el doble de rápido (sin beber, con sed a las 6 h, deshidratado a las 12 h y agotamiento al cabo de un día de tierra seca…) y, tras un día entero sin mojarse, la piel se agrieta (desventaja en pruebas de característica hasta que se moje)", "Lluvia: con llovizna, lluvia o tormenta no pasa sed y gana +1 (+2 en tormenta) a ataques, pruebas y salvaciones (con estaciones activas)"],
     curacion: { ...CURACION_NORMAL, infeccion: 1 },
     notaCuracion: "+1 en salvaciones contra infección (la sal limpia las heridas).",
   },

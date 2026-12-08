@@ -155,7 +155,7 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t(bonoVelocidadTiburon(1) === 0 && bonoVelocidadTiburon(nvl(13)) === 4.5, "bonoVelocidadTiburon");
   t(vel(nvl(13), "orca") === 9 && vel(nvl(13), "raya") === 9 && vel(nvl(13), "pez_espada") === 9, "las demás subespecies no cambian");
   { const m = mk("tiburon", { nivel: nvl(9), combate: false }); m.E("agua", { accion: "sumergir", quienes: ["Nerea"] }); const v = velocidadDe(m.p, localizar(m.p, "Nerea"));
-    t(v.metros === 12 && v.motivos.some((x) => /Tiburón/.test(x)), "también a nado (sumergido)", JSON.stringify(v)); }
+    t(v.metros === 15 && v.motivos.some((x) => /Tiburón/.test(x)), "también a nado (sumergido): 12 base + 3", JSON.stringify(v)); }
   const des = (n: number, d = 12, sub: string | null = "tiburon", don?: string) => { const m = mk(sub ?? undefined, { nivel: n, combate: false, atr: { ...ATRS, des: d } }); if (don) m.nerea().don = don as any; return valor(m.nerea(), "des"); };
   t(des(1) === 12 && des(nvl(5) - 1) === 12 && des(nvl(5)) === 13 && des(nvl(9)) === 13 && des(nvl(13)) === 14 && des(20) === 14, "+1 DES en nvl(5) y otro +1 en nvl(13): 12 → 13 → 14", [1, nvl(5), nvl(9), nvl(13)].map((n) => des(n)).join(" / "));
   t(des(nvl(13), 19) === 20 && des(nvl(13), 20) === 20 && des(nvl(5), 20) === 20, "respeta el tope de atributos (20): 19 + 2 = 20; 20 sigue en 20");
@@ -218,7 +218,9 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   const v = velocidadDe(m.p, c());
   t(v.metros === 12 && v.motivos.some((x) => /nada a 12/.test(x)), "en el agua nada 12 m por asalto", JSON.stringify(v));
   const n = mk("tiburon"); n.E("agua", { accion: "entrar", quienes: ["Nerea"] });
-  t(velocidadDe(n.p, localizar(n.p, "Nerea")).metros === 9, "otra subespecie sigue en 9 m");
+  t(velocidadDe(n.p, localizar(n.p, "Nerea")).metros === 12, "otra subespecie (Tiburón nivel 1): nado base del Tritón, 12 m");
+  { const nv = (lv: number) => { const q = mk("tiburon", { nivel: lv }); q.E("agua", { accion: "entrar", quienes: ["Nerea"] }); return velocidadDe(q.p, localizar(q.p, "Nerea")).metros; };
+    t(nv(1) === 12 && nv(nvl(5)) === 13.5 && nv(nvl(9)) === 15 && nv(nvl(13)) === 16.5, "Tiburón a nado: 12 base + 1,5 por nivel acumulable", [1, nvl(5), nvl(9), nvl(13)].map(nv).join(" / ")); }
   // plano: Nerea en el origen, el Ogro a 10 m al norte
   const q = mk("pez_espada"); q.E("plano", { escena: "orilla", poner: [{ nombre: "Nerea" }] }); q.E("plano", { poner: [{ nombre: q.j.nombre, ref: "Nerea", direccion: "N", metros: 10 }, { nombre: "Hugo", ref: "Nerea", direccion: "E", metros: 5 }] });
   const mov = lanza(() => q.E("plano", { mover: [{ nombre: "Nerea", hacia: q.j.nombre, metros: 8 }] }));

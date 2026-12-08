@@ -119,7 +119,7 @@ console.log(`${ok} ok, ${mal} fallas`);
 // ---- subespecies (src/subespecies.ts; BALANCE §23): una raza, los mismos atributos y rasgos comunes; el detalle de cada subespecie está en t-subespecies
 {
   const raza = RAZAS.find((x) => x.nombre === "Tritón de las Mareas")!;
-  t(raza.atributos === "+2 CON, +2 FUE, −1 CAR" && /Anfibio/.test(raza.rasgos[0]) && raza.rasgos.some((x) => /Nada 9 m/.test(x)) && raza.rasgos.some((x) => /18 m/.test(x)) && raza.rasgos.some((x) => /Resistencia al daño de frío/.test(x)) && raza.rasgos.some((x) => /Piel que pide agua/.test(x)), "el Tritón sigue siendo UNA raza con los mismos atributos y rasgos comunes", raza.atributos);
+  t(raza.atributos === "+2 CON, +2 FUE, −1 CAR" && /Anfibio/.test(raza.rasgos[0]) && raza.rasgos.some((x) => /Nada 12 m por asalto; en tierra, 9 m/.test(x)) && raza.rasgos.some((x) => /18 m/.test(x)) && raza.rasgos.some((x) => /Resistencia al daño de frío/.test(x)) && raza.rasgos.some((x) => /Piel que pide agua/.test(x)), "el Tritón sigue siendo UNA raza con los mismos atributos y rasgos comunes", raza.atributos);
   t(!/Tiburón|Raya|Pez espada|Anguila|Orca|Pez linterna/.test(raza.descripcion + raza.rasgos.join(" ")) && razas_nombres(RAZAS).filter((n) => /Tritón/.test(n)).length === 1, "la descripción de la raza común no se alarga ni hay seis razas");
   const S = nuevaPartida(); normalizarPartida(S);
   const con = (sub?: string) => txt(ejecutar("guardar_personaje", { don_arcano: false, nombre: "Sub" + (sub ?? "Nada"), jugador: "S", raza: "Tritón de las Mareas", ...(sub ? { subespecie: sub } : {}), clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: { fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 } }, S));

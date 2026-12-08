@@ -6,7 +6,7 @@
 import { nvl } from "./niveles.js";
 
 export const RAZA_CON_SUBESPECIE = "Tritón de las Mareas";
-/** Metros por asalto que nada el Pez espada en vez de los 9 m del Tritón (velocidad.ts). */
+/** Metros por asalto mínimos que nada el Pez espada (el Tritón base ya nada 12 m: `velocidadNado` en mundo.ts; DECISIÓN ABIERTA, hoy sin ventaja propia) (velocidad.ts). */
 export const NADA_PEZ_ESPADA = 12;
 /** Alcance del Destello del Pez linterna y metros de carrera de la Embestida del Pez espada. */
 export const ALCANCE_DESTELLO = 9;
@@ -78,7 +78,7 @@ export const SUBESPECIES: Subespecie[] = [
     id: "pez_espada", nombre: "Pez espada",
     aspecto: "Rostro alargado y afilado, en forma de lanza, con la nariz que casi parece una punta.",
     combate: "Embestida: tras moverse al menos 6 m en línea recta hacia el objetivo (en agua o tierra; la carrera es todo su movimiento del asalto), su primer ataque cuerpo a cuerpo del asalto hace +1d6 de daño perforante. Una vez por asalto.",
-    utilidad: "Nada 12 m por asalto en vez de 9.",
+    utilidad: "Nada al menos 12 m por asalto (el Tritón base también nada 12 m).",
     auto: ["Nada 12 m por asalto (velocidad de combate)", "Embestida (+1d6 al primer ataque cuerpo a cuerpo del asalto si el último movimiento sobre el plano fue de 6 m o más en línea recta hacia el objetivo; sin plano, atacar con rasgo «embestida»)"],
     dm: ["Embestida: sin plano, el DM decide si hubo carrera recta de 6 m. El dado extra es del tipo del arma (perforante si no empuña nada)"],
   },

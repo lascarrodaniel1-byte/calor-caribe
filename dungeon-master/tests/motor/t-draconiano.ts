@@ -59,7 +59,7 @@ t(R.atributos === "+2 CAR, +1 DES", "atributos +2 CAR, +1 DES", R.atributos);
 }
 t(/talla mediana/i.test(R.descripcion + R.rasgos.join(" ")) && /hollín/i.test(R.descripcion) && /kobold/i.test(R.descripcion) && /Ciénagas de Hollín/.test(R.descripcion) && /negociador/i.test(R.descripcion) && /palabra de dragón/i.test(R.descripcion), "descripción: mediano, escamas de hollín, cuernos y cola como los kobolds, Ciénagas de Hollín, negociadores y palabra de dragón");
 t(!/regente|Llama Gris|Corte Pálida|Hambrientos|Juez|Ysolde|Madre/.test(R.descripcion), "lore sobrio: sin facciones ni regentes nuevos");
-t(R.velocidad === undefined && R.rasgos.some((x) => /velocidad 9 m/i.test(x)), "velocidad 9 m (la de siempre, talla mediana)");
+t(R.velocidad === 10.5 && R.rasgos.some((x) => /velocidad 10,5 m/i.test(x)), "velocidad 10,5 m (talla mediana)");
 t(JSON.stringify(R.curacion) === JSON.stringify(buscarRaza("Humano del Faro")!.curacion) && /sin extras/.test(R.notaCuracion), "curación normal sin extras");
 t(!R.rasgos.some((x) => /(?<!sin )resistencia al daño de (fuego|frío)/i.test(x)) && R.rasgos.some((x) => /Resistencia al daño de ácido/i.test(x)) && R.rasgos.some((x) => /sin resistencia al daño de fuego ni de frío/i.test(x)), "los rasgos: ácido sí; fuego y frío, no");
 
@@ -70,7 +70,7 @@ t(!R.rasgos.some((x) => /(?<!sin )resistencia al daño de (fuego|frío)/i.test(x
   t(m.drako().idiomas?.includes("hollin") && m.drako().idiomas.includes("comun") && m.drako().idiomas.includes("cuervo"), "idioma: Común, el de Hollín y el de su clase", JSON.stringify(m.drako().idiomas));
   t(idiomasIniciales({ raza: DRA, clase: "Degollador", atributos: { int: 10 } }).idiomas.join() === "comun,hollin,bajos" && IDIOMAS_NOMBRES.hollin === "Jerga de Hollín", "idiomasIniciales: Común + Jerga de Hollín + clase");
   t(idiomasIniciales({ raza: "Humano del Faro", clase: "Degollador", atributos: { int: 10 } }).idiomas.every((i) => i !== "hollin"), "la Jerga de Hollín ya no es de ninguna otra raza");
-  const v = velocidadDe(m.p, localizar(m.p, "Drako")); t(v.metros === 9, "velocidad 9 m", String(v.metros));
+  const v = velocidadDe(m.p, localizar(m.p, "Drako")); t(v.metros === 10.5, "velocidad 10,5 m", String(v.metros));
   const sub = lanza(() => m.E("guardar_personaje", { don_arcano: false, nombre: "Otra", jugador: "O", raza: DRA, subespecie: "raya", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: ATRS, inventario: [] }));
   t(/ERROR|no tiene subespecie|solo/i.test(sub) || !m.p.personajes.Otra?.subespecie, "no admite subespecie del Tritón", sub.slice(0, 80));
 }
