@@ -47,11 +47,11 @@ for (const [raza, v] of [["Enano de Karak-Dûm", 7.5], ["Varg", 12], ["Draconian
 }
 { const { p, E } = mk("Enano de Karak-Dûm"); E("agua", { accion: "entrar", quienes: ["Pj"] }); E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] });
   const hecho = Math.hypot(p.plano.puntos.Pj.x, p.plano.puntos.Pj.y); t(Math.abs(hecho - 3.8) < 0.15, "el enano en el agua: la mitad de 7,5 m (≈3,8 m)", hecho.toFixed(2)); }
-// 8b. Tritón: 9 m en tierra y 12 m nadando; Pez espada, al menos 12 (no baja)
+// 8b. Tritón: 9 m en tierra y 12 m nadando; Pez espada, 15
 { const t0 = mk("Tritón de las Mareas"); t(velocidadDe(t0.p, localizar(t0.p, "Pj")).metros === 9, "Tritón en tierra: 9 m");
   t0.E("agua", { accion: "entrar", quienes: ["Pj"] }); t(velocidadDe(t0.p, localizar(t0.p, "Pj")).metros === 12, "Tritón nadando: 12 m");
   const pe = mk("Tritón de las Mareas"); pe.p.personajes.Pj.subespecie = "pez_espada"; pe.E("agua", { accion: "entrar", quienes: ["Pj"] });
-  t(velocidadDe(pe.p, localizar(pe.p, "Pj")).metros >= 12, "Pez espada nadando: no baja de 12 m");
+  t(velocidadDe(pe.p, localizar(pe.p, "Pj")).metros === 15, "Pez espada nadando: 15 m");
   const h = mk("Humano del Faro"); h.E("agua", { accion: "entrar", quienes: ["Pj"] }); t(velocidadDe(h.p, localizar(h.p, "Pj")).metros === 4.5, "el Humano en el agua sigue a la mitad (4,5 m)"); }
 // 9. voladores: se mueven a su velocidad de vuelo
 for (const [bicho, v] of [["Grifo", 24], ["Wyverno", 24]] as const) {
@@ -62,10 +62,10 @@ for (const [bicho, v] of [["Grifo", 24], ["Wyverno", 24]] as const) {
 {   const malos: string[] = [];
   for (const c of BESTIARIO) { const { p } = mk("Humano del Faro", c.nombre); let v: number; try { v = velocidadDe(p, localizar(p, c.nombre)).metros; } catch (e) { malos.push(`${c.nombre}: error`); continue; } if (!Number.isFinite(v) || (v <= 0 && !(c.solo_mar && /^0 m/.test(c.velocidad)))) malos.push(`${c.nombre}: ${v} (${c.velocidad})`); }
   t(malos.length === 0, `las ${BESTIARIO.length} criaturas tienen velocidad finita > 0 (salvo la que solo vive en el mar: 0 m en tierra)`, malos.join("; ")); }
-// 11. Tritón de subespecie Pez espada: nada 12 m (el resto del Tritón, 9 m)
+// 11. Tritón de subespecie Pez espada: nada 15 m (el resto del Tritón, 9 m)
 { const { p, E } = mk("Tritón de las Mareas"); p.personajes.Pj.subespecie = "pez_espada"; E("agua", { accion: "entrar", quienes: ["Pj"] });
-  const r = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] })); t(/se mueve/.test(r) && !/se queda corto/.test(r), "el Pez espada nada a 12 m por asalto", r.slice(0, 80));
-  const r2 = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 2 }] })); t(/se queda corto/.test(r2), "y no pasa de 12", r2.slice(0, 80));
+  const r = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 15 }] })); t(/se mueve/.test(r) && !/se queda corto/.test(r), "el Pez espada nada a 15 m por asalto", r.slice(0, 80));
+  const r2 = txt(E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 2 }] })); t(/se queda corto/.test(r2), "y no pasa de 15", r2.slice(0, 80));
   const o = mk("Tritón de las Mareas"); o.E("agua", { accion: "entrar", quienes: ["Pj"] }); const r3 = txt(o.E("plano", { mover: [{ nombre: "Pj", direccion: "N", metros: 12 }] }));
   t(!/se queda corto/.test(r3), "el Tritón sin subespecie nada 12 m (nado base de la raza)", r3.slice(0, 120));
   const tierra = mk("Tritón de las Mareas"); tierra.p.personajes.Pj.subespecie = "pez_espada"; t(velocidadDe(tierra.p, localizar(tierra.p, "Pj")).metros === 9, "en tierra, 9 m"); }

@@ -25,7 +25,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     const raza = RAZAS.find((r) => r.nombre === c.p.raza);
     v = raza?.velocidad ?? BASE; if (v !== BASE) motivos.push(`velocidad de su raza: ${v} m`);
     nada = raza?.velocidadNado; // natación base de la raza (Tritón: 12 m); sin dato, nada a su paso (si es del agua)
-    if (esSubespecie(c.p, "pez_espada")) nada = Math.max(nada ?? 0, NADA_PEZ_ESPADA); // Pez espada: nunca menos de 12 m a nado
+    if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; // Pez espada: 15 m a nado (el Tritón base, 12); no se suma al bono del Tiburón (otra subespecie)
     const bt = esSubespecie(c.p, "tiburon") ? bonoVelocidadTiburon(c.p.nivel) : 0;
     if (bt) { v += bt; if (nada !== undefined) nada += bt; motivos.push(`Tiburón: +${String(bt).replace(".", ",")} m por su nivel (tierra y a nado)`); }
   }

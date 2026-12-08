@@ -1,5 +1,5 @@
 // Subespecies del Tritón de las Mareas (src/subespecies.ts, docs/BALANCE.md §23; propuesta a confirmar): una raza, seis subespecies que no cambian los atributos y dan un rasgo de
-// combate y otro de utilidad. Tiburón (Mordisco y olfato de sangre), Raya (Aguijón con veneno, Aplanarse), Pez espada (nada 12 m, Embestida), Anguila (resistencia eléctrica,
+// combate y otro de utilidad. Tiburón (Mordisco y olfato de sangre), Raya (Aguijón con veneno, Aplanarse), Pez espada (nada 15 m, Embestida), Anguila (resistencia eléctrica,
 // Descarga), Orca (Cazador de manada, Ecolocalización) y Pez linterna (Destello). Dados fijos donde importa.
 import { nuevaPartida, normalizarPartida, fichaTexto } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
@@ -209,14 +209,14 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t(!/ventaja/.test(pr(c, "se esconde de quien lo busca desde la orilla")), "ni otra subespecie");
 }
 
-// ---- 5. Pez espada: nada 12 m y Embestida
+// ---- 5. Pez espada: nada 15 m y Embestida
 {
   const m = mk("pez_espada");
   const c = () => localizar(m.p, "Nerea");
   t(velocidadDe(m.p, c()).metros === 9, "en tierra, 9 m");
   m.E("agua", { accion: "entrar", quienes: ["Nerea"] });
   const v = velocidadDe(m.p, c());
-  t(v.metros === 12 && v.motivos.some((x) => /nada a 12/.test(x)), "en el agua nada 12 m por asalto", JSON.stringify(v));
+  t(v.metros === 15 && v.motivos.some((x) => /nada a 15/.test(x)), "en el agua nada 15 m por asalto", JSON.stringify(v));
   const n = mk("tiburon"); n.E("agua", { accion: "entrar", quienes: ["Nerea"] });
   t(velocidadDe(n.p, localizar(n.p, "Nerea")).metros === 12, "otra subespecie (Tiburón nivel 1): nado base del Tritón, 12 m");
   { const nv = (lv: number) => { const q = mk("tiburon", { nivel: lv }); q.E("agua", { accion: "entrar", quienes: ["Nerea"] }); return velocidadDe(q.p, localizar(q.p, "Nerea")).metros; };
