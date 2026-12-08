@@ -1006,3 +1006,7 @@ Los niveles 1-2 son altos porque en el simulador los PJ caen a 0 PV sin que nadi
 - Ajustes de detección, lectura e iniciativa: arrogante -4/-3/+1, confiado -3/-2/+1, impulsivo lectura -1, temerario -4/-2/+1, fanático -3/-3/0.
 
 **Cifras (Δ victorias medio / Δ PV medio, en puntos).** arrogante +1,4/+0,9 · confiado +1,3/+0,8 · impulsivo +0,3/+1,0 · temerario +1,4/+0,8 · prudente +0,4/-0,3 · calculador +0,4/-0,3 · paranoico -0,9/-0,2 · sereno +1,0/+0,1 · cobarde 0,0/+0,7 · fanático +1,4/+0,7 · valiente -0,3/+0,1 · supersticioso -0,3/+0,1. Rango total -0,9..+1,4: ninguna domina ni queda inútil. El efecto de `torpezaDespues` es poco sensible (temerario n=1000: Δvic 2,8/2,4/1,8 con 2/4/6), así que se deja en 2. El paranoico queda algo bajo a propósito (su coste es la tensión).
+
+## 29. Ataque furtivo y armadura: solo ligera (propuesta a confirmar)
+
+Petición del dueño: el pícaro (en el motor, el Degollador) no usa armadura pesada ni media, solo ligera. Se implementa como el Bárbaro (§27): no se prohíbe ponérsela, se pierde el rasgo clave (ataque furtivo y Estudiar a la presa). Ligeras: Armadura de cuero (11) y Cuero tachonado (12); medias: Escamas y Coraza (14); pesadas: Cota de mallas (16) y Placas (18). Efecto de equilibrio: el Degollador, d8 con CA de cuero (11 + DES, 14-15 con DES 16-18), no puede combinar CA media/pesada con furtivo; hoy nunca la llevaba (equipo inicial y simulador: cuero), así que la partida normal no cambia. El simulador (`--n 40 --rapido`) da el mismo resultado. Detalle en README 119.

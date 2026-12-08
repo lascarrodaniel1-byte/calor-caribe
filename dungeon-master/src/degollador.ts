@@ -6,7 +6,7 @@ import { danarConTipo, perfilDePnj } from "./bestiario.js";
 import { aplicarDano } from "./danos.js";
 import { aplicarCondicion, localizar, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
-import { CD_ACCESO_SEGURO, dardosDe, DARDOS_POR_VIAL, esDegollador, furtivoDados, MAX_DARDOS, SUSTANCIAS, totalDardos } from "./degollador_base.js";
+import { armaduraBloqueaFurtivo, textoBloqueoFurtivo, CD_ACCESO_SEGURO, dardosDe, DARDOS_POR_VIAL, esDegollador, furtivoDados, MAX_DARDOS, SUSTANCIAS, totalDardos } from "./degollador_base.js";
 import { resolverPrueba } from "./pruebas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, usarRecurso } from "./recursos.js";
 import { mod, signo } from "./reglas.js";
@@ -43,6 +43,8 @@ RECURSOS_CLASE["Degollador"] = [
     recarga: "corto",
     efecto: (p) => {
       if (!estudiando || !p.presa) throw new Error("Estudiar a la presa se usa con estudiar_presa, diciendo a quién.");
+      const pesada = armaduraBloqueaFurtivo(p);
+      if (pesada) throw new Error(textoBloqueoFurtivo(pesada)); // no se gasta el uso: el error corta antes (y estudiarPresa restaura la presa)
       return `${p.nombre} estudia a ${p.presa.objetivo}: aprende su rutina, sus descuidos y por dónde entrarle. Su primer ataque contra ${p.presa.objetivo} tendrá ventaja y sumará ${furtivoDados(p.nivel)}d6 de ataque furtivo (lo aplica el programa).`;
     },
   },
@@ -74,6 +76,8 @@ export function aplicarPresa(partida: Partida, e: DatosAtaque): { e: DatosAtaque
   if (!p || !esDegollador(p) || !p.presa || p.presa.usada) return nada;
   const a = norm(p.presa.objetivo), b = norm(e.objetivo);
   if (!(a === b || a.includes(b) || b.includes(a))) return nada;
+  const pesada = armaduraBloqueaFurtivo(p); // partida antigua: ya tenía presa estudiada y lleva armadura media o pesada → sin ventaja ni furtivo, y la presa no se gasta
+  if (pesada) return { ...nada, nota: `🚫 ${p.nombre} no aprovecha a su presa: con ${pesada.nombre} (CA ${pesada.ca}) el Degollador no hace ataque furtivo (solo con armadura ligera).` };
   const dados = furtivoDados(p.nivel);
   const presa = p.presa;
   presa.usada = true;

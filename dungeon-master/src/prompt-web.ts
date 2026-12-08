@@ -19,7 +19,7 @@ import { REGLAS_NARRATIVA, REGLAS_NARRATIVA_BASE } from "./narrativa.js";
 import { REGLAS_ESPACIO_TIEMPO } from "./espacio.js";
 import { REGLAS_ENCUENTROS } from "./encuentros.js";
 import { REGLAS_MANOS } from "./manos.js";
-import { REGLAS_DEGOLLADOR } from "./degollador_base.js";
+import { REGLAS_DEGOLLADOR, REGLAS_FURTIVO_ARMADURA } from "./degollador_base.js";
 import { REGLAS_FLAGELANTE } from "./flagelante_base.js";
 import { REGLAS_ARTES } from "./estilos.js";
 import { REGLAS_SEGADOR } from "./segador_base.js";
@@ -246,7 +246,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return REGLAS_NARRATIVA;
     case "clase": {
       const c = Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase() === String(nombre ?? "").toLowerCase().trim()) ?? (nombre ? Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase().includes(String(nombre).toLowerCase().trim())) : undefined);
-      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
+      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") + (c === "Degollador" ? `\n${REGLAS_FURTIVO_ARMADURA}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
     }
     case "criatura": {
       const c = nombre ? buscarCriatura(nombre) : undefined;

@@ -1,9 +1,29 @@
 // Parte sin dependencias del Degollador (la usan la ficha, el combate y las salvaciones).
 import type { Personaje } from "./estado.js";
 import { raza } from "./mundo.js";
+import { armaduraMasPesada, type ArmaduraFuria } from "./furia_base.js";
 
 import { nvl } from "./niveles.js";
 export const esDegollador = (p: Personaje) => p.clase === "Degollador";
+// Ataque furtivo y armadura (README 119; PROPUESTA A CONFIRMAR, mismo patrón que la Furia del Berserker): el Degollador solo hace ataque furtivo con armadura LIGERA
+// (Armadura de cuero CA 11, Cuero tachonado CA 12). Escamas y Coraza (CA 14) son medias; Cota de mallas (16) y Placas (18), pesadas. Se decide por la CA base del catálogo
+// (función pura de furia_base.ts); el escudo no cuenta y una armadura sin base reconocible (loriga, brigantina…) no bloquea. Puede ponerse la que quiera: pierde el furtivo.
+export const CA_MAX_FURTIVO = 12;
+/** ¿Lleva una armadura media o pesada que le impide el ataque furtivo y estudiar a la presa? (solo el Degollador; CA base > CA_MAX_FURTIVO). Devuelve cuál, o null. */
+export function armaduraBloqueaFurtivo(p: Pick<Personaje, "clase" | "inventario" | "armadura">): ArmaduraFuria | null {
+  if (p.clase !== "Degollador") return null;
+  const a = armaduraMasPesada(p);
+  return a && a.ca > CA_MAX_FURTIVO ? a : null;
+}
+export const categoriaArmadura = (ca: number) => (ca > 14 ? "pesada" : "media");
+export const textoBloqueoFurtivo = (a: ArmaduraFuria) => `Con ${a.nombre} (CA ${a.ca}, armadura ${categoriaArmadura(a.ca)}) el Degollador no puede estudiar a su presa ni hacer ataque furtivo: solo con armadura ligera (cuero o cuero tachonado, CA ${CA_MAX_FURTIVO} o menos).`;
+export const avisoFichaFurtivo = (a: ArmaduraFuria) => `🚫 Ataque furtivo bloqueado por armadura ${categoriaArmadura(a.ca)} (${a.nombre}, CA ${a.ca}; solo ligera, máximo ${CA_MAX_FURTIVO})`;
+/** Formulario: ¿el equipo inicial de la clase más el extra escrito supera CA 12 para un Degollador? Aviso corto o "". */
+export function avisoFormularioFurtivo(clase: string, equipoInicial: string, extra: string): string {
+  const a = armaduraBloqueaFurtivo({ clase, inventario: [equipoInicial, extra], armadura: undefined });
+  return a ? `⚠ ${a.nombre} (CA ${a.ca}) le quitaría el ataque furtivo: el Degollador solo lo hace con armadura ligera (cuero o cuero tachonado). Puedes llevarla, pero sin furtivo.` : "";
+}
+export const REGLAS_FURTIVO_ARMADURA = `- FURTIVO Y ARMADURA: el Degollador solo hace ataque furtivo (y estudiar a la presa, que lo lleva) con armadura LIGERA: Armadura de cuero (CA 11) o Cuero tachonado (CA 12). Armadura de escamas y Coraza (CA 14, medias) y Cota de mallas (16) y Armadura de placas (18, pesadas) lo bloquean; sirven también sus versiones de buena factura, encantadas y reliquias, que se evalúan por su base. El escudo no cuenta. Una armadura sin base en el catálogo (loriga, brigantina…) no bloquea. Con ella puesta, estudiar_presa falla con el motivo y no gasta el uso, y un atacar contra una presa ya estudiada no tiene ventaja ni suma el furtivo (la presa no se consume). Tampoco sumes tú furtivo a mano. Se libera quitándose la armadura (quitar_objetos o armadura: []). La ficha avisa «🚫 Ataque furtivo bloqueado por armadura». Nada más cambia: puede llevarla, vender o guardar armaduras, y la armadura por regiones es la de siempre.`;
 export const DARDOS_INICIALES = 20, DARDOS_POR_VIAL = 3, MAX_DARDOS = 50, ALCANCE_CERBATANA = 30;
 /** Sustancias con que se impregnan los dardos: los viales de veneno y de sueño. */
 export const SUSTANCIAS = ["Hiel de Víbora Gris", "Leche de Amapola Negra"] as const;

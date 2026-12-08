@@ -1,4 +1,4 @@
-// Furia y armadura (README 114) en el formulario de personaje: un Berserker con equipo inicial por defecto no ve ningún aviso; si escribe una armadura de CA > 14 en el equipo
+// Furia y armadura (README 114) y furtivo y armadura (README 119) en el formulario de personaje: un Berserker con equipo inicial por defecto no ve ningún aviso; si escribe una armadura de CA > 14 en el equipo
 // extra (Cota de mallas, Armadura de placas) aparece el aviso corto «le impediría entrar en furia»; con Coraza o escudo no; otra clase con placas no avisa; el aviso no impide
 // enviar la ficha; 390 px sin desbordes y con captura.
 import { lanzar, MOCK, salida, paginaDe } from "./_comun.mjs";
@@ -42,6 +42,31 @@ t(/placas/.test(await aviso()), "vuelve el aviso al volver a Berserker");
 await pg.evaluate(() => { const f = document.getElementById("form-personaje"); f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); }); await pg.waitForTimeout(300);
 const reg = await pg.evaluate(() => document.getElementById("registro")?.innerText || "");
 t(/le impediría entrar en furia/.test(reg), "el aviso no impide enviar la ficha, y el DM lo recibe", (/⚠[^\n]*/.exec(reg) || [""])[0].slice(0, 90));
+// Degollador (README 119): ayuda de la clase con la restricción, equipo inicial ligero, aviso del furtivo con armadura media o pesada.
+const ayuda = () => pg.evaluate(() => document.getElementById("pj-clase-ayuda")?.innerText || "");
+await pg.click("#crear-personaje"); await pg.waitForTimeout(500);
+await pg.fill("#pj-nombre", "Sil"); await pg.selectOption("#pj-genero", "Femenino");
+await pg.selectOption("#pj-raza", "Enano de Karak-Dûm"); await pg.selectOption("#pj-clase", "Degollador");
+await pg.selectOption("#pj-vet", "curtido"); await pg.selectOption("#pj-per1", { index: 1 });
+for (const [i, a] of ["fue", "des", "con", "int", "sab", "car"].entries()) await pg.selectOption("#pj-a-" + a, String([8, 15, 13, 12, 10, 14][i])).catch(() => {});
+await pg.fill("#pj-trasfondo", "Asesina a sueldo de Aldenmar que cobra por adelantado y no deja testigos.");
+await pg.fill("#pj-extra", ""); await pg.waitForTimeout(200);
+const ay = await ayuda();
+t(/Armadura de cuero/.test(ay) && /solo hace ataque furtivo con armadura ligera/.test(ay), "Degollador: la ayuda de la clase enseña el equipo ligero y la restricción", ay.slice(0, 160));
+t((await aviso()) === "", "Degollador con el equipo inicial: sin aviso");
+await pg.fill("#pj-extra", "Cuero tachonado, escudo"); await pg.waitForTimeout(150);
+t((await aviso()) === "", "Degollador con cuero tachonado y escudo: sin aviso");
+await pg.fill("#pj-extra", "Cota de mallas"); await pg.waitForTimeout(150);
+const a2 = await aviso();
+t(/Cota de mallas \(CA 16\)/.test(a2) && /ataque furtivo/.test(a2) && /ligera/.test(a2) && a2.length < 220, "Degollador con cota de mallas: aviso corto del furtivo", a2);
+await pg.fill("#pj-extra", "Coraza"); await pg.waitForTimeout(150);
+t(/Coraza \(CA 14\)/.test(await aviso()), "Degollador con coraza (media): aviso");
+t(await sinDesborde(), "390 px: sin desbordes con el aviso del Degollador");
+await pg.locator("#pj-aviso-furia").scrollIntoViewIfNeeded();
+await pg.screenshot({ path: salida("furtivo-armadura-formulario-390.png") });
+await pg.evaluate(() => { const f = document.getElementById("form-personaje"); f.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); }); await pg.waitForTimeout(300);
+const reg2 = await pg.evaluate(() => document.getElementById("registro")?.innerText || "");
+t(/le quitaría el ataque furtivo/.test(reg2), "el aviso del furtivo no impide enviar la ficha, y el DM lo recibe");
 console.log("errores de página:", errs.length, errs.slice(0, 2));
 console.log(fallos ? `FALLAN ${fallos}` : "todo bien");
 await b.close();

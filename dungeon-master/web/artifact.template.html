@@ -3485,7 +3485,7 @@
       $("pj-subespecie").parentElement.hidden = !esTriton;
       const sub = esTriton ? DF.subespecies.lista.find((x) => x.id === $("pj-subespecie").value) : null;
       $("pj-subespecie-ayuda").textContent = !esTriton ? "" : sub ? `${sub.aspecto} Combate: ${sub.combate} Utilidad: ${sub.utilidad}` : "Obligatoria: elige tu subespecie. No cambia los atributos; da un cambio de fisonomía, un rasgo de combate y otro de utilidad.";
-      $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${clase.equipo}` : "";
+      $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${clase.equipo}${clase.armadura ? " " + clase.armadura : ""}` : "";
       // El estilo depende de la clase: al cambiarla se rehace la lista (el Flagelante lleva el Haemajitsu fijo).
       const selE = $("pj-estilo");
       if (form.claseEstilo !== $("pj-clase").value) {
@@ -3512,7 +3512,7 @@
         : `Tu personaje no nace con ningún don arcano (d20 = ${tirada.tirada}).`;
       $("pj-aviso-draco").hidden = $("pj-raza").value !== DF.avisoDraconiano.raza;
       $("pj-aviso-draco").textContent = $("pj-aviso-draco").hidden ? "" : DF.avisoDraconiano.texto + ($("pj-clase").value === "Hechicero" ? " Elige otra clase: el Hechicero está cerrado para él." : "");
-      $("pj-aviso-furia").textContent = FM.avisoFuriaFormulario($("pj-clase").value, $("pj-extra").value); // Berserker con armadura de CA > 14: sin furia
+      $("pj-aviso-furia").textContent = FM.avisoArmaduraFormulario($("pj-clase").value, $("pj-extra").value); // Berserker con armadura de CA > 14: sin furia; Degollador con armadura media o pesada: sin furtivo
       $("pj-aviso-furia").hidden = !$("pj-aviso-furia").textContent;
       $("pj-magia").hidden = !clase?.mago;
       $("pj-dotes").hidden = $("pj-raza").value !== "Humano del Faro";

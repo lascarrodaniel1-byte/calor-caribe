@@ -209,7 +209,7 @@ export const CLASES: Clase[] = [
     principal: "DES",
     salvaciones: "DES, INT",
     rasgos: [
-      "Ataque furtivo: +1d6 daño con ventaja o un aliado adyacente al objetivo",
+      "Ataque furtivo: +1d6 daño con ventaja o un aliado adyacente al objetivo. Solo con armadura ligera (cuero, cuero tachonado; propuesta a confirmar): con una media o pesada no lo hace ni estudia a la presa; el escudo no cuenta",
       "Pericia en dos habilidades",
       "Jerga de ladrones de Aldenmar: asesino a sueldo de la organización criminal de la ciudad (sin nombre ni ritos) o por su cuenta",
       "Estudiar a la presa (estudiar_presa, 1 uso por descanso corto): observa a un objetivo fuera de combate; su primer ataque contra él tiene ventaja y suma el furtivo",
