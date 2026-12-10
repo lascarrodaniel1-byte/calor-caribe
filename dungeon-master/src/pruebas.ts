@@ -3,7 +3,7 @@
 // o el trasfondo del personaje la justifican.
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
-import { esCantor, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
+import { esCantor, inspiracionAlFallar, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, reconocer } from "./condiciones.js";

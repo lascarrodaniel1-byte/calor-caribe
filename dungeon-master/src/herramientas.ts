@@ -57,7 +57,7 @@ import { descanso, usarRecurso } from "./recursos.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
-import { CLASE_CANTOR, errorPericias, PERICIAS_POSIBLES } from "./bardo_base.js";
+import { CLASE_CANTOR, errorPericias, fijarPartidaActiva, PERICIAS_POSIBLES } from "./bardo_base.js";
 import { rasgoConObjetivoCantor } from "./bardo.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";

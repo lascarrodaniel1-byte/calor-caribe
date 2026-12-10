@@ -294,4 +294,56 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(sistemaWeb().length <= 67600, "prompt <= 67.600", String(sistemaWeb().length));
 }
 
+// ---- 9. Inspiración aplicada sola (paso 6)
+{
+  const mkG = () => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel: 1, pv_max: 20, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    return { p, E, h: () => p.personajes.Hugo as any }; };
+  const sal = (g: any, d20: number, d6: number, cd = 12) => { iniciarRegistroDados([{ caras: 20, valor: d20 }, { caras: 20, valor: d20 }, { caras: 6, valor: d6 }]); const r = lanza(() => g.E("prueba", { quien: "Hugo", tipo: "salvacion", atributo: "sab", cd, motivo: "un susurro" })); liberarDados(); return r; };
+  // Salvación: Hugo SAB 12 (+1, sin competencia en SAB de Mercenario: ver margen en la salida)
+  const g = mkG(); g.h().inspiracion = { dado: "d6", por: "Lira" };
+  const r1 = sal(g, 8, 5);
+  t(/Inspiración de Lira \(d6\)/.test(r1) && /lo salva/.test(r1) && /ÉXITO/.test(r1) && !g.h().inspiracion, "salvación: falla por poco, el dado la salva y se gasta", r1.slice(-150));
+  const g2 = mkG(); g2.h().inspiracion = { dado: "d6", por: "Lira" };
+  const r2 = sal(g2, 8, 1);
+  t(/no basta/.test(r2) && /FALLO/.test(r2) && !g2.h().inspiracion, "si el dado no basta, se gasta igualmente", r2.slice(-120));
+  const g3 = mkG(); g3.h().inspiracion = { dado: "d6", por: "Lira" };
+  const r3 = sal(g3, 3, 6, 20);
+  t(!/Inspiración/.test(r3) && /FALLO/.test(r3) && !!g3.h().inspiracion, "margen mayor que el dado: no se gasta", r3.slice(-100));
+  const g4 = mkG(); g4.h().inspiracion = { dado: "d6", por: "Lira" };
+  const r4 = sal(g4, 20, 6);
+  t(!/Inspiración/.test(r4) && !!g4.h().inspiracion, "si la tirada ya acierta, el dado se conserva");
+  const g5 = mkG(); g5.h().inspiracion = { dado: "d6", por: "Lira" };
+  const r5 = sal(g5, 1, 6, 4);
+  t(!/Inspiración/.test(r5) && /FALLO/.test(r5) && !!g5.h().inspiracion, "con 1 natural no hay dado que valga");
+  // Pruebas de habilidad
+  const g6 = mkG(); g6.h().inspiracion = { dado: "d6", por: "Lira" };
+  iniciarRegistroDados([{ caras: 20, valor: 9 }, { caras: 20, valor: 9 }, { caras: 6, valor: 6 }]);
+  const r6 = lanza(() => g6.E("prueba", { quien: "Hugo", habilidad: "atletismo", cd: 14, motivo: "trepar" })); liberarDados();
+  t(/Inspiración de Lira/.test(r6) && !g6.h().inspiracion, "prueba de habilidad: el dado se aplica solo", r6.slice(-140));
+  // Salvación de muerte: no
+  const g7 = mkG(); g7.h().inspiracion = { dado: "d6", por: "Lira" }; g7.h().pv = 0; g7.h().condiciones.push("inconsciente");
+  lanza(() => g7.E("salvacion_muerte", { quien: "Hugo" }));
+  t(!!g7.h().inspiracion, "la salvación de muerte no gasta la Inspiración");
+  // Ataque + topes
+  const ataque = (g: any, d20: number, obj: string) => { iniciarRegistroDados([{ caras: 20, valor: d20 }, { caras: 20, valor: d20 }]); const r = lanza(() => g.E("atacar", { atacante: "Hugo", objetivo: obj, arma: "Espada larga", dano: "1d8" })); liberarDados(); return r; };
+  const ga = mkG(); ga.E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(ga.p.jefes)[0] as any; j.pv = j.pv_max = 900;
+  ga.E("iniciativa", { participantes: ["Lira", "Hugo", j.nombre] });
+  ga.h().inspiracion = { dado: "d6", por: "Lira" };
+  let usada = ""; let v = 2;
+  for (; v < 20 && !usada; v++) { const r = ataque(ga, v, j.nombre); if (/Inspiración de Lira/.test(r)) usada = r; }
+  t(!!usada && !ga.h().inspiracion && ga.p.combate!.inspiracion?.usos === 1, "ataque: el dado convierte un fallo por poco en impacto o se gasta", usada.slice(0, 160));
+  ga.h().inspiracion = { dado: "d6", por: "Lira" };
+  const mismo = ataque(ga, v, j.nombre);
+  t(!/Inspiración de Lira/.test(mismo) && !!ga.h().inspiracion, "una sola Inspiración por asalto");
+  // segundo uso en el asalto siguiente, tercero no
+  ga.E("siguiente_asalto", {});
+  let u2 = false; for (let w = 2; w < 20 && !u2; w++) u2 = /Inspiración de Lira/.test(ataque(ga, w, j.nombre));
+  t(u2 && ga.p.combate!.inspiracion?.usos === 2, "la segunda del combate sí cabe en otro asalto");
+  ga.h().inspiracion = { dado: "d6", por: "Lira" }; ga.E("siguiente_asalto", {});
+  let u3 = false; for (let w = 2; w < 20 && !u3; w++) u3 = /Inspiración de Lira/.test(ataque(ga, w, j.nombre));
+  t(!u3 && !!ga.h().inspiracion, "máximo 2 por combate: la tercera no se aplica y el dado se conserva");
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
