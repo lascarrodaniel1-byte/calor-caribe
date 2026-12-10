@@ -1,5 +1,5 @@
 // Equilibrio del Cantor de Pira (docs/BALANCE.md §30), con el motor REAL. Complementa a `simular.ts --bardo` (victorias del grupo contra el sorteo real) con tres medidas:
-//  C. Inspiración y Himno en un combate fijo de 4 asaltos contra un Ogro (CA 11; Garrote +6 2d8+4), como `barbero.ts`: filas «referencia», «Inspiración» (una por asalto al aliado sin dado; el motor aplica solo
+//  C. Inspiración y Himno en un combate fijo de 4 asaltos contra un Ogro (CA 15 + 1 cada 4 niveles; Garrote +6 2d8+4), como `barbero.ts`: filas «referencia», «Inspiración» (una por asalto al aliado sin dado; el motor aplica solo
 //     los topes: 2 por combate y solo si el dado cambia la tirada), «Himno» (asalto 1; los ataques de los PJ llevan presion_extra 1: hay una presión de miedo) y «Himno + Inspiración». Daño al Ogro, daño recibido.
 //  E. Economía de PV: tres combates seguidos contra un Ogro con un descanso corto entre cada uno, con y sin Cantor (Canción de descanso): PV recuperados, % de los PV perdidos y grupos que llegan en pie al último combate.
 //  F. Pruebas de habilidad: probabilidad exacta de éxito (d20, 20 natural siempre pasa, 1 natural siempre falla) con y sin Pericia / Aprendiz de mucho, contra CD 10-25 en los niveles 1, 7 y 15.
@@ -23,10 +23,11 @@ const CANT = (nivel: number, pv: number) => ({ don_arcano: false, nombre: "Lira"
 const pvDe = (nivel: number) => 12 + (nivel - 1) * 8; // d10 + CON +2 por nivel
 
 // ------------------------------------------------------------------ C. Inspiración y Himno
-const FILAS: Record<string, { nombre: string; inspira?: boolean; himno?: boolean }> = {
-  ref: { nombre: "referencia (el Cantor solo ataca)" },
+const FILAS: Record<string, { nombre: string; inspira?: boolean; himno?: boolean; miedo?: boolean }> = {
+  ref: { nombre: "referencia (el Cantor solo ataca, sin miedo)" },
+  miedo: { nombre: "con una presión de miedo y sin Himno (lo que quita el Himno)", miedo: true },
   insp: { nombre: "Inspiración al aliado sin dado, cada asalto", inspira: true },
-  himno: { nombre: "Himno de pira en el asalto 1 (con una presión de miedo)", himno: true },
+  himno: { nombre: "con una presión de miedo y el Himno de pira en el asalto 1", himno: true },
   ambos: { nombre: "Himno + Inspiración", himno: true, inspira: true },
 };
 function combateC(nivel: number, f: (typeof FILAS)[string]) {
@@ -37,7 +38,7 @@ function combateC(nivel: number, f: (typeof FILAS)[string]) {
   E("iniciativa", { participantes: ["Lira", "Hugo", "Nea", j.nombre] });
   p.combate!.orden = [{ nombre: "Lira", total: 20 }, { nombre: "Hugo", total: 15 }, { nombre: "Nea", total: 14 }, { nombre: j.nombre, total: 10 }];
   const inicio = ["Lira", "Hugo", "Nea"].reduce((s, n) => s + p.personajes[n].pv, 0);
-  const extra = f.himno ? { presion_extra: 1 } : {};
+  const extra = { ca: 15 + Math.floor((nivel - 1) / 4), ...(f.himno || f.miedo ? { presion_extra: 1 } : {}) }; // CA de combate: el Ogro de siempre (11) se acierta con casi cualquier tirada y el dado de Inspiración nunca importaría
   for (let a = 1; a <= 4; a++) {
     if (f.himno && a === 1) ign(() => E("usar_recurso", { quien: "Lira", recurso: "Canto", opcion: "himno" }));
     else if (f.inspira) { const al = ["Hugo", "Nea"].find((x) => !p.personajes[x].inspiracion); if (al) ign(() => E("usar_recurso", { quien: "Lira", recurso: "Inspiración", objetivo: al })); }
