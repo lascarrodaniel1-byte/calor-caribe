@@ -12,12 +12,14 @@ import { TESORO } from "../../src/tesoro.ts";
 import { tomarDote } from "../../src/dotes.ts";
 import { finales, validarFicha, DATOS_FORMULARIO, textoFicha, type DatosFicha } from "../../src/formulario.ts";
 import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
-import { INSTRUMENTOS, TOPE_CAR_CANTOR, periciasDe, maxPericias } from "../../src/bardo_base.ts";
+import { INSTRUMENTOS, TOPE_CAR_CANTOR, periciasDe, maxPericias, caras, usosInspiracion, usosCanto } from "../../src/bardo_base.ts";
+import { recursosDe } from "../../src/recursos.ts";
 import { tienePericia } from "../../src/pruebas.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
-const lanza = (f: () => any): string => { try { const r = f(); return typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r); } catch (e) { return "ERROR: " + (e as Error).message; } };
+const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
+const lanza = (f: () => any): string => { try { const r = f(); return r?.error ? "ERROR: " + txt(r) : txt(r); } catch (e) { return "ERROR: " + (e as Error).message; } };
 const CAN = "Cantor de Pira";
 const ATRS = { fue: 10, des: 14, con: 12, int: 10, sab: 12, car: 17 };
 function mk(o: { raza?: string; nivel?: number; inventario?: string[]; car?: number } = {}) {
@@ -155,6 +157,103 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(periciasDe(y.p.personajes.Zeta as any).join() === "sigilo,historia", "volver a guardar la ficha conserva las pericias");
   t(/Pericia: Persuasión, Engaño · Aprendiz de mucho/.test(fichaTexto(mk().v())), "la ficha enseña la Pericia y Aprendiz de mucho", fichaTexto(m.v()).split("\n").find((l) => /🎵/.test(l)));
   t(/Pericia \(competencia doble\)/.test(consultarReglas("clase", "Cantor de Pira")), "la regla de la clase explica la Pericia");
+}
+
+// ---- 7. Recursos Inspiración y Canto (paso 4)
+{
+  const grupo = (o: { nivel?: number; car?: number; combate?: boolean } = {}) => {
+    const m = mk({ nivel: o.nivel ?? 1, car: o.car ?? 17 }); // CAR 17 + dote gratis = 18 (+4)
+    m.E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    m.E("guardar_personaje", { don_arcano: false, nombre: "Nea", jugador: "Nea", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    m.E("aparecer_criatura", { nombre: "Lobo de Ceniza" });
+    const j = Object.values(m.p.jefes)[0] as any; j.pv = j.pv_max = 500;
+    if (o.combate) m.E("iniciativa", { participantes: ["Lira", "Hugo", "Nea", j.nombre] });
+    return { ...m, j, h: () => m.p.personajes.Hugo as any, n: () => m.p.personajes.Nea as any };
+  };
+  const usa = (m: any, recurso: string, extra: object = {}, quien = "Lira") => lanza(() => m.E("usar_recurso", { quien, recurso, ...extra }));
+  const gastados = (m: any, r: string) => m.v().gastados?.[r] ?? 0;
+  // datos por nivel
+  t(caras(1) === 6 && caras(nvl(5) - 1) === 6 && caras(nvl(5)) === 8 && caras(nvl(9)) === 10 && caras(nvl(13)) === 12, "dado de Inspiración: d6 (1), d8 (7), d10 (11), d12 (15)", [1, 7, 11, 15].map((n) => caras(n)).join());
+  t(usosInspiracion(1, 4) === 4 && usosInspiracion(1, 1) === 2 && usosInspiracion(1, 0) === 2 && usosInspiracion(7, 3) === 4 && usosInspiracion(11, 4) === 6 && usosInspiracion(15, 4) === 7, "usos de Inspiración: max(2, mod CAR) y +1 en 7, 11 y 15");
+  t([1, 3, 4, 10, 11, 20].map(usosCanto).join() === "2,2,3,3,4,4", "usos de Canto: 2, 3 desde el nivel 4 y 4 desde el 11", [1, 3, 4, 10, 11, 20].map(usosCanto).join());
+  const m = grupo();
+  const rec = recursosDe(m.v()).map((x) => `${x.def.nombre} ${x.max}/${x.def.recarga}`);
+  t(rec.join() === "Inspiración 4/largo,Canto 2/corto", "nivel 1, CAR 18: Inspiración 4 (descanso largo) y Canto 2 (descanso corto)", rec.join());
+  t(/Usos: Inspiración 4\/4 \(descanso largo\) · Canto 2\/2 \(descanso corto\)/.test(fichaTexto(m.v())), "la ficha enseña los usos");
+  const flojo = grupo({ car: 11 }); t(recursosDe(flojo.v()).find((x) => x.def.nombre === "Inspiración")!.max === 3 || recursosDe(flojo.v()).find((x) => x.def.nombre === "Inspiración")!.max === 2, "con CAR bajo, al menos 2 usos");
+  const alto = grupo({ nivel: 15, car: 22 }); const ra = recursosDe(alto.v());
+  t(ra.find((x) => x.def.nombre === "Inspiración")!.max === usosInspiracion(15, Math.floor((alto.v().atributos.car - 10) / 2)) && ra.find((x) => x.def.nombre === "Canto")!.max === 4, "nivel 15: Inspiración con +3 usos y Canto 4");
+  t(!recursosDe(m.h()).some((x) => /Inspiración|Canto/.test(x.def.nombre)), "otras clases no tienen estos recursos");
+  t(/no tiene «Inspiración»/.test(usa(m, "Inspiración", { objetivo: "Nea" }, "Hugo")), "un no-Cantor no puede usar Inspiración");
+
+  // Dar la Inspiración
+  const r1 = usa(m, "Inspiración", { objetivo: "Hugo" });
+  t(!/^ERROR/.test(r1) && m.h().inspiracion?.dado === "d6" && m.h().inspiracion?.por === "Lira" && gastados(m, "Inspiración") === 1, "da un dado d6 al aliado y gasta un uso", r1.slice(0, 90));
+  t(/Quedan 3\/4/.test(r1) && /acción adicional/.test(r1), "dice cuántos quedan y que es acción adicional");
+  t(/Lleva la Inspiración de Lira: d6/.test(fichaTexto(m.h())), "la ficha del aliado enseña su dado");
+  const r2 = usa(m, "Inspiración", { objetivo: "Hugo" });
+  t(/^ERROR/.test(r2) && /ya lleva una Inspiración/.test(r2) && gastados(m, "Inspiración") === 1, "uno por aliado: no se acumula ni gasta el uso", r2.slice(0, 80));
+  t(/^ERROR/.test(usa(m, "Inspiración", { objetivo: "Lira" })) && gastados(m, "Inspiración") === 1 && !m.v().inspiracion, "no a sí mismo (y no se gasta)");
+  t(/^ERROR/.test(usa(m, "Inspiración", {})), "pide objetivo");
+  t(/criatura/.test(usa(m, "Inspiración", { objetivo: m.j.nombre })) && gastados(m, "Inspiración") === 1, "no a una criatura");
+  t(/^ERROR/.test(usa(m, "Inspiración", { objetivo: "Nadie" })), "un objetivo desconocido da error");
+  // Oído, voz, 0 PV
+  m.n().condiciones.push("ensordecido");
+  t(/no oye/.test(usa(m, "Inspiración", { objetivo: "Nea" })) && !m.n().inspiracion && gastados(m, "Inspiración") === 1, "un aliado ensordecido no la recibe");
+  m.n().condiciones = ["oídos tapados"];
+  t(/no oye/.test(usa(m, "Inspiración", { objetivo: "Nea" })), "ni con los oídos tapados (tapones de cera)");
+  m.n().condiciones = []; m.n().pv = 0;
+  t(/0 PV/.test(usa(m, "Inspiración", { objetivo: "Nea" })), "ni a 0 PV");
+  m.n().pv = 40; m.v().condiciones.push("sin voz");
+  t(/sin voz/.test(usa(m, "Inspiración", { objetivo: "Nea" })) && gastados(m, "Inspiración") === 1, "el Cantor sin voz no puede inspirar");
+  m.v().condiciones = ["incapacitado"];
+  t(/incapacitado/.test(usa(m, "Inspiración", { objetivo: "Nea" })), "ni incapacitado");
+  m.v().condiciones = []; m.v().secuelas = ["mudo: no puede hablar"];
+  t(/sin voz/.test(usa(m, "Inspiración", { objetivo: "Nea" })), "ni con la secuela «mudo»");
+  m.v().secuelas = [];
+  // Alcance con plano
+  m.p.plano = { puntos: { Lira: { x: 0, y: 0 }, Hugo: { x: 5, y: 0 }, Nea: { x: 30, y: 0 } } } as any;
+  const lej = usa(m, "Inspiración", { objetivo: "Nea" });
+  t(/30 m/.test(lej) && /alcance 18/.test(lej) && !m.n().inspiracion, "con plano, a 30 m no oye (alcance 18 m)", lej.slice(0, 80));
+  m.v().nivel = 11; t(!/^ERROR/.test(usa(m, "Inspiración", { objetivo: "Nea" })) && m.n().inspiracion?.dado === "d10", "desde el nivel 11 el alcance es 36 m y el dado, d10");
+  m.v().nivel = 1;
+  // PNJ
+  m.E("pnj", { nombre: "Mara", rol: "herrera", voz: "seca", quiere: "paz" });
+  const rp = usa(m, "Inspiración", { objetivo: "Mara" });
+  t(!/^ERROR/.test(rp) && /PNJ/.test(rp) && /1d6/.test(rp), "a un PNJ: el DM suma el dado (sin ficha de dado)", rp.slice(0, 90));
+  // Canto
+  const rc = usa(m, "Canto", {});
+  t(/^ERROR/.test(rc) && gastados(m, "Canto") === 0, "Canto sin opcion no se gasta");
+  // Descansos
+  const antes = gastados(m, "Inspiración");
+  m.E("descanso", { tipo: "corto" });
+  t(!m.h().inspiracion && !m.n().inspiracion && gastados(m, "Inspiración") === antes, "un descanso corto disipa los dados, pero no recarga la Inspiración");
+  m.E("descanso", { tipo: "largo" });
+  t(gastados(m, "Inspiración") === 0 && /Inspiración 4\/4/.test(fichaTexto(m.v())), "el descanso largo recarga la Inspiración");
+  usa(m, "Inspiración", { objetivo: "Hugo" });
+  m.E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"] });
+  t(m.h().inspiracion?.dado === "d6", "volver a guardar la ficha conserva el dado");
+  // Agotar usos
+  const g = grupo({ car: 11 }); // CAR 12 (+1): 2 usos
+  usa(g, "Inspiración", { objetivo: "Hugo" }); usa(g, "Inspiración", { objetivo: "Nea" });
+  g.h().inspiracion = undefined;
+  t(/ya gastó Inspiración \(0\/2\)/.test(usa(g, "Inspiración", { objetivo: "Hugo" })), "sin usos no se puede inspirar", usa(g, "Inspiración", { objetivo: "Hugo" }).slice(0, 80));
+}
+
+// ---- 7b. Una sola acción adicional por asalto
+{
+  const m = (() => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel: 1, pv_max: 20, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;
+    E("iniciativa", { participantes: ["Lira", "Hugo", j.nombre] }); return { p, E, v: () => p.personajes.Lira as any, h: () => p.personajes.Hugo as any }; })();
+  const usa = (recurso: string, extra: object = {}) => lanza(() => m.E("usar_recurso", { quien: "Lira", recurso, ...extra }));
+  t(!/^ERROR/.test(usa("Inspiración", { objetivo: "Hugo" })), "en combate, inspira (acción adicional)");
+  m.h().inspiracion = undefined;
+  const otra = usa("Inspiración", { objetivo: "Hugo" });
+  t(/acción adicional/.test(otra) && /^ERROR/.test(otra) && !m.h().inspiracion, "una segunda acción adicional el mismo asalto no vale (ni gasta)", otra.slice(0, 90));
+  m.E("siguiente_asalto", {});
+  t(!/^ERROR/.test(usa("Inspiración", { objetivo: "Hugo" })), "en el asalto siguiente vuelve a poder");
 }
 
 console.log(`${ok} ok, ${mal} fallas`);

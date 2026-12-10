@@ -83,8 +83,9 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
   },
   "Cantor de Pira": {
     2: ["Canto: 3 usos por descanso corto"],
-    5: ["Pericia en 2 habilidades más (por defecto Percepción y Sigilo; elige con modificar_personaje {pericias})"],
-    9: ["Canto: 4 usos por descanso corto"],
+    5: ["Inspiración d8 y un uso más", "Pericia en 2 habilidades más (por defecto Percepción y Sigilo; elige con modificar_personaje {pericias})"],
+    9: ["Inspiración d10 y un uso más; Canto: 4 usos por descanso corto"],
+    13: ["Inspiración d12 y un uso más"],
   },
 };
 

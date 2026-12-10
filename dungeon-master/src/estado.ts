@@ -11,7 +11,7 @@ import { textoArtes } from "./estilos.js";
 import { textoCompetencia } from "./pruebas.js";
 import { textoSegador, type AlmaSellada, type Sello } from "./segador_base.js";
 import { textoBarbero } from "./barbero_base.js";
-import { textoCantor } from "./bardo_base.js";
+import { textoCantor, type Inspiracion } from "./bardo_base.js";
 import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
@@ -134,6 +134,8 @@ export interface Personaje {
   mascota?: { tipo: "halcon" | "raton"; nombre: string };
   /** Cantor de Pira: habilidades con Pericia (competencia doble) que eligió; si faltan, las de serie (ver bardo_base.ts). */
   pericias?: string[];
+  /** Dado de Inspiración que lleva (concedido por un Cantor de Pira) y Himno de pira que lo cubre (ver bardo.ts). */
+  inspiracion?: Inspiracion;
   /** Estilos de artes marciales que conoce (ver estilos.ts); el Flagelante lleva el Haemajitsu de serie. */
   artes?: string[];
   /** Degollador: a quién estudió (su primer ataque contra él lleva ventaja) y los dardos de su cerbatana. */
