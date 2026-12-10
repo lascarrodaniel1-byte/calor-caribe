@@ -3,7 +3,7 @@
 // o el trasfondo del personaje la justifican.
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
-import { PERICIAS_POSIBLES } from "./bardo_base.js";
+import { esCantor, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, reconocer } from "./condiciones.js";
@@ -53,6 +53,9 @@ export const COMPETENCIAS_CLASE: Record<string, string[]> = {
   "Barbero-Cirujano": ["medicina", "percepcion", "perspicacia", "investigacion", "supervivencia"],
   "Cantor de Pira": [...PERICIAS_POSIBLES],
 };
+
+/** ¿Tiene Pericia (competencia doble) en esta habilidad? El Barbero-Cirujano en Medicina; el Cantor de Pira, en las que eligió. */
+export const tienePericia = (p: Personaje, hab?: string): boolean => !!hab && ((p.clase === "Barbero-Cirujano" && hab === "medicina") || periciasDe(p).includes(hab));
 
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -152,15 +155,16 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const comp = competencia(pj);
   const deClase = hab ? (COMPETENCIAS_CLASE[pj.clase] ?? []).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
   const competente = d.competente ?? deClase;
-  const pericia = pj.clase === "Barbero-Cirujano" && hab === "medicina";
-  const bonoComp = hab && competente ? comp * (pericia ? 2 : 1) : 0;
+  const pericia = tienePericia(pj, hab);
+  const aprendiz = !!hab && !competente && esCantor(pj); // Aprendiz de mucho (Cantor de Pira): la mitad de la competencia en las pruebas de habilidad sin competencia
+  const bonoComp = hab && competente ? comp * (pericia ? 2 : 1) : aprendiz ? Math.floor(comp / 2) : 0;
   const bc = bonoClima(partida, pj);
   const extra = d.bono ?? 0;
   const bono = m + bonoComp + extra + bc.bono;
   const t = tirar(`1d20${signo(bono)}`, modoP);
   const natural = t.dados[0];
   const exito = natural === 20 || (natural !== 1 && t.total >= d.cd);
-  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia ? " (pericia)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
+  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
   return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : ""})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
 }
 

@@ -303,6 +303,8 @@ export const CLASES: Clase[] = [
       "Armas y armadura ligeras: cuero y armas muy ligeras (daga, espada corta, sable de abordaje, kunai, honda), sin escudo (la mano libre es del instrumento) y sin Ataque adicional",
       "Instrumento de oficio: empieza con uno a su elección (flauta de hueso, zanfona, arpa de tripa, tambor de pellejo, cuerno de latón o laúd de oficio) y puede llevar hasta 3; solo narrativos",
       "Competencias: Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia",
+      "Pericia (competencia doble) en 2 de esas habilidades al crear (por defecto Persuasión y Engaño) y en 2 más desde el nivel 7 (por defecto Percepción y Sigilo); solo en pruebas de habilidad",
+      "Aprendiz de mucho: en las pruebas de habilidad en que no es competente suma la mitad de su competencia (redondeando abajo)",
     ],
     equipo: "Armadura de cuero, espada corta, 2 dagas, honda con 20 balas, un instrumento a elegir, 10 po",
   },

@@ -132,6 +132,8 @@ export interface Personaje {
   /** Papeles de runas del Cazador de Brujas (ver cazador.ts). */
   papeles?: { hojas: number; estacas: number };
   mascota?: { tipo: "halcon" | "raton"; nombre: string };
+  /** Cantor de Pira: habilidades con Pericia (competencia doble) que eligió; si faltan, las de serie (ver bardo_base.ts). */
+  pericias?: string[];
   /** Estilos de artes marciales que conoce (ver estilos.ts); el Flagelante lleva el Haemajitsu de serie. */
   artes?: string[];
   /** Degollador: a quién estudió (su primer ataque contra él lleva ventaja) y los dardos de su cerbatana. */

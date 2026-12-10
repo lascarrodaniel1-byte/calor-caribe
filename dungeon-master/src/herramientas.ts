@@ -57,7 +57,7 @@ import { descanso, usarRecurso } from "./recursos.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
-import { CLASE_CANTOR } from "./bardo_base.js";
+import { CLASE_CANTOR, errorPericias, PERICIAS_POSIBLES } from "./bardo_base.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
 import { dote, tomarDote } from "./dotes.js";
@@ -178,6 +178,7 @@ const esquemas = {
     opcion_dote: z.string().optional().describe("Opción de esa dote (Lengua de plata: persuasion o intimidacion)"),
     subespecie: z.enum(IDS_SUBESPECIE).optional().describe("Solo Tritón de las Mareas: la subespecie que eligió en el formulario (tiburon, raya, pez_espada, anguila, orca o pez_linterna); no cambia los atributos. Los Tritones sin ella siguen valiendo"),
     habilidad_extra: z.string().optional().describe("Solo Humano del Faro: la habilidad en la que tiene competencia adicional (p. ej. percepcion, sigilo, persuasion)"),
+    pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: sus habilidades con Pericia (competencia doble): 2 al crear (por defecto persuasion y engano) y 4 desde el nivel 7 (percepcion y sigilo por defecto). Solo persuasion, engano, interpretacion, percepcion, sigilo, perspicacia o historia"),
     don_arcano: z.union([z.boolean(), z.enum(["fisico", "magico"])]).optional().describe("Solo si la historia lo exige (trasfondo pactado): fuerza el don (true = mágico). Si se omite, vale el que tiró el DM con tirar_don_arcano antes de crear al personaje"),
   }),
   modificar_personaje: z.object({
@@ -203,6 +204,7 @@ const esquemas = {
     maestria: z.enum(MAESTRIAS).optional().describe("Nueva maestría mágica (tras entrenar con un maestro, un grimorio o un pacto)"),
     agregar_escuelas: z.array(z.enum(ESCUELAS)).optional(),
     agregar_hechizos: z.array(z.string()).optional(),
+    pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: reemplaza sus habilidades con Pericia (2 hasta el nivel 6, 4 desde el 7)"),
     notas: z.string().optional().describe("Reemplaza las notas de la ficha"),
   }),
   infligir_herida: z.object({
@@ -1431,6 +1433,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         let avisoDon = "";
         // Draconiano: sin don mágico, no hay Hechicero (la clase se abre como rechazo aunque tenga linaje noble o rico).
         if (e.clase === "Hechicero" && esDraconiano(e)) throw new Error(`${e.nombre} no puede ser Hechicero: ${SIN_DON_DRACONIANO} Elige otra clase.`);
+        if (e.pericias) { const mal = errorPericias(e, e.pericias); if (mal) throw new Error(`${e.nombre}: ${mal}`); }
         if (e.clase === CLASE_CANTOR && esDraconiano(e)) throw new Error(`${e.nombre}: ${SIN_CANTOR_DRACONIANO}`);
         if (nuevoPj) {
           if (e.don_arcano !== undefined) {
@@ -1478,7 +1481,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco", "pericias"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         partida.personajes[p.nombre] = p;
         consumirDon?.();
@@ -1576,6 +1579,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         for (const x of e.agregar_hechizos ?? []) if (!p.magia.hechizos.includes(x)) {
           p.magia.hechizos.push(x);
           cambios.push(`aprende ${x}`);
+        }
+        if (e.pericias) {
+          const mal = errorPericias(p, e.pericias);
+          if (mal) throw new Error(`${p.nombre}: ${mal}`);
+          p.pericias = [...e.pericias];
+          cambios.push(`pericias: ${e.pericias.join(", ")}`);
         }
         if (e.notas !== undefined) p.notas = e.notas;
         if (partida.botinPendiente && !partida.botinPendiente.oro && !partida.botinPendiente.objetos.length) delete partida.botinPendiente;
