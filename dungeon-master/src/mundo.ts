@@ -303,7 +303,7 @@ export const CLASES: Clase[] = [
       "Armas y armadura ligeras: cuero y armas muy ligeras (daga, espada corta, sable de abordaje, kunai, honda), sin escudo (la mano libre es del instrumento) y sin Ataque adicional",
       "Instrumento de oficio: empieza con uno a su elección (flauta de hueso, zanfona, arpa de tripa, tambor de pellejo, cuerno de latón o laúd de oficio) y puede llevar hasta 3; solo narrativos",
       "Inspiración bárdica (usar_recurso, acción adicional; max(2, mod CAR) usos por descanso largo): da a un aliado que lo oye un dado (d6; d8 desde el nivel 7, d10 desde el 11, d12 desde el 15) para una tirada de ataque, salvación o prueba que falle por poco",
-      "Canto (usar_recurso, acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11): cantos de oficio, sin tributo ni Ceniza. Cantar exige voz",
+      "Canto (usar_recurso, acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11): Himno de pira (desde el 1), Contracanto y Disonancia (desde el nivel 4), sin tributo ni Ceniza. Cantar exige voz",
       "Competencias: Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia",
       "Pericia (competencia doble) en 2 de esas habilidades al crear (por defecto Persuasión y Engaño) y en 2 más desde el nivel 7 (por defecto Percepción y Sigilo); solo en pruebas de habilidad",
       "Aprendiz de mucho: en las pruebas de habilidad en que no es competente suma la mitad de su competencia (redondeando abajo)",

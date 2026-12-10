@@ -51,6 +51,17 @@ export const alcanceVoz = (nivel: number): number => (nivel >= nvl(9) ? 36 : 18)
 /** Dado de Inspiración que lleva un aliado, concedido por un Cantor. */
 export interface Inspiracion { dado: string; por: string }
 
+export const NOMBRE_CONTRACANTO = "contracanto";
+export const NOMBRE_DISONANCIA = "disonancia";
+/** Alcance de la Disonancia (m), como el Pulso: un estallido de voz cerca. */
+export const ALCANCE_DISONANCIA = 9;
+/** Contracanto y Disonancia llegan en el nivel 4 (nvl(2)). */
+export const nivelCantos = (): number => nvl(2);
+/** Aliados que alcanza el Contracanto: 1, 2 desde el nivel 7 y 3 desde el 9. */
+export const objetivosContracanto = (nivel: number): number => (nivel >= nvl(7) ? 3 : nivel >= nvl(5) ? 2 : 1);
+/** Enemigos que alcanza la Disonancia: 1, y 2 desde el nivel 7. */
+export const objetivosDisonancia = (nivel: number): number => (nivel >= nvl(5) ? 2 : 1);
+
 /** La partida en curso (la fija `ejecutar`): la Inspiración automática necesita saber si hay combate para contar sus topes. */
 let partidaActiva: Partida | null = null;
 export function fijarPartidaActiva(p: Partida): void { partidaActiva = p; }
@@ -112,7 +123,7 @@ export const REGLAS_CANTOR_STUB = `## Cantor de Pira (juglar de las piras; CAR)
 
 const R_PERICIA = `- Pericia (competencia doble): en 2 habilidades al crear, a elegir entre Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia (por defecto Persuasión y Engaño), y en 2 más desde el nivel 7 (por defecto Percepción y Sigilo). Solo pruebas de habilidad, no ataques ni salvaciones. Aprendiz de mucho: en las pruebas de habilidad sin competencia suma la mitad de la competencia (redondeando abajo; no se suma a la Pericia; no cuenta para la iniciativa). Ficha: guardar_personaje {pericias}; modificar_personaje {pericias} al llegar al 7.`;
 const R_INSPIRACION = `- Inspiración (usar_recurso {recurso: «Inspiración», objetivo}; acción adicional; max(2, mod CAR) usos por descanso largo, +1 en los niveles 7, 11 y 15): da a UN aliado que oye (a 18 m, 36 desde el 11; no a sí mismo) un dado d6 (d8 desde el 7, d10 desde el 11, d12 desde el 15). Uno por aliado: no se reasigna hasta gastarse o caducar (con un descanso). Es un solo dado para una tirada de ataque, salvación o prueba que el aliado FALLE por un margen no mayor que el máximo del dado: se suma y se gasta aunque no baste; si el margen es mayor, se conserva. Nunca a salvaciones de muerte, ni al daño ni a la CA. El motor lo aplica solo (no lo sumes tú): una Inspiración por asalto y dos por combate entre todo el grupo. A un PNJ, suma el dado a su siguiente tirada (no lleva ficha de dado). Una sola acción adicional por asalto: inspirar, cantar o la segunda arma.`;
-const R_CANTO = `- Canto (usar_recurso {recurso: «Canto», opcion}; acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11). Himno de pira (opcion himno, solo en combate): hasta el fin del combate (máx. 10 asaltos), los aliados que oyen (18 m, 36 desde el 11) tienen una presión de miedo menos en sus nervios y ventaja en las salvaciones contra el miedo; no se suma a sereno ni confiado (vale el mayor), no afecta a quien no teme (sin terror) ni quita «golpea después» o «malherido». Dos Cantores no acumulan: vale el de mayor nivel. Se apaga si el cantor cae, queda incapacitado o sin voz. Oído entrenado: ventaja en las salvaciones contra voces, cantos, lamentos, aullidos y gritos.`;
+const R_CANTO = `- Canto (usar_recurso {recurso: «Canto», opcion}; acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11). Himno de pira (opcion himno, solo en combate): hasta el fin del combate (máx. 10 asaltos), los aliados que oyen (18 m, 36 desde el 11) tienen una presión de miedo menos en sus nervios y ventaja en las salvaciones contra el miedo; no se suma a sereno ni confiado (vale el mayor), no afecta a quien no teme (sin terror) ni quita «golpea después» o «malherido». Dos Cantores no acumulan: vale el de mayor nivel. Contracanto (opcion contracanto, desde el nivel 4; objetivos: aliados que oyen, 1, 2 desde el 7 y 3 desde el 9): quita asustado y hechizado por voz (y, si están bajo el canto de la Falsa hidra, les da su salvación con ventaja para romperlo); no vale si nadie lo sufre. Disonancia (opcion disonancia, desde el 4; objetivos: enemigos a 9 m, 1 y 2 desde el 7): salvación de SAB contra 8 + competencia + CAR o asustado hasta el final de su siguiente turno; no encadena, respeta las inmunidades y no afecta a quien no oye. Se apaga si el cantor cae, queda incapacitado o sin voz. Oído entrenado: ventaja en las salvaciones contra voces, cantos, lamentos, aullidos y gritos.`;
 const R_BASE = `## Cantor de Pira (juglar de las piras del rito de sal y fuego; CAR y DES)
 - Oficio, no magia: sus cantos no cobran tributo ni dejan Ceniza ni cuentan como hechizo. Cuero y armas muy ligeras (daga, espada corta, sable de abordaje, kunai, honda), sin escudo (la mano libre es del instrumento). Sin Ataque adicional. +1 CAR de clase al crear (CAR hasta 22). Draconiano de Hollín: no puede ser Cantor (no aprende magia arcana).
 - Instrumento: uno al empezar y hasta 3 (narrativos, en el inventario; el formulario lo pasa). Cantar exige voz: no sirve incapacitado, a 0 PV ni sin voz; quien tiene los oídos tapados o está ensordecido no oye al cantor.`;

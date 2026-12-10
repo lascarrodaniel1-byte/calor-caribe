@@ -1,12 +1,16 @@
 // Cantor de Pira (Bardo): Inspiración bárdica y Canto. Oficio de juglar, no magia: sin tributo ni Ceniza. La voz es su límite: no canta quien está
 // incapacitado, a 0 PV o sin voz, y no lo oye quien está ensordecido o con los oídos tapados. Detalle y números: docs/BARDO.md.
 import type { Partida, Personaje } from "./estado.js";
-import { localizar } from "./combate.js";
+import { condsDe, localizar } from "./combate.js";
+import { bajoElCanto, cdCanto, intentarRecuperar } from "./canto.js";
+import { estadoPorDano, ESTADO_DISONANCIA } from "./estados.js";
+import { olvidarEstado } from "./estados_base.js";
+import { mismaCondicion, reconocer } from "./condiciones.js";
 import { distanciaPlano } from "./espacio.js";
 import { oye } from "./canto.js";
-import { mod, valor } from "./reglas.js";
+import { competencia, mod, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE } from "./recursos.js";
-import { alcanceVoz, ASALTOS_HIMNO, caras, NOMBRE_CANTO, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
+import { ALCANCE_DISONANCIA, alcanceVoz, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -25,11 +29,15 @@ RECURSOS_CLASE["Cantor de Pira"] = [
 ALDESCANSAR.push((p) => { delete p.inspiracion; delete p.himno; });
 
 /** Hook de `usar_recurso` para los rasgos con objetivo del Cantor de Pira (lanza un Error, y por tanto no gasta el uso, si algo no vale). */
-export function rasgoConObjetivoCantor(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined): string | undefined {
+export function rasgoConObjetivoCantor(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined, objetivos?: string[]): string | undefined {
   if (recurso === NOMBRE_INSPIRACION) return inspirar(partida, p, objetivo);
   if (recurso === NOMBRE_CANTO) {
-    if (/^himno/.test(norm(opcion ?? ""))) return himnoDePira(partida, p);
-    throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno).`);
+    const o = norm(opcion ?? "");
+    const lista = objetivos?.length ? objetivos : objetivo ? [objetivo] : [];
+    if (/^himno/.test(o)) return himnoDePira(partida, p);
+    if (o === NOMBRE_CONTRACANTO) return contracanto(partida, p, lista);
+    if (o === NOMBRE_DISONANCIA) return disonancia(partida, p, lista);
+    throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno, contracanto o disonancia).`);
   }
   return undefined;
 }
@@ -85,4 +93,70 @@ export function himnoDePira(partida: Partida, p: Personaje): string {
     cubiertos.push(a.nombre);
   }
   return `🔥 ${p.nombre} entona el Himno de pira (acción adicional): ${cubiertos.join(", ") || "nadie"} ${cubiertos.length === 1 ? "tiene" : "tienen"} una presión de miedo menos y ventaja contra el miedo hasta el asalto ${hasta} o el fin del combate.${sin.length ? ` No les llega: ${sin.join(", ")}.` : ""} Sin tributo ni Ceniza.`;
+}
+
+const lista = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
+const SUFRE = /^(asustad|hechizad)/i;
+const nivelMinimo = (p: Personaje, canto: string): void => {
+  if (p.nivel < nivelCantos()) throw new Error(`${canto} llega al nivel ${nivelCantos()}: ${p.nombre} aún no lo conoce.`);
+};
+
+/** Contracanto: quita asustado y hechizado a aliados que oyen; a quien está bajo el canto de la Falsa hidra le da su salvación con ventaja para romperlo. Si nadie lo sufre, no se gasta. */
+export function contracanto(partida: Partida, p: Personaje, nombres: string[]): string {
+  nivelMinimo(p, "El Contracanto");
+  exigirVoz(p, "cantar");
+  const ns = lista(nombres), max = objetivosContracanto(p.nivel);
+  if (!ns.length) throw new Error(`Contracanto: di a qué aliados (objetivos: [nombres]), hasta ${max}.`);
+  if (ns.length > max) throw new Error(`Contracanto: a su nivel (${p.nivel}) ${p.nombre} alcanza hasta ${max} aliado${max > 1 ? "s" : ""}, no ${ns.length}.`);
+  const alcance = alcanceVoz(p.nivel);
+  const aliados: Personaje[] = [];
+  for (const n of ns) {
+    const c = localizar(partida, n);
+    if (c.tipo !== "pj") throw new Error(`${c.nombre} no es un personaje: el Contracanto solo sirve a los del grupo (a un PNJ, narra que se serena).`);
+    const a = c.p;
+    if (a.condiciones.includes("muerto") || a.pv <= 0) throw new Error(`${a.nombre} está a 0 PV o muerto: el Contracanto no lo levanta.`);
+    if (!oye(a)) throw new Error(`${a.nombre} no oye (ensordecido o con los oídos tapados): el Contracanto no le llega.`);
+    const d = a === p ? null : distanciaPlano(partida, p.nombre, a.nombre);
+    if (d && d.metros > alcance) throw new Error(`${a.nombre} está a ${Math.round(d.metros)} m: no oye a ${p.nombre} (alcance ${alcance} m).`);
+    if (!a.condiciones.some((x) => SUFRE.test(reconocer(x)?.id ?? x)) && !bajoElCanto(a)) throw new Error(`${a.nombre} no está asustado, hechizado ni bajo el canto: no hay nada que limpiar (no se gasta).`);
+    aliados.push(a);
+  }
+  const out = [`🎶 ${p.nombre} entona el Contracanto (acción adicional, sin tributo ni Ceniza):`];
+  for (const a of aliados) {
+    for (const id of ["asustado", "hechizado"]) {
+      const quita = a.condiciones.filter((x) => (reconocer(x)?.id ?? x) === id || mismaCondicion(x, id));
+      if (!quita.length) continue;
+      a.condiciones = a.condiciones.filter((x) => !quita.includes(x));
+      olvidarEstado(partida, a.nombre, id);
+      out.push(`· ${a.nombre}: ya no está ${id}.`);
+    }
+    if (bajoElCanto(a)) out.push(...intentarRecuperar(partida, a, cdCanto(partida), "rompe el canto con el Contracanto").map((x) => `· ${x}`));
+  }
+  return out.join("\n");
+}
+
+/** Disonancia: un estallido de voz agria contra uno o dos enemigos a 9 m: SAB contra 8 + competencia + CAR o asustado hasta el final de su siguiente turno. Valida a todos antes de tirar. */
+export function disonancia(partida: Partida, p: Personaje, nombres: string[]): string {
+  nivelMinimo(p, "La Disonancia");
+  exigirVoz(p, "cantar");
+  const ns = lista(nombres), max = objetivosDisonancia(p.nivel);
+  if (!ns.length) throw new Error(`Disonancia: di a qué enemigos (objetivos: [nombres]), hasta ${max} a ${ALCANCE_DISONANCIA} m.`);
+  if (ns.length > max) throw new Error(`Disonancia: a su nivel (${p.nivel}) ${p.nombre} alcanza hasta ${max} enemigo${max > 1 ? "s" : ""}, no ${ns.length}.`);
+  const yo = localizar(partida, p.nombre);
+  const blancos: ReturnType<typeof localizar>[] = [];
+  for (const n of ns) {
+    const c = localizar(partida, n);
+    if (c.tipo === "pj") throw new Error(`${c.nombre} es del grupo: la Disonancia es contra enemigos.`);
+    if (condsDe(c).some((x) => (reconocer(x)?.id ?? x) === "ensordecido")) throw new Error(`${c.nombre} está ensordecido: no oye la Disonancia.`);
+    const d = distanciaPlano(partida, p.nombre, c.nombre);
+    if (d && d.metros > ALCANCE_DISONANCIA + 0.05) throw new Error(`${c.nombre} está a ${Math.round(d.metros * 10) / 10} m de ${p.nombre}: la Disonancia llega a ${ALCANCE_DISONANCIA} m.`);
+    blancos.push(c);
+  }
+  const cd = 8 + competencia(p) + mod(valor(p, "car"));
+  const out = [`🎻 Disonancia de ${p.nombre} (acción adicional; SAB, CD ${cd}; sin daño, tributo ni Ceniza):`];
+  for (const c of blancos) {
+    const e = estadoPorDano({ partida, objetivo: c, atacante: yo, tipo: "psíquico", final: 0, cd, efecto: `la Disonancia de ${p.nombre}`, etiqueta: "disonancia", def: ESTADO_DISONANCIA });
+    out.push(...(e.lineas.length ? e.lineas : [`${c.nombre} no sufre efecto.`]));
+  }
+  return out.join("\n");
 }

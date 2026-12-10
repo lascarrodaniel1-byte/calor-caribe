@@ -60,6 +60,8 @@ export const ESTADOS_RUNA: Record<string, DefEstado> = {
 };
 /** El Pulso de ecolocalización de la Orca (BALANCE §23, PROPUESTA A CONFIRMAR): salvación de CON; fallo → aturdido hasta el final de su siguiente turno (sin fallo grave). */
 export const ESTADO_PULSO: DefEstado = { emoji: "🔊", salva: "con", normal: [{ condicion: "aturdido", duracion: "breve" }] };
+/** La Disonancia del Cantor de Pira (BALANCE §30): salvación de SAB; fallo → asustado hasta el final de su siguiente turno (sin fallo grave). */
+export const ESTADO_DISONANCIA: DefEstado = { emoji: "🎻", salva: "sab", normal: [{ condicion: "asustado", duracion: "breve" }] };
 /** Condiciones de control fuerte: si ya las sufre, otro golpe NO las alarga (el resto solo se renueva). */
 const CONTROL = new Set(["paralizado", "aturdido", "cegado"]);
 

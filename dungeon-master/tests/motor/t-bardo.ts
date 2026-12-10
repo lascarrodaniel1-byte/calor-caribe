@@ -346,4 +346,50 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(!u3 && !!ga.h().inspiracion, "máximo 2 por combate: la tercera no se aplica y el dado se conserva");
 }
 
+// ---- 10. Contracanto y Disonancia (paso 7)
+{
+  const nuevo = (nivel: number) => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel, pv_max: 30, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    for (const n of ["Hugo", "Nea", "Ivo"]) E("guardar_personaje", { don_arcano: false, nombre: n, jugador: n, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;
+    E("iniciativa", { participantes: ["Lira", "Hugo", "Nea", "Ivo", j.nombre] });
+    return { p, E, j, pj: (n: string) => p.personajes[n] as any }; };
+  const canta = (g: any, opcion: string, objetivos: string[]) => lanza(() => g.E("usar_recurso", { quien: "Lira", recurso: "Canto", opcion, objetivos }));
+  const g1 = nuevo(1);
+  t(/^ERROR/.test(canta(g1, "contracanto", ["Hugo"])) && /nivel 4/.test(canta(g1, "disonancia", [g1.j.nombre])), "Contracanto y Disonancia no llegan hasta el nivel 4");
+  const g = nuevo(4);
+  const vacio = canta(g, "contracanto", ["Hugo"]);
+  t(/^ERROR/.test(vacio) && /nada que limpiar/.test(vacio), "Contracanto sin nada que limpiar: error y no se gasta", vacio.slice(0, 90));
+  g.pj("Hugo").condiciones.push("asustado"); g.pj("Nea").condiciones.push("hechizado");
+  const ok1 = canta(g, "contracanto", ["Hugo"]);
+  t(!/^ERROR/.test(ok1) && !g.pj("Hugo").condiciones.includes("asustado"), "Contracanto limpia el asustado", ok1.slice(0, 90));
+  g.E("siguiente_asalto", {});
+  const dos = canta(g, "contracanto", ["Nea", "Ivo"]);
+  t(/^ERROR/.test(dos) && /hasta 1 aliado/.test(dos), "a nivel 4 solo un aliado", dos.slice(0, 90));
+  t(!/^ERROR/.test(canta(g, "contracanto", ["Nea"])) && !g.pj("Nea").condiciones.includes("hechizado"), "Contracanto limpia el hechizado");
+  const gs = nuevo(4); gs.pj("Hugo").condiciones.push("asustado"); gs.pj("Hugo").condiciones.push("ensordecido");
+  t(/no oye/.test(canta(gs, "contracanto", ["Hugo"])), "quien no oye no recibe el Contracanto");
+  const gm = nuevo(4); gm.pj("Lira").condiciones.push("sin voz");
+  t(/^ERROR/.test(canta(gm, "disonancia", [gm.j.nombre])), "sin voz no hay Disonancia");
+  const gh = nuevo(4); gh.pj("Hugo").condiciones.push("bajo el canto");
+  iniciarRegistroDados([{ caras: 20, valor: 20 }, { caras: 20, valor: 20 }]);
+  const rb = canta(gh, "contracanto", ["Hugo"]); liberarDados();
+  t(!/^ERROR/.test(rb) && !gh.pj("Hugo").condiciones.some((x: string) => /bajo el canto/.test(x)), "rompe el canto de la Falsa hidra con su salvación (con ventaja)", rb.slice(0, 160));
+  // Disonancia
+  const gd = nuevo(4);
+  t(/^ERROR/.test(canta(gd, "disonancia", ["Hugo"])), "la Disonancia es contra enemigos");
+  t(/^ERROR/.test(canta(gd, "disonancia", [])), "la Disonancia pide objetivo");
+  iniciarRegistroDados([{ caras: 20, valor: 1 }, { caras: 20, valor: 1 }]);
+  const rd = canta(gd, "disonancia", [gd.j.nombre]); liberarDados();
+  t(!/^ERROR/.test(rd) && /Disonancia/.test(rd) && gd.j.condiciones.some((x: string) => /asustad/.test(x)), "Disonancia: si falla la salvación queda asustado", rd.slice(0, 200));
+  const ge = nuevo(4);
+  iniciarRegistroDados([{ caras: 20, valor: 20 }, { caras: 20, valor: 20 }]);
+  const rn = canta(ge, "disonancia", [ge.j.nombre]); liberarDados();
+  t(!ge.j.condiciones.some((x: string) => /asustad/.test(x)), "si la supera, no pasa nada", rn.slice(0, 120));
+  const g7 = nuevo(7);
+  t(/hasta 1 enemigo/.test(canta(nuevo(4), "disonancia", ["a", "b"])) && /es del grupo/.test(canta(g7, "disonancia", ["Hugo", g7.j.nombre])), "1 objetivo a nivel 4, 2 desde el 7")
+  const g9 = nuevo(9); for (const n of ["Hugo", "Nea", "Ivo"]) g9.pj(n).condiciones.push("asustado");
+  t(!/^ERROR/.test(canta(g9, "contracanto", ["Hugo", "Nea", "Ivo"])), "tres aliados desde el nivel 9");
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
