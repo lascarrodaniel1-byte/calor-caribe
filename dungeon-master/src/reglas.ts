@@ -1,6 +1,7 @@
 // Utilidades de reglas compartidas: modificadores y tiradas de salvación de los personajes.
 import { desventajaSab } from "./segador_base.js";
 import { describir, tirar } from "./dados.js";
+import { inspiracionAlFallar } from "./bardo_base.js";
 import type { Personaje } from "./estado.js";
 import { clase } from "./mundo.js";
 import { efectos } from "./condiciones.js";
@@ -60,13 +61,15 @@ export function salvacion(
   const modo = vent && !desv ? "ventaja" : desv && !vent ? "desventaja" : "normal";
   const t = tirar(`1d20${signo(bono)}`, modo);
   const natural = t.dados[0];
-  const exito = natural === 20 || (natural !== 1 && t.total >= cd);
+  let exito = natural === 20 || (natural !== 1 && t.total >= cd);
+  let insp = "";
+  if (!exito && natural !== 1) { const ins = inspiracionAlFallar(p, cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la tirada
   return {
     exito,
     total: t.total,
     natural,
     margen: t.total - cd,
-    texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : debil && modo === "desventaja" ? `: ${debil}` : ""})` : ""} vs CD ${cd} → ${exito ? "éxito" : "fallo"}`,
+    texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : debil && modo === "desventaja" ? `: ${debil}` : ""})` : ""} vs CD ${cd}${insp} → ${exito ? "éxito" : "fallo"}`,
   };
 }
 

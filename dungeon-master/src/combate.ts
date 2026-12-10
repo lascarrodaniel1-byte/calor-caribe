@@ -232,6 +232,8 @@ export interface EstadoTurno {
 }
 
 export interface EstadoCombate {
+  /** Inspiración del Cantor ya gastada en este combate: el asalto de la última y cuántas van (una por asalto, dos por combate). */
+  inspiracion?: { ronda: number; usos: number };
   ronda: number;
   /** Runas de forja del Enano y Llama sagrada del Cenizo que ya probaron su estado en este combate («Durin|fuego|Ogro» o «Cin|llama|Ogro»: una sola prueba por víctima y combate; BALANCE §25). */
   runas_probadas?: string[];
@@ -1201,7 +1203,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
   const natural = t.dados[0];
   const umbralCritico = at.tipo === "criatura" ? 20 : Math.min(of.critico, at.tipo === "pj" && criticoVeterano(at.p) ? 19 : 20); // Veterano de compañía: 19-20
-  const margen = t.total - ca;
+  let margen = t.total - ca;
 
   let resultado: "torpeza" | "fallo" | "roce" | "impacto" | "critico";
   if (natural >= umbralCritico) resultado = "critico";
@@ -1210,6 +1212,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   else if (margen >= 0) resultado = "impacto";
   else if (at.tipo !== "criatura" && -margen <= of.roce) resultado = "roce";
   else resultado = "fallo";
+  // Inspiración bárdica: el dado de un Cantor convierte en impacto un fallo o un roce que el dado puede cubrir (nunca un 1 natural ni una torpeza).
+  if (at.tipo === "pj" && (resultado === "fallo" || resultado === "roce") && margen < 0) {
+    const ins = inspiracionAlFallar(at.p, -margen);
+    if (ins) { desglose.push(ins.texto); if (ins.exito) { resultado = "impacto"; margen = 0; } }
+  }
 
   // Flagelante (nivel 7): Paso elusivo. Con el dolor al máximo es una esquiva automática que no falla nunca; con menos, si la
   // declaró (herramienta paso_elusivo), tira Acrobacias contra el total del ataque. Gasta su reacción; no sorprendido ni incapacitado.

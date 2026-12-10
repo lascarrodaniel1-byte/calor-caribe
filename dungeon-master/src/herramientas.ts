@@ -1355,6 +1355,7 @@ export function cerrarAsalto(partida: Partida, desde?: number): { texto: string;
 
 export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Resultado {
   // Quién estaba a 0 PV antes: tras la herramienta, quien cae a 0 se queda inconsciente y empieza sus salvaciones contra muerte.
+  fijarPartidaActiva(partida);
   const antes = Object.fromEntries(Object.values(partida.personajes).map((p) => [p.nombre, { pv: p.pv, muerto: p.condiciones.includes("muerto") }]));
   const enEscena = criaturasEnEscena(partida);
   const segAntes = partida.reloj?.segundos;

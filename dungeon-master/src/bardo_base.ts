@@ -5,6 +5,7 @@ import type { Personaje } from "./estado.js";
 import { nvl } from "./niveles.js";
 import { efectos } from "./condiciones.js";
 import type { Partida } from "./estado.js";
+import { describir, tirar } from "./dados.js";
 
 export const CLASE_CANTOR = "Cantor de Pira";
 export const esCantor = (p: { clase: string }): boolean => p.clase === CLASE_CANTOR;
@@ -49,6 +50,35 @@ export const alcanceVoz = (nivel: number): number => (nivel >= nvl(9) ? 36 : 18)
 
 /** Dado de Inspiración que lleva un aliado, concedido por un Cantor. */
 export interface Inspiracion { dado: string; por: string }
+
+/** La partida en curso (la fija `ejecutar`): la Inspiración automática necesita saber si hay combate para contar sus topes. */
+let partidaActiva: Partida | null = null;
+export function fijarPartidaActiva(p: Partida): void { partidaActiva = p; }
+
+export const MAX_INSPIRACIONES_COMBATE = 2;
+
+/**
+ * Inspiración bárdica aplicada sola: si `p` lleva el dado de un Cantor y su tirada FALLA por un margen que el dado puede cubrir
+ * (`falta` = lo que le falta para acertar o salvar; nunca con 1 natural), lo tira, lo gasta y dice si basta. Topes: una por
+ * asalto y dos por combate (entre todo el grupo); si no cabe o el margen es mayor que el dado, no se gasta. Nunca en salvaciones de muerte
+ * (no pasan por aquí). Devuelve `null` si no aplica.
+ */
+export function inspiracionAlFallar(p: Personaje, falta: number): { exito: boolean; texto: string } | null {
+  const i = p.inspiracion;
+  if (!i || falta <= 0) return null;
+  const c = partidaActiva?.combate;
+  const max = Number(i.dado.slice(1));
+  if (falta > max) return null;
+  if (c) {
+    const u = c.inspiracion;
+    if (u && (u.usos >= MAX_INSPIRACIONES_COMBATE || u.ronda === c.ronda)) return null;
+  }
+  delete p.inspiracion;
+  if (c) c.inspiracion = { ronda: c.ronda, usos: (c.inspiracion?.usos ?? 0) + 1 };
+  const t = tirar(`1${i.dado}`);
+  const exito = t.total >= falta;
+  return { exito, texto: `🎶 Inspiración de ${i.por} (${i.dado}): ${describir(t)} ${exito ? "→ lo salva" : "→ no basta"}` };
+}
 
 /** Asaltos máximos de un Himno de pira. */
 export const ASALTOS_HIMNO = 10;
