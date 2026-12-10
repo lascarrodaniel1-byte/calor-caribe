@@ -428,4 +428,33 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(g11.pj("Hugo").pv === 12, "d8 desde el nivel 11", String(g11.pj("Hugo").pv));
 }
 
+// ---- 12. El Himno sobre la presión de miedo (dados fijos)
+{
+  const nuevo = (pers: string[]) => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel: 1, pv_max: 20, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion", veterania: "recluta", personalidad: pers });
+    E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 900;
+    E("iniciativa", { participantes: ["Lira", "Hugo", j.nombre] });
+    return { p, E, j, h: () => p.personajes.Hugo as any }; };
+  const atk = (g: any) => { iniciarRegistroDados([{ caras: 20, valor: 10 }, { caras: 20, valor: 10 }]); const r = lanza(() => g.E("atacar", { atacante: "Hugo", objetivo: g.j.nombre, arma: "Espada larga", dano: "1d8", presion_extra: 1 })); liberarDados(); return r; };
+  const TABLA = ["0", "2", "3", "4", "5"]; // nervios del recluta por presión
+  const nerv = (r: string) => /nervios (−|-)(\d)/.exec(r)?.[2] ?? "0";
+  const ex = (r: string) => (/golpea después/.test(r) ? 1 : 0); // si el rival actúa antes, «golpea después» suma una presión que el Himno no quita
+  const cantar = (g: any) => lanza(() => g.E("usar_recurso", { quien: "Lira", recurso: "Canto", opcion: "himno" }));
+  const g = nuevo(["impulsivo"]);
+  const a1 = atk(g); g.E("siguiente_asalto", {});
+  cantar(g);
+  const a2 = atk(g);
+  t(nerv(a1) === TABLA[1 + ex(a1)] && nerv(a2) === TABLA[ex(a2)], "recluta con una presión de miedo: sin Himno −2 (o −3) y con Himno 0 (o −2)", `${nerv(a1)} → ${nerv(a2)}`);
+  const gm = nuevo(["impulsivo"]); gm.h().pv = 10; cantar(gm);
+  const m = atk(gm);
+  t(nerv(m) === TABLA[1 + ex(m)], "el Himno no quita «malherido»: queda esa presión", nerv(m));
+  const gs = nuevo(["sereno"]); const s0 = atk(gs); gs.E("siguiente_asalto", {}); cantar(gs);
+  const s2 = atk(gs);
+  t(nerv(s0) === TABLA[ex(s0)] && nerv(s2) === TABLA[ex(s2)], "sereno + Himno: una sola presión menos (no se suman)", `${nerv(s0)} / ${nerv(s2)}`);
+  const gt = nuevo(["temerario"]); const t0 = atk(gt); gt.E("siguiente_asalto", {}); cantar(gt);
+  const t1 = atk(gt);
+  t(nerv(t0) === nerv(t1) && nerv(t0) === TABLA[ex(t0)], "quien no teme (sin terror): el Himno no cambia nada", `${nerv(t0)} / ${nerv(t1)}`);
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
