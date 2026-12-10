@@ -32,7 +32,7 @@ import * as encuentros from "./encuentros.js";
 import * as regentes from "./regentes.js";
 import { mitigacion, textoRunas } from "./cazador.js";
 import { estadoDelAsalto } from "./combate.js";
-import { catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
+import { bloqueSituacion, catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
 import { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa } from "./fases.js";
 import { nivelEfectivo } from "./nivel.js";
@@ -259,7 +259,7 @@ export function hayArtes(p: Partida): boolean {
 export function mesaParaPrompt(p: Partida, sinFicha: boolean): { clases?: string[]; mesa: ContextoMesa } {
   const fichas = Object.values(p.personajes ?? {});
   const clases = (!fichas.length || sinFicha) && !OPTIMIZACION_USO.creacionTipica ? undefined : [...new Set(fichas.map((f) => f.clase))];
-  return { clases, mesa: { artes: hayArtes(p), situaciones: situacionesDeMesa(p), accionesActivas: accionesActivas(p) } };
+  return { clases, mesa: { artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
 }
 
 /** El percentil `q` (0-1) de una lista ya ordenada de menor a mayor (el más cercano por arriba). */
@@ -338,5 +338,5 @@ export function resumenConsumo(docs: DocConsumo[]): {
   };
 }
 
-export { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa };
+export { accionesActivas, bloqueSituacion, OPTIMIZACION_USO, situacionesDeMesa };
 export { ALTO, ANCHO, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };

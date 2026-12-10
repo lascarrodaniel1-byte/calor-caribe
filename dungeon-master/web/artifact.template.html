@@ -1924,7 +1924,8 @@
       (aventurasPrevias.length ? `${V.aventuras.textoAventurasPrevias(aventurasPrevias)}\n\n` : "") +
       `# CRÓNICA (tus notas privadas de DM)\n${cronicaDM || "(vacía)"}\n\n`;
     const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa)}\n\n`;
-    const final = memoriaTxt + estadoTxt +
+    const situacionTxt = (() => { try { const b = V.bloqueSituacion(partida || V.nuevaPartida()); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
+    const final = memoriaTxt + situacionTxt + estadoTxt +
       (() => {
         const f = frasesDichas();
         return f.length ? `# FRASES QUE YA HAS USADO (no las repitas; si un PNJ vuelve sobre lo mismo, que lo diga distinto y añada algo nuevo o reaccione a la insistencia)\n${f.map((x) => `- ${x}`).join("\n")}\n\n` : "";
@@ -1940,7 +1941,7 @@
     // Desglose del tamaño de la entrada (solo medición): reglas, catálogo, estado, historial, crónica+diario+anales y acciones del turno (con lo demás del último mensaje).
     try {
       const largo = (m) => String(m?.content ?? "").length;
-      desgloseEntrada = { reglas: Math.max(0, largo(msgs[0]) - longCatalogo), catalogo: longCatalogo, estado: estadoTxt.length, historial: msgs.slice(1, -1).reduce((n, m) => n + largo(m), 0), cronica: memoriaTxt.length, acciones: Math.max(0, largo(msgs[msgs.length - 1]) - memoriaTxt.length - estadoTxt.length) };
+      desgloseEntrada = { reglas: Math.max(0, largo(msgs[0]) - longCatalogo) + situacionTxt.length, catalogo: longCatalogo, estado: estadoTxt.length, historial: msgs.slice(1, -1).reduce((n, m) => n + largo(m), 0), cronica: memoriaTxt.length, acciones: Math.max(0, largo(msgs[msgs.length - 1]) - memoriaTxt.length - estadoTxt.length - situacionTxt.length) };
     } catch { desgloseEntrada = null; }
     return msgs;
   }

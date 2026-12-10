@@ -3,8 +3,8 @@
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { sistemaWeb, catalogoCompacto, consultarReglas, ACCIONES_DE_CLASE } from "../../src/prompt-web.ts";
-import { mesaParaPrompt } from "../../src/navegador.ts";
-import { ACCIONES_POR_FASE, OPTIMIZACION_USO, SITUACIONES, accionesActivas, situacionesActivas, situacionesDeMesa } from "../../src/fases.ts";
+import { mesaParaPrompt, bloqueSituacion } from "../../src/navegador.ts";
+import { ACCIONES_FIJAS_EN_R1, ACCIONES_POR_FASE, OPTIMIZACION_USO, SITUACIONES, accionesActivas, situacionesActivas, situacionesDeMesa } from "../../src/fases.ts";
 import { REGLAS_NAVES } from "../../src/naves.ts";
 import { REGLAS_AGUA } from "../../src/agua.ts";
 import { REGLAS_ENFERMEDADES } from "../../src/enfermedades.ts";
@@ -16,8 +16,10 @@ import { finales, validarFicha, textoFicha, DATOS_FORMULARIO, type DatosFicha } 
 import { herramientas } from "../../src/herramientas.ts";
 import { readFileSync } from "node:fs";
 
+OPTIMIZACION_USO.situacionesEnFinal = false; // las secciones 1-6 prueban el modo «en el prefijo» (versión anterior); la 7, el modo por defecto (R1: reglas en el último mensaje)
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const REGLAS = { naves: REGLAS_NAVES, agua: REGLAS_AGUA, enfermedades: REGLAS_ENFERMEDADES, trampas: REGLAS_TRAMPAS, montura: REGLAS_MONTURA, guarida: REGLAS_GUARIDA } as const;
+const firma = (cat: string, a: string) => new RegExp(`^- ${a}\\(`, "m").test(cat);
 const ATR = { fue: 14, des: 14, con: 14, int: 10, sab: 12, car: 10 };
 
 function mesa(clases: [string, string][] = [["Mercenario del Cuervo", "Humano del Faro"], ["Cazador de Brujas", "Humano del Faro"]]) {
@@ -140,7 +142,6 @@ const turno = (p: any, sinFicha = false) => { const m = mesaParaPrompt(p, sinFic
 {
   const { p, E } = mesa();
   const base = turno(p), full = catalogoCompacto(["Mercenario del Cuervo", "Cazador de Brujas"]);
-  const firma = (cat: string, a: string) => new RegExp(`^- ${a}\\(`, "m").test(cat);
   const aparte = (cat: string) => /Acciones poco frecuentes \(sin firma[^\n]*: ([^\n]*)\./.exec(cat)?.[1] ?? "";
   t(ACCIONES_POR_FASE.every((a) => herramientas.some((h) => h.name === a)), "todas las acciones de la lista de fases existen");
   const activasHoy = accionesActivas(p as any);
@@ -169,6 +170,52 @@ const turno = (p: any, sinFicha = false) => { const m = mesaParaPrompt(p, sinFic
   OPTIMIZACION_USO.catalogoPorFases = false;
   t(firma(turno(p).catalogo, "trampa"), "catalogoPorFases = false: vuelve el catálogo completo");
   OPTIMIZACION_USO.catalogoPorFases = true;
+}
+
+// ---- 7. R1: las reglas de situación y las firmas de las acciones activas viajan en el ÚLTIMO mensaje; el prefijo no cambia con ellas
+{
+  OPTIMIZACION_USO.situacionesEnFinal = true;
+  const pref = (p: any, sinFicha = false) => { const x = turno(p, sinFicha); return x.sistema + "\n" + x.catalogo; };
+  const { p, E } = mesa();
+  const base = pref(p), bloque0 = bloqueSituacion(p as any);
+  const alguna0 = accionesActivas(p as any);
+  t(SITUACIONES.every((s) => !turno(p).sistema.includes(REGLAS[s])), "R1: el prefijo no lleva ninguna regla de situación");
+  t(/Reglas de situación \(no van en este mensaje\)/.test(turno(p).sistema) && /consultar_reglas \{tema: "naves"\|"agua"\|"enfermedades"\|"trampas"\|"montura"\|"guarida"\}/.test(turno(p).sistema), "R1: la línea fija dice que llegan en el último mensaje y remite a consultar_reglas");
+  t(ACCIONES_POR_FASE.filter((a) => !ACCIONES_FIJAS_EN_R1.includes(a)).every((a) => !firma(turno(p).catalogo, a) && turno(p).catalogo.includes(a)), "R1: el catálogo del prefijo lleva las acciones de situación y las rarísimas solo por nombre");
+  t(ACCIONES_FIJAS_EN_R1.every((a) => firma(turno(p).catalogo, a)) && ACCIONES_FIJAS_EN_R1.every((a) => ACCIONES_POR_FASE.includes(a as any)), "R1: las acciones de estado de toda la partida (behelit, clima, regente, arte_marcial, sal) conservan su firma en el prefijo");
+  for (const s of SITUACIONES) t(!bloque0.includes(REGLAS[s]), `R1: sin ${s}, su regla no está en el bloque`);
+  // cada situación: aparece en el estado → la regla COMPLETA va en el bloque de ese turno y el prefijo no cambia
+  const poner: Record<string, (q: any, e: (n: string, d: object) => any) => void> = {
+    naves: (q, e) => { e("nave", { accion: "crear", nave: "La Gaviota", tipo: "bote" }); },
+    agua: (q) => { q.personajes.P0.condiciones.push("sumergido (aire 5)"); },
+    enfermedades: (q) => { q.personajes.P0.enfermedades = [{ id: "fiebre_de_los_pantanos", etapa: "incubando", t: 99999, exitos: 0, fallos: 0 }]; },
+    trampas: (q, e) => { e("trampa", { accion: "colocar", nombre: "Foso", cd_detectar: 12, cd_desarmar: 12, efecto: { nombre: "Foso", descripcion: "Un foso", salvacion: "des", cd: 12, dano: "2d6", tipo_dano: "perforante" } }); },
+    montura: (q) => { q.personajes.P0.montura = { nombre: "Rocinante", tipo: "caballo", pv: 19, pv_max: 19, ca: 11 }; },
+    guarida: (q) => { q.combate = { ...(q.combate ?? {}), guaridas: [{ nombre: "x" }] } as any; },
+  };
+  for (const s of SITUACIONES) {
+    const m = mesa(); poner[s](m.p, m.E);
+    if (!situacionesActivas(m.p as any).includes(s)) { t(false, `R1: la situación ${s} se activa con el montaje de la prueba`, JSON.stringify(situacionesActivas(m.p as any))); continue; }
+    const b = bloqueSituacion(m.p as any);
+    t(b.includes(REGLAS[s]), `R1: con ${s} en el estado, la regla completa va en el bloque (${REGLAS[s].length} car.)`);
+    t(pref(m.p) === base, `R1: con ${s} en el estado, el prefijo es idéntico (la caché no se rompe)`);
+    t(/^# SITUACIÓN/.test(b), "R1: el bloque tiene su cabecera");
+    for (const o of SITUACIONES.filter((x) => x !== s && !situacionesActivas(m.p as any).includes(x))) t(!b.includes(REGLAS[o]), `R1: con ${s}, no viaja la regla de ${o}`);
+  }
+  // acciones: la firma llega en el bloque cuando el estado las activa; no por haberlas usado
+  const m2 = mesa(); m2.E("nave", { accion: "crear", nave: "La Gaviota", tipo: "bote" });
+  t(firma(bloqueSituacion(m2.p as any), "nave"), "R1: con una nave en el estado, la firma de nave va en el bloque");
+  t(pref(m2.p) === base, "R1: usar una acción poco frecuente tampoco cambia el prefijo");
+  t(alguna0.every((a) => ACCIONES_POR_FASE.includes(a as any)), "las acciones activas son de la lista de fases");
+  // la mesa cambia el prefijo (clases), no las situaciones; la creación típica sigue
+  const otra = mesa([["Mercenario del Cuervo", "Humano del Faro"]]);
+  t(pref(otra.p) !== base, "R1: cambiar las clases de la mesa sí cambia el prefijo");
+  // interruptores
+  OPTIMIZACION_USO.situacionesEnFinal = false;
+  t(bloqueSituacion(m2.p as any) === "", "situacionesEnFinal = false: no hay bloque (vuelve a ir en el prefijo)");
+  OPTIMIZACION_USO.situacionesEnFinal = true; OPTIMIZACION_USO.reglasPorSituacion = false;
+  t(SITUACIONES.every((s) => !bloqueSituacion(m2.p as any).includes(REGLAS[s])) && SITUACIONES.every((s) => sistemaWeb(["Mercenario del Cuervo"], mesaParaPrompt(m2.p as any, false).mesa).includes(REGLAS[s])), "reglasPorSituacion = false: todas las reglas en el prefijo y ninguna en el bloque");
+  OPTIMIZACION_USO.reglasPorSituacion = true;
 }
 
 console.log(`${ok} ok, ${mal} fallas`);

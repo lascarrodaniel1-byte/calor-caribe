@@ -52,7 +52,8 @@ import { AMBIENTACION, CLASES, RAZAS, textoRazasYClases } from "./mundo.js";
 import { textoSubespecies } from "./subespecies.js";
 import { REGLAS_VIALES } from "./viales.js";
 import { REGLAS_CLIMA } from "./clima.js";
-import { ACCIONES_POR_FASE, OPTIMIZACION_USO, SITUACIONES, type Situacion } from "./fases.js";
+import type { Partida } from "./estado.js";
+import { ACCIONES_FIJAS_EN_R1, ACCIONES_POR_FASE, OPTIMIZACION_USO, SITUACIONES, accionesAhora, situacionesActivas, type Situacion } from "./fases.js";
 
 const BASE = `Eres el Dungeon Master de una campaña multijugador de dark fantasy con reglas de D&D 5e, en español.
 - Narras, interpretas a los PNJ y arbitras. Nunca decides lo que hacen, dicen o sienten los personajes jugadores.
@@ -146,23 +147,30 @@ export const ACCIONES_DE_CLASE: Record<string, string[]> = {
   "Caballero Juramentado": ["juramento", "romper_juramento", "imposicion_manos"],
 };
 
+/** Una línea del catálogo: nombre, campos (con `?` los opcionales) y la primera frase de la descripción. */
+function lineaDeAccion(h: (typeof herramientas)[number]): string {
+  const sch = h.input_schema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
+  const req = new Set(sch.required ?? []);
+  const campos = Object.entries(sch.properties ?? {})
+    .map(([k, v]) => `${k}${req.has(k) ? "" : "?"}: ${tipo(v)}`)
+    .join(", ");
+  const desc = (h.description ?? "").split(/(?<=\.)\s/)[0];
+  return `- ${h.name}(${campos}) — ${desc}`;
+}
+
 /** Catálogo de acciones. Con las clases de la mesa (como en sistemaWeb), las acciones exclusivas de las clases ausentes solo salen por nombre. */
 export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string {
   const presentes = clases ? new Set(clases) : undefined;
   const omitidas = presentes ? Object.entries(ACCIONES_DE_CLASE).filter(([c]) => !presentes.has(c)).flatMap(([, a]) => a) : [];
   // Catálogo por fases: de las acciones poco frecuentes solo se detallan las usadas o activas por la situación; el resto, por nombre (consultar_reglas accion).
-  const fases = OPTIMIZACION_USO.catalogoPorFases && mesa?.accionesActivas ? ACCIONES_POR_FASE.filter((a) => !mesa.accionesActivas!.includes(a)) : [];
-  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map((h) => {
-    const sch = h.input_schema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
-    const req = new Set(sch.required ?? []);
-    const campos = Object.entries(sch.properties ?? {})
-      .map(([k, v]) => `${k}${req.has(k) ? "" : "?"}: ${tipo(v)}`)
-      .join(", ");
-    const desc = (h.description ?? "").split(/(?<=\.)\s/)[0];
-    return `- ${h.name}(${campos}) — ${desc}`;
-  });
+  const fases = OPTIMIZACION_USO.catalogoPorFases && mesa?.accionesActivas ? ACCIONES_POR_FASE.filter((a) => !mesa.accionesActivas!.includes(a) && !(OPTIMIZACION_USO.situacionesEnFinal && ACCIONES_FIJAS_EN_R1.includes(a))) : [];
+  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map(lineaDeAccion);
   const aparte = omitidas.length ? `\n- Acciones de clases que ahora no están en la mesa (no se detallan para ahorrar espacio; su esquema: consultar_reglas {tema: "accion", nombre}): ${omitidas.join(", ")}.` : "";
-  const porNombre = fases.length ? `\n- Acciones poco frecuentes (sin firma hasta que se usen o la situación las active; la primera vez, su esquema: consultar_reglas {tema: "accion", nombre}): ${fases.join(", ")}.` : "";
+  const porNombre = fases.length
+    ? OPTIMIZACION_USO.situacionesEnFinal
+      ? `\n- Acciones poco frecuentes (sin firma aquí; cuando una situación las activa (nave, trampa, agua, montura, guarida, enfermedad), su firma llega en el último mensaje, bloque «SITUACIÓN»; si no, su esquema: consultar_reglas {tema: "accion", nombre}): ${fases.join(", ")}.`
+      : `\n- Acciones poco frecuentes (sin firma hasta que se usen o la situación las active; la primera vez, su esquema: consultar_reglas {tema: "accion", nombre}): ${fases.join(", ")}.`
+    : "";
   return `## Acciones del motor (herramienta "motor")
 ${lineas.join("\n")}${aparte}${porNombre}
 - actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
@@ -201,7 +209,23 @@ const REGLAS_DE_SITUACION: Record<Situacion, string> = {
 };
 
 /** Una línea fija que sustituye a las reglas de las situaciones que no están en juego. */
-const lineaSituaciones = (ausentes: Situacion[]): string => `## Reglas de situación que ahora no están en juego\nNo se cargan hasta que aparezcan en el estado (${ausentes.join(", ")}): entonces viajan solas. Para usarlas ya: consultar_reglas {tema: "${ausentes.join('"|"')}"}.`;
+const lineaSituaciones = (ausentes: Situacion[]): string => OPTIMIZACION_USO.situacionesEnFinal
+  ? `## Reglas de situación (no van en este mensaje)\nCuando una de estas situaciones aparece en el estado (${ausentes.join(", ")}), sus reglas completas llegan en el último mensaje, bloque «SITUACIÓN», mientras dure. Para usarlas ya: consultar_reglas {tema: "${ausentes.join('"|"')}"}.`
+  : `## Reglas de situación que ahora no están en juego\nNo se cargan hasta que aparezcan en el estado (${ausentes.join(", ")}): entonces viajan solas. Para usarlas ya: consultar_reglas {tema: "${ausentes.join('"|"')}"}.`;
+
+/**
+ * R1 (`OPTIMIZACION_USO.situacionesEnFinal`): el bloque que viaja en el ÚLTIMO mensaje (el que cambia cada turno) con las reglas de las situaciones que hay AHORA en el estado
+ * y la firma de las acciones poco frecuentes que el estado activa; vacío si no hay ninguna. El prefijo fijo no lo lleva, así que no cambia cuando aparecen o se van.
+ */
+export function bloqueSituacion(p: Partida): string {
+  if (!OPTIMIZACION_USO.situacionesEnFinal) return "";
+  const sit = OPTIMIZACION_USO.reglasPorSituacion ? situacionesActivas(p) : [];
+  const acc = OPTIMIZACION_USO.catalogoPorFases ? accionesAhora(p) : [];
+  if (!sit.length && !acc.length) return "";
+  const partes = sit.map((x) => REGLAS_DE_SITUACION[x]);
+  if (acc.length) partes.push(`## Firma de las acciones poco frecuentes activas ahora\n${herramientas.filter((h) => acc.includes(h.name)).map(lineaDeAccion).join("\n")}`);
+  return `# SITUACIÓN (reglas y acciones que el estado activa ahora; solo van mientras dure)\n${partes.join("\n\n")}`;
+}
 
 /**
  * Las instrucciones del DM. Sin argumento, el prompt de referencia: todas las clases (el Cantor, como línea) y sin reglas de situación (naves, agua, enfermedades, trampas, montura, guarida). Con las clases que hay en la mesa, solo llevan las reglas de esas clases

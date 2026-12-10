@@ -16,6 +16,8 @@ export const OPTIMIZACION_USO = {
   creacionTipica: true,
   /** Catálogo por fases: esquema completo solo de las acciones usadas o activas por la situación; el resto, por nombre. */
   catalogoPorFases: true,
+  /** R1: las reglas de situación y los esquemas de las acciones activas viajan en el ÚLTIMO mensaje (el que cambia cada turno) mientras la situación está en el estado; el prefijo fijo no cambia con ellas. A `false`: van en el prefijo (versión anterior, con `situacionesPegajosas`). */
+  situacionesEnFinal: true,
 };
 
 export const SITUACIONES = ["naves", "agua", "enfermedades", "trampas", "montura", "guarida"] as const;
@@ -64,6 +66,15 @@ export function accionesActivas(p: Partida): string[] {
   const hayBehelit = !!b && (b.carmesi_creado || !!b.oferta || (b.destinados?.length ?? 0) > 0 || Object.values(p.personajes ?? {}).some((x) => x.inventario?.some((o) => /behelit/i.test(o))));
   const porEstado: Record<string, boolean> = { behelit: hayBehelit, clima: !!p.calendario, regente: !!p.regentes, arte_marcial: hayEstilos(p), sal: !!p.sal };
   return ACCIONES_POR_FASE.filter((a) => usadas.has(a) || porEstado[a] || (DE_SITUACION[a] !== undefined && sit.has(DE_SITUACION[a]!)));
+}
+
+/** Con `situacionesEnFinal`, estas acciones de la lista de fases (las que dependen de un estado que dura toda la partida: behelit, calendario, regentes, estilos, sal) conservan su firma en el prefijo: llevarlas en el último mensaje costaría cada turno más de lo que ahorran. */
+export const ACCIONES_FIJAS_EN_R1: readonly string[] = ["behelit", "clima", "regente", "arte_marcial", "sal"];
+
+/** Con `situacionesEnFinal`: las acciones de situación (trampa, nave, agua, montura, guarida, enfermedad) que el estado de AHORA activa; su firma viaja en el último mensaje (sin memoria de las usadas ni pegajosas). */
+export function accionesAhora(p: Partida): string[] {
+  const sit = new Set<string>(situacionesActivas(p));
+  return ACCIONES_POR_FASE.filter((a) => DE_SITUACION[a] !== undefined && sit.has(DE_SITUACION[a]!));
 }
 
 /** Memoria de la partida: tras cada acción del motor, anota qué situaciones se han visto y qué acciones de la lista de fases se han llamado (para que su esquema siga en el catálogo). */
