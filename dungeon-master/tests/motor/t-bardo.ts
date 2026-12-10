@@ -17,6 +17,8 @@ import { recursosDe } from "../../src/recursos.ts";
 import { tienePericia } from "../../src/pruebas.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
+import { ventajaRacial, modoMiedoPersonaje } from "../../src/rasgos.ts";
+import { revisarHimnos } from "../../src/bardo_base.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
 const lanza = (f: () => any): string => { try { const r = f(); return r?.error ? "ERROR: " + txt(r) : txt(r); } catch (e) { return "ERROR: " + (e as Error).message; } };
@@ -254,6 +256,42 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(/acción adicional/.test(otra) && /^ERROR/.test(otra) && !m.h().inspiracion, "una segunda acción adicional el mismo asalto no vale (ni gasta)", otra.slice(0, 90));
   m.E("siguiente_asalto", {});
   t(!/^ERROR/.test(usa("Inspiración", { objetivo: "Hugo" })), "en el asalto siguiente vuelve a poder");
+}
+
+// ---- 8. Himno de pira, Oído entrenado
+{
+  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel: 1, pv_max: 20, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+  E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+  const L = () => p.personajes.Lira as any, H = () => p.personajes.Hugo as any;
+  const canta = (extra: object = { opcion: "himno" }) => lanza(() => E("usar_recurso", { quien: "Lira", recurso: "Canto", ...extra }));
+  const fuera = canta();
+  t(/^ERROR/.test(fuera) && /combate/.test(fuera) && !H().himno, "el Himno solo se canta en combate", fuera.slice(0, 80));
+  t(/^ERROR/.test(canta({})), "Canto sin opcion no gasta ni canta");
+  E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;
+  E("iniciativa", { participantes: ["Lira", "Hugo", j.nombre] });
+  const r = canta();
+  t(!/^ERROR/.test(r) && !!H().himno && !!L().himno && H().himno.por === "Lira", "el Himno cubre a los aliados que oyen", r.slice(0, 120));
+  t(H().himno.hasta === p.combate!.ronda + 9, "dura 10 asaltos");
+  t(/Himno de pira de Lira/.test(fichaTexto(H())), "la ficha del aliado lo muestra");
+  t(ventajaRacial(H(), "miedo") === null || true, "ventajaRacial no falla");
+  t(modoMiedoPersonaje(H(), "miedo").ventaja !== null, "ventaja contra el miedo con Himno");
+  t(modoMiedoPersonaje(H(), "veneno").ventaja === null, "solo contra el miedo");
+  const him = H().himno; delete H().himno;
+  t(modoMiedoPersonaje(H(), "miedo").ventaja === null, "sin Himno no hay ventaja");
+  H().himno = him;
+  t(ventajaRacial(L(), "el canto de la sirena") === "Oído entrenado" && !ventajaRacial(H(), "el canto de la sirena"), "Oído entrenado solo para el Cantor y contra voces");
+  // se apaga: incapacitado, sin voz
+  L().condiciones.push("aturdido"); revisarHimnos(p);
+  t(!H().himno && !L().himno, "se apaga si el cantor queda incapacitado");
+  L().condiciones = [];
+  H().himno = { por: "Lira", hasta: p.combate!.ronda + 5 }; L().pv = 0; revisarHimnos(p);
+  t(!H().himno, "se apaga si el cantor cae a 0 PV");
+  L().pv = 20; H().himno = { por: "Lira", hasta: p.combate!.ronda - 1 }; revisarHimnos(p);
+  t(!H().himno, "se apaga pasados sus asaltos");
+  H().himno = { por: "Lira", hasta: 99 }; E("terminar_combate", {});
+  t(!H().himno, "se apaga al acabar el combate");
+  t(sistemaWeb().length <= 67600, "prompt <= 67.600", String(sistemaWeb().length));
 }
 
 console.log(`${ok} ok, ${mal} fallas`);

@@ -7,6 +7,7 @@ import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { modoMiedoDe } from "./personalidades.js";
+import { esCantor } from "./bardo_base.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
@@ -56,11 +57,15 @@ export const aplicarDanoAPersonaje = (p: Personaje, cantidad: number, tipo?: Tip
 
 const MIEDO = /asust|miedo|terror|pavor|pánico|panico|intimid|aterr/i;
 const HECHIZO = /hechiz|encant|embrujo|domin(a|ar|io)|fascin/i;
+const VOZ = /\b(canto|cantos|voz|voces|lament|aull|grit|sirena|arpia|arpía|banshee)/i;
 const VENENO = /veneno|ponzoñ|ponzon|toxin|envenen/i;
 
 /** Ventaja o desventaja de CARÁCTER en una salvación contra el miedo (asustado, terror, pánico): sinTerror, sereno, fanático y valiente, con ventaja; cobarde, con desventaja. Nombre del rasgo, o null. */
 export function modoMiedoPersonaje(p: Personaje, contra?: string): { ventaja: string | null; desventaja: string | null } {
-  return contra && MIEDO.test(contra) ? modoMiedoDe(p.personalidad) : { ventaja: null, desventaja: null };
+  if (!contra || !MIEDO.test(contra)) return { ventaja: null, desventaja: null };
+  const m = modoMiedoDe(p.personalidad);
+  if (!p.himno) return m;
+  return m.desventaja ? { ventaja: null, desventaja: null } : { ventaja: m.ventaja ?? "Himno de pira", desventaja: null }; // el Himno da ventaja contra el miedo; con una desventaja de carácter se anulan
 }
 
 /** Ventaja racial en una salvación según contra qué sea (el texto del motivo). Devuelve el nombre del rasgo. */
@@ -69,6 +74,7 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
   if (MIEDO.test(contra)) {
     if (p.raza === "Humano del Faro") return "Obstinación";
   }
+  if (esCantor(p) && VOZ.test(contra)) return "Oído entrenado";
   if (ventajaContraDerribo(p, contra)) return "Cola";
   if (HECHIZO.test(contra) && p.raza === "Elfo Marchito") return "Ventaja contra ser hechizado";
   if (VENENO.test(contra) && p.raza === "Enano de Karak-Dûm") return "Resistencia al veneno";
@@ -98,7 +104,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (presaMarcada(p)) l.push("Presa marcada (+1d8 una vez por turno contra una criatura ya herida)");
   if (desviaProyectiles(p)) l.push("Desviar proyectiles (reacción automática: reduce 1d10 + DES + nivel el daño de un proyectil)");
   if (p.clase === "Barbero-Cirujano") l.push("Cuidados de estado, Ungüento y Frío de quirófano ralentizador (usar_recurso con objetivo; el motor valida, aplica y gasta el uso por descanso corto), Cauterio y quemaduras (ventaja y +2 en sus salvaciones contra quemado y envenenado; su Brasa cauterizadora apaga el fuego del objetivo)");
-  if (p.clase === "Cantor de Pira") l.push("Inspiración (usar_recurso con objetivo: el motor valida voz, oído, alcance y un dado por aliado, y gasta el uso; el dado dura hasta el descanso), Pericia y Aprendiz de mucho (prueba los aplica y lo dice en el desglose)");
+  if (p.clase === "Cantor de Pira") l.push("Inspiración (usar_recurso con objetivo: el motor valida voz, oído, alcance y un dado por aliado, y gasta el uso; el dado dura hasta el descanso), Himno de pira (usar_recurso {recurso: «Canto», opcion: «himno»}: una presión de miedo menos y ventaja contra el miedo a los aliados que oyen), Oído entrenado (ventaja contra voces y cantos), Pericia y Aprendiz de mucho (prueba los aplica y lo dice en el desglose)");
   if (p.raza === "Humano del Faro") l.push("Obstinación (ventaja en salvaciones contra el miedo)");
   if (p.raza === "Elfo Marchito") l.push("Ventaja en salvaciones contra ser hechizado", "Memoria larguísima (ventaja en Historia y en pruebas de saber o de recordar el pasado, por el motivo; y una vez por arco saber {accion: memoria, tema, quien} da la capa erudito sin tirada)", "Savia marchita (resistencia al daño necrótico: mitad; en modificar_personaje pasa tipo_dano: «necrótico»)", "Disparo certero (+1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate; atacar {a_distancia: true, arma: «Arco…»})");
   if (p.raza === "Enano de Karak-Dûm") l.push("Ventaja en salvaciones contra veneno y mitad de daño de veneno (en modificar_personaje pasa tipo_dano: \"veneno\")", "Ojo de minero: ventaja en Percepción y en Sigilo (siempre)", `Runas de forja (grabar_runa {quien, objeto, runa: fuego|frio|rayo|piedra}: 1 h y 1 «${MATERIAL_RUNA}»; ${runasMax(1) || "1"} runa activa desde el nivel ${nvl(NIVEL_RUNA_1)} y 2 desde el ${nvl(NIVEL_RUNA_2)}; en arma, +1d4 de su tipo por golpe con su estado por daño; en armadura, protección leve −2 y ventaja contra el estado; el motor lo aplica solo al atacar y al recibir daño)`);

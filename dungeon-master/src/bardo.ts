@@ -6,7 +6,7 @@ import { distanciaPlano } from "./espacio.js";
 import { oye } from "./canto.js";
 import { mod, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE } from "./recursos.js";
-import { alcanceVoz, caras, NOMBRE_CANTO, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
+import { alcanceVoz, ASALTOS_HIMNO, caras, NOMBRE_CANTO, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -22,12 +22,15 @@ RECURSOS_CLASE["Cantor de Pira"] = [
 ];
 
 // El dado y el Himno duran hasta el siguiente descanso (corto o largo): una hora de calma los disipa.
-ALDESCANSAR.push((p) => { delete p.inspiracion; });
+ALDESCANSAR.push((p) => { delete p.inspiracion; delete p.himno; });
 
 /** Hook de `usar_recurso` para los rasgos con objetivo del Cantor de Pira (lanza un Error, y por tanto no gasta el uso, si algo no vale). */
 export function rasgoConObjetivoCantor(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined): string | undefined {
   if (recurso === NOMBRE_INSPIRACION) return inspirar(partida, p, objetivo);
-  if (recurso === NOMBRE_CANTO) throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno).`);
+  if (recurso === NOMBRE_CANTO) {
+    if (/^himno/.test(norm(opcion ?? ""))) return himnoDePira(partida, p);
+    throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno).`);
+  }
   return undefined;
 }
 
@@ -63,4 +66,23 @@ export function inspirar(partida: Partida, p: Personaje, objetivo: string | unde
   if (!pnj) throw new Error(`«${objetivo}» no es un aliado conocido: un personaje, un PNJ del combate (iniciativa {pnj}) o un PNJ registrado.`);
   const lej = lejos(pnj); if (lej) throw new Error(lej);
   return `🎶 ${p.nombre} inspira a ${pnj} (PNJ): suma 1${dado} (tíralo con tirar_dados) a su siguiente tirada de ataque, salvación o prueba si falla por un margen no mayor que ${caras(p.nivel)}; un solo dado por PNJ. Es una acción adicional.`;
+}
+
+/** Himno de pira: los aliados que oyen tienen una presión de miedo menos y ventaja contra el miedo hasta el fin del combate (máx. ASALTOS_HIMNO asaltos). */
+export function himnoDePira(partida: Partida, p: Personaje): string {
+  const c = partida.combate;
+  if (!c) throw new Error("El Himno de pira es de combate: cántalo cuando empiece la pelea (iniciativa); fuera de combate no se prepara.");
+  exigirVoz(p, "cantar");
+  const alcance = alcanceVoz(p.nivel), hasta = c.ronda + ASALTOS_HIMNO - 1;
+  const cubiertos: string[] = [], sin: string[] = [];
+  for (const a of Object.values(partida.personajes)) {
+    if (a.condiciones.includes("muerto") || a.pv <= 0) continue;
+    const d = a === p ? null : distanciaPlano(partida, p.nombre, a.nombre);
+    if (!oye(a) || (d && d.metros > alcance)) { sin.push(a.nombre); continue; }
+    const otro = a.himno && a.himno.por !== p.nombre ? Object.values(partida.personajes).find((x) => x.nombre === a.himno!.por) : undefined;
+    if (otro && otro.nivel >= p.nivel) { sin.push(`${a.nombre} (ya lo cubre el Himno de ${otro.nombre}, de mayor nivel o igual)`); continue; }
+    a.himno = { por: p.nombre, hasta };
+    cubiertos.push(a.nombre);
+  }
+  return `🔥 ${p.nombre} entona el Himno de pira (acción adicional): ${cubiertos.join(", ") || "nadie"} ${cubiertos.length === 1 ? "tiene" : "tienen"} una presión de miedo menos y ventaja contra el miedo hasta el asalto ${hasta} o el fin del combate.${sin.length ? ` No les llega: ${sin.join(", ")}.` : ""} Sin tributo ni Ceniza.`;
 }

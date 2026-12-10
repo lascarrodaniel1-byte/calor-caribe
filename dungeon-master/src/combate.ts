@@ -17,6 +17,7 @@ import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js"
 import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
 import { esDegollador, ojosEnLaEspalda } from "./degollador_base.js";
+import { revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, pasoElusivoActivo } from "./flagelante_base.js";
 import { selloDe } from "./segador_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
@@ -438,6 +439,7 @@ export function siguienteAsalto(partida: Partida): string {
   const c = partida.combate;
   if (!c) throw new Error("No hay ningún combate en curso: empieza con iniciativa.");
   c.ronda += 1;
+  revisarHimnos(partida);
   delete c.avisoAsalto;
   const fin = c.ronda === 2 && (c.sorprendidos?.length || c.plan) ? " Se acaban la sorpresa y la ventaja del plan." : "";
   c.sorprendidos = [];
@@ -462,7 +464,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -1164,7 +1166,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const presionCaracter = suma(pers, "presion");
   const deMiedo = presiones.filter((x) => x !== "golpea después" && x !== "malherido").length;
   if (presionCaracter > 0 && deMiedo) presiones.push("carácter tenso");
-  const presion = Math.max(0, Math.min(4, presiones.length - (presionCaracter < 0 ? Math.min(-presionCaracter, deMiedo) : 0)));
+  revisarHimnos(partida); // el Himno de pira (Cantor): una presión de miedo menos, que no se suma a sereno o confiado (vale el mayor)
+  const himno = at.tipo === "pj" && !!at.p.himno;
+  const quita = Math.max(presionCaracter < 0 ? -presionCaracter : 0, himno ? 1 : 0);
+  const presion = Math.max(0, Math.min(4, presiones.length - Math.min(quita, deMiedo)));
   const nervios = at.tipo === "criatura" || tp.sinNervios ? 0 : of.nervios[presion];
   if (nervios) {
     bono += nervios;
