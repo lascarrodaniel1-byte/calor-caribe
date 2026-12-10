@@ -81,6 +81,10 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     5: ["Mano firme (2/descanso largo)"],
     7: ["Ungüentos: 2 por descanso corto"],
   },
+  "Cantor de Pira": {
+    2: ["Canto: 3 usos por descanso corto"],
+    9: ["Canto: 4 usos por descanso corto"],
+  },
 };
 
 /** Rasgos de combate que llegan en un nivel REAL fijo, sin desplazar (excepciones deliberadas de niveles.ts). */

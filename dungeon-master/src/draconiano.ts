@@ -51,6 +51,9 @@ export const desventajaContraMagia = (p: { raza: string }, contra?: string): str
 /** Texto del rechazo cuando se intenta darle un don arcano o hacerlo Hechicero. */
 export const SIN_DON_DRACONIANO = "El Draconiano de Hollín no puede recibir el don arcano MÁGICO (la magia lo rehúye; sí puede nacer con el don físico) y, sin don mágico, tampoco puede ser Hechicero.";
 
+/** Texto del rechazo cuando se intenta hacerlo Cantor de Pira (BALANCE §29): choca con su regla de no aprender magia arcana. */
+export const SIN_CANTOR_DRACONIANO = "El Draconiano de Hollín no puede ser Cantor de Pira: no aprende magia arcana y la clase toma prestados hechizos de otras escuelas (la magia lo rehúye y es frágil ante ella). Elige otra clase.";
+
 /** Lo que el MOTOR aplica solo (para el bloque «rasgos que el motor aplica» del DM) y lo que NO se automatiza y narra o decide el DM. */
 export const AUTO_DRACONIANO: string[] = [
   "Cabezazo (atacar con arma «Cabezazo»: 1d6 + FUE contundente, sin empuñar ni pasar dano)",
@@ -60,7 +63,7 @@ export const AUTO_DRACONIANO: string[] = [
   "Escamas de hollín (resistencia al daño de ácido: mitad; en modificar_personaje pasa tipo_dano: «ácido»)",
   "Palabra de dragón (ventaja en Persuasión si el motivo habla de negociar, precio, trato, regatear, pacto o acuerdo)",
   "Debilidad a la magia (desventaja en las salvaciones contra hechizos y efectos mágicos: el motor la pone si el motivo nombra un hechizo del catálogo o dice «hechizo», «conjuro», «magia» o «mágico», y en las habilidades de criatura marcadas como mágicas; el texto de la tirada dice «desventaja: Debilidad a la magia»)",
-  "Sin don mágico (tirar_don_arcano con {raza} convierte el 20 en «sin don» y dice el motivo; el 19 le da el don físico; guardar_personaje rechaza don_arcano mágico, anula un don mágico de la tirada pendiente y rechaza la clase Hechicero)",
+  "Sin don mágico (tirar_don_arcano con {raza} convierte el 20 en «sin don» y dice el motivo; el 19 le da el don físico; guardar_personaje rechaza don_arcano mágico, anula un don mágico de la tirada pendiente y rechaza las clases Hechicero y Cantor de Pira)",
   "Clima: bien con el calor, con el frío y con la humedad (lo lleva el reloj y el viaje; sin resistencia al daño de fuego ni de frío)",
 ];
 export const DM_DRACONIANO: string[] = [

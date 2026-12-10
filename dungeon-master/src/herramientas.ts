@@ -56,7 +56,8 @@ import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
-import { USO_ALIENTO, esDraconiano, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { CLASE_CANTOR } from "./bardo_base.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
 import { dote, tomarDote } from "./dotes.js";
@@ -1430,6 +1431,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         let avisoDon = "";
         // Draconiano: sin don mágico, no hay Hechicero (la clase se abre como rechazo aunque tenga linaje noble o rico).
         if (e.clase === "Hechicero" && esDraconiano(e)) throw new Error(`${e.nombre} no puede ser Hechicero: ${SIN_DON_DRACONIANO} Elige otra clase.`);
+        if (e.clase === CLASE_CANTOR && esDraconiano(e)) throw new Error(`${e.nombre}: ${SIN_CANTOR_DRACONIANO}`);
         if (nuevoPj) {
           if (e.don_arcano !== undefined) {
             tipoDon = e.don_arcano === true ? "magico" : e.don_arcano === false ? "ninguno" : e.don_arcano;

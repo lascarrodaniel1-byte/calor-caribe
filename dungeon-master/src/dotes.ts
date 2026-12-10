@@ -4,6 +4,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { ALDESCANSAR } from "./recursos.js";
 import { valor, type Atributo } from "./reglas.js";
 import { tiene } from "./dotes_base.js";
+import { CLASE_CANTOR, TOPE_CAR_CANTOR } from "./bardo_base.js";
 
 export { tiene, opcionDe } from "./dotes_base.js";
 
@@ -39,7 +40,7 @@ const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 export const buscarDote = (n: string): Dote | undefined => DOTES.find((d) => d.id === norm(n) || norm(d.nombre) === norm(n));
 
 function topeAtributo(p: Personaje, a: Atributo): number {
-  return p.don === "fisico" && (a === "fue" || a === "des" || a === "con") ? 28 : p.clase === "Hechicero" && p.magia?.don && a === "int" ? 24 : 20;
+  return p.don === "fisico" && (a === "fue" || a === "des" || a === "con") ? 28 : p.clase === "Hechicero" && p.magia?.don && a === "int" ? 24 : p.clase === CLASE_CANTOR && a === "car" ? TOPE_CAR_CANTOR : 20;
 }
 
 /** Por qué no puede tomarla (null = puede). */

@@ -23,6 +23,7 @@ import { REGLAS_DEGOLLADOR, REGLAS_FURTIVO_ARMADURA } from "./degollador_base.js
 import { REGLAS_FLAGELANTE } from "./flagelante_base.js";
 import { REGLAS_ARTES } from "./estilos.js";
 import { REGLAS_SEGADOR } from "./segador_base.js";
+import { CLASE_CANTOR, REGLAS_CANTOR, REGLAS_CANTOR_STUB } from "./bardo_base.js";
 import { REGLAS_BARBERO, REGLAS_BARBERO_RONDA } from "./barbero_base.js";
 import { REGLAS_CAZADOR } from "./cazador.js";
 import { REGLAS_JURAMENTO } from "./juramento.js";
@@ -174,6 +175,7 @@ const REGLAS_DE_CLASE: Record<string, string> = {
   Flagelante: REGLAS_FLAGELANTE,
   Segador: REGLAS_SEGADOR,
   "Barbero-Cirujano": REGLAS_BARBERO,
+  [CLASE_CANTOR]: REGLAS_CANTOR,
 };
 
 /** Una línea que sustituye a REGLAS_ARTES cuando en la mesa nadie usa estilos. */
@@ -192,12 +194,12 @@ export interface ContextoMesa {
  */
 export function sistemaWeb(clases?: string[], mesa?: ContextoMesa): string {
   const presentes = clases ? new Set(clases) : undefined;
-  const clase = (c: string) => (!presentes || presentes.has(c) ? REGLAS_DE_CLASE[c] : "");
+  const clase = (c: string) => (!presentes || presentes.has(c) ? (!presentes && c === CLASE_CANTOR ? REGLAS_CANTOR_STUB : REGLAS_DE_CLASE[c]) : ""); // sin mesa conocida, el Cantor va como una línea (su regla completa, por consultar_reglas)
   const ausentes = presentes ? Object.keys(REGLAS_DE_CLASE).filter((c) => !presentes.has(c)) : [];
   const artes = !presentes || presentes.has("Flagelante") || mesa?.artes ? REGLAS_ARTES : LINEA_ARTES;
   return [
     BASE, INTERPRETACION, REGLAS_ESPACIO_TIEMPO, REGLAS_PRUEBAS, REGLAS_ENCUENTROS, REGLAS_CONDICIONES, REGLAS_ACCIONES, REGLAS_MUERTE, REGLAS_PROGRESION, REGLAS_MANIOBRAS, artes, REGLAS_RECURSOS,
-    clase("Berserker de Ceniza"), clase("Caballero Juramentado"), clase("Cazador de Brujas"), clase("Degollador"), clase("Flagelante"), clase("Segador"), clase("Barbero-Cirujano"),
+    clase("Berserker de Ceniza"), clase("Caballero Juramentado"), clase("Cazador de Brujas"), clase("Degollador"), clase("Flagelante"), clase("Segador"), clase("Barbero-Cirujano"), clase(CLASE_CANTOR),
     REGLAS_HECHICERO, REGLAS_MANOS, REGLAS_SUSTENTO, REGLAS_TRAMPAS, REGLAS_IDIOMAS, REGLAS_GUARIDA, REGLAS_ENFERMEDADES, REGLAS_DOTES, REGLAS_MONTURA, REGLAS_AGUA, REGLAS_NAVES, REGLAS_LEYENDA, REGLAS_REGENTES, presentes ? REGLAS_NARRATIVA_BASE : REGLAS_NARRATIVA, MUNDO, razasYClasesCortas(), COMBATE, HERIDAS, RESTO,
     ausentes.length ? `## Reglas de clases que ahora no están en la mesa\nNo se cargan para ahorrar espacio (${ausentes.join(", ")}). Si un personaje u otro caso las necesita, léelas con consultar_reglas {tema: "clase", nombre: "<clase>"}.` : "",
   ].filter(Boolean).join("\n\n");

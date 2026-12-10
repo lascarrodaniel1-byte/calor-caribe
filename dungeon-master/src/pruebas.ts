@@ -3,6 +3,7 @@
 // o el trasfondo del personaje la justifican.
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
+import { PERICIAS_POSIBLES } from "./bardo_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, reconocer } from "./condiciones.js";
@@ -50,6 +51,7 @@ export const COMPETENCIAS_CLASE: Record<string, string[]> = {
   Segador: ["religion", "intimidacion", "percepcion", "medicina"],
   Hechicero: ["arcanos", "historia", "investigacion", "perspicacia", "religion"],
   "Barbero-Cirujano": ["medicina", "percepcion", "perspicacia", "investigacion", "supervivencia"],
+  "Cantor de Pira": [...PERICIAS_POSIBLES],
 };
 
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();

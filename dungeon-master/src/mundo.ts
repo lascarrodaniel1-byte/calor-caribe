@@ -35,6 +35,8 @@ export interface Clase {
   salvaciones: string;
   rasgos: string[];
   equipo: string;
+  /** Bonificador de atributo que da la clase al crear el personaje (el Cantor de Pira: +1 CAR; ver bardo_base.ts). */
+  bonoAtributo?: Partial<Record<"fue" | "des" | "con" | "int" | "sab" | "car", number>>;
 }
 
 const CURACION_NORMAL: RasgosCuracion = {
@@ -287,6 +289,22 @@ export const CLASES: Clase[] = [
     ],
     equipo:
       "Herramientas de cirujano, kit de sanador (10 usos), sierra de huesos (1d6 cortante), 2 frascos de alcohol fuerte, cuero, ballesta ligera y 20 virotes, 7 po",
+  },
+  {
+    nombre: "Cantor de Pira",
+    base: "Bardo",
+    dadoGolpe: 8,
+    principal: "CAR y DES",
+    salvaciones: "DES, CAR",
+    bonoAtributo: { car: 1 },
+    rasgos: [
+      "Juglar de las piras: canta junto a las hogueras del rito de sal y fuego para que los muertos descansen y los vivos aguanten otra noche; recorre caminos y tabernas con su instrumento. Su voz es oficio, no magia: sus cantos no cobran tributo ni dejan Ceniza",
+      "Carisma de oficio: +1 CAR al crear el personaje y CAR hasta 22 (el resto de clases, hasta 20)",
+      "Armas y armadura ligeras: cuero y armas muy ligeras (daga, espada corta, sable de abordaje, kunai, honda), sin escudo (la mano libre es del instrumento) y sin Ataque adicional",
+      "Instrumento de oficio: empieza con uno a su elección (flauta de hueso, zanfona, arpa de tripa, tambor de pellejo, cuerno de latón o laúd de oficio) y puede llevar hasta 3; solo narrativos",
+      "Competencias: Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia",
+    ],
+    equipo: "Armadura de cuero, espada corta, 2 dagas, honda con 20 balas, un instrumento a elegir, 10 po",
   },
 ];
 

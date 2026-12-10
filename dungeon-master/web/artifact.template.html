@@ -3511,7 +3511,7 @@
         : tirada.tipo === "magico" ? `✨ Tu personaje nace con el don arcano MÁGICO (d20 = ${tirada.tirada}): talento para la magia. Si es Hechicero, domina todos los tipos.`
         : `Tu personaje no nace con ningún don arcano (d20 = ${tirada.tirada}).`;
       $("pj-aviso-draco").hidden = $("pj-raza").value !== DF.avisoDraconiano.raza;
-      $("pj-aviso-draco").textContent = $("pj-aviso-draco").hidden ? "" : DF.avisoDraconiano.texto + ($("pj-clase").value === "Hechicero" ? " Elige otra clase: el Hechicero está cerrado para él." : "");
+      $("pj-aviso-draco").textContent = $("pj-aviso-draco").hidden ? "" : DF.avisoDraconiano.texto + ($("pj-clase").value === "Hechicero" ? " Elige otra clase: el Hechicero está cerrado para él." : $("pj-clase").value === "Cantor de Pira" ? " Elige otra clase: el Cantor de Pira está cerrado para él (no aprende magia arcana)." : "");
       $("pj-aviso-furia").textContent = FM.avisoArmaduraFormulario($("pj-clase").value, $("pj-extra").value); // Berserker con armadura de CA > 14: sin furia; Degollador con armadura media o pesada: sin furtivo
       $("pj-aviso-furia").hidden = !$("pj-aviso-furia").textContent;
       $("pj-magia").hidden = !clase?.mago;
@@ -3523,9 +3523,9 @@
       let con = 0;
       ATR.forEach((a) => {
         const base = Number($("pj-a-" + a).value);
-        const bono = raza ? raza.valores[a] : 0;
+        const bono = (raza ? raza.valores[a] : 0) + (clase && clase.valores ? clase.valores[a] : 0); // bono racial + bono de clase (+1 CAR del Cantor de Pira)
         const fin = $("pj-f-" + a);
-        if (!base) { fin.textContent = bono ? `(bono racial ${bono > 0 ? "+" : ""}${bono})` : ""; return; }
+        if (!base) { fin.textContent = bono ? `(bono ${bono > 0 ? "+" : ""}${bono})` : ""; return; }
         fin.textContent = `${base}${bono ? ` ${bono > 0 ? "+" : "−"} ${Math.abs(bono)}` : ""} = ${base + bono} (${fmod(base + bono)})`;
         if (a === "con") con = base + bono;
       });

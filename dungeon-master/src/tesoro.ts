@@ -131,6 +131,12 @@ export const TESORO: EntradaTesoro[] = [
   e("daga_plata", "Daga de plata", "herramienta", 100, 3, { material: "plata", uso: "Arma 1d4 perforante, sutil: atacar con material «plata» (no es mágica)", sabor: "Un filo blanco que no pierde el brillo" }),
   e("cuchillo_hierro_frio", "Cuchillo de hierro frío", "herramienta", 40, 2, { material: "hierro frío", regiones: ["Karak", "Velo Rojo"], uso: "Arma 1d4 cortante, sutil: atacar con material «hierro frío»", sabor: "Forjado sin fuego, mate" }),
   e("hierro_marcar", "Hierro de marcar", "herramienta", 6, 1, { material: "hierro caliente", uso: "Se calienta al rojo en un brasero: como arma, material «hierro caliente» (fuego)", sabor: "Un hierro con la marca de un gremio de Aldenmar" }),
+  e("flauta_hueso", "Flauta de hueso", "herramienta", 3, 1, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Tallada de un hueso largo, con seis agujeros" }),
+  e("zanfona", "Zanfona", "herramienta", 20, 1, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Rueda de resina y cuerdas que zumban" }),
+  e("arpa_tripa", "Arpa de tripa", "herramienta", 25, 2, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Cuerdas de tripa, afinadas con llave de hueso" }),
+  e("tambor_pellejo", "Tambor de pellejo", "herramienta", 8, 1, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Un aro de madera y un pellejo tenso" }),
+  e("cuerno_laton", "Cuerno de latón", "herramienta", 10, 1, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Abollado, con la boquilla gastada" }),
+  e("laud_oficio", "Laúd de oficio", "herramienta", 30, 2, { uso: "Instrumento de oficio del Cantor de Pira (narrativo)", sabor: "Caja de nogal, con una cicatriz en la tapa" }),
   e("yesca_pedernal", "Yesca y pedernal", "herramienta", 1, 1, { sabor: "Una cajita de latón" }),
 
   // ---- documentos

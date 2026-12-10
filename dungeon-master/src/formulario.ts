@@ -5,7 +5,8 @@ import { PERSONALIDADES, VETERANIAS } from "./combate.js";
 import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { ESTILOS } from "./estilos.js";
-import { RAZA_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { RAZA_DRACONIANO, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { CLASE_CANTOR } from "./bardo_base.js";
 import { avisoFormularioFuria } from "./furia_base.js";
 import { avisoFormularioFurtivo } from "./degollador_base.js";
 import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
@@ -28,6 +29,11 @@ export function bonosDeRaza(texto: string): Record<Atributo, number> {
   }
   for (const m of texto.matchAll(/([+\-−]\d+)\s*(FUE|DES|CON|INT|SAB|CAR)/gi)) b[m[2].toLowerCase() as Atributo] += Number(m[1].replace("−", "-"));
   return b;
+}
+
+/** Bono de atributo de la clase (hoy solo el +1 CAR del Cantor de Pira), por atributo. */
+export function bonosDeClase(nombre: string): Record<Atributo, number> {
+  return { fue: 0, des: 0, con: 0, int: 0, sab: 0, car: 0, ...(CLASES.find((c) => c.nombre === nombre)?.bonoAtributo ?? {}) };
 }
 
 const DESCRIPCION_VETERANIA: Record<string, string> = {
@@ -59,14 +65,14 @@ const NOTA_ARMADURA_CLASE: Record<string, string> = {
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
   razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion, rasgos: r.rasgos })),
-  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
+  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
   /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
   subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
   /** Aviso al elegir Draconiano de Hollín (raza, texto): sin don mágico y debilidad a la magia. */
-  avisoDraconiano: { raza: RAZA_DRACONIANO, texto: "⚠ Draconiano de Hollín: fuerte de cuerpo y frágil ante la magia. Debilidad a la magia: desventaja en las salvaciones contra hechizos y efectos mágicos; no puede recibir el don arcano MÁGICO (si tu tirada fue 20, queda sin don; el físico sí vale) y por eso no puede ser Hechicero." },
+  avisoDraconiano: { raza: RAZA_DRACONIANO, texto: "⚠ Draconiano de Hollín: fuerte de cuerpo y frágil ante la magia. Debilidad a la magia: desventaja en las salvaciones contra hechizos y efectos mágicos; no puede recibir el don arcano MÁGICO (si tu tirada fue 20, queda sin don; el físico sí vale) y por eso no puede ser Hechicero ni Cantor de Pira." },
   linajes: [
     { id: "noble", nombre: "Noble" },
     { id: "rico", nombre: "Rico (mercader, banquero, familia acomodada)" },
@@ -108,7 +114,8 @@ export interface DatosFicha {
 export function finales(f: DatosFicha): Record<Atributo, number> {
   const r = RAZAS.find((x) => x.nombre === f.raza);
   const b = r ? bonosDeRaza(r.atributos) : bonosDeRaza("");
-  return Object.fromEntries(ATRIBUTOS.map((a) => [a, Math.max(1, f.base[a] + b[a])])) as Record<Atributo, number>;
+  const c = bonosDeClase(f.clase);
+  return Object.fromEntries(ATRIBUTOS.map((a) => [a, Math.max(1, f.base[a] + b[a] + c[a])])) as Record<Atributo, number>;
 }
 
 export function pvIniciales(f: DatosFicha): number {
@@ -138,6 +145,7 @@ export function validarFicha(f: DatosFicha): string[] {
     if (!["noble", "rico", "humilde"].includes(f.linaje ?? "")) e.push("Di si el Hechicero es noble, rico o humilde (solo los nobles y los ricos entran en las escuelas de hechicería, salvo con el don arcano mágico).");
   }
   if (f.raza === RAZA_DRACONIANO && f.clase === "Hechicero") e.push(`El Draconiano de Hollín no puede ser Hechicero: ${SIN_DON_DRACONIANO}`);
+  if (f.raza === RAZA_DRACONIANO && f.clase === CLASE_CANTOR) e.push(SIN_CANTOR_DRACONIANO);
   if (f.raza === "Humano del Faro") {
     const d = buscarDote(f.dote ?? "");
     const fin = finales(f);
@@ -172,7 +180,7 @@ export function textoFicha(f: DatosFicha): string {
     `Género: ${f.genero.trim()} (guárdalo con guardar_personaje {genero: «${f.genero.trim()}»}; en la narración úsalo para el trato: ${pronombresDe(f.genero.trim())})`,
     `Raza: ${f.raza}${subsp ? ` (subespecie ${subsp.nombre})` : ""} (${r?.atributos ?? ""}) · Clase: ${f.clase} (d${c?.dadoGolpe}) · Nivel 1 · Veteranía: ${f.veterania}`,
     `Personalidad: ${f.personalidad.join(" y ")}`,
-    `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial ya sumado): ${attrs}`,
+    `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial${f.clase === CLASE_CANTOR ? " y el +1 CAR del Cantor" : ""} ya sumado): ${attrs}`,
     `PV: ${pvIniciales(f)} (dado de golpe máximo + mod. CON)`,
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${c?.equipo})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,

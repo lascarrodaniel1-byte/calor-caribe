@@ -127,6 +127,7 @@ export const ESTILO_CLASE: Record<string, { iniciativa: number; cuerpo: number; 
   Segador: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
   Hechicero: { iniciativa: 0, cuerpo: -2, distancia: -2, torpeza: 1, nota: "no es un guerrero: −2 con armas y una torpeza más (sus hechizos van con lanzar_hechizo)" },
   "Barbero-Cirujano": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
+  "Cantor de Pira": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
 };
 const SIN_ESTILO = { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" };
 
