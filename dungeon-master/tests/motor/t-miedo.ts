@@ -100,6 +100,20 @@ const MARCADAS: Record<string, number> = { "Falsa hidra": 1, "Gusano de arena": 
   t(/presión del DM, presión del DM \(otra\)/.test(L(1, 1, {}, { presion_extra: 2 })), "presion_extra: 2 suma dos", L(1, 1, {}, { presion_extra: 2 }));
   { const v = L(3, 6, { vet: "veterano", hora: 23 }, { presion_extra: 2, oscuridad: true }, (g) => { cae("Brisa", "Cala")(g); (g.p.personajes["Aldo"] as any).pv = 10; }); t(!/inferioridad|aliado|oscuridad/.test(v) && /presión del DM/.test(v), "el veterano no sufre inferioridad, aliado caído ni oscuridad (sí la presión del DM, que pone el DM)", v); }
   for (const pers of ["arrogante", "temerario", "fanatico"]) t(!/inferioridad|oscuridad|presión del DM/.test(L(1, 3, { hora: 23, pers: [pers] }, { presion_extra: 2 })), `${pers} (sinTerror) no sufre inferioridad, oscuridad ni presión del DM`);
+  // un PNJ con aliado: true cuenta a favor del grupo, nunca como rival (regresión: antes sumaba un rival y un recluta contra 2 lobos pasaba a inferioridad)
+  { const conAliados = (n: number, e: number, aliados: { caido?: boolean; aliado?: boolean }[], antes?: (g: ReturnType<typeof grupo>) => void) => {
+      const g = grupo(n, e, {}); antes?.(g);
+      const pnj = aliados.map((a, i) => ({ nombre: `Guardia ${i + 1}`, bono_ataque: 3, ca: 12, pv: 15, pv_max: 15, ...(a.aliado === false ? {} : { aliado: true }) }));
+      g.E("iniciativa", { participantes: [...g.noms, ...g.cr], pnj });
+      aliados.forEach((a, i) => { if (a.caido) (g.p.combate!.pnj[`Guardia ${i + 1}`] as any).pv = 0; }); // el esquema exige pv ≥ 1: se hace caer después
+      return g.ataca("Aldo"); };
+    t(!/inferioridad/.test(conAliados(1, 2, [{}])) , "1 PJ + 1 PNJ aliado contra 2 rivales: sin inferioridad (el aliado no es un rival)", conAliados(1, 2, [{}]));
+    t(!/inferioridad/.test(conAliados(1, 3, [{}, {}])), "1 PJ + 2 aliados contra 3: sin inferioridad", conAliados(1, 3, [{}, {}]));
+    t(/inferioridad/.test(conAliados(1, 4, [{}])), "1 PJ + 1 aliado contra 4: sí (4 ≥ 2+2 y 8 > 6)", conAliados(1, 4, [{}]));
+    t(/inferioridad/.test(conAliados(1, 3, [{ aliado: false }])), "un PNJ sin aliado: true sigue siendo rival (1 PJ contra 3 rivales + 1)");
+    const caido = conAliados(1, 3, [{ caido: true }]); t(/inferioridad/.test(caido) && /aliado caído/.test(caido), "un aliado PNJ a 0 PV no cuenta a favor y cuenta como aliado caído", caido);
+    t(/aliado caído/.test(conAliados(1, 1, [{ caido: true }])) && !/aliado caído/.test(conAliados(1, 1, [{}])), "aliado caído: el PNJ aliado a 0 PV sí, en pie no");
+    t(!/aliado caído/.test(conAliados(2, 1, [{}, {}], cae("Brisa"))), "con 2 PJ (uno caído) y 2 aliados en pie, no es la mitad del grupo"); }
   // las criaturas nunca sufren nervios
   const cn = grupo(2, 1, { hora: 23 }); (cn.p.personajes["Brisa"] as any).pv = 0; d20(14);
   const rc = txt(cn.E("atacar", { atacante: cn.cr[0], objetivo: "Aldo", dano: "1d4", bono: 5, presion_extra: 2 })); liberarDados();

@@ -7,7 +7,7 @@ La campaña está ambientada en **Velmora, el Reino del Sol Herido**: un mundo d
 ## El mundo
 
 - **Razas**: Humano del Faro, Enano de Karak-Dûm, Elfo Marchito, Draconiano de Hollín (talla mediana, escamas de hollín, cuernos y cola; +2 CAR, +1 DES), Varg (maldición del lobo), Nacido Pálido (sangre vampírica), Tritón de las Mareas (anfibio; +2 CON, +2 FUE, −1 CAR) y Cenizo (nacido durante el Eclipse).
-- **Clases**: Mercenario del Cuervo, Berserker de Ceniza, Caballero Juramentado, Cazador de Brujas, Degollador, Flagelante, Segador, Barbero-Cirujano, Cantor de Pira (bardo: Inspiración automática, Canto —Himno de pira, Contracanto, Disonancia—, Canción de descanso, Oído entrenado; fases 1 y 2) y Hechicero (el único mago de verdad). Cada una se basa en una clase de 5e (guerrero, bárbaro, paladín, explorador, pícaro, monje, brujo) con rasgos propios del mundo.
+- **Clases**: Mercenario del Cuervo, Berserker de Ceniza, Caballero Juramentado, Cazador de Brujas, Degollador, Flagelante, Segador, Barbero-Cirujano, Cantor de Pira (bardo: Inspiración automática, Canto —Himno de pira, Contracanto, Disonancia—, Canción de descanso —un dado de recuperación más el CAR del Cantor, hasta la mitad de los PV—, Oído entrenado; fases 1 y 2) y Hechicero (el único mago de verdad). Cada una se basa en una clase de 5e (guerrero, bárbaro, paladín, explorador, pícaro, monje, brujo) con rasgos propios del mundo.
 - **Regiones y facciones**: la Ciudad-Faro de Aldenmar, las Ciénagas de Hollín, la Fortaleza Silente, el Bosque de Velo Rojo, la Marca Hueca; la Inquisición de la Llama Gris, las Hermanas de la Sutura, la Corte Pálida…
 
 Todo se define en `src/mundo.ts`; cámbialo para crear tu propio mundo.

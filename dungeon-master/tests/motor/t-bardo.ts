@@ -17,6 +17,7 @@ import { recursosDe } from "../../src/recursos.ts";
 import { tienePericia } from "../../src/pruebas.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
+import { mod, valor } from "../../src/reglas.ts";
 import { ventajaRacial, modoMiedoPersonaje } from "../../src/rasgos.ts";
 import { revisarHimnos } from "../../src/bardo_base.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
@@ -399,19 +400,21 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
     for (const n of ["Hugo", "Nea"]) E("guardar_personaje", { don_arcano: false, nombre: n, jugador: n, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
     return { p, E, pj: (n: string) => p.personajes[n] as any }; };
   const corto = (g: any, dado = 4) => { iniciarRegistroDados([{ caras: 6, valor: dado }, { caras: 6, valor: dado }, { caras: 8, valor: dado }]); const r = lanza(() => g.E("descanso", { tipo: "corto" })); liberarDados(); return r; };
+  const B = (g: any) => Math.max(0, mod(valor(g.pj("Lira"), "car"))); // el dado de recuperación suma el CAR del Cantor (mín. +0)
   const g = nuevo(4); g.pj("Hugo").pv = 10; g.pj("Nea").pv = 38; g.pj("Lira").pv = 5;
   const r = corto(g);
-  t(g.pj("Hugo").pv === 14 && /Canción de descanso/.test(r), "un aliado herido recupera el dado (d6)", r.slice(-200));
+  t(B(g) >= 3, "el Cantor de la prueba tiene CAR alto (mod ≥ +3)", String(B(g)));
+  t(g.pj("Hugo").pv === 14 + B(g) && /Canción de descanso/.test(r) && new RegExp(`CAR ${B(g)}`).test(r), "un aliado herido recupera el dado (d6) + el mod. de CAR del Cantor", r.slice(-200));
   t(g.pj("Nea").pv === 38, "quien ya tiene más de la mitad no cura");
   t(g.pj("Lira").pv === 5, "el propio Cantor no se cura con ella");
   const r2 = corto(g, 6);
-  t(g.pj("Hugo").pv === 20, "segundo descanso corto: otra vez, pero sin pasar de la mitad (20/40)", String(g.pj("Hugo").pv));
+  t(g.pj("Hugo").pv === 20, "segundo descanso corto: otra vez, pero sin pasar de la mitad (20/40; con dado 6 + CAR el tope manda)", String(g.pj("Hugo").pv));
   g.pj("Hugo").pv = 3; corto(g);
   t(g.pj("Hugo").pv === 3 && /2 veces/.test(lanza(() => g.E("descanso", { tipo: "corto" }))), "máximo 2 entre descansos largos");
   g.E("descanso", { tipo: "largo" }); g.pj("Hugo").pv = 3; corto(g);
-  t(g.pj("Hugo").pv === 7, "el descanso largo reinicia el contador", String(g.pj("Hugo").pv));
+  t(g.pj("Hugo").pv === 7 + B(g), "el descanso largo reinicia el contador", String(g.pj("Hugo").pv));
   const g0 = nuevo(4); g0.pj("Hugo").pv = 0; g0.pj("Nea").pv = 5; corto(g0);
-  t(g0.pj("Hugo").pv === 0 && g0.pj("Nea").pv === 9, "no levanta a quien está a 0 PV");
+  t(g0.pj("Hugo").pv === 0 && g0.pj("Nea").pv === 9 + B(g0), "no levanta a quien está a 0 PV");
   const gh = nuevo(4); gh.pj("Hugo").pv = 10; gh.E("infligir_herida", { nombre: "Hugo", causa: "critico", tipo: "corte", gravedad: "grave" }); gh.pj("Hugo").pv = 10;
   const hs = (gh.pj("Hugo").heridas ?? []).length, eff = gh.pj("Hugo").pv;
   corto(gh);
@@ -425,7 +428,14 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   const gs = nuevo(4); gs.pj("Hugo").pv = 10; gs.pj("Hugo").condiciones.push("ensordecido"); corto(gs);
   t(gs.pj("Hugo").pv === 10, "quien no oye no la recibe");
   const g11 = nuevo(11); g11.pj("Hugo").pv = 4; corto(g11, 8);
-  t(g11.pj("Hugo").pv === 12, "d8 desde el nivel 11", String(g11.pj("Hugo").pv));
+  t(g11.pj("Hugo").pv === 12 + B(g11), "d8 desde el nivel 11 (+ CAR)", String(g11.pj("Hugo").pv));
+  // CAR bajo (mod negativo o 0): suma +0, nunca resta; con CAR alto el tope del 50 % sigue mandando
+  const gb = nuevo(4); gb.pj("Lira").atributos.car = 6; gb.pj("Hugo").pv = 10; corto(gb, 3);
+  t(B(gb) === 0 && gb.pj("Hugo").pv === 13, "CAR 6 (mod −2): el dado suma +0, no resta (10 + 3 = 13)", String(gb.pj("Hugo").pv));
+  const gt = nuevo(4); gt.pj("Lira").atributos.car = 20; gt.pj("Hugo").pv = 17; corto(gt, 6);
+  t(gt.pj("Hugo").pv === 20, "con dado + CAR de sobra, el tope de la mitad de los PV manda (17 → 20/40)", String(gt.pj("Hugo").pv));
+  const gx = nuevo(4); gx.pj("Lira").atributos.car = 20; gx.pj("Hugo").pv = 0; gx.pj("Nea").pv = 38; corto(gx, 6);
+  t(gx.pj("Hugo").pv === 0 && gx.pj("Nea").pv === 38 && gx.pj("Lira").pv === 30, "con CAR 20 sigue sin levantar a 0 PV, sin curar a quien pasa de la mitad ni al propio Cantor");
 }
 
 // ---- 12. El Himno sobre la presión de miedo (dados fijos)
@@ -455,6 +465,30 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   const gt = nuevo(["temerario"]); const t0 = atk(gt); gt.E("siguiente_asalto", {}); cantar(gt);
   const t1 = atk(gt);
   t(nerv(t0) === nerv(t1) && nerv(t0) === TABLA[ex(t0)], "quien no teme (sin terror): el Himno no cambia nada", `${nerv(t0)} / ${nerv(t1)}`);
+}
+
+// ---- 13. La Disonancia no hace daño: el estado «asustado» depende de la inmunidad a la CONDICIÓN, no del tipo psíquico
+{
+  const nuevo = (def: object) => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel: 4, pv_max: 30, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;
+    j.definicion = { ...j.definicion, ...def }; // copia: no toca el bestiario
+    E("iniciativa", { participantes: ["Lira", j.nombre] });
+    return { E, j }; };
+  const disonar = (g: any, dado: number) => { iniciarRegistroDados([{ caras: 20, valor: dado }, { caras: 20, valor: dado }]); const r = lanza(() => g.E("usar_recurso", { quien: "Lira", recurso: "Canto", opcion: "disonancia", objetivos: [g.j.nombre] })); liberarDados(); return r; };
+  const asustado = (g: any) => g.j.condiciones.some((x: string) => /asustad/.test(x));
+  const gi = nuevo({ inmunidades: [{ tipo: "psíquico" }] }); const ri = disonar(gi, 1);
+  t(asustado(gi) && !/inmune/.test(ri), "inmune al daño psíquico pero no al miedo: la Disonancia (sin daño) lo asusta si falla la salvación", ri.slice(0, 160));
+  const gr = nuevo({ resistencias: [{ tipo: "psíquico" }] }); disonar(gr, 1);
+  t(asustado(gr), "resistente al daño psíquico: también lo asusta (resistir daño no es resistir el miedo)");
+  const gc = nuevo({ inmunidadesCondicion: ["asustado"] }); const rc = disonar(gc, 1);
+  t(!asustado(gc) && /inmune a la condición asustado/.test(rc), "inmune a la condición asustado (sin miedo): no se asusta aunque falle", rc.slice(0, 160));
+  const gb = nuevo({ inmunidades: [{ tipo: "psíquico" }], inmunidadesCondicion: ["asustado"] }); disonar(gb, 1);
+  t(!asustado(gb), "inmune a ambas: la condición manda, no se asusta");
+  const gs = nuevo({ inmunidades: [{ tipo: "psíquico" }] }); disonar(gs, 20);
+  t(!asustado(gs), "si supera la salvación no se asusta (aunque sea inmune al psíquico)");
+  const gh = nuevo({}); disonar(gh, 1); const antes = gh.j.pv;
+  t(gh.j.pv === antes && antes === 500, "la Disonancia no hace daño");
 }
 
 console.log(`${ok} ok, ${mal} fallas`);

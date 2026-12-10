@@ -82,7 +82,7 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     7: ["Ungüentos: 2 por descanso corto"],
   },
   "Cantor de Pira": {
-    2: ["Canto: 3 usos por descanso corto", "Contracanto (quita asustado y hechizado a un aliado) y Disonancia (asusta un instante a un enemigo)"],
+    2: ["Canto: 3 usos por descanso corto", "Contracanto (quita asustado y hechizado a un aliado) y Disonancia (asusta un instante a un enemigo)", "Canción de descanso (automática en el descanso corto): cada aliado que oye recupera un dado (d6; d8 desde el nivel 11, d10 desde el 15) más el mod. de CAR del Cantor, sin pasar de la mitad de sus PV máximos; 2 veces como mucho entre descansos largos"],
     5: ["Disonancia a 2 enemigos y Contracanto a 2 aliados", "Inspiración d8 y un uso más", "Pericia en 2 habilidades más (por defecto Percepción y Sigilo; elige con modificar_personaje {pericias})"],
     7: ["Contracanto a 3 aliados"],
     9: ["Inspiración d10 y un uso más; Canto: 4 usos por descanso corto"],

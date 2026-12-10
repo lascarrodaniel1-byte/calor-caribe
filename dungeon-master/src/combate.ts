@@ -889,7 +889,7 @@ function esDeNoche(partida: Partida): boolean {
   const h = Math.floor((partida.reloj.segundos % 86400) / 3600);
   return h >= 21 || h < 5;
 }
-/** Presiones de MIEDO por la situación que sufre un PJ al atacar (BALANCE §28.4), además del rival terrible: inferioridad numérica (los rivales superan en 2 o más a los PJ en pie), un aliado caído en este combate y oscuridad
+/** Presiones de MIEDO por la situación que sufre un PJ al atacar (BALANCE §28.4), además del rival terrible: inferioridad numérica (los rivales superan en 2 o más a los PJ en pie), un aliado caído en este combate (los PNJ con `aliado: true` cuentan como aliados, no como rivales) y oscuridad
  *  (sin visión en la oscuridad). Solo los PJ en combate: las criaturas nunca sufren nervios. */
 function presionesDeSituacion(partida: Partida, at: Combatiente, d: DatosAtaque): string[] {
   if (at.tipo !== "pj" || !partida.combate) return [];
@@ -897,7 +897,9 @@ function presionesDeSituacion(partida: Partida, at: Combatiente, d: DatosAtaque)
   let aliados = 0, caidos = 0, rivales = 0;
   for (const o of partida.combate.orden) {
     let c: Combatiente; try { c = localizar(partida, o.nombre); } catch { continue; }
-    if (c.tipo === "pj") { if (activoPJ(c.p)) aliados++; else caidos++; } else if (estaVivo(c)) rivales++;
+    // Un PNJ con `aliado: true` lucha del lado de los jugadores: cuenta a favor (en pie) o como aliado caído (a 0 PV), nunca como rival.
+    const delGrupo = c.tipo === "pj" || (c.tipo === "pnj" && !!c.n.aliado);
+    if (delGrupo) { if (c.tipo === "pj" ? activoPJ(c.p) : estaVivo(c)) aliados++; else caidos++; } else if (estaVivo(c)) rivales++;
   }
   const out: string[] = [];
   if (rivales >= aliados + 2 && rivales * 2 > aliados * 3) out.push("inferioridad numérica"); // 2 o más de diferencia y la mitad más (4 PJ: desde 7 rivales; 2 PJ: desde 4; 1 PJ: desde 3)

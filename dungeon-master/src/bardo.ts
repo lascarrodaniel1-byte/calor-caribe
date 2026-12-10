@@ -157,28 +157,30 @@ export function disonancia(partida: Partida, p: Personaje, nombres: string[]): s
   const cd = 8 + competencia(p) + mod(valor(p, "car"));
   const out = [`🎻 Disonancia de ${p.nombre} (acción adicional; SAB, CD ${cd}; sin daño, tributo ni Ceniza):`];
   for (const c of blancos) {
+    // «psíquico» es solo la etiqueta que exige estadoPorDano: con `efecto` no hay daño (final 0), no se mira la resistencia ni la inmunidad al daño y la salvación va sin ventaja por tipo; solo frena la inmunidad a la CONDICIÓN «asustado» (t-bardo §13).
     const e = estadoPorDano({ partida, objetivo: c, atacante: yo, tipo: "psíquico", final: 0, cd, efecto: `la Disonancia de ${p.nombre}`, etiqueta: "disonancia", def: ESTADO_DISONANCIA });
     out.push(...(e.lineas.length ? e.lineas : [`${c.nombre} no sufre efecto.`]));
   }
   return out.join("\n");
 }
 
-// Canción de descanso: junto al fuego, el Cantor devuelve el aliento a quien lo oye. Recobrar el aliento, no sanar: nunca pasa de la mitad de los PV, no cierra heridas.
+// Canción de descanso: junto al fuego, el Cantor devuelve el aliento a quien lo oye. Recobrar el aliento, no sanar: un dado de recuperación + el CAR del Cantor (mín. +0), nunca más de la mitad de los PV, y no cierra heridas.
 ALDESCANSAR_GRUPO.push((_partida, descansan, tipo) => {
   if (tipo !== "corto") return [];
   const cantores = descansan.filter((c) => esCantor(c) && c.pv > 0 && !c.condiciones.includes("muerto") && !sinVoz(c) && dadoCancion(c.nivel) !== null);
   if (!cantores.length) return [];
   const c = cantores.reduce((a, b) => (b.nivel > a.nivel ? b : a)); // dos Cantores no acumulan: vale el de mayor nivel
-  const caras = dadoCancion(c.nivel)!, out: string[] = [];
+  const caras = dadoCancion(c.nivel)!, bono = Math.max(0, mod(valor(c, "car"))), out: string[] = []; // el dado de recuperación suma el CAR del Cantor (mínimo +0)
   for (const a of descansan) {
     if (a === c || a.pv <= 0 || a.condiciones.includes("muerto") || !oye(a)) continue;
     if ((a.cancion ?? 0) >= MAX_CANCIONES) { out.push(`🎵 ${a.nombre}: ya disfrutó de la Canción de descanso ${MAX_CANCIONES} veces desde el último descanso largo.`); continue; }
     const tope = Math.floor(pvMaxEfectivo(a) / 2);
     if (a.pv >= tope) { out.push(`🎵 ${a.nombre}: la Canción de descanso de ${c.nombre} no le hace falta (ya tiene la mitad de sus PV o más; no se cuenta).`); continue; }
     const t = tirar(`1d${caras}`);
-    const cura = Math.min(t.total, tope - a.pv);
+    const bruto = t.total + bono;
+    const cura = Math.min(bruto, tope - a.pv);
     a.pv += cura; a.cancion = (a.cancion ?? 0) + 1;
-    out.push(`🎵 ${a.nombre} recobra el aliento con la Canción de descanso de ${c.nombre}: +${cura} PV (1d${caras} = ${t.total}${cura < t.total ? `, tope: la mitad de sus PV` : ""}) → ${a.pv}/${pvMaxEfectivo(a)}. No cierra heridas ni es magia.`);
+    out.push(`🎵 ${a.nombre} recobra el aliento con la Canción de descanso de ${c.nombre}: +${cura} PV (1d${caras} = ${t.total}${bono ? ` + CAR ${bono}` : ""}${cura < bruto ? `, tope: la mitad de sus PV` : ""}) → ${a.pv}/${pvMaxEfectivo(a)}. No cierra heridas ni es magia.`);
   }
   return out;
 });
