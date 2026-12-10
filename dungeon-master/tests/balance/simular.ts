@@ -20,6 +20,8 @@
 //     --personalidades  solo la tabla de PERSONALIDADES (BALANCE §28.5): cada rasgo en los cuatro PJ contra «ninguno», mismos dados; Δ victorias y Δ PV por veteranía
 //                    (--tramos recluta:1,recluta:2,curtido:4 · --n-pers N · --solo nombre,nombre · --ajuste "nombre:campo=valor,campo=valor;…" para probar valores sin editar la tabla)
 //     --n-miedo N / --niveles-miedo 1,2,3…   combates por nivel (120 por defecto) y niveles de la tabla de miedo
+//     --bardo        solo la tabla del CANTOR DE PIRA (BALANCE §30): el grupo con Cantor (sustituye al último PJ) con distintas políticas de apoyo frente al mismo grupo sin Cantor, y el Cantor sin apoyo frente a la clase que
+//                    sustituye; mismos dados y encuentros del sorteo real (--n-bardo N · --niveles-bardo 1,3,5,7,9,13 · --apoyo himno,inspiracion,todo · --veterania recluta|curtido|veterano)
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -88,6 +90,8 @@ const PLANTILLAS: Record<string, Plantilla> = {
   "Cazador de Brujas": { clase: "Cazador de Brujas", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 15, inventario: ["Cuero tachonado", "Shotel", "Shotel curvo"], principalArma: "Shotel", secundaria: "Shotel curvo", dado: "1d6", dosArmas: true, dadoSec: "1d6" },
   "Degollador": { clase: "Degollador", serie: { des: 15, con: 14, int: 13, sab: 12, fue: 10, car: 8 }, principal: "des", ca: 15, inventario: ["Armadura de cuero", "Daga", "Cuchillo"], principalArma: "Daga", secundaria: "Cuchillo", dado: "1d4", dosArmas: true, dadoSec: "1d4" },
   "Flagelante": { clase: "Flagelante", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 14, inventario: ["Maza", "Hábito raído"], principalArma: "Maza", dado: "1d6" },
+  // Cantor de Pira (solo con --bardo): cuero, espada corta y daga (armas muy ligeras), sin Ataque adicional; el CAR es su principal.
+  "Cantor de Pira": { clase: "Cantor de Pira", serie: { car: 15, des: 14, con: 13, sab: 12, int: 10, fue: 8 }, principal: "car", ca: 13, inventario: ["Armadura de cuero", "Espada corta", "Daga", "Zanfona"], principalArma: "Espada corta", secundaria: "Daga", dado: "1d6", dosArmas: true, dadoSec: "1d4" },
   "Hechicero": { clase: "Hechicero", serie: { int: 15, con: 14, des: 13, sab: 12, car: 10, fue: 8 }, principal: "des", ca: 12, inventario: ["Bastón", "Daga", "Ropa de viaje"], principalArma: "Bastón", dado: "1d6" },
 };
 // Composiciones variadas de 4 (se rotan por nº de combate).
@@ -130,7 +134,7 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     const t = PLANTILLAS[cl];
     let ir = o.indice * 3 + j * 2;
     // El Draconiano de Hollín no puede ser Hechicero (sin don mágico no hay Hechicero): en la rotación, el Hechicero salta a la raza siguiente.
-    if (!o.razas?.[j] && cl === "Hechicero" && RAZAS_TIERRA[ir % RAZAS_TIERRA.length] === "Draconiano de Hollín") ir++;
+    if (!o.razas?.[j] && (cl === "Hechicero" || cl === "Cantor de Pira") && RAZAS_TIERRA[ir % RAZAS_TIERRA.length] === "Draconiano de Hollín") ir++;
     const raza = o.razas?.[j] ?? RAZAS_TIERRA[ir % RAZAS_TIERRA.length];
     const atr = { ...t.serie } as Record<Atr, number>;
     for (const [k, v] of Object.entries(bonosRaza(raza))) atr[k as Atr] += v as number;
@@ -188,7 +192,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -244,11 +248,31 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     }
   };
 
+  /** Una acción adicional por asalto (como el motor): Himno en el asalto 1; luego Contracanto si alguien está asustado, Inspiración al aliado de mayor bono sin dado y, con «todo», Disonancia al enemigo con más PV. */
+  const apoyoDelCantor = (n: string): boolean => {
+    const ronda = p.combate?.ronda ?? 1, ap = opciones.apoyo!;
+    const usa = (d: object) => { const r = E("usar_recurso", { quien: n, ...d }); return !r.error; };
+    if (ronda === 1 && (ap === "himno" || ap === "todo") && usa({ recurso: "Canto", opcion: "himno" })) return true;
+    if (ap === "todo") {
+      const asustados = vivosPJ().filter((x) => p.personajes[x].condiciones.some((c) => /asustad/i.test(c)));
+      if (asustados.length && usa({ recurso: "Canto", opcion: "contracanto", objetivos: asustados.slice(0, 3) })) return true;
+    }
+    if (ap === "inspiracion" || ap === "todo") {
+      const aliados = vivosPJ().filter((x) => x !== n && !p.personajes[x].inspiracion).sort((a, b) => Math.max(mod(p.personajes[b].atributos.fue), mod(p.personajes[b].atributos.des)) - Math.max(mod(p.personajes[a].atributos.fue), mod(p.personajes[a].atributos.des)));
+      if (aliados.length && usa({ recurso: "Inspiración", objetivo: aliados[0] })) return true;
+    }
+    if (ap === "todo") {
+      const rival = vivosEnem().filter((x) => dist(n, x) <= 9).sort((a, b) => pvDe(b) - pvDe(a))[0];
+      if (rival && usa({ recurso: "Canto", opcion: "disonancia", objetivos: [rival] })) return true;
+    }
+    return false;
+  };
   const turnoPJ = (n: string) => {
     const pj = p.personajes[n], t = sc.plantillas[n];
     if (!vivoPJ(pj)) return;
     const am = Math.max(mod(pj.atributos.fue), mod(pj.atributos.des)); // el motor ataca con el mayor de FUE o DES
     const dano = `${t.dado}${am >= 0 ? "+" : ""}${am}`;
+    const cantoUsado = !!opciones.apoyo && pj.clase === "Cantor de Pira" && apoyoDelCantor(n); // la acción adicional del asalto: o canta o ataca con la segunda arma
     const veces = ataquesPorAccion(pj);
     let ultimo: string | undefined;
     for (let k = 0; k < veces && !fin(); k++) {
@@ -260,7 +284,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
       if (r.error) break;
       contragolpes(r.contenido);
     }
-    if (t.dosArmas && ultimo && (p.jefes[ultimo]?.pv ?? 0) > 0 && vivoPJ(pj) && !fin()) {
+    if (t.dosArmas && !cantoUsado && ultimo && (p.jefes[ultimo]?.pv ?? 0) > 0 && vivoPJ(pj) && !fin()) {
       const r = llamar("atacar", { atacante: n, objetivo: ultimo, mano_secundaria: true, dano: `${t.dadoSec}${am >= 0 ? "+" : ""}${am}` });
       if (!r.error) contragolpes(r.contenido);
     }
@@ -449,6 +473,39 @@ function tablaPersonalidades() {
   console.log(`(${seg()})`);
 }
 
+/** Cantor de Pira (BALANCE §30): el Cantor sustituye al último PJ de la composición. Compara con los MISMOS dados y encuentros del sorteo real (hora, luz, región): sin Cantor (grupo base), Cantor sin apoyo (solo pelea) y con cada política de apoyo. */
+function tablaBardo() {
+  const nm = Number(opt("n-bardo", String(Math.max(N, RAPIDO ? 200 : 600))));
+  const niveles = opt("niveles-bardo", "1,3,5,7,9,13").split(",").map(Number);
+  const politicas = opt("apoyo", "himno,inspiracion,todo").split(",").filter(Boolean) as ("himno" | "inspiracion" | "todo")[];
+  const veterania = opt("veterania", "curtido");
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  const conCantor = (i: number) => { const c = [...COMPOSICIONES[i % COMPOSICIONES.length]]; c[3] = "Cantor de Pira"; return c; };
+  console.log(`\n=== CANTOR DE PIRA (encuentros del sorteo real sin jefes; el Cantor sustituye al último PJ; mismos dados y encuentros en cada columna; n=${nm}/nivel, veteranía ${veterania}, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (Δ puntos vs «sin Cantor») · PV restantes% (Δ). Meta de «rango razonable»: Δ vic ≤ +4 en niveles 1-5 y ≤ +3 en 7-13 (política completa frente a Cantor sin apoyo es el valor de los cantos; frente a sin Cantor, el valor del paquete)\n");
+  const cols: { id: string; nombre: string; cantor: boolean; apoyo?: "himno" | "inspiracion" | "todo" }[] = [
+    { id: "base", nombre: "sin Cantor", cantor: false }, { id: "solo", nombre: "Cantor sin apoyo", cantor: true },
+    ...politicas.map((p) => ({ id: p, nombre: `Cantor: ${p}`, cantor: true, apoyo: p })),
+  ];
+  console.log(pad("Nivel", 7) + cols.map((c) => pad(c.nombre, 30)).join(""));
+  const salida: Celda[] = [];
+  const sumas: Record<string, number[]> = {};
+  for (const nv of niveles) {
+    const cs = cols.map((col) => correrCelda(`bardo|${col.id}|n${nv}`, `${col.nombre} · nivel ${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania, ...(col.cantor ? { composicion: conCantor(i) } : {}) });
+      return simularCombate(sc, nombresUnicos(defs), col.apoyo ? { apoyo: col.apoyo } : {});
+    }, `bardo|n${nv}`));
+    salida.push(...cs);
+    const b = cs[0];
+    console.log(pad(String(nv), 7) + cs.map((c, k) => { const dv = (100 * (c.victorias - b.victorias)) / c.n, dp = 100 * (c.pvFrac - b.pvFrac); (sumas[cols[k].id] ??= []).push(dv); return pad(k === 0 ? `${pct(c.victorias / c.n)} · ${pct(c.pvFrac)}` : `${pct(c.victorias / c.n)} (${dv >= 0 ? "+" : ""}${dv.toFixed(1)}) · ${pct(c.pvFrac)} (${dp >= 0 ? "+" : ""}${dp.toFixed(1)})`, 30); }).join(""));
+  }
+  const media = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+  const bajos = niveles.map((n, k) => [n, k] as const).filter(([n]) => n <= 5).map(([, k]) => k), altos = niveles.map((n, k) => [n, k] as const).filter(([n]) => n >= 7).map(([, k]) => k);
+  for (const col of cols.slice(1)) console.log(`Δ vic medio «${col.nombre}»: niveles 1-5 ${bajos.length ? media(bajos.map((k) => sumas[col.id][k])).toFixed(1) : "—"} · niveles 7-13 ${altos.length ? media(altos.map((k) => sumas[col.id][k])).toFixed(1) : "—"}  (ruido de una celda con n=${nm}: ±${(100 * 1.96 * Math.sqrt(0.25 / nm)).toFixed(1)} puntos)`);
+  resultados.bardo = salida;
+  console.log(`(${seg()})`);
+}
+
 function tablaDetalle() {
   const nd = Number(opt("n-detalle", RAPIDO ? "6" : "16"));
   console.log(`\n=== DETALLE por criatura (1 criatura sola; n=${nd}/celda) ===`);
@@ -523,9 +580,10 @@ function comparar() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
+if (flag("bardo")) tablaBardo();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();
