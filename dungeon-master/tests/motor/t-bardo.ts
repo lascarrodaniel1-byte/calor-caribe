@@ -392,4 +392,40 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(!/^ERROR/.test(canta(g9, "contracanto", ["Hugo", "Nea", "Ivo"])), "tres aliados desde el nivel 9");
 }
 
+// ---- 11. Canción de descanso (paso 8)
+{
+  const nuevo = (nivel: number) => { const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+    E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: "Humano del Faro", clase: CAN, nivel, pv_max: 30, ca: 13, atributos: ATRS, inventario: ["Zanfona"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    for (const n of ["Hugo", "Nea"]) E("guardar_personaje", { don_arcano: false, nombre: n, jugador: n, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "lengua_de_plata", opcion_dote: "persuasion" });
+    return { p, E, pj: (n: string) => p.personajes[n] as any }; };
+  const corto = (g: any, dado = 4) => { iniciarRegistroDados([{ caras: 6, valor: dado }, { caras: 6, valor: dado }, { caras: 8, valor: dado }]); const r = lanza(() => g.E("descanso", { tipo: "corto" })); liberarDados(); return r; };
+  const g = nuevo(4); g.pj("Hugo").pv = 10; g.pj("Nea").pv = 38; g.pj("Lira").pv = 5;
+  const r = corto(g);
+  t(g.pj("Hugo").pv === 14 && /Canción de descanso/.test(r), "un aliado herido recupera el dado (d6)", r.slice(-200));
+  t(g.pj("Nea").pv === 38, "quien ya tiene más de la mitad no cura");
+  t(g.pj("Lira").pv === 5, "el propio Cantor no se cura con ella");
+  const r2 = corto(g, 6);
+  t(g.pj("Hugo").pv === 20, "segundo descanso corto: otra vez, pero sin pasar de la mitad (20/40)", String(g.pj("Hugo").pv));
+  g.pj("Hugo").pv = 3; corto(g);
+  t(g.pj("Hugo").pv === 3 && /2 veces/.test(lanza(() => g.E("descanso", { tipo: "corto" }))), "máximo 2 entre descansos largos");
+  g.E("descanso", { tipo: "largo" }); g.pj("Hugo").pv = 3; corto(g);
+  t(g.pj("Hugo").pv === 7, "el descanso largo reinicia el contador", String(g.pj("Hugo").pv));
+  const g0 = nuevo(4); g0.pj("Hugo").pv = 0; g0.pj("Nea").pv = 5; corto(g0);
+  t(g0.pj("Hugo").pv === 0 && g0.pj("Nea").pv === 9, "no levanta a quien está a 0 PV");
+  const gh = nuevo(4); gh.pj("Hugo").pv = 10; gh.E("infligir_herida", { nombre: "Hugo", causa: "critico", tipo: "corte", gravedad: "grave" }); gh.pj("Hugo").pv = 10;
+  const hs = (gh.pj("Hugo").heridas ?? []).length, eff = gh.pj("Hugo").pv;
+  corto(gh);
+  t(hs >= 1 && (gh.pj("Hugo").heridas ?? []).length === hs && gh.pj("Hugo").pv > eff, "no cierra heridas (y cura PV dentro del máximo efectivo)", `${hs} heridas`);
+  const gl = nuevo(4); gl.pj("Hugo").pv = 10; gl.E("descanso", { tipo: "largo" });
+  t(gl.pj("Hugo").pv === 10, "el descanso largo no cura PV");
+  const g1 = nuevo(1); g1.pj("Hugo").pv = 10; corto(g1);
+  t(g1.pj("Hugo").pv === 10, "antes del nivel 4 no hay Canción");
+  const gm = nuevo(4); gm.pj("Hugo").pv = 10; gm.pj("Lira").condiciones.push("sin voz"); corto(gm);
+  t(gm.pj("Hugo").pv === 10, "sin voz no hay Canción");
+  const gs = nuevo(4); gs.pj("Hugo").pv = 10; gs.pj("Hugo").condiciones.push("ensordecido"); corto(gs);
+  t(gs.pj("Hugo").pv === 10, "quien no oye no la recibe");
+  const g11 = nuevo(11); g11.pj("Hugo").pv = 4; corto(g11, 8);
+  t(g11.pj("Hugo").pv === 12, "d8 desde el nivel 11", String(g11.pj("Hugo").pv));
+}
+
 console.log(`${ok} ok, ${mal} fallas`);

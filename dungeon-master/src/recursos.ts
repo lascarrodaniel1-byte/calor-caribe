@@ -31,6 +31,8 @@ export interface DefRecurso {
 
 // Otros módulos (furia.ts) añaden aquí los suyos al cargarse, para no crear ciclos de importación.
 /** Ganchos de otros módulos al descansar (p. ej. rellenar la reserva de imposición de manos). */
+/** Ganchos del descanso que miran a todo el grupo a la vez (la Canción de descanso del Cantor): devuelven líneas para el DM. */
+export const ALDESCANSAR_GRUPO: ((partida: Partida, descansan: Personaje[], tipo: "corto" | "largo") => string[])[] = [];
 export const ALDESCANSAR: ((p: Personaje, tipo: "corto" | "largo") => void)[] = [];
 
 export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
@@ -162,6 +164,7 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
   const horas = d.tipo === "corto" ? 1 : 8;
   if (partida.reloj) partida.reloj.segundos += horas * 3600;
   const lineas: string[] = [];
+  for (const g of ALDESCANSAR_GRUPO) lineas.push(...g(partida, pjs, d.tipo)); // antes de que el descanso devuelva la voz o el aliento: canta quien podía cantar al sentarse
   for (const p of pjs) {
     if (p.pv <= 0) { lineas.push(`${p.nombre}: está a 0 PV; no descansa (necesita ser estabilizado y atendido).`); continue; }
     const rec = recursosDe(p).filter((x) => d.tipo === "largo" || x.def.recarga === "corto");
@@ -171,7 +174,7 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
     if (d.tipo === "largo") { const ag = recuperarAgotamiento(partida, p); if (ag) lineas.push(ag); }
     lineas.push(`${p.nombre}: ${rec.filter((x) => x.gastados).map((x) => x.def.nombre).join(", ") || "sin usos que recuperar"} recuperado${rec.some((x) => x.gastados) ? "s" : ""}; calor y aliento a cero.`);
   }
-  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). No cura heridas ni PV por sí solo: para la convalecencia usa pasar_tiempo.\n${lineas.join("\n")}`;
+  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). No cura heridas ni PV por sí solo (salvo la Canción de descanso de un Cantor): para la convalecencia usa pasar_tiempo.\n${lineas.join("\n")}`;
 }
 
 export const REGLAS_RECURSOS = `## Rasgos con usos limitados y descansos

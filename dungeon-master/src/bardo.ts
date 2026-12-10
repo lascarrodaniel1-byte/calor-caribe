@@ -9,8 +9,10 @@ import { mismaCondicion, reconocer } from "./condiciones.js";
 import { distanciaPlano } from "./espacio.js";
 import { oye } from "./canto.js";
 import { competencia, mod, valor } from "./reglas.js";
-import { ALDESCANSAR, RECURSOS_CLASE } from "./recursos.js";
-import { ALCANCE_DISONANCIA, alcanceVoz, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
+import { ALDESCANSAR, ALDESCANSAR_GRUPO, RECURSOS_CLASE } from "./recursos.js";
+import { pvMaxEfectivo } from "./heridas.js";
+import { tirar } from "./dados.js";
+import { ALCANCE_DISONANCIA, alcanceVoz, dadoCancion, esCantor, MAX_CANCIONES, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -26,7 +28,7 @@ RECURSOS_CLASE["Cantor de Pira"] = [
 ];
 
 // El dado y el Himno duran hasta el siguiente descanso (corto o largo): una hora de calma los disipa.
-ALDESCANSAR.push((p) => { delete p.inspiracion; delete p.himno; });
+ALDESCANSAR.push((p, tipo) => { delete p.inspiracion; delete p.himno; if (tipo === "largo") delete p.cancion; });
 
 /** Hook de `usar_recurso` para los rasgos con objetivo del Cantor de Pira (lanza un Error, y por tanto no gasta el uso, si algo no vale). */
 export function rasgoConObjetivoCantor(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined, objetivos?: string[]): string | undefined {
@@ -160,3 +162,23 @@ export function disonancia(partida: Partida, p: Personaje, nombres: string[]): s
   }
   return out.join("\n");
 }
+
+// Canción de descanso: junto al fuego, el Cantor devuelve el aliento a quien lo oye. Recobrar el aliento, no sanar: nunca pasa de la mitad de los PV, no cierra heridas.
+ALDESCANSAR_GRUPO.push((_partida, descansan, tipo) => {
+  if (tipo !== "corto") return [];
+  const cantores = descansan.filter((c) => esCantor(c) && c.pv > 0 && !c.condiciones.includes("muerto") && !sinVoz(c) && dadoCancion(c.nivel) !== null);
+  if (!cantores.length) return [];
+  const c = cantores.reduce((a, b) => (b.nivel > a.nivel ? b : a)); // dos Cantores no acumulan: vale el de mayor nivel
+  const caras = dadoCancion(c.nivel)!, out: string[] = [];
+  for (const a of descansan) {
+    if (a === c || a.pv <= 0 || a.condiciones.includes("muerto") || !oye(a)) continue;
+    if ((a.cancion ?? 0) >= MAX_CANCIONES) { out.push(`🎵 ${a.nombre}: ya disfrutó de la Canción de descanso ${MAX_CANCIONES} veces desde el último descanso largo.`); continue; }
+    const tope = Math.floor(pvMaxEfectivo(a) / 2);
+    if (a.pv >= tope) { out.push(`🎵 ${a.nombre}: la Canción de descanso de ${c.nombre} no le hace falta (ya tiene la mitad de sus PV o más; no se cuenta).`); continue; }
+    const t = tirar(`1d${caras}`);
+    const cura = Math.min(t.total, tope - a.pv);
+    a.pv += cura; a.cancion = (a.cancion ?? 0) + 1;
+    out.push(`🎵 ${a.nombre} recobra el aliento con la Canción de descanso de ${c.nombre}: +${cura} PV (1d${caras} = ${t.total}${cura < t.total ? `, tope: la mitad de sus PV` : ""}) → ${a.pv}/${pvMaxEfectivo(a)}. No cierra heridas ni es magia.`);
+  }
+  return out;
+});

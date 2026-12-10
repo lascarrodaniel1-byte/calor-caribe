@@ -137,6 +137,8 @@ export interface Personaje {
   /** Dado de Inspiración que lleva (concedido por un Cantor de Pira) y Himno de pira que lo cubre (ver bardo.ts). */
   inspiracion?: Inspiracion;
   himno?: Himno;
+  /** Veces que la Canción de descanso de un Cantor lo ha curado desde el último descanso largo (tope 2). */
+  cancion?: number;
   /** Estilos de artes marciales que conoce (ver estilos.ts); el Flagelante lleva el Haemajitsu de serie. */
   artes?: string[];
   /** Degollador: a quién estudió (su primer ataque contra él lleva ventaja) y los dardos de su cerbatana. */
