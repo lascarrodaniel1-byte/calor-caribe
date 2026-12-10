@@ -1010,3 +1010,12 @@ Los niveles 1-2 son altos porque en el simulador los PJ caen a 0 PV sin que nadi
 ## 29. Ataque furtivo y armadura: solo ligera (propuesta a confirmar)
 
 Petición del dueño: el pícaro (en el motor, el Degollador) no usa armadura pesada ni media, solo ligera. Se implementa como el Bárbaro (§27): no se prohíbe ponérsela, se pierde el rasgo clave (ataque furtivo y Estudiar a la presa). Ligeras: Armadura de cuero (11) y Cuero tachonado (12); medias: Escamas y Coraza (14); pesadas: Cota de mallas (16) y Placas (18). Efecto de equilibrio: el Degollador, d8 con CA de cuero (11 + DES, 14-15 con DES 16-18), no puede combinar CA media/pesada con furtivo; hoy nunca la llevaba (equipo inicial y simulador: cuero), así que la partida normal no cambia. El simulador (`--n 40 --rapido`) da el mismo resultado. Detalle en README 119.
+
+## 30. Cantor de Pira (bardo), fase 1 (propuesta a confirmar)
+
+Clase nueva: d8, CAR y DES, salvaciones DES/CAR, +1 CAR de clase al crear (tope de CAR 22), armadura ligera, espada corta, dagas y honda. El Draconiano no puede ser Cantor (formulario y herramienta). Instrumentos solo narrativos (6, uno inicial y hasta 3). Pericias: 2 elegidas más Aprendiz de mucho (media competencia en el resto).
+
+**Fase 1 implementada.** Inspiración (adicional, descanso largo; usos según CAR; dado d6 que sube con el nivel; un dado por aliado que oiga, a 18 m, 36 desde el nivel 11; el motor aún no lo suma solo). Canto (adicional, descanso corto): Himno de pira, solo en combate, hasta 10 asaltos: una presión de miedo menos en los nervios (no se suma a sereno ni confiado; no afecta a quien no teme ni a «golpea después» o «malherido») y ventaja en salvaciones contra el miedo (se anula con una desventaja de carácter). Oído entrenado: ventaja contra voces y cantos. Prompt del DM: 67.300 tras el recorte (−261 en Hechicero) y 67.465 con la clase (tope 67.600).
+
+**Pendiente (fases 2 y 3).** Aplicación automática del dado y tope de 2 Inspiraciones por combate, Contracanto/Disonancia, Canción de descanso, Secretos mágicos, capa social. **Sin medir:** el simulador aún no modela al Cantor (`--bardo`); queda para la fase 2, con la prueba A del diseño (techo del Himno con personalidades) y sin tocar la tabla base.
+
