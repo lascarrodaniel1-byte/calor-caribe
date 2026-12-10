@@ -304,3 +304,87 @@ El resto (bajar el nivel del modelo, saltar el repaso, historial más corto) sig
 ### 9.6 Comprobaciones
 
 `npx tsc --noEmit --noUnusedLocals -p .` limpio; `npm test` 71/71 (nueva `t-estado-repaso`); `npm run audit` sin problemas (prompt 67.561 ≤ 67.600); `npm run dead-exports` sin exports muertos; `npm run test:ui` completo al final de la ronda.
+
+## 10. Quinta ronda: reglas y esquemas por situación, creación con el prompt típico y avisos estables
+
+**Encargo (dueño).** «Necesitamos bajarle los usos al DM.» Se aplican P1 (reglas por situación), P2 (creación con el prompt típico), el catálogo por fases (§8.3) y Q3 (avisos a 220 también en los 4 últimos turnos), aunque antes se habían descartado o dejado como propuesta. **No** se aplica Q1 (memoria en el prefijo cacheable), ni se baja el nivel del modelo de narración, ni se salta el repaso, ni se recorta el historial por debajo de 4 turnos enteros. Todo con partidas sintéticas (`tests/fixtures/generadores/mk-larga.ts`; ningún dato real). Tokens ≈ caracteres / 4. «Antes» = commit `5b8e024` (fin del bloque de arreglos); «después» = esta rama. La medición sale de `npx tsx tests/auditoria/optimizacion-uso.ts` (nuevo, informativo).
+
+### 10.1 Lo aplicado
+
+| # | Cambio | Dónde |
+|---|---|---|
+| P1 | **Reglas por situación.** `REGLAS_NAVES`, `REGLAS_AGUA`, enfermedades, trampas, montura y guarida solo viajan en `sistemaWeb` si la situación está en el estado: nave a flote, alguien a bordo o el grupo en un puerto; alguien en el agua o sumergido; alguien enfermo (incluso incubando); una trampa colocada; alguien montado; guarida declarada o un jefe con guarida en escena (`situacionesActivas`). En su lugar va **una línea fija** («Reglas de situación que ahora no están en juego … consultar_reglas {tema: "naves"\|"agua"\|…}»), que nombra solo las ausentes. `consultar_reglas` gana los temas `naves`, `agua`, `enfermedades`, `trampas`, `montura` y `guarida` (antes solo estaban en el prompt). **Pegajosas**: una situación ya vista (`partida.situacionesVistas`, anotada por `ejecutar`) sigue cargada, para que el prefijo cambie como mucho una vez por situación y no al aparecer y al desaparecer. | `src/fases.ts` (nuevo), `src/prompt-web.ts`, `src/herramientas.ts`, `src/estado.ts` |
+| P2 | **Creación con el prompt típico.** `mesaParaPrompt(partida, sinFicha)` devuelve las clases de las fichas que ya hay también cuando algún jugador activo no tiene ficha (antes `undefined` = todas las clases y el catálogo completo; con nadie con ficha, `[]`). Las clases aún no elegidas salen en la lista corta con la ruta `consultar_reglas {tema: "clase"}`; en cuanto se guarda la ficha, sus reglas viajan enteras en el turno siguiente. El formulario y `guardar_personaje` validan cualquier clase sin leer el prompt (prueba por cada una de las 10 clases). | `src/navegador.ts` (`mesaParaPrompt`), página (`mesaDelPrompt`) |
+| Cat. | **Catálogo por fases.** De 14 acciones poco frecuentes (`trampa`, `nave`, `agua`, `montura`, `guarida`, `enfermedad`, `behelit`, `clima`, `regente`, `arte_marcial`, `sal`, `concurso_compania`, `coronar_leyenda`, `grabar_runa`) solo llevan firma y descripción las que se han llamado alguna vez (`partida.accionesUsadas`), las de una situación presente y las que activa el estado (behelit en juego, calendario, regentes, estilos de artes marciales, círculo de sal); el resto, una línea con los nombres y «la primera vez, su esquema: `consultar_reglas {tema: "accion", nombre}`». La herramienta `motor` no cambia: su enum sigue con los 90 nombres. Las acciones de clase siguen con su regla anterior. | `src/fases.ts`, `src/prompt-web.ts` (`catalogoCompacto(clases, mesa)`) |
+| Q3 | **Avisos del historial a 220 caracteres también en los 4 últimos turnos** (`LIMITE_AVISO_RECIENTE`; antes 350 en los 4 últimos y 220 en los 8 siguientes: al envejecer, el aviso cambiaba y rompía la caché). Con un aviso de 400 caracteres por turno, el historial de 12 turnos baja 520 caracteres. | `src/secuencia.ts` |
+| — | **Retroceso sencillo.** Una constante, `OPTIMIZACION_USO` (`src/fases.ts`): `reglasPorSituacion`, `situacionesPegajosas`, `creacionTipica`, `catalogoPorFases`. Poniendo una a `false` esa parte vuelve a como estaba (prueba por cada una). Q3 se revierte cambiando `LIMITE_AVISO_RECIENTE` a 350 y la condición de `armarHistorial`. | `src/fases.ts` |
+
+**Un efecto colateral buscado.** `sistemaWeb()` sin argumentos pasa a ser el prompt de referencia **sin** reglas de situación (60.180 caracteres; antes 67.465): las 25 pruebas que vigilan «≤ 67.600» miden ahora lo que de verdad viaja de base, y el margen sube de 135 a 7.420 (con todas las clases y el Cantor completo, de 14 a 7.338). El peor caso posible (todas las clases **y** las seis situaciones a la vez, que no ocurre en una mesa) mide 67.547 y se vigila aparte (`t-fases`, tope 70.000): ahí caben las runas del Flagelante y la fase 3 del Bardo, que van dentro de los bloques de clase, sin tocar los topes de las demás pruebas.
+
+### 10.2 Medición antes / después
+
+**Prompt fijo** (`sistemaWeb` + catálogo; mesa de 3 clases, con y sin Cantor; sin las instrucciones de la mesa ni la secuencia, ≈ 3.600 car. más):
+
+| | Antes | Después | Δ |
+|---|---:|---:|---:|
+| Sin Cantor: reglas / catálogo / total | 50.873 / 25.989 / 76.862 car. (≈ 19.216 tok) | 43.588 / 21.656 / 65.244 car. (≈ 16.311 tok) | −11.618 (−15,1 %, ≈ −2.900 tok) |
+| Con Cantor en la mesa | 52.515 / 25.202 / 77.717 car. (≈ 19.429 tok) | 45.230 / 20.869 / 66.099 car. (≈ 16.525 tok) | −11.618 (−14,9 %, ≈ −2.900 tok) |
+| `sistemaWeb()` de referencia (margen bajo 67.600) | 67.465 (135) | 60.180 (7.420) | −7.285 |
+| Todas las clases con el Cantor completo y sin situaciones (margen) | 67.547 con las seis situaciones (53) | 60.262 (7.338) | −7.285 |
+
+De los −11.618: −7.285 de reglas (las seis reglas, 7.553, menos la línea fija) y −4.333 del catálogo.
+
+**Entrada por turno típica** (prompt + instrucciones + secuencia + catálogo + estado del DM + 600 car. de turno; sin historial ni memoria; mock sintético con 3 jugadores):
+
+| Escenario | Antes | Después | Δ |
+|---|---:|---:|---:|
+| Exploración, turno 12 | 96.778 car. (≈ 24.195 tok) | 85.158 car. (≈ 21.290 tok) | −11.620 (−12,0 %) |
+| Exploración, turno 100 | 115.029 (≈ 28.757) | 103.444 (≈ 25.861) | −11.585 (−10,1 %) |
+| Combate (Ogro + 2 Hambrientos) | 98.821 (≈ 24.705) | 88.206 (≈ 22.052) | −10.615 (−10,7 %) |
+| Creación, nadie con ficha | 100.569 (≈ 25.142) | 63.213 (≈ 15.803) | −37.356 (**−37,1 %**) |
+| Creación, 1 ficha y otro jugador por crear | 103.998 (≈ 26.000) | 66.642 (≈ 16.661) | −37.356 (−35,9 %) |
+
+El Cantor, el estado y la memoria no cambian; el ahorro es siempre el bloque fijo (11.6 mil car. en juego, 37 mil en creación). Con una situación en el estado, ese turno recupera el bloque de su regla (0,7-2,1 mil car.).
+
+### 10.3 Riesgos de caché medidos
+
+El primer mensaje (reglas + catálogo) es el prefijo que el proveedor puede reutilizar; **cualquier** cambio en él invalida también el historial que va detrás. Antes cambiaba solo con la composición de la mesa; ahora cambia además cuando entra una situación, cuando se usa por primera vez una acción poco frecuente y en cada alta de jugador en la creación (ya no hay un único salto al final).
+
+Partida típica sintética de 100 turnos (`optimizacion-uso.ts`, §3): tres jugadores crean su personaje en los turnos 1-3; nave en el puerto en el 20-21 (hundida en el 28); salto al agua en el 35-37; `sal` en el 40; trampa en el 45-55; behelit en el 65; enfermedad en el 60-70; guarida de un jefe en el 80-90.
+
+| Variante | Turnos con prefijo nuevo (tras el 1) | Coste de entrada del prefijo en 100 turnos* |
+|---|---|---:|
+| Antes (todo apagado) | 1 (turno 3: la mesa ya tiene las tres clases) | ≈ 254 k tok-equivalentes |
+| Después **sin** pegajosas (cada situación entra y sale) | 13 (2, 3, 20, 28, 35, 37, 40, 45, 60, 65, 70, 80, 90) | ≈ 459 k |
+| Después **con** pegajosas (por defecto) | 9 (2, 3, 20, 35, 40, 45, 60, 65, 80) | ≈ 393 k |
+
+\* Solo el primer mensaje; escritura de caché = 1,25 × la entrada y lectura = 0,1 × (precios de referencia del proveedor; **no se pueden medir desde la página**: `sample()` no devuelve el uso de caché). Es decir: **si el proveedor cachea el prefijo y la cuota se cuenta con esos precios, esta ronda no ahorra, cuesta más en una partida con situaciones** (cada cambio reescribe ≈ 17.000 tokens a ×1,25 y quita unos 190 tokens-equivalentes por turno de bloque no leído, así que una situación tendría que estar ausente más de ≈ 100 turnos para compensar). Si, por el contrario, cada vuelta se cobra completa (sin caché, o con cuota por tokens de entrada sin descuento), el ahorro es el de §10.2: −10 a −12 % en juego y −36 % en creación. Qué hacer con esa incertidumbre: (1) el panel «📊 Consumo del DM» da la entrada real por turno; si baja un 10-12 % pero la cuota sube, apagar `reglasPorSituacion` y `catalogoPorFases` (los dos que cambian el prefijo en juego) y dejar `creacionTipica` (cambia solo en la creación, donde ahorra 37 % y antes se pagaba igual por turno); (2) si se quiere conservar el ahorro y evitar escrituras, la alternativa es mandar las reglas de situación en el último mensaje (el volátil: no se cachea, no rompe nada) a cambio de pagarlas a precio completo mientras dure la situación; no se hace aquí porque el encargo es cargarlas «en el prompt» y cambia dónde lee el DM sus reglas.
+
+### 10.4 Pruebas
+
+- `t-fases` (nueva, 133 comprobaciones): sin situación no viaja ninguna de las seis reglas y la línea fija remite a `consultar_reglas` con los seis temas; **imprescindibles por tema** (con la situación creada con las herramientas reales —`nave`, `trampa`, `aparecer_criatura` de un jefe con guarida— o puesta en la ficha —agua, enfermedad, montura—: aparece en el estado, la regla COMPLETA está en el prompt de ese turno, las demás siguen sin viajar y la línea fija ya no nombra esa); `consultar_reglas` devuelve cada una; pegajosas (el prompt es idéntico byte a byte tras desaparecer la nave); interruptores (cada uno restaura lo anterior); creación (`[]` sin fichas, las clases de las fichas con otro jugador por crear, ahorro de más de 14.000 car., y **por cada una de las 10 clases**: el formulario valida, `guardar_personaje` guarda y su regla viaja entera en el prompt siguiente); catálogo por fases (cada acción de la lista, con firma si está activa y por nombre si no; `consultar_reglas accion` devuelve el esquema; el enum de `motor` de la página sigue siendo `NOMBRES_ACCIONES`; una acción usada pasa a llevar su firma); presupuestos (referencia ≤ 67.600 con margen real; todas las clases sin situaciones con más de 5.000 de margen; peor caso ≤ 70.000).
+- `t-prompt`: la velocidad por asalto en el agua deja de ser «imprescindible siempre» y pasa a serlo con agua en el estado (con prueba de que sin agua remite a `consultar_reglas agua`). `t-catalogo-clases`: la página usa `mesaParaPrompt`. `t-limpieza-relato`: los avisos de los 4 últimos turnos a 220.
+- Resto: `npx tsc --noEmit --noUnusedLocals -p .` limpio, `npm test` 74/74, `npm run audit` sin problemas (prompt de referencia 60.180), `npm run dead-exports` sin exports muertos, simulador `--n 40 --rapido` idéntico (la optimización no toca el motor), `npm run test:ui` completo al final.
+
+### 10.5 Descartado en esta ronda
+
+| Idea | Por qué |
+|---|---|
+| Q1 (memoria estable en el prefijo cacheable) | Fuera del encargo; sigue como propuesta (§9.5). |
+| Bajar el nivel del modelo de narración, saltar el repaso, historial < 4 turnos | Descartadas por el dueño y por las razones de §5 y §8.3. |
+| Activar las situaciones por palabras de los jugadores («barco», «nadar») | El encargo pide el estado de la partida; las palabras darían falsos positivos que mueven el prefijo sin que haya situación. |
+| Quitar `clima` y `concurso_compania` del catálogo siempre | `clima` va con firma siempre que hay calendario (la página lo activa sola), así que su ahorro es 0; `concurso_compania` queda por nombre hasta usarla. |
+
+### 10.6 Propuestas restantes (no aplicadas)
+
+| # | Propuesta | Ahorro estimado | Riesgo |
+|---|---|---|---|
+| R1 | **Reglas de situación en el último mensaje** (no cacheable) en vez del prefijo: aparecer/desaparecer no cambia el prefijo. | Quita las 8-12 escrituras de caché de §10.3; cuesta 0,7-2,1 mil car. a precio completo por turno mientras la situación dure | Bajo-medio: cambia dónde lee el DM su regla |
+| R2 | **Prefijo en dos tramos** (bloque fijo + bloque de mesa): solo el segundo cambia al entrar un jugador o una situación. Requiere que `sample()` exponga puntos de caché | Hasta −60 % de las escrituras | Medio: depende de una API que hoy no existe |
+| R3 | **Q1** (anales, situación, detalles al prefijo cacheable) | −10 a −15 % del coste ponderado con caché | Medio (§9.5) |
+| R4 | **Q4** (tablero y secuencia sin duplicar) | ≈ −900 car. por turno | Medio |
+| R5 | **Q5** (notas: 12 enteras) | ≈ −1.000 car. | Medio |
+| R6 | **P3 resto** (61 descripciones largas del catálogo) | ≈ −2.000 car. | Bajo-medio |
+| R7 | **P4** (afinar las pistas de repaso, midiendo antes la tasa real) | ≈ −0,7 % | Medio |
+
+La más rentable si la cuota se mide con caché es **R1** (o apagar los dos interruptores que cambian el prefijo en juego); sin caché, lo aplicado ya recoge el ahorro seguro.

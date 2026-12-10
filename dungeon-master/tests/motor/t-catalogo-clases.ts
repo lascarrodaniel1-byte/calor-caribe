@@ -37,5 +37,5 @@ t(tipica.length < completo.length - 3500, `ahorro real: ${completo.length} → $
 const r = consultarReglas("accion", "papeles");
 t(/papeles:/.test(r) && /Esquema:/.test(r), "una acción omitida se sigue consultando con consultar_reglas {tema: accion}");
 const web = readFileSync(new URL("../../web/artifact.template.html", import.meta.url), "utf8");
-t(/V\.catalogoCompacto\(clasesEnMesa\(\)\)/.test(web), "la página pasa las clases de la mesa al catálogo (misma regla que sistemaWeb)");
+t(/V\.catalogoCompacto\(m\.clases, m\.mesa\)/.test(web) && /V\.sistemaWeb\(m\.clases, m\.mesa\)/.test(web) && /V\.mesaParaPrompt\(/.test(web), "la página pasa las clases (y las situaciones) de la mesa al catálogo y al prompt con la misma regla (V.mesaParaPrompt)");
 console.log(`${ok} ok, ${mal} fallas`);

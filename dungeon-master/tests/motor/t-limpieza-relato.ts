@@ -77,7 +77,7 @@ t(asist.some((m) => m.content === RELATO), "el relato antiguo con el bloque pega
   // Longitud del aviso recortado dentro de cada mensaje informativo: «🎲 » + n letras, más « […]».
   const infos = h.filter((m) => m.role === "user" && m.content.startsWith(AVISO_PROGRAMA));
   const largo = (m: any, c: string) => (m.content.match(new RegExp(`${c}{20,}`)) ?? [""])[0].length;
-  t(infos.slice(-1).every((m) => largo(m, "y") === 350 - 3 && m.content.includes(" […]")), "los avisos recientes se recortan a 350 caracteres", String(largo(infos.slice(-1)[0], "y")));
+  t(infos.slice(-1).every((m) => largo(m, "y") === 220 - 3 && m.content.includes(" […]")), "los avisos de los 4 últimos turnos se recortan a 220 caracteres (igual que la franja media: lo que ya viajó no cambia al envejecer)", String(largo(infos.slice(-1)[0], "y")));
   t(infos.some((m) => largo(m, "y") === 220 - 3), "los avisos de la franja media se recortan a 220");
   t(infos.some((m) => largo(m, "x") === 100 - 3), "los avisos antiguos se recortan a 100");
   const largos = asist.map((m) => m.content.length);

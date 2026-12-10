@@ -52,6 +52,7 @@ import { AMBIENTACION, CLASES, RAZAS, textoRazasYClases } from "./mundo.js";
 import { textoSubespecies } from "./subespecies.js";
 import { REGLAS_VIALES } from "./viales.js";
 import { REGLAS_CLIMA } from "./clima.js";
+import { ACCIONES_POR_FASE, OPTIMIZACION_USO, SITUACIONES, type Situacion } from "./fases.js";
 
 const BASE = `Eres el Dungeon Master de una campaña multijugador de dark fantasy con reglas de D&D 5e, en español.
 - Narras, interpretas a los PNJ y arbitras. Nunca decides lo que hacen, dicen o sienten los personajes jugadores.
@@ -146,10 +147,12 @@ export const ACCIONES_DE_CLASE: Record<string, string[]> = {
 };
 
 /** Catálogo de acciones. Con las clases de la mesa (como en sistemaWeb), las acciones exclusivas de las clases ausentes solo salen por nombre. */
-export function catalogoCompacto(clases?: string[]): string {
+export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string {
   const presentes = clases ? new Set(clases) : undefined;
   const omitidas = presentes ? Object.entries(ACCIONES_DE_CLASE).filter(([c]) => !presentes.has(c)).flatMap(([, a]) => a) : [];
-  const lineas = herramientas.filter((h) => !omitidas.includes(h.name)).map((h) => {
+  // Catálogo por fases: de las acciones poco frecuentes solo se detallan las usadas o activas por la situación; el resto, por nombre (consultar_reglas accion).
+  const fases = OPTIMIZACION_USO.catalogoPorFases && mesa?.accionesActivas ? ACCIONES_POR_FASE.filter((a) => !mesa.accionesActivas!.includes(a)) : [];
+  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map((h) => {
     const sch = h.input_schema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
     const req = new Set(sch.required ?? []);
     const campos = Object.entries(sch.properties ?? {})
@@ -159,10 +162,11 @@ export function catalogoCompacto(clases?: string[]): string {
     return `- ${h.name}(${campos}) — ${desc}`;
   });
   const aparte = omitidas.length ? `\n- Acciones de clases que ahora no están en la mesa (no se detallan para ahorrar espacio; su esquema: consultar_reglas {tema: "accion", nombre}): ${omitidas.join(", ")}.` : "";
+  const porNombre = fases.length ? `\n- Acciones poco frecuentes (sin firma hasta que se usen o la situación las active; la primera vez, su esquema: consultar_reglas {tema: "accion", nombre}): ${fases.join(", ")}.` : "";
   return `## Acciones del motor (herramienta "motor")
-${lineas.join("\n")}${aparte}
+${lineas.join("\n")}${aparte}${porNombre}
 - actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
-- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | heridas | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | artes | arcos | saber | clima | buscados | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
+- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | heridas | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
 Si una acción falla por los datos, el error dice qué falta; consulta su esquema con consultar_reglas {tema: "accion", nombre}.`;
 }
 
@@ -185,10 +189,22 @@ const LINEA_ARTES = `Artes marciales: 7 estilos; consulta con arte_marcial {acci
 export interface ContextoMesa {
   /** Algún personaje conoce un estilo de artes marciales o hay en escena una criatura que los domina. */
   artes?: boolean;
+  /** Situaciones presentes en la partida (fases.ts): solo sus reglas van en el prompt; sin este campo, ninguna (pasa `SITUACIONES` para el prompt con todo; con `OPTIMIZACION_USO.reglasPorSituacion = false`, todas siempre). */
+  situaciones?: readonly Situacion[];
+  /** Acciones poco frecuentes con esquema completo en el catálogo (fases.ts); sin este campo, el catálogo completo. */
+  accionesActivas?: readonly string[];
 }
 
+/** Las reglas de cada situación y el tema de `consultar_reglas` que las devuelve. */
+const REGLAS_DE_SITUACION: Record<Situacion, string> = {
+  naves: REGLAS_NAVES, agua: REGLAS_AGUA, enfermedades: REGLAS_ENFERMEDADES, trampas: REGLAS_TRAMPAS, montura: REGLAS_MONTURA, guarida: REGLAS_GUARIDA,
+};
+
+/** Una línea fija que sustituye a las reglas de las situaciones que no están en juego. */
+const lineaSituaciones = (ausentes: Situacion[]): string => `## Reglas de situación que ahora no están en juego\nNo se cargan hasta que aparezcan en el estado (${ausentes.join(", ")}): entonces viajan solas. Para usarlas ya: consultar_reglas {tema: "${ausentes.join('"|"')}"}.`;
+
 /**
- * Las instrucciones del DM. Sin argumento, completas. Con las clases que hay en la mesa, solo llevan las reglas de esas clases
+ * Las instrucciones del DM. Sin argumento, el prompt de referencia: todas las clases (el Cantor, como línea) y sin reglas de situación (naves, agua, enfermedades, trampas, montura, guarida). Con las clases que hay en la mesa, solo llevan las reglas de esas clases
  * (el resto, ~14 KB, se consulta con consultar_reglas {tema: "clase"}), las artes marciales solo si se usan (tema "artes") y
  * lo esencial de arcos y PNJ (el detalle, en tema "arcos"): cada llamada pesa menos.
  */
@@ -197,10 +213,14 @@ export function sistemaWeb(clases?: string[], mesa?: ContextoMesa): string {
   const clase = (c: string) => (!presentes || presentes.has(c) ? (!presentes && c === CLASE_CANTOR ? REGLAS_CANTOR_STUB : REGLAS_DE_CLASE[c]) : ""); // sin mesa conocida, el Cantor va como una línea (su regla completa, por consultar_reglas)
   const ausentes = presentes ? Object.keys(REGLAS_DE_CLASE).filter((c) => !presentes.has(c)) : [];
   const artes = !presentes || presentes.has("Flagelante") || mesa?.artes ? REGLAS_ARTES : LINEA_ARTES;
+  const situaciones = OPTIMIZACION_USO.reglasPorSituacion ? mesa?.situaciones ?? [] : undefined; // sin dato: ninguna situación en juego; con el interruptor apagado, todas las reglas (como antes)
+  const sit = (x: Situacion) => (!situaciones || situaciones.includes(x) ? REGLAS_DE_SITUACION[x] : "");
+  const sinSituacion = situaciones ? SITUACIONES.filter((x) => !situaciones.includes(x)) : [];
   return [
     BASE, INTERPRETACION, REGLAS_ESPACIO_TIEMPO, REGLAS_PRUEBAS, REGLAS_ENCUENTROS, REGLAS_CONDICIONES, REGLAS_ACCIONES, REGLAS_MUERTE, REGLAS_PROGRESION, REGLAS_MANIOBRAS, artes, REGLAS_RECURSOS,
     clase("Berserker de Ceniza"), clase("Caballero Juramentado"), clase("Cazador de Brujas"), clase("Degollador"), clase("Flagelante"), clase("Segador"), clase("Barbero-Cirujano"), clase(CLASE_CANTOR),
-    REGLAS_HECHICERO, REGLAS_MANOS, REGLAS_SUSTENTO, REGLAS_TRAMPAS, REGLAS_IDIOMAS, REGLAS_GUARIDA, REGLAS_ENFERMEDADES, REGLAS_DOTES, REGLAS_MONTURA, REGLAS_AGUA, REGLAS_NAVES, REGLAS_LEYENDA, REGLAS_REGENTES, presentes ? REGLAS_NARRATIVA_BASE : REGLAS_NARRATIVA, MUNDO, razasYClasesCortas(), COMBATE, HERIDAS, RESTO,
+    REGLAS_HECHICERO, REGLAS_MANOS, REGLAS_SUSTENTO, sit("trampas"), REGLAS_IDIOMAS, sit("guarida"), sit("enfermedades"), REGLAS_DOTES, sit("montura"), sit("agua"), sit("naves"), REGLAS_LEYENDA, REGLAS_REGENTES, presentes ? REGLAS_NARRATIVA_BASE : REGLAS_NARRATIVA, MUNDO, razasYClasesCortas(), COMBATE, HERIDAS, RESTO,
+    sinSituacion.length ? lineaSituaciones(sinSituacion) : "",
     ausentes.length ? `## Reglas de clases que ahora no están en la mesa\nNo se cargan para ahorrar espacio (${ausentes.join(", ")}). Si un personaje u otro caso las necesita, léelas con consultar_reglas {tema: "clase", nombre: "<clase>"}.` : "",
   ].filter(Boolean).join("\n\n");
 }
@@ -237,6 +257,18 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return `${REGLAS_MAPA}\n\n${textoRegiones()}`;
     case "clima":
       return REGLAS_CLIMA;
+    case "naves":
+      return REGLAS_NAVES;
+    case "agua":
+      return REGLAS_AGUA;
+    case "enfermedades":
+      return REGLAS_ENFERMEDADES;
+    case "trampas":
+      return REGLAS_TRAMPAS;
+    case "montura":
+      return REGLAS_MONTURA;
+    case "guarida":
+      return REGLAS_GUARIDA;
     case "saber":
       return REGLAS_SABER;
     case "magia":
@@ -259,6 +291,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
     default:
-      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, heridas, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, criatura, accion, compania.`);
+      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, heridas, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, criatura, accion, compania.`);
   }
 }

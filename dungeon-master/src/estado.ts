@@ -198,6 +198,10 @@ export interface Partida {
   estadosDano?: import("./estados_base.js").EstadoDano[];
   /** Botes, balsas y barcos (ver naves.ts). */
   naves?: Record<string, import("./naves.js").Nave>;
+  /** Situaciones cuyas reglas ya se han cargado alguna vez en el prompt del DM (naves, agua, enfermedades…; ver fases.ts): siguen cargadas para no cambiar el prefijo de caché. */
+  situacionesVistas?: string[];
+  /** Acciones poco frecuentes del motor que el DM ya ha llamado (ver fases.ts): su esquema completo se queda en el catálogo. */
+  accionesUsadas?: string[];
   /** Libro de sucesos: lo que el DM ha ido registrando, con la hora (ver repaso.ts). */
   sucesos?: string[];
   /** Lo que el grupo sabe de cada criatura del bestiario (ver codice.ts). */

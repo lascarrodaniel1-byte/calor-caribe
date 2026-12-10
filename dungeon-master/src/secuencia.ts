@@ -321,6 +321,9 @@ export interface OpcionesHistorial {
   maxBytes?: number;
 }
 
+/** Caracteres de cada aviso del motor en el historial de los 12 últimos turnos (antes: 350 en los 4 últimos y 220 en los 8 siguientes, y el cambio de uno a otro rompía la caché). */
+export const LIMITE_AVISO_RECIENTE = 220;
+
 /**
  * Entrada del modelo: instrucciones, turnos recientes y bloque final. Los mensajes `assistant` llevan SOLO la narración;
  * los resultados del motor de cada turno van en un mensaje `user` marcado, fundido con el siguiente mensaje `user`
@@ -338,7 +341,7 @@ export function armarHistorial(turnos: TurnoHistorial[], o: OpcionesHistorial): 
   recientes.forEach((t, i) => {
     const reciente = i >= recientes.length - 4;
     const medio = i >= recientes.length - 12;
-    const res = (t.avisos || []).map((a) => recorta(a.texto, reciente ? 350 : medio ? 220 : 100)).join("\n");
+    const res = (t.avisos || []).map((a) => recorta(a.texto, medio ? LIMITE_AVISO_RECIENTE : 100)).join("\n"); // el mismo recorte en los 4 últimos y en los 8 siguientes: lo que ya viajó no cambia al envejecer (caché)
     const narr = t.texto ? quitarBloquesMotor(t.texto, false) : "";
     if (t.acciones?.length) poner("user", o.textoAcciones(t.acciones));
     if (narr.trim()) {

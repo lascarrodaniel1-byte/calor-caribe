@@ -32,8 +32,9 @@ import * as encuentros from "./encuentros.js";
 import * as regentes from "./regentes.js";
 import { mitigacion, textoRunas } from "./cazador.js";
 import { estadoDelAsalto } from "./combate.js";
-import { catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB } from "./prompt-web.js";
+import { catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
+import { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa } from "./fases.js";
 import { nivelEfectivo } from "./nivel.js";
 import * as linea from "./linea.js";
 
@@ -249,6 +250,18 @@ export function hayArtes(p: Partida): boolean {
     Object.values(p.jefes ?? {}).some((j) => j.pv > 0 && (j.definicion?.artes?.length ?? 0) > 0);
 }
 
+/**
+ * Qué clases y qué situaciones lleva el prompt fijo del DM de esta mesa (lo que la página pasa a `sistemaWeb` y `catalogoCompacto`).
+ * - Clases: las de las fichas que ya hay. Con alguien aún sin ficha (creación) o sin ninguna ficha: antes `undefined` (todas las clases y el catálogo completo);
+ *   ahora, con `creacionTipica`, también las de las fichas que ya hay (las demás se consultan con `consultar_reglas {tema: "clase"}`; el formulario y `guardar_personaje` validan cualquier clase solos).
+ * - Situaciones y acciones poco frecuentes: las del estado (fases.ts). Con los interruptores de `OPTIMIZACION_USO` apagados, todo como antes.
+ */
+export function mesaParaPrompt(p: Partida, sinFicha: boolean): { clases?: string[]; mesa: ContextoMesa } {
+  const fichas = Object.values(p.personajes ?? {});
+  const clases = (!fichas.length || sinFicha) && !OPTIMIZACION_USO.creacionTipica ? undefined : [...new Set(fichas.map((f) => f.clase))];
+  return { clases, mesa: { artes: hayArtes(p), situaciones: situacionesDeMesa(p), accionesActivas: accionesActivas(p) } };
+}
+
 /** El percentil `q` (0-1) de una lista ya ordenada de menor a mayor (el más cercano por arriba). */
 function percentil(orden: number[], q: number): number {
   if (!orden.length) return 0;
@@ -325,4 +338,5 @@ export function resumenConsumo(docs: DocConsumo[]): {
   };
 }
 
+export { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa };
 export { ALTO, ANCHO, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };

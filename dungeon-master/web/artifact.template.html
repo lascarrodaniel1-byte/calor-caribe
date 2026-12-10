@@ -1860,16 +1860,15 @@
 
 `;
 
-  // Las reglas de clase solo de las que hay en la mesa; con alguien aún sin ficha (o sin personajes), todas.
-  function clasesEnMesa() {
-    const fichas = Object.values(partida?.personajes || {});
-    if (!fichas.length) return undefined;
-    if (jugadores.some((j) => T.activo(j, ahora()) && !tieneFicha(partida, j.nombre))) return undefined;
-    return [...new Set(fichas.map((f) => f.clase))];
+  // Lo que lleva el prompt fijo: las reglas de las clases que hay en la mesa (también en la creación: las demás, con consultar_reglas), las de las situaciones
+  // presentes en el estado (nave, agua, enfermedad, trampa, montura, guarida) y el esquema de las acciones poco frecuentes usadas o activas (V.mesaParaPrompt; interruptores: V.OPTIMIZACION_USO).
+  function mesaDelPrompt() {
+    const sinFicha = jugadores.some((j) => T.activo(j, ahora()) && !tieneFicha(partida, j.nombre));
+    return V.mesaParaPrompt(partida || V.nuevaPartida(), sinFicha);
   }
   let longCatalogo = 0;     // caracteres del catálogo de acciones de la última entrada (para el desglose del consumo)
   let desgloseEntrada = null; // caracteres de cada parte de la última entrada armada (consumo/: V.PARTES_CONSUMO)
-  function instrucciones() { const cat = V.catalogoCompacto(clasesEnMesa()); longCatalogo = cat.length; return V.sistemaWeb(clasesEnMesa(), { artes: V.hayArtes(partida) }) + INSTRUCCIONES_WEB + V.secuencia.REGLAS_SECUENCIA + "\n\n" + cat; }
+  function instrucciones() { const m = mesaDelPrompt(); const cat = V.catalogoCompacto(m.clases, m.mesa); longCatalogo = cat.length; return V.sistemaWeb(m.clases, m.mesa) + INSTRUCCIONES_WEB + V.secuencia.REGLAS_SECUENCIA + "\n\n" + cat; }
 
   const textoAcciones = (as) => as.map((a) => T.lineaAccion(a)).join("\n");
 

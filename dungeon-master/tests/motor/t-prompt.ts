@@ -95,7 +95,6 @@ t(/competencia/i.test(completo), "el prompt completo habla de competencia (regla
     ["clima y estaciones: el estado trae el clima y consultar_reglas clima", /Estaciones y clima por región[^\n]{0,200}consultar_reglas \{tema: "clima"\}/],
     ["anomalías del clima con causa y cita", /clima \{accion: anomalia\} con causa y cita/],
     ["artes marciales: catálogo y consultar_reglas artes", /arte_marcial \{accion: catalogo\}[^\n]{0,40}consultar_reglas \{tema: "artes"\}|Artes marciales/],
-    ["la velocidad por asalto la aplica el programa al mover con plano", /velocidad a la mitad en el agua la aplica el programa al mover con plano/],
     ["rumbos: no mandar al norte a quien ya está al norte", /no mandes al norte a quien ya está al norte/],
     ["nunca decidir por los jugadores", /Nunca decides lo que hacen, dicen o sienten/],
     ["texto entre (( )) es fuera de personaje", /\(\( \)\)/],
@@ -106,6 +105,13 @@ t(/competencia/i.test(completo), "el prompt completo habla de competencia (regla
     t(re.test(completo), `regla imprescindible en el prompt completo: ${nombre}`);
     t(re.test(tipico), `regla imprescindible en el prompt típico: ${nombre}`);
   }
+}
+
+// La velocidad en el agua es de la regla de AGUA, que ahora solo viaja con agua en el estado (docs/OPTIMIZACION.md §10): ahí sí es imprescindible, y sin agua remite a consultar_reglas.
+{
+  const re = /velocidad a la mitad en el agua la aplica el programa al mover con plano/;
+  t(re.test(sistemaWeb(undefined, { situaciones: ["agua"] })) && re.test(sistemaWeb(["Mercenario del Cuervo"], { situaciones: ["agua"] })), "regla imprescindible con agua en el estado: la velocidad por asalto la aplica el programa al mover con plano");
+  t(!re.test(tipico) && /consultar_reglas \{tema: "[^}]*\|"agua"/.test(tipico), "sin agua no viaja y la línea fija remite a consultar_reglas agua");
 }
 
 // ---- resumenConsumo

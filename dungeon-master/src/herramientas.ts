@@ -78,6 +78,7 @@ import { accionCombate, ACCIONES, instantanea, provocados, reaccion } from "./ac
 import { agregarCondicion, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
+import { registrarFases } from "./fases.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
@@ -1360,6 +1361,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   const enEscena = criaturasEnEscena(partida);
   const segAntes = partida.reloj?.segundos;
   const r = ejecutarInterno(nombre, entrada, partida);
+  registrarFases(partida, nombre); // situaciones vistas y acciones poco frecuentes usadas (fases.ts)
   if (!r.error && segAntes !== undefined && partida.reloj && partida.reloj.segundos !== segAntes) { // cambio de estación o de anomalía al avanzar el reloj
     const cal = avisosDeCalendario(partida, segAntes);
     if (cal.length) { r.contenido += `\n${cal.join("\n")}`; r.aviso = [r.aviso, ...cal].filter(Boolean).join("\n"); }
