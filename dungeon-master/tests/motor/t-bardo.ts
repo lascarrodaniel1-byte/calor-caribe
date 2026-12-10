@@ -25,7 +25,7 @@ function mk(o: { raza?: string; nivel?: number; inventario?: string[]; car?: num
   const r = lanza(() => E("guardar_personaje", { don_arcano: false, nombre: "Lira", jugador: "Ana", raza: o.raza ?? "Humano del Faro", clase: CAN, nivel: o.nivel ?? 1, pv_max: 20, ca: 13, atributos: { ...ATRS, car: o.car ?? 17 }, inventario: o.inventario ?? ["Armadura de cuero", "Espada corta", "Flauta de hueso"], dote: "lengua_de_plata", opcion_dote: "persuasion" }));
   return { p, E, r, v: () => p.personajes.Lira as any };
 }
-const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", jugador: "Ana", genero: "Femenino", raza: "Elfo Marchito", clase: CAN, veterania: "curtido", personalidad: ["sereno"], base: { fue: 8, des: 14, con: 13, int: 10, sab: 12, car: 15 }, metodo: "estandar", tipo: "", linaje: "", trasfondo: "Cantaba junto a las piras de la Marca Hueca.", extra: "", ...o });
+const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", jugador: "Ana", genero: "Femenino", raza: "Elfo Marchito", clase: CAN, veterania: "curtido", personalidad: ["sereno"], base: { fue: 8, des: 14, con: 13, int: 10, sab: 12, car: 15 }, metodo: "estandar", tipo: "", linaje: "", trasfondo: "Cantaba junto a las piras de la Marca Hueca.", extra: "", instrumento: "Zanfona", pericias: ["persuasion", "engano"], ...o });
 
 // ---- 1. La clase existe con sus datos
 {
@@ -97,6 +97,21 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(/Cantor de Pira/.test(tipico) && /no están en la mesa/.test(tipico), "sin Cantor aparece entre las clases ausentes (consultable)");
   t(consultarReglas("clase", "Cantor de Pira").includes("Draconiano de Hollín: no puede ser Cantor"), "consultar_reglas clase devuelve la regla");
   t(tipico.length <= 49880, "el prompt típico sigue bajo el umbral", String(tipico.length));
+}
+
+// ---- 5b. Formulario: instrumento y pericias (paso 3)
+{
+  t(validarFicha(ficha({ instrumento: undefined })).some((x) => /elige su instrumento/.test(x)), "sin instrumento el formulario no valida");
+  t(validarFicha(ficha({ instrumento: "Kazoo" })).some((x) => /elige su instrumento/.test(x)), "un instrumento fuera de la lista no valida");
+  for (const pericias of [[], ["persuasion"], ["persuasion", "persuasion"], ["persuasion", "atletismo"], ["persuasion", "engano", "sigilo"], undefined]) t(validarFicha(ficha({ pericias })).some((x) => /dos habilidades distintas/.test(x)), `pericias inválidas (${JSON.stringify(pericias)}) no validan`);
+  t(validarFicha(ficha({ pericias: ["interpretacion", "historia"] })).length === 0 && validarFicha(ficha()).length === 0, "dos pericias distintas de oficio sí valen");
+  const otra = validarFicha({ ...ficha({ clase: "Mercenario del Cuervo", instrumento: undefined, pericias: undefined }) });
+  t(!otra.some((x) => /instrumento|Pericia/.test(x)), "otras clases no piden instrumento ni pericias");
+  const tx = textoFicha(ficha({ instrumento: "Arpa de tripa", pericias: ["percepcion", "sigilo"] }));
+  t(/Instrumento: Arpa de tripa/.test(tx) && /Pericias: Percepción y Sigilo/.test(tx) && /pericias: \[«percepcion», «sigilo»\]/.test(tx), "el mensaje al DM lleva instrumento y pericias con el modo de guardarlas", tx.split("\n").find((l) => /Instrumento/.test(l))?.slice(0, 100));
+  t(!/Instrumento:/.test(textoFicha(ficha({ clase: "Mercenario del Cuervo" }))), "el de otras clases no lo lleva");
+  t(DATOS_FORMULARIO.cantor.instrumentos.length === 6 && DATOS_FORMULARIO.cantor.pericias.length === 7 && DATOS_FORMULARIO.cantor.periciasPorDefecto.join() === "persuasion,engano", "los datos del formulario ofrecen 6 instrumentos y 7 pericias");
+  t(/\+1 CAR de clase/.test(DATOS_FORMULARIO.clases.find((c) => c.nombre === CAN)!.nota) && DATOS_FORMULARIO.clases.find((c) => c.nombre === "Hechicero")!.nota === "", "la ayuda de la clase (nota) dice +1 CAR; las otras clases no tienen nota");
 }
 
 // ---- 6. Pericia y Aprendiz de mucho (paso 2)

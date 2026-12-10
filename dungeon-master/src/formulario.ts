@@ -6,7 +6,7 @@ import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { ESTILOS } from "./estilos.js";
 import { RAZA_DRACONIANO, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
-import { CLASE_CANTOR } from "./bardo_base.js";
+import { CLASE_CANTOR, INSTRUMENTOS, NOMBRE_PERICIA, PERICIAS_POSIBLES } from "./bardo_base.js";
 import { avisoFormularioFuria } from "./furia_base.js";
 import { avisoFormularioFurtivo } from "./degollador_base.js";
 import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
@@ -62,12 +62,19 @@ const NOTA_ARMADURA_CLASE: Record<string, string> = {
   Degollador: "Armadura: solo hace ataque furtivo con armadura ligera (cuero o cuero tachonado); con media o pesada, no.",
 };
 
+/** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
+const NOTA_CLASE: Record<string, string> = {
+  [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. No lo puede ser el Draconiano de Hollín.",
+};
+
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
   razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion, rasgos: r.rasgos })),
-  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
+  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
+  /** Solo el Cantor de Pira: instrumento inicial (uno) y habilidades con Pericia (dos, entre las de oficio; por defecto Persuasión y Engaño). */
+  cantor: { clase: CLASE_CANTOR, instrumentos: [...INSTRUMENTOS], pericias: PERICIAS_POSIBLES.map((id) => ({ id, nombre: NOMBRE_PERICIA[id] })), periciasPorDefecto: ["persuasion", "engano"] },
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
   /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
   subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
@@ -109,6 +116,9 @@ export interface DatosFicha {
   /** Solo el Humano del Faro: su dote gratis y la opción que lleve. */
   dote?: string;
   opcion_dote?: string;
+  /** Solo el Cantor de Pira: su instrumento inicial y las dos habilidades con Pericia. */
+  instrumento?: string;
+  pericias?: string[];
 }
 
 export function finales(f: DatosFicha): Record<Atributo, number> {
@@ -146,6 +156,11 @@ export function validarFicha(f: DatosFicha): string[] {
   }
   if (f.raza === RAZA_DRACONIANO && f.clase === "Hechicero") e.push(`El Draconiano de Hollín no puede ser Hechicero: ${SIN_DON_DRACONIANO}`);
   if (f.raza === RAZA_DRACONIANO && f.clase === CLASE_CANTOR) e.push(SIN_CANTOR_DRACONIANO);
+  if (f.clase === CLASE_CANTOR) {
+    if (!(INSTRUMENTOS as readonly string[]).includes(f.instrumento ?? "")) e.push(`El Cantor de Pira elige su instrumento: ${INSTRUMENTOS.join(", ")}.`);
+    const per = f.pericias ?? [];
+    if (per.length !== 2 || new Set(per).size !== 2 || per.some((x) => !(PERICIAS_POSIBLES as readonly string[]).includes(x))) e.push("El Cantor de Pira elige dos habilidades distintas con Pericia (competencia doble): Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia o Historia.");
+  }
   if (f.raza === "Humano del Faro") {
     const d = buscarDote(f.dote ?? "");
     const fin = finales(f);
@@ -182,6 +197,7 @@ export function textoFicha(f: DatosFicha): string {
     `Personalidad: ${f.personalidad.join(" y ")}`,
     `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial${f.clase === CLASE_CANTOR ? " y el +1 CAR del Cantor" : ""} ya sumado): ${attrs}`,
     `PV: ${pvIniciales(f)} (dado de golpe máximo + mod. CON)`,
+    f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${c?.equipo})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,

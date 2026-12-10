@@ -14,7 +14,7 @@ export const INSTRUMENTOS = ["Flauta de hueso", "Zanfona", "Arpa de tripa", "Tam
 export const MAX_INSTRUMENTOS = 3;
 /** Habilidades en las que el Cantor tiene Pericia (competencia doble): 2 al crear (a elegir entre sus competentes) y 2 más en el nivel 7 (base 5). */
 export const PERICIAS_POSIBLES = ["persuasion", "engano", "interpretacion", "percepcion", "sigilo", "perspicacia", "historia"] as const;
-const NOMBRE_PERICIA: Record<string, string> = { persuasion: "Persuasión", engano: "Engaño", interpretacion: "Interpretación", percepcion: "Percepción", sigilo: "Sigilo", perspicacia: "Perspicacia", historia: "Historia" };
+export const NOMBRE_PERICIA: Record<string, string> = { persuasion: "Persuasión", engano: "Engaño", interpretacion: "Interpretación", percepcion: "Percepción", sigilo: "Sigilo", perspicacia: "Perspicacia", historia: "Historia" };
 /** Pericias que cuenta: 2 al crear y 4 desde el nivel 7. */
 export const maxPericias = (nivel: number): number => (nivel >= nvl(5) ? 4 : 2);
 /** Las pericias del Cantor: las que eligió (hasta el máximo de su nivel) y, si faltan, las de serie: Persuasión y Engaño; con las 2 primeras ya elegidas, Percepción y Sigilo. */

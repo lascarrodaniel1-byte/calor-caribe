@@ -735,7 +735,7 @@
       <li><strong>CON (Constitución):</strong> tus <strong>puntos de vida</strong> y lo que aguantas: resistir la infección y la Podre, el desangrado, los efectos de viales y pociones (y sus sobredosis) y el esfuerzo extremo. Casi todas las salvaciones «de aguante» son de CON.</li>
       <li><strong>INT (Inteligencia):</strong> es la característica de magia del Hechicero y del Degollador. Además sirve para recordar saberes, investigar pistas, descifrar y deducir.</li>
       <li><strong>SAB (Sabiduría):</strong> percepción e intuición: notar emboscadas y trampas, leer las intenciones del rival y no rendirte a la desesperación. Es la característica de magia del Mercenario, el Cazador de Brujas, el Flagelante y el Barbero-Cirujano, y la de medicina y supervivencia.</li>
-      <li><strong>CAR (Carisma):</strong> persuadir, intimidar, engañar y liderar; también la fuerza de voluntad frente al miedo y los poderes que doblegan la mente. Es la característica de magia del Berserker, el Caballero y el Segador.</li>
+      <li><strong>CAR (Carisma):</strong> persuadir, intimidar, engañar y liderar; también la fuerza de voluntad frente al miedo y los poderes que doblegan la mente. Es la característica de magia del Berserker, el Caballero y el Segador, y la principal del Cantor de Pira.</li>
     </ul>
     <p>Cuando una clase tiene «competencia» en una salvación, la suma además de tu modificador. Consejo: sube primero la característica principal de tu clase, y luego CON, que sirve a todos.</p>
     <h3>Cómo escribir tus acciones</h3>
@@ -3451,6 +3451,18 @@
     const ayM = document.createElement("p"); ayM.className = "ayuda"; ayM.textContent = "Cada escuela de hechicería enseña un solo tipo de magia y tiene licencia de la Inquisición. Empiezas dominando ese tipo y, con el nivel, aprenderás más (hasta tres). Solo los nobles y los ricos entran en las escuelas; un humilde solo entra si el DM te tira el don arcano mágico antes de crearte, y entonces dominas todos los tipos.";
     magia.append(fila3, ayM); raiz.append(magia);
 
+    // Cantor de Pira: instrumento inicial (narrativo) y dos habilidades con Pericia.
+    const cantor = document.createElement("div"); cantor.id = "pj-cantor"; cantor.hidden = true;
+    const filaC = document.createElement("div"); filaC.className = "fila";
+    const nomPer = DF.cantor.pericias.map((x) => [x.id, x.nombre]);
+    filaC.append(
+      campo("pj-instrumento", "Instrumento (Cantor de Pira)", select("pj-instrumento", DF.cantor.instrumentos.map((n) => [n, n]), "Elige…"), true),
+      campo("pj-pericia1", "Pericia (competencia doble)", select("pj-pericia1", nomPer), true),
+      campo("pj-pericia2", "Segunda pericia", select("pj-pericia2", nomPer)),
+    );
+    cantor.append(filaC); raiz.append(cantor);
+    $("pj-pericia1").value = DF.cantor.periciasPorDefecto[0]; $("pj-pericia2").value = DF.cantor.periciasPorDefecto[1];
+
     // Dote gratis (solo el Humano del Faro)
     const dotes = document.createElement("div"); dotes.id = "pj-dotes"; dotes.hidden = true;
     const fila4 = document.createElement("div"); fila4.className = "fila";
@@ -3485,7 +3497,7 @@
       $("pj-subespecie").parentElement.hidden = !esTriton;
       const sub = esTriton ? DF.subespecies.lista.find((x) => x.id === $("pj-subespecie").value) : null;
       $("pj-subespecie-ayuda").textContent = !esTriton ? "" : sub ? `${sub.aspecto} Combate: ${sub.combate} Utilidad: ${sub.utilidad}` : "Obligatoria: elige tu subespecie. No cambia los atributos; da un cambio de fisonomía, un rasgo de combate y otro de utilidad.";
-      $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${clase.equipo}${clase.armadura ? " " + clase.armadura : ""}` : "";
+      $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${clase.equipo}${clase.armadura ? " " + clase.armadura : ""}${clase.nota ? " " + clase.nota : ""}` : "";
       // El estilo depende de la clase: al cambiarla se rehace la lista (el Flagelante lleva el Haemajitsu fijo).
       const selE = $("pj-estilo");
       if (form.claseEstilo !== $("pj-clase").value) {
@@ -3515,6 +3527,10 @@
       $("pj-aviso-furia").textContent = FM.avisoArmaduraFormulario($("pj-clase").value, $("pj-extra").value); // Berserker con armadura de CA > 14: sin furia; Degollador con armadura media o pesada: sin furtivo
       $("pj-aviso-furia").hidden = !$("pj-aviso-furia").textContent;
       $("pj-magia").hidden = !clase?.mago;
+      const esCantor = $("pj-clase").value === DF.cantor.clase;
+      $("pj-cantor").hidden = !esCantor;
+      $("pj-instrumento-ayuda").textContent = esCantor ? "Narrativo: da sabor, no cambia las reglas. Empiezas con uno y puedes llevar hasta tres." : "";
+      $("pj-pericia1-ayuda").textContent = esCantor ? "Doble competencia en esas dos habilidades (a nivel 7 ganas dos más). En las demás pruebas sin competencia sumas la mitad de la competencia." : "";
       $("pj-dotes").hidden = $("pj-raza").value !== "Humano del Faro";
       const dt = DF.dotes.find((d) => d.id === $("pj-dote").value);
       $("pj-dote-ayuda").textContent = dt ? dt.efecto : "Los Humanos del Faro son tozudos y versátiles: empiezan con una dote gratis.";
@@ -3583,6 +3599,7 @@
       nombre: $("pj-nombre").value, jugador: nombre, genero: $("pj-genero").value === "__otro" ? $("pj-genero-otro").value.trim() : $("pj-genero").value, raza: $("pj-raza").value, clase: $("pj-clase").value, veterania: $("pj-vet").value,
       personalidad: per, base, metodo: form.metodo, tipo: $("pj-tipo").value, linaje: $("pj-linaje").value, subespecie: $("pj-raza").value === DF.subespecies.raza ? $("pj-subespecie").value || undefined : undefined, dote: $("pj-raza").value === "Humano del Faro" ? $("pj-dote").value : undefined, opcion_dote: $("pj-dote-opcion").value || undefined,
       trasfondo: $("pj-trasfondo").value, extra: $("pj-extra").value, estilo: $("pj-estilo").value || undefined,
+      instrumento: $("pj-clase").value === DF.cantor.clase ? $("pj-instrumento").value : undefined, pericias: $("pj-clase").value === DF.cantor.clase ? [$("pj-pericia1").value, $("pj-pericia2").value] : undefined,
     };
     const errores = FM.validarFicha(datos);
     // Con tiradas, el reparto tiene que usar justo los valores obtenidos.

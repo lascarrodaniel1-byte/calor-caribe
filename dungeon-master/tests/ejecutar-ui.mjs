@@ -6,7 +6,7 @@ import { cargarPlaywright, chromiumDisponible } from "./ui/_comun.mjs";
 import { construirPagina } from "./ui/construir.mjs";
 
 const AQUI = fileURLToPath(new URL(".", import.meta.url));
-const SCRIPTS = ["flujo", "bestiario", "run", "control", "genero", "sinnarracion", "clima", "combate", "combate-libres", "programada", "mesa-completa", "relato-limpio", "barra-compacta", "buscados", "avisos-ataque", "reaccion-preparada", "nivel-mesa", "linea-historia", "consumo", "tiempo-auto", "agrupar", "doble-tirada", "subespecie", "draconiano", "buffs-razas", "zonas", "mapa-zoom", "furia-armadura", "arte-criaturas"];
+const SCRIPTS = ["flujo", "bestiario", "run", "control", "genero", "sinnarracion", "clima", "combate", "combate-libres", "programada", "mesa-completa", "relato-limpio", "barra-compacta", "buscados", "avisos-ataque", "reaccion-preparada", "nivel-mesa", "linea-historia", "consumo", "tiempo-auto", "agrupar", "doble-tirada", "subespecie", "draconiano", "buffs-razas", "zonas", "mapa-zoom", "furia-armadura", "arte-criaturas", "cantor"];
 const LIMITE_MS = 150_000;
 
 if (!(await cargarPlaywright())) {
