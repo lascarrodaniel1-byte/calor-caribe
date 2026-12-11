@@ -17,6 +17,7 @@ import { distanciaPlano } from "./espacio.js";
 import { BONO_CAUTERIO, RAZA_CENIZO } from "./razas_buffs.js";
 import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
 import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
+import { pvMaxEfectivo } from "./heridas.js";
 
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
 type Duracion = number | "breve" | "descanso";
@@ -301,7 +302,7 @@ export function alientoDeAcido(partida: Partida, p: Personaje, objetivos: string
       final = res.final; q.pv = Math.max(0, q.pv - final);
       if (res.detalle.length) log.push(`  ${notaDano(res.detalle).trim()}`);
       if (suelo && final > 0) { const x = danoEnSuelo(q, final, false); if (x) log.push(`  ${x}`); } else { const mi = muerteInstantanea(q, antes, final); if (mi) log.push(`  ${mi}`); }
-      log.push(`  Recibe ${final} de daño (PV ${q.pv}/${q.pv_max}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
+      log.push(`  Recibe ${final} de daño (PV ${q.pv}/${pvMaxEfectivo(q)}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
     } else if (c.tipo === "criatura") {
       const dt = danarConTipo(c.j, falla ? t.total : Math.floor(t.total / 2), "ácido", undefined, ronda(partida));
       final = dt.final; log.push(`  ${dt.texto}`);
@@ -344,7 +345,7 @@ function danarArde(partida: Partida, c: Combatiente): string | null {
     const res = aplicarDanoAPersonaje(p, t.total, "fuego");
     const suelo = p.pv <= 0;
     p.pv = Math.max(0, p.pv - res.final);
-    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${p.pv_max}).`;
+    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${pvMaxEfectivo(p)}).`;
     if (suelo && res.final > 0) { const x = danoEnSuelo(p, res.final, false); if (x) s += ` ${x}`; }
     return s;
   }

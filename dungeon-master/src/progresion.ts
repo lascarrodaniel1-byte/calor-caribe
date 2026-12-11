@@ -8,6 +8,7 @@ import { despertarMagia, ajustarMaestriaHechicero } from "./magia.js";
 import type { Partida, Personaje } from "./estado.js";
 import { CLASES } from "./mundo.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
+import { pvMaxEfectivo } from "./heridas.js";
 import { CON_ATAQUE_ADICIONAL } from "./rasgos.js";
 import { ATRIBUTOS, mod, valor, type Atributo } from "./reglas.js";
 
@@ -313,7 +314,7 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   }
   p.nivel = nuevo;
   p.pv_max += ganado;
-  if (p.pv > 0) p.pv += ganado; // subir de nivel no cura a quien está a 0 PV
+  if (p.pv > 0) p.pv = Math.min(p.pv + ganado, pvMaxEfectivo(p)); // subir de nivel no cura a quien está a 0 PV ni pasa del máximo efectivo (heridas abiertas)
   if (p.px === undefined || p.px < PX_NIVEL[nuevo - 1]) p.px = PX_NIVEL[nuevo - 1];
   const rasgos = [...(RASGOS_NIVEL[p.clase]?.[nuevo] ?? [])];
   if (p.clase === "Mercenario del Cuervo") {
@@ -339,7 +340,7 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   const comp = 2 + Math.floor((nuevo - 1) / 4);
   return [
     `⬆ ${p.nombre} sube al nivel ${nuevo} (${p.clase}).`,
-    `PV: +${ganado} (${detalle}) → ${p.pv}/${p.pv_max}.`,
+    `PV: +${ganado} (${detalle}) → ${p.pv}/${pvMaxEfectivo(p)}.`,
     `Bonificador de competencia: +${comp}.`,
     cambioAtr.length ? `Aumento de característica: ${cambioAtr.join(", ")}.` : "",
     rasgos.length ? `Rasgos nuevos:\n- ${rasgos.join("\n- ")}` : nuevo > 5 ? "Sin rasgos de clase predefinidos para este nivel: el DM puede concederle uno acorde a su clase (anótalo en notas)." : "",

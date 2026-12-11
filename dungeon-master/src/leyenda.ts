@@ -124,7 +124,7 @@ export function coronarLeyenda(partida: Partida, d: DatosCoronar): string {
   const dado = CLASES.find((x) => x.nombre === p.clase)?.dadoGolpe ?? 8;
   const pv = Math.max(1, Math.floor(dado / 2) + 1 + mod(p.atributos.con) + 2);
   p.pv_max += pv;
-  if (p.pv > 0) p.pv += pv;
+  if (p.pv > 0) p.pv = Math.min(p.pv + pv, pvMaxEfectivo(p)); // con heridas abiertas el máximo efectivo es menor
   return [
     `★ ${p.nombre} se convierte en LEYENDA: «${l.titulo}» (${d.tono === "gloria" ? "de gloria" : d.tono === "infamia" ? "de infamia" : "de gloria e infamia"}).`,
     `Por qué: ${l.razon}`,

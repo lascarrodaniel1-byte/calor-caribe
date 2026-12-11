@@ -283,6 +283,7 @@ export function normalizarPartida(partida: Partida): Partida {
       h.fallos_viscerales ??= 0;
       h.agonia ??= false;
     }
+    p.pv = Math.min(p.pv, pvMaxEfectivo(p)); // una partida guardada con los PV por encima del máximo efectivo (heridas abiertas) se corrige al cargarla
   }
   return partida;
 }

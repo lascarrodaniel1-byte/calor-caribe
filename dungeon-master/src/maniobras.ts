@@ -9,7 +9,7 @@ import { efectos, reconocer, tragadoPor } from "./condiciones.js";
 import { abrirsePaso } from "./tragado.js";
 import { actualizarPlano, distanciaPlano } from "./espacio.js";
 import { COMPETENCIAS_CLASE } from "./pruebas.js";
-import { infligir } from "./heridas.js";
+import { infligir, pvMaxEfectivo } from "./heridas.js";
 import { danoEnSuelo } from "./muerte.js";
 import { danarConTipo, perfilDePnj } from "./bestiario.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -216,7 +216,7 @@ export function caida(partida: Partida, d: { quien: string; metros: number; blan
     if (res.detalle.length) lineas.push(notaDano(res.detalle).trim());
     p.pv = Math.max(0, p.pv - dn);
     if (antes <= 0) { const s = danoEnSuelo(p, dn, false); if (s) lineas.push(s); if (p.condiciones.includes("muerto")) return lineas.join("\n"); }
-    lineas.push(`${p.nombre}: PV ${p.pv}/${p.pv_max}.`);
+    lineas.push(`${p.nombre}: PV ${p.pv}/${pvMaxEfectivo(p)}.`);
     if (dn - antes >= p.pv_max) {
       marcarMuerto(p);
       lineas.push(`☠ El golpe sobrante (${dn - antes}) iguala o supera sus PV máximos (${p.pv_max}): muerte instantánea.`);

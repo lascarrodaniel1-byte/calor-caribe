@@ -244,7 +244,8 @@ export function pvMaxEfectivo(p: Personaje): number {
   return Math.max(1, p.pv_max - (sangreFria(p) ? Math.floor(penal / 2) : penal)); // Flagelante: sangre fría
 }
 
-function ajustarPV(p: Personaje) {
+/** Los PV nunca pasan del máximo efectivo: se llama tras cualquier cambio que suba las penalizaciones de las heridas (nueva, agravada, roja). */
+export function ajustarPV(p: Personaje) {
   p.pv = Math.max(0, Math.min(p.pv, pvMaxEfectivo(p)));
 }
 
@@ -738,6 +739,7 @@ export function avanzarAsaltos(p: Personaje, asaltos: number, esfuerzo = true): 
       return log.join("\n");
     }
   }
+  ajustarPV(p); // una herida que se vuelve roja pasa a restar 10 PV máximos: los PV actuales no pueden quedarse por encima
   if (p.pv === 0) log.push("¡A 0 PV y desangrándose: salvaciones contra muerte cada asalto!");
   perderSangre(p, sangre, log);
   return log.join("\n");

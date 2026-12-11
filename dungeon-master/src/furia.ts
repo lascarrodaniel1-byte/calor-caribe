@@ -5,7 +5,7 @@
 // a la mitad (para +2 a FUE) mientras dura. Es el fuego de Æsir, el dios más antiguo.
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { pvMaxEfectivo } from "./heridas.js";
+import { ajustarPV, pvMaxEfectivo } from "./heridas.js";
 import { localizar, puedeActuar, type Combatiente } from "./combate.js";
 import { distanciaPlano } from "./espacio.js";
 import { agregarCondicion } from "./condiciones.js";
@@ -64,6 +64,7 @@ export function terminarFuria(p: Personaje, motivo = "se apaga"): string {
     const mod = p.heridas.find((h) => h.gravedad === "moderada" && h.estado === "sin tratar");
     if (mod) {
       mod.gravedad = "grave";
+      ajustarPV(p); // grave resta 6 en vez de 3: los PV actuales no pueden pasar del nuevo máximo
       lineas.push(`${mod.id} (${mod.descripcion}) se agrava: ahora es GRAVE.`);
     }
     if (cerradas.length) {

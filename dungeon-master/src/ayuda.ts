@@ -207,7 +207,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
       const h = p.heridas.find((x) => x.id === nombre);
       if (!h) return { titulo: nombre, cuerpo: ["Herida ya curada."] };
       const est = h.estructura ? ESTRUCTURAS.find((x) => x.nombre === h.estructura) : undefined;
-      return { titulo: `${h.id}: ${h.estructura ?? h.ubicacion} (${h.gravedad})`, cuerpo: [h.descripcion, est ? `Afecta a: ${est.efecto}.` : "", `Estado: ${h.estado}${h.sangrando ? ", sangrando" : ""}${h.podre ? `, con PODRE (día ${h.dias_podre ?? 0}/7)` : ""}.`, h.estado === "sin tratar" ? "Hay que tratarla (tratar_herida) cuanto antes." : `Convalecencia: ${h.dias_restantes} días.`].filter(Boolean) };
+      return { titulo: `${h.id}: ${h.estructura ?? h.ubicacion} (${h.gravedad})`, cuerpo: [h.descripcion, est ? `Afecta a: ${est.efecto}.` : "", `Estado: ${h.estado}${h.sangrando ? ", sangrando" : ""}${h.podre ? `, con PODRE (día ${h.dias_podre ?? 0}/7)` : ""}.`, h.estado === "sin tratar" ? "Hay que tratarla (tratar_herida) cuanto antes." : `Convalecencia: ${Math.ceil(h.dias_restantes)} días.`].filter(Boolean) };
     }
     case "don": return { titulo: p.don === "fisico" ? "Don arcano físico" : "Don arcano mágico", cuerpo: [p.don === "fisico" ? "Naciste con un cuerpo prodigioso: competencia +1 y FUE, DES y CON pueden llegar a 28." : "Naciste con talento para la magia: si eres Hechicero dominas todos los tipos; si no, la magia de tu estilo despierta con el tiempo."] };
     case "idioma": {

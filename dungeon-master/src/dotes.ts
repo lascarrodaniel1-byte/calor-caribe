@@ -4,6 +4,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { ALDESCANSAR } from "./recursos.js";
 import { valor, type Atributo } from "./reglas.js";
 import { tiene } from "./dotes_base.js";
+import { pvMaxEfectivo } from "./heridas.js";
 import { CLASE_CANTOR, TOPE_CAR_CANTOR } from "./bardo_base.js";
 
 export { tiene, opcionDe } from "./dotes_base.js";
@@ -73,7 +74,7 @@ export function tomarDote(p: Personaje, nombre: string, opcion?: string): string
   if (d.id === "duro_de_pelar") {
     const mas = 2 * p.nivel;
     p.pv_max += mas;
-    if (p.pv > 0) p.pv += mas;
+    if (p.pv > 0) p.pv = Math.min(p.pv + mas, pvMaxEfectivo(p));
     lineas.push(`+${mas} PV máximos (${p.pv_max}).`);
   }
   (p.dotes ??= []).push(id);

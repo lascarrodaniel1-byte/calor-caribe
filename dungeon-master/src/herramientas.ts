@@ -38,6 +38,7 @@ import {
   infligir,
   METODOS,
   pasarTiempo,
+  pvMaxEfectivo,
   RECURSOS,
   TIPOS,
   tratar,
@@ -1487,6 +1488,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
           for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
+        p.pv = Math.min(p.pv, pvMaxEfectivo(p)); // volver a guardar con heridas abiertas: los PV no pasan del máximo efectivo
         partida.personajes[p.nombre] = p;
         consumirDon?.();
         p.idiomas = nuevoPj ? idiomasIniciales(p, e.idiomas).idiomas : previo?.idiomas ?? idiomasIniciales(p).idiomas;
@@ -1519,7 +1521,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const cambios: string[] = [];
         let avisoEstadoMod = "";
         const lineasEstadoMod: string[] = [];
-        if (e.pv_max !== undefined) p.pv_max = e.pv_max;
+        if (e.pv_max !== undefined) { p.pv_max = e.pv_max; p.pv = Math.min(p.pv, pvMaxEfectivo(p)); } // bajar el máximo no deja los PV por encima
         if (e.nivel !== undefined) {
           p.nivel = e.nivel;
           cambios.push(`nivel ${p.nivel}`);
@@ -1537,8 +1539,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (e.pv_cambio) {
           let cambio = e.pv_cambio, nota = "";
           if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); cambio = -r.final; nota = notaDano(r.detalle); }
-          p.pv = Math.max(0, Math.min(p.pv_max, p.pv + cambio));
-          cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${p.pv_max})${nota}`);
+          p.pv = Math.max(0, Math.min(pvMaxEfectivo(p), p.pv + cambio)); // el tope es el máximo EFECTIVO: las heridas abiertas lo rebajan
+          cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${pvMaxEfectivo(p)})${nota}`);
           // El daño elemental narrado por el DM da estado igual que sobre una criatura (salvación; sin_estado: true lo evita)
           if (cambio < 0 && e.tipo_dano && !e.sin_estado) {
             const est = estadoPorDano({ partida, objetivo: localizarCombatiente(partida, p.nombre), tipo: e.tipo_dano, final: -cambio, cd: e.cd_estado, atributo: e.atributo });

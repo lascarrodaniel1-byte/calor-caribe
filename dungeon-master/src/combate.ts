@@ -11,7 +11,7 @@ import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidades
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { armaduraDe, proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, type TipoDanoArmadura } from "./armadura.js";
-import { infligir, tirarUbicacion, type Ubicacion } from "./heridas.js";
+import { infligir, pvMaxEfectivo, tirarUbicacion, type Ubicacion } from "./heridas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
@@ -1434,9 +1434,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     // Mordisco vampírico (Nacido Pálido): gasta su uso al herir y se cura lo que muerde.
     if (at.tipo === "pj" && /^mordisco vamp[ií]rico$/i.test((d.arma ?? "").trim())) {
       (at.p.gastados ??= {})["Mordisco vampírico"] = 1;
-      const cura = Math.max(0, Math.min(at.p.pv_max - at.p.pv, dano));
+      const cura = Math.max(0, Math.min(pvMaxEfectivo(at.p) - at.p.pv, dano)); // el tope es el máximo EFECTIVO: las heridas abiertas lo rebajan
       at.p.pv += cura;
-      lineas.push(`🩸 Mordisco vampírico: ${at.nombre} recupera ${cura} PV (${at.p.pv}/${at.p.pv_max}). Gasta su uso (vuelve con el descanso corto).`);
+      lineas.push(`🩸 Mordisco vampírico: ${at.nombre} recupera ${cura} PV (${at.p.pv}/${pvMaxEfectivo(at.p)}). Gasta su uso (vuelve con el descanso corto).`);
     }
     // Aguijón de cola (Raya): gasta su uso al herir.
     if (at.tipo === "pj" && /^aguij[oó]n( de cola)?$/i.test((d.arma ?? "").trim())) {
@@ -1451,7 +1451,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const estabaEnSuelo = p.pv <= 0;
       const pvAntes = p.pv;
       p.pv = Math.max(0, p.pv - dano);
-      if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${p.pv_max}.`);
+      if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${pvMaxEfectivo(p)}.`);
       if (estabaEnSuelo && dano > 0) {
         const t = danoEnSuelo(p, dano, resultado === "critico");
         if (t) lineas.push(t);
@@ -1459,8 +1459,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         const mi = muerteInstantanea(p, pvAntes, dano);
         if (mi) lineas.push(mi);
       }
+      // «cero_pv» es CAER a 0 PV (la transición), no seguir en el suelo: quien ya estaba a 0 PV paga con salvaciones contra muerte (danoEnSuelo), no con una herida por golpe; y un golpe que la armadura anula entero (daño 0) no abre ninguna.
+      const cayo = pvAntes > 0 && p.pv === 0;
       const causa =
-        dano === 0 || resultado === "roce" ? (p.pv === 0 ? "cero_pv" : null) : resultado === "critico" ? "critico" : p.pv === 0 ? "cero_pv" : dano >= Math.ceil(p.pv_max / 2) ? "golpe_masivo" : null;
+        dano === 0 ? null : resultado === "roce" ? (cayo ? "cero_pv" : null) : resultado === "critico" ? "critico" : cayo ? "cero_pv" : dano >= Math.ceil(p.pv_max / 2) ? "golpe_masivo" : null;
       if (causa && !p.condiciones.includes("muerto")) {
         const tipoHerida = tipo === "contundente" ? "contusion" : tipo === "corte" ? "corte" : arma?.nombre === "colmillos" ? "mordedura" : tipoCanon && !tipo ? tipoHeridaDe(tipoCanon) : "perforacion";
         const podre = /podre/i.test(lineaAtaque) || (at.tipo === "criatura" && /no-muerto/.test(at.j.definicion.temple ?? "") && arma?.nombre === "colmillos");
@@ -1511,7 +1513,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
 
   const icono = resultado === "critico" ? "💥" : resultado === "impacto" ? "⚔️" : resultado === "roce" ? "🗡️" : "💨";
-  const estadoObj = ob.tipo === "criatura" ? ` (${estadoTexto(ob.j)})` : ob.tipo === "pj" && dano ? ` (${ob.p.pv}/${ob.p.pv_max} PV)` : "";
+  const estadoObj = ob.tipo === "criatura" ? ` (${estadoTexto(ob.j)})` : ob.tipo === "pj" && dano ? ` (${ob.p.pv}/${pvMaxEfectivo(ob.p)} PV)` : "";
   // El aviso que ve la mesa lleva la tirada (d20, bonificador, total) y la de daño; la CA solo se enseña si el aviso ya la enseñaba (no la de las criaturas).
   const caras = t.descartados.length ? `${t.dados.join(", ")} | ${t.descartados.join(", ")}` : t.dados.join(", ");
   const d20 = `d20${modo !== "normal" ? ` ${modo}` : ""} [${caras}]${t.modificador ? (t.modificador > 0 ? `+${t.modificador}` : `${t.modificador}`) : ""} = ${t.total}`;
