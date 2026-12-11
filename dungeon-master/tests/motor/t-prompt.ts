@@ -58,7 +58,7 @@ t(/Tema desconocido/.test((() => { try { consultarReglas("nada"); return ""; } c
 // ---- el prompt completo conserva las reglas importantes
 const claves = [
   "Haemajitsu", "Presa de Hollín", "Contracorriente", "Piedra de Karak", "abrir_arco", "cerrar_arco", "avanzar_amenaza", "COMPETENCIA", "GÉNERO", "FORMULARIO DE PERSONAJE",
-  "tirar_don_arcano", "guardar_personaje", "infligir_herida", "tratar_herida", "iniciativa", "tactica", "atacar", "Velmora", "Hugin", "behelit", "consultar_reglas",
+  "tirar_don_arcano", "guardar_personaje", "anotar_herida", "detener_hemorragia", "iniciativa", "tactica", "atacar", "Velmora", "Hugin", "behelit", "consultar_reglas",
   "AVENTURAS ANTERIORES", "((", "CLARIDAD", "anotar_mundo", "pnj agenda", "retirar_pista", "ZONA", "Berserker de Ceniza", "Segador", "Barbero-Cirujano", "Cazador de Brujas", "Degollador", "Caballero Juramentado",
 ];
 const faltan = claves.filter((k) => !completo.toLowerCase().includes(k.toLowerCase()));

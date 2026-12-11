@@ -91,7 +91,7 @@ function contextoObjetivo(partida: Partida, desde: Personaje, nombre: string | u
   const j = Object.values(partida.jefes).find((x) => sinTildes(x.nombre) === n);
   const pnj = Object.values(partida.combate?.pnj ?? {}).find((x) => sinTildes(x.nombre) === n);
   const conds = pj?.condiciones ?? j?.condiciones ?? pnj?.condiciones ?? [];
-  const herido = pj ? pj.pv < pj.pv_max || pj.heridas.length > 0 || pj.sangrado > 0 || !!pj.enfermedades?.some((e) => e.etapa !== "incubando") : j ? j.pv < j.pv_max : pnj?.pv !== undefined && pnj.pv_max !== undefined ? pnj.pv < pnj.pv_max : false;
+  const herido = pj ? pj.pv < pj.pv_max || pj.heridas.length > 0 || !!pj.enfermedades?.some((e) => e.etapa !== "incubando") : j ? j.pv < j.pv_max : pnj?.pv !== undefined && pnj.pv_max !== undefined ? pnj.pv < pnj.pv_max : false;
   const d = distanciaPlano(partida, desde.nombre, (pj ?? j ?? pnj)?.nombre ?? nombre);
   return { alterado: herido || tieneEstadoAlterado(conds), ...(d ? { metros: d.metros } : {}) };
 }

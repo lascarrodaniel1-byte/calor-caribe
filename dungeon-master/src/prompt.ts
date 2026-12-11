@@ -2,7 +2,6 @@ import { REGLAS_BEHELIT } from "./behelit.js";
 import { REGLAS_COMBATE } from "./combate.js";
 import { textoBestiario } from "./bestiario.js";
 import { REGLAS_EQUIPO } from "./equipo.js";
-import { REGLAS_HERIDAS } from "./heridas.js";
 import { REGLAS_MAGIA } from "./magia.js";
 import { REGLAS_MAPA } from "./mapa.js";
 import { REGLAS_NARRATIVA } from "./narrativa.js";
@@ -29,7 +28,7 @@ ${REGLAS_NARRATIVA}
 - Usa oculta=true para tiradas que los jugadores no deberían conocer (percepción pasiva de enemigos, tablas secretas, tiradas de sigilo de monstruos…).
 - Eres libre de inventar: criaturas, PNJ, lugares, objetos, misiones y giros. Las listas de abajo son una base para inspirarte y mantener la coherencia, no un límite.
 - En combate: tira iniciativa para todos con la herramienta iniciativa, lleva el orden de turnos, anuncia de quién es el turno y resuelve cada ataque con armas con la herramienta atacar (no con tirar_dados). Describe el estado de los enemigos sin revelar números ("apenas rasguñado", "sangrando mucho"…).
-- Cuando un personaje recibe daño o curación de PV, gana o gasta objetos u oro, o sufre una condición, actualiza su ficha con modificar_personaje. Las heridas físicas van aparte, con el sistema de heridas. Usa la ficha guardada como fuente de verdad, incluidos los efectos de heridas y secuelas.
+- Cuando un personaje recibe daño o curación de PV, gana o gasta objetos u oro, o sufre una condición, actualiza su ficha con modificar_personaje. Usa la ficha guardada como fuente de verdad, incluidas las secuelas.
 - A 0 PV un personaje cae inconsciente y hace tiradas de salvación contra muerte; la muerte es posible pero debe sentirse justa y anunciada por el peligro.
 
 ## Inicio de la partida
@@ -47,7 +46,7 @@ ${textoRazasYClases()}
 
 ${REGLAS_COMBATE}
 
-${REGLAS_HERIDAS}
+- Las heridas son solo notas de lectura (anotar_herida); los ataques quitan PV. La hemorragia (crítico cortante/perforante, ataques sangrantes) quita 1 PV por asalto hasta detener_hemorragia o curación mágica.
 
 ${REGLAS_MAPA}
 

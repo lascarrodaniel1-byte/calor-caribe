@@ -44,10 +44,10 @@ t(ESTADOS_TEMPORALES.length === 9, "los estados temporales son 9");
 }
 // ---- heridas no se tocan; sin inmunidad: puede volver a quemarse al instante
 {
-  const m = mk(); m.E("infligir_herida", { nombre: "Aldo", causa: "cero_pv", tipo: "corte" }); const h = m.A().heridas.length;
+  const m = mk(); m.E("anotar_herida", { nombre: "Aldo", texto: "corte en el muslo" }); const h = m.A().heridas.length;
   m.A().condiciones.push("quemado (fuego: 3 asaltos)");
   m.E("usar_vial", { vial: V, receptor: "Aldo", portador: "Aldo" });
-  t(m.A().heridas.length === h, "las heridas siguen");
+  t(m.A().heridas.length === h, "las notas de herida siguen");
   m.E("aparecer_criatura", { nombre: "Elemental de fuego" }); const j: any = Object.values(m.p.jefes)[0]; j.pv = j.pv_max = 5000;
   m.E("iniciativa", { participantes: ["Aldo"], pnj: [] });
   iniciarRegistroDados(d(20, 1, 1, 1, 1, 1, 1, 1, 1, 1)); const r = m.E("habilidad_criatura", { criatura: j.nombre, habilidad: "Oleada de fuego", objetivos: ["Aldo"] }); liberarDados();

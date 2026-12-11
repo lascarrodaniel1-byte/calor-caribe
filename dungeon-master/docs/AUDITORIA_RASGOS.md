@@ -32,7 +32,7 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 | | Andar de araña | HERRAMIENTA: `usar_recurso` lleva el uso y deja la condición hasta el descanso |
 | | Visión en la oscuridad | Informativo |
 | Cenizo | Resistencia al fuego | **AUTO** (`modificar_personaje {tipo_dano: "fuego"}` y habilidades de criaturas: mitad de daño) |
-| | Brasa interior | **AUTO**: `tratar_herida {método: cauterizar}` lo gasta (1 por descanso largo); con hierro candente sigue pudiendo cauterizar |
+| | Brasa interior | **AUTO**: `usar_recurso {objetivo}` cauteriza la hemorragia y lo gasta (1 por descanso largo) |
 | | Llama sagrada | **AUTO**: `atacar {arma: "Llama sagrada"}` tira SAB a distancia con 1d8 (2d8 nv. 5, 3d8 nv. 11, 4d8 nv. 17); es un truco y no gasta el ataque de la acción |
 
 ## Clases (nivel real en que se desbloquean)

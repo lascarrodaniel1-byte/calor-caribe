@@ -13,7 +13,7 @@ let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(
 // ---- repaso: solo registrar
 const nombres = herramientas.map((h) => h.name);
 const permitidas = nombres.filter((n) => rechazoDeRepaso(n, {}) === null);
-const REGISTRO = ["tiempo", "pasar_tiempo", "descanso", "ubicacion", "pnj", "saber", "trama", "anotar_mundo", "crear_objeto", "modificar_personaje", "infligir_herida", "condicion", "experiencia", "guardar_personaje", "terminar_combate"];
+const REGISTRO = ["tiempo", "pasar_tiempo", "descanso", "ubicacion", "pnj", "saber", "trama", "anotar_mundo", "crear_objeto", "modificar_personaje", "anotar_herida", "condicion", "experiencia", "guardar_personaje", "terminar_combate"];
 t(REGISTRO.every((n) => nombres.includes(n) && permitidas.includes(n)), "el repaso puede registrar: hora, lugar, PNJ, trama, notas, objetos, oro, heridas, condiciones, ficha", REGISTRO.filter((n) => !permitidas.includes(n)).join(","));
 const TIRAN = ["tirar_dados", "prueba", "atacar", "lanzar_hechizo", "danar_criatura", "habilidad_criatura", "iniciativa", "siguiente_asalto", "avanzar_asaltos", "salvacion_muerte", "estabilizar", "tirar_don_arcano", "generar_botin", "encuentro", "aparecer_criatura", "trampa", "caida", "accion_combate", "reaccion", "maniobra", "usar_vial", "behelit", "reabrir_tiradas", "viajar"];
 t(TIRAN.every((n) => nombres.includes(n) && rechazoDeRepaso(n, {}) !== null), "el repaso NO puede tirar dados, atacar, dañar ni resolver combate", TIRAN.filter((n) => rechazoDeRepaso(n, {}) === null).join(","));

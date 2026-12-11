@@ -3,7 +3,7 @@ import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, ESTADOS_TEMPORALES, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
-import { bajarZona, infligirSecuela, pvMaxEfectivo, REGLAS, resumenHerida, type Herida } from "./heridas.js";
+import { cortarHemorragia, infligirSecuela } from "./heridas.js";
 import { raza } from "./mundo.js";
 import { esFlagelante } from "./flagelante_base.js";
 import { marcarMuerto, salvacion, signo } from "./reglas.js";
@@ -13,7 +13,7 @@ export const VIALES = {
     tipo: "curación",
     precio: 50,
     descripcion:
-      "Sangre espesa y dorada de un santo muerto. Cura 2d4+2 PV, detiene hemorragias, baja un nivel la herida más grave y devuelve 1 punto de anemia. Espesa la sangre: puede formar coágulos y provocar un infarto (más probable cuantos más viales se tomen el mismo día).",
+      "Sangre espesa y dorada de un santo muerto. Cura 2d4+2 PV y detiene las hemorragias. Espesa la sangre: puede formar coágulos y provocar un infarto (más probable cuantos más viales se tomen el mismo día).",
   },
   "Ceniza Viva": {
     tipo: "resurrección",
@@ -37,7 +37,7 @@ export const VIALES = {
     tipo: "sueño",
     precio: 15,
     descripcion:
-      "Narcótico lechoso. Una dosis duerme (sirve de anestesia para cirugía: +2 a tratar). Las dosis se acumulan en 24 h: con 3 puede provocar coma, con 4 paro respiratorio, con 5 o más casi seguro mata.",
+      "Narcótico lechoso. Una dosis duerme (sirve de anestesia: +2 a detener una hemorragia). Las dosis se acumulan en 24 h: con 3 puede provocar coma, con 4 paro respiratorio, con 5 o más casi seguro mata.",
   },
 } as const;
 
@@ -45,45 +45,14 @@ export type NombreVial = keyof typeof VIALES;
 // (el vial «Esencia Clara» se declara abajo, junto a su regla)
 export const NOMBRES_VIALES = Object.keys(VIALES) as [NombreVial, ...NombreVial[]];
 
-const ORDEN = ["critica", "grave", "moderada", "leve"] as const;
-
-function sangreDeSanto(p: Personaje, heridaId: string | undefined, log: string[], supervisor?: Personaje) {
+function sangreDeSanto(p: Personaje, log: string[], supervisor?: Personaje) {
   // El riesgo se calcula con las dosis previas del día.
   const previas = p.dosis.curacion;
   p.dosis.curacion++;
   const pv = tirar("2d4+2");
-  p.pv = Math.min(pvMaxEfectivo(p), p.pv + pv.total);
-  p.condiciones = p.condiciones.filter((c) => c !== "inconsciente (anemia)");
+  p.pv = Math.min(p.pv_max, p.pv + pv.total);
   log.push(`${p.nombre} bebe Sangre de Santo: recupera ${pv.total} PV (${describir(pv)}).`);
-
-  for (const h of p.heridas) {
-    h.sangrando = false;
-    h.escalada = undefined;
-    h.reloj = undefined;
-  }
-  const ZONAS = ["roja", "ambar", "verde"];
-  const h: Herida | undefined = heridaId
-    ? p.heridas.find((x) => x.id.toLowerCase() === heridaId.toLowerCase())
-    : [...p.heridas].sort(
-        (a, b) => ZONAS.indexOf(a.zona_vital) - ZONAS.indexOf(b.zona_vital) || ORDEN.indexOf(a.gravedad) - ORDEN.indexOf(b.gravedad),
-      )[0];
-  if (h) {
-    if (h.zona_vital === "roja") log.push(`La Sangre de Santo sella por dentro ${h.estructura || "la herida"}: deja de ser roja.`);
-    bajarZona(h);
-    if (h.gravedad === "leve") {
-      p.heridas = p.heridas.filter((x) => x !== h);
-      log.push(`La herida ${h.id} se cierra sola.`);
-    } else {
-      h.gravedad = ORDEN[ORDEN.indexOf(h.gravedad) + 1];
-      h.dias_restantes = Math.min(h.dias_restantes, tirar(REGLAS[h.gravedad].dias).total);
-      log.push(`La herida ${h.id} se cierra un poco: ${resumenHerida(h)}`);
-    }
-  }
-  if (p.anemia > 0) {
-    p.anemia--;
-    log.push(`Recupera 1 de FUE perdida por anemia (anemia ${p.anemia}).`);
-  }
-  p.pv = Math.min(pvMaxEfectivo(p), p.pv);
+  if (cortarHemorragia(p)) log.push("La Sangre de Santo sella la hemorragia por dentro.");
 
   // La sangre de Haema corre por las venas del Flagelante: la Sangre de Santo no le espesa la sangre.
   if (esFlagelante(p)) {
@@ -128,7 +97,7 @@ function cenizaViva(p: Personaje, log: string[]) {
     log.push("La ceniza arde y se apaga. El cuerpo no responde: el alma no quiso volver. (Sin efecto.)");
     return;
   }
-  p.condiciones = p.condiciones.filter((c) => c !== "muerto" && c !== "inconsciente (anemia)");
+  p.condiciones = p.condiciones.filter((c) => c !== "muerto");
   p.pv = 1;
   if (!p.condiciones.includes("agotamiento 1")) p.condiciones.push("agotamiento 1");
   if (d <= 55) {
@@ -259,7 +228,7 @@ function esenciaClara(partida: Partida | undefined, p: Personaje, portador: Pers
     partida.estadosDano = partida.estadosDano.filter((e) => !(e.nombre === p.nombre && ids.has(e.id) && e.inmuneHasta === undefined));
     if (!partida.estadosDano.length) delete partida.estadosDano;
   }
-  log.push(`${portador && portador !== p ? `${portador.nombre} le da a ${p.nombre}` : `${p.nombre} bebe`} la Esencia Clara: se le van ${quitados.join(", ")}. No toca maldiciones, enfermedades, heridas ni agotamiento, y no deja inmunidad: puede volver a sufrirlos.`);
+  log.push(`${portador && portador !== p ? `${portador.nombre} le da a ${p.nombre}` : `${p.nombre} bebe`} la Esencia Clara: se le van ${quitados.join(", ")}. No toca maldiciones, enfermedades, hemorragias ni agotamiento, y no deja inmunidad: puede volver a sufrirlos.`);
 }
 
 export interface UsoVial {
@@ -271,7 +240,6 @@ export interface UsoVial {
   objetivo_pnj?: ObjetivoVeneno;
   via?: "bebido" | "arma";
   dosis?: number;
-  herida?: string;
   /** La partida: con ella, los estados de la Hiel quedan en el registro (caducan por reloj en vez de quedarse para siempre). */
   partida?: Partida;
   /** Un Barbero-Cirujano supervisa la dosis: el riesgo de coágulo baja 10 puntos. */
@@ -283,7 +251,7 @@ export function usarVial(u: UsoVial): string {
   switch (u.vial) {
     case "Sangre de Santo":
       if (!u.receptor) throw new Error("Sangre de Santo necesita un personaje receptor");
-      sangreDeSanto(u.receptor, u.herida, log, u.supervisor);
+      sangreDeSanto(u.receptor, log, u.supervisor);
       break;
     case "Ceniza Viva":
       if (!u.receptor) throw new Error("Ceniza Viva necesita un personaje receptor");

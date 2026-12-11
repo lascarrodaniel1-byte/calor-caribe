@@ -119,9 +119,9 @@ export const TESORO: EntradaTesoro[] = [
   // ---- herramientas de oficio
   e("ganzuas", "Ganzúas", "herramienta", 25, 1, { uso: "Herramientas de ladrón (abren cerraduras con maña)", sabor: "Un estuche de cuero con siete ganchos" }),
   e("herramientas_ladron", "Herramientas de ladrón", "herramienta", 25, 2, { uso: "Sin ellas, desventaja al forzar o desarmar" }),
-  e("kit_curas", "Kit de sanador", "herramienta", 25, 1, { uso: "Vendas, hilo y ungüentos: 10 usos al tratar heridas", sabor: "Una bolsa de lona con el emblema borrado" }),
-  e("herramientas_cirujano", "Herramientas de cirujano", "herramienta", 60, 3, { uso: "Para heridas graves y cirugía mayor", sabor: "Bisturíes de acero ennegrecido en un estuche" }),
-  e("sierra_huesos", "Sierra de huesos", "herramienta", 15, 2, { uso: "Imprescindible para amputar (1d6 cortante)", sabor: "Dientes finos y manchados" }),
+  e("kit_curas", "Kit de sanador", "herramienta", 25, 1, { uso: "Vendas, hilo y ungüentos: 10 usos: vendajes que detienen hemorragias", sabor: "Una bolsa de lona con el emblema borrado" }),
+  e("herramientas_cirujano", "Herramientas de cirujano", "herramienta", 60, 3, { uso: "+2 a detener hemorragias (Medicina)", sabor: "Bisturíes de acero ennegrecido en un estuche" }),
+  e("sierra_huesos", "Sierra de huesos", "herramienta", 15, 2, { uso: "Sierra de cirujano y de leñador (1d6 cortante)", sabor: "Dientes finos y manchados" }),
   e("estacas_madera", "Estacas de madera", "herramienta", 1, 1, { cant: [3, 6], sabor: "Afiladas a cuchillo" }),
   e("cadenas_hierro", "Cadenas de hierro", "herramienta", 10, 2, { uso: "Una buena cadena de combate o para atar; las usan los flagelantes", sabor: "Eslabones cortos y gruesos" }),
   e("linterna_sorda", "Linterna sorda", "herramienta", 8, 1, { uso: "Luz tapable; gasta aceite de lámpara", sabor: "Con el cristal ahumado" }),
@@ -274,7 +274,7 @@ export const TESORO: EntradaTesoro[] = [
   e("cuaderno_hugin", "Cuaderno de contratos y planes de reserva", "objeto_trama", 200, 4, { unico: true, criaturas: ["Hugin, el Pensamiento"], uso: "Cada contrato de la Compañía con su plan de reserva", sabor: "Letra menuda y limpia, sin una tachadura" }),
   e("escrituras_marca", "Escrituras de media Marca", "objeto_trama", 500, 5, { unico: true, criaturas: ["Ysolde, la Reina Pálida"], uso: "Quien las tiene reclama media Marca; la Corte y los nobles las quieren", sabor: "Pergaminos con el sello de la reina" }),
   e("archivos_inquisicion", "Archivos secretos de la Inquisición", "objeto_trama", 600, 5, { unico: true, criaturas: ["El Juez Sin Ojos"], uso: "Nombres y juicios de siglos: la Inquisición pagaría por callarlos", sabor: "Cajas de pergamino con un sello gris" }),
-  e("costuras_madre", "Costuras de la Madre", "objeto_trama", 150, 5, { unico: true, criaturas: ["La Madre de los Hambrientos"], uso: "Tendón vivo: cierra una herida grave (+4 a tratar_herida) pero deja una marca de Podre", sabor: "Un cordón rojo que se mueve" }),
+  e("costuras_madre", "Costuras de la Madre", "objeto_trama", 150, 5, { unico: true, criaturas: ["La Madre de los Hambrientos"], uso: "Tendón vivo: detiene una hemorragia al instante (sin tirada) pero deja una marca de Podre", sabor: "Un cordón rojo que se mueve" }),
   e("cristal_hondos", "Cristal de los hondos", "objeto_trama", 200, 5, { unico: true, criaturas: ["El Que Golpea Bajo la Piedra"], uso: "Avisa de derrumbes y túneles a 30 m; una vez al día provoca un derrumbe controlado", sabor: "Resuena con las cavidades" }),
   e("planos_fortaleza", "Planos de la Fortaleza Silente", "objeto_trama", 400, 5, { unico: true, criaturas: ["El Que Golpea Bajo la Piedra"], uso: "Puertas, sellos y lo que quedó dentro de Karak-Dûm, grabados por los enanos que huyeron", sabor: "Grabados en un cubil de roca" }),
 

@@ -125,7 +125,7 @@ const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; 
 function montarGrupo(o: OpcionesGrupo): Escena {
   const p = nuevaPartida(); normalizarPartida(p);
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
-      // Terco: si la dote lo salva (queda en 1 PV) no debe quedar «inconsciente» por la herida del mismo golpe.
+      // Terco: si la dote lo salva (queda en 1 PV) no debe quedar «inconsciente».
       for (const m of String(r.contenido).matchAll(/💪 (.+?) debería caer a 0 PV, pero es Terco/g)) if (p.personajes[m[1]]?.condiciones.includes("inconsciente")) anotar("MOTOR: Terco salva al PJ (1 PV) pero queda «inconsciente» por la herida");
       return r; } catch (e) { anotar(`EXCEPCION en ${n}: ${String((e as Error).message).slice(0, 80)}`); return { contenido: String((e as Error).message), aviso: null, error: true }; } };
   const comp = o.composicion ?? COMPOSICIONES[o.indice % COMPOSICIONES.length];
@@ -181,7 +181,7 @@ export interface Resultado1 {
   /** Algún PJ sufrió nervios con una causa de MIEDO (rival terrible, inferioridad, aliado caído, oscuridad, presión extra): «miedo real». */ miedo: boolean;
   /** Qué causas de nervios salieron en el combate (una vez cada una, aunque se repitan). */ causas: string[];
 }
-/** Activo = vivo, con PV y consciente. (Una herida de zona roja puede dejar inconsciente a un PJ con PV; Terco ya no lo deja inconsciente: ver docs/BALANCE.md.) */
+/** Activo = vivo, con PV y consciente. (Terco no deja inconsciente a quien salva: ver docs/BALANCE.md.) */
 const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente");
 
 function posicionar(sc: Escena, enemigos: string[], metros = 10) {

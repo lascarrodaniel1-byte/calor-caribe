@@ -5,7 +5,6 @@ import { reconocerArma, PIEZAS } from "./armadura.js";
 import { CATALOGO, reconocer, REGLA_AGOTAMIENTO } from "./condiciones.js";
 import { buscarDote, DOTES } from "./dotes.js";
 import { rotuloDote } from "./dotes_base.js";
-import { ESTRUCTURAS } from "./anatomia.js";
 import { BASES } from "./equipo.js";
 import { fichaTexto, type Partida, type Personaje } from "./estado.js";
 import { buscarHechizo } from "./magia.js";
@@ -72,11 +71,11 @@ export function fichaClicable(p: Personaje): Segmento[][] {
 const COMUNES: [RegExp, string][] = [
   [/raci[oó]n|raciones|provisi/i, "Comida para un día. Sin comer 3 + mod. de CON días, el hambre pasa factura (con hambre, famélico y luego agotamiento). Se come con la herramienta de sustento."],
   [/odre|cantimplora|agua/i, "Agua para un día. Sin beber más de un día entero, la sed da desventajas y agotamiento. Un odre vacío se rellena en un río o un pozo."],
-  [/\bsal\b/i, "Los muertos sin rito de sal y fuego se levantan. Un frasco frena a los no-muertos (círculo), se lanza contra ellos, sala una herida con Podre (la hace retroceder 3 días) o da el rito al cadáver. El Cazador de Brujas lo usa mejor."],
+  [/\bsal\b/i, "Los muertos sin rito de sal y fuego se levantan. Un frasco frena a los no-muertos (círculo), se lanza contra ellos, o da el rito al cadáver. El Cazador de Brujas lo usa mejor."],
   [/hierbas/i, "Sirven para cuidar a un enfermo: +2 a sus salvaciones contra la enfermedad (junto a los cuidados)."],
-  [/kit de sanador/i, "Material para tratar heridas moderadas. Con él no hay penalización al tratarlas (y para las graves, quien tiene Manos de cirujano lo toma como herramientas)."],
-  [/herramientas de cirujano/i, "Material de cirugía para heridas graves y críticas."],
-  [/alcohol/i, "Desinfecta una herida (ayuda contra la infección)."],
+  [/kit de sanador/i, "Vendas, hilo y ungüentos: con él se venda una hemorragia (detener_hemorragia con metodo vendaje) sin tirar."],
+  [/herramientas de cirujano/i, "Instrumental de cirujano: bisturíes, agujas e hilo."],
+  [/alcohol/i, "Desinfecta una herida y calma el dolor."],
   [/estaca/i, "Sirve para clavar papeles de runas (Cazador de Brujas) y, con la madera, para matar a los vampiros."],
   [/papel|hoja.*runa/i, "Hojas de runas del Cazador de Brujas: se escriben, se clavan con estacas alrededor de la pelea o sobre un rival, y debilitan lo mágico."],
   [/antorcha|yesca|aceite/i, "Luz y fuego: para ver en la oscuridad, cauterizar o prender el rito de sal y fuego."],
@@ -205,9 +204,8 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     }
     case "herida": {
       const h = p.heridas.find((x) => x.id === nombre);
-      if (!h) return { titulo: nombre, cuerpo: ["Herida ya curada."] };
-      const est = h.estructura ? ESTRUCTURAS.find((x) => x.nombre === h.estructura) : undefined;
-      return { titulo: `${h.id}: ${h.estructura ?? h.ubicacion} (${h.gravedad})`, cuerpo: [h.descripcion, est ? `Afecta a: ${est.efecto}.` : "", `Estado: ${h.estado}${h.sangrando ? ", sangrando" : ""}${h.podre ? `, con PODRE (día ${h.dias_podre ?? 0}/7)` : ""}.`, h.estado === "sin tratar" ? "Hay que tratarla (tratar_herida) cuanto antes." : `Convalecencia: ${Math.ceil(h.dias_restantes)} días.`].filter(Boolean) };
+      if (!h) return { titulo: nombre, cuerpo: ["Herida ya borrada."] };
+      return { titulo: `${h.id}: herida de lectura`, cuerpo: [h.texto + (h.fecha ? ` (${h.fecha})` : ""), "Es una nota narrativa: no cambia los PV ni resta nada. Lo que sangra es la condición «hemorragia»."] };
     }
     case "don": return { titulo: p.don === "fisico" ? "Don arcano físico" : "Don arcano mágico", cuerpo: [p.don === "fisico" ? "Naciste con un cuerpo prodigioso: competencia +1 y FUE, DES y CON pueden llegar a 28." : "Naciste con talento para la magia: si eres Hechicero dominas todos los tipos; si no, la magia de tu estilo despierta con el tiempo."] };
     case "idioma": {

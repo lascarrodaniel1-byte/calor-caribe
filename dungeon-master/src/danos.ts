@@ -1,7 +1,7 @@
 // Catálogo de tipos de daño (puro, sin dependencias de la página). Una sola lista de tipos canónicos con
 // sus alias, para que «perforante», «punta», «hielo» o «Frio» signifiquen lo mismo en cualquier herramienta.
 // Fase A cableada: atacar, habilidades, guardas, trampas, naves, tragado y modificar_personaje aceptan cualquier alias y
-// trabajan con el tipo canónico; tipoHerida y las resistencias raciales y de la Furia usan este catálogo (ver docs/DANOS.md).
+// trabajan con el tipo canónico; las resistencias raciales y de la Furia usan este catálogo (ver docs/DANOS.md).
 import { z } from "zod";
 import type { TipoDanoArmadura } from "./armadura.js";
 
@@ -81,19 +81,6 @@ export function aVocabularioArmadura(t: TipoDano | undefined): TipoDanoArmadura 
 /** Al revés: el tipo de un arma reconocida por armadura.ts (corte/punta/contundente) en el vocabulario canónico. */
 export const deVocabularioArmadura = (t: TipoDanoArmadura | undefined): TipoDano | undefined =>
   t === "corte" ? "cortante" : t === "punta" ? "perforante" : t;
-
-/** Tipos de herida de heridas.ts (solo descriptivos, salvo que corte, perforación y mordedura se pueden cauterizar). */
-export type TipoHerida = "corte" | "perforacion" | "contusion" | "quemadura" | "mordedura" | "necrotica";
-/** Qué herida deja cada tipo de daño. Decisión de criterio (a confirmar): lo que quema o abrasa (fuego, ácido, frío, eléctrico, radiante) es
- *  «quemadura»; el veneno y lo necrótico, «necrotica» (tejido muerto); el trueno es una onda de choque (contusión); y lo psíquico y la fuerza
- *  no abren la carne: «contusion» es el valor neutro (el de siempre cuando no se sabe). Sin tipo: contusión. */
-const HERIDA_DE_TIPO: Record<TipoDano, TipoHerida> = {
-  cortante: "corte", perforante: "perforacion", contundente: "contusion",
-  fuego: "quemadura", ácido: "quemadura", frío: "quemadura", eléctrico: "quemadura", radiante: "quemadura",
-  veneno: "necrotica", necrótico: "necrotica",
-  trueno: "contusion", psíquico: "contusion", fuerza: "contusion",
-};
-export const tipoHeridaDe = (t: TipoDano | undefined): TipoHerida => (t ? HERIDA_DE_TIPO[t] : "contusion");
 
 /** Nombre para mostrar (con tilde). */
 export function etiqueta(t: TipoDano): string {

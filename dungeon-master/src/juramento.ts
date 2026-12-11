@@ -4,7 +4,7 @@ import { exigirLibre } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { infligir, pvMaxEfectivo } from "./heridas.js";
+import { cortarHemorragia } from "./heridas.js";
 import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import { distanciaPlano } from "./espacio.js";
 import { NOMBRE_DIRECCION as NOMBRE_DIR_ES } from "./mapa.js";
@@ -96,10 +96,9 @@ export function romperJuramento(partida: Partida, d: { quien: string; voto: stri
   if (n === 1) { agregarCondicion(p.condiciones, "agotamiento 1"); consecuencia = "Debilidad: agotamiento 1 hasta que expíe."; }
   else if (n === 2) { agregarCondicion(p.condiciones, `agotamiento ${Math.max(2, nivelAgotamiento(p.condiciones))}`); consecuencia = "Debilidad: agotamiento 2 hasta que expíe."; }
   else if (n === 3) { agregarCondicion(p.condiciones, `agotamiento ${Math.max(2, nivelAgotamiento(p.condiciones))}`); consecuencia = `Su propio poder lo quema: ${dano} de daño radiante, agotamiento 2 y los poderes callan hasta que expíe.`; }
-  else if (n === 4) { agregarCondicion(p.condiciones, `agotamiento ${Math.max(3, nivelAgotamiento(p.condiciones))}`); consecuencia = `Su propio poder lo abrasa: ${dano} de daño radiante, una herida grave, agotamiento 3 y los poderes callan; solo una gran expiación (una misión) lo puede remediar.`; }
-  else { agregarCondicion(p.condiciones, `agotamiento ${Math.max(3, nivelAgotamiento(p.condiciones))}`); consecuencia = `La liga estalla: ${dano} de daño radiante, una herida crítica y pierde para siempre el juramento y toda su magia divina.`; }
+  else if (n === 4) { agregarCondicion(p.condiciones, `agotamiento ${Math.max(3, nivelAgotamiento(p.condiciones))}`); consecuencia = `Su propio poder lo abrasa: ${dano} de daño radiante, agotamiento 3 y los poderes callan; solo una gran expiación (una misión) lo puede remediar.`; }
+  else { agregarCondicion(p.condiciones, `agotamiento ${Math.max(3, nivelAgotamiento(p.condiciones))}`); consecuencia = `La liga estalla: ${dano} de daño radiante y pierde para siempre el juramento y toda su magia divina.`; }
   p.pv = Math.max(0, p.pv - dano);
-  if (n >= 4) lineas.push(infligir(p, { causa: n === 4 ? "golpe_masivo" : "critico", tipo: "quemadura", descripcion: "su propio poder lo abrasa" }));
   j.roto = { voto: v.nombre, motivo: d.motivo, consecuencia, agotamiento: nivelAgotamiento(p.condiciones) };
   j.reserva = 0;
   if (n >= 5) {
@@ -107,12 +106,12 @@ export function romperJuramento(partida: Partida, d: { quien: string; voto: stri
     if (p.magia) { p.magia.maestria = "profano"; p.magia.escuelas = []; p.magia.hechizos = []; }
   }
   lineas.push(consecuencia);
-  if (dano) lineas.push(`${p.nombre}: PV ${p.pv}/${pvMaxEfectivo(p)}.`);
+  if (dano) lineas.push(`${p.nombre}: PV ${p.pv}/${p.pv_max}.`);
   lineas.push(n >= 5 ? "No hay vuelta atrás: ni expiación ni nuevo juramento. Narra la caída con peso." : "Narra la ruptura: la luz de Ka'i lo abandona. Hasta que expíe, sus poderes (imposición de manos, castigo divino, sentido divino, hechizos) callan.");
   return lineas.join("\n");
 }
 
-/** Gasta PV de la reserva de imposición de manos (para curar, tratar una herida o castigar). */
+/** Gasta PV de la reserva de imposición de manos (para curar o castigar). */
 export function gastarReserva(p: Personaje, cantidad: number): void {
   if (!esCaballero(p)) return;
   exigirLibre(p, "Imposición de manos");
@@ -141,12 +140,12 @@ export function imponerManos(partida: Partida, d: { quien: string; objetivo: str
   const o = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(d.objetivo) || (x.jugador && norm(x.jugador) === norm(d.objetivo)));
   if (!o) throw new Error(`No hay ningún personaje llamado «${d.objetivo}».`);
   if (o.condiciones.includes("muerto")) throw new Error(`${o.nombre} está muerto: la imposición de manos no devuelve a los muertos.`);
-  const falta = pvMaxEfectivo(o) - o.pv;
-  if (falta <= 0) throw new Error(`${o.nombre} no está herido (PV ${o.pv}/${pvMaxEfectivo(o)}).`);
+  const falta = o.pv_max - o.pv;
+  if (falta <= 0) throw new Error(`${o.nombre} no está herido (PV ${o.pv}/${o.pv_max}).`);
   const cura = Math.min(d.pv, falta);
   gastarReserva(p, cura);
   o.pv += cura;
-  return `${p.nombre} impone las manos sobre ${o.nombre}: la luz de ${DIOS} le devuelve ${cura} PV (${o.pv}/${pvMaxEfectivo(o)}). Reserva: ${p.juramento!.reserva}/${reservaMax(p)}. Curar PV no deja Ceniza; cerrar una herida sí (usa tratar_herida con magia divina).`;
+  return `${p.nombre} impone las manos sobre ${o.nombre}: la luz de ${DIOS} le devuelve ${cura} PV (${o.pv}/${o.pv_max}). Reserva: ${p.juramento!.reserva}/${reservaMax(p)}. Curar PV no deja Ceniza.${cortarHemorragia(o) ? " Su hemorragia se detiene." : ""}`;
 }
 
 const MALDITOS = /no-muerto|vampiro|espectro/i;
@@ -179,7 +178,6 @@ ALDESCANSAR.push((p, tipo) => {
 
 export const REGLAS_JURAMENTO = `## Caballero Juramentado: el juramento a Ka'i
 - El Caballero jura ante Ka'i, el dios del sol (muerto): honor y fe. El juramento es lo que le da su poder mágico. Al crear su ficha, llama a juramento {accion: jurar, votos} con 1 a 3 votos de la lista acordes a su trasfondo (Verdad, Amparo, Lealtad, Luz, Descanso, Merced; hasta 5 a lo largo de la partida con añadir_voto). Sin juramento no tiene poder.
-- Es una liga estirada: cuantos más votos, más maestría (iniciado, adepto con 3, maestro con 5), más reserva de imposición de manos (nivel × (3 + 2 × votos) PV) y más castigo divino... y más duele romperlo. Si en la historia viola un voto, llama a romper_juramento: con 1-2 votos, debilidad; con 3, su poder lo quema; con 4, lo abrasa y deja herida grave; con 5, pierde el juramento y toda magia divina para siempre. Se expía (juramento {accion: expiar}) tras un rito o una misión, salvo con 5 votos.
-- Poderes automáticos: sentido divino con usar_recurso (18 m, 36 m desde el nivel 6); imposición de manos con imposicion_manos (cura PV, sin Ceniza); cerrar una herida con tratar_herida (magia divina) cuesta 5 PV de la reserva; castigo divino con atacar {castigo: true} (nivel 4+, 5 PV de la reserva). Gracias al juramento, su magia deja la cuarta parte de la Ceniza (una marca cada cuatro usos).
-- Nivel 7: su magia divina puede expulsar la Podre de una herida (tratar_herida con magia divina; cuesta 10 PV de la reserva), algo que ninguna otra magia consigue. Rota la liga, pierde también esto.
+- Es una liga estirada: cuantos más votos, más maestría (iniciado, adepto con 3, maestro con 5), más reserva de imposición de manos (nivel × (3 + 2 × votos) PV) y más castigo divino... y más duele romperlo. Si en la historia viola un voto, llama a romper_juramento: con 1-2 votos, debilidad; con 3, su poder lo quema; con 4, lo abrasa; con 5, pierde el juramento y toda magia divina para siempre. Se expía (juramento {accion: expiar}) tras un rito o una misión, salvo con 5 votos.
+- Poderes automáticos: sentido divino con usar_recurso (18 m, 36 m desde el nivel 6); imposición de manos con imposicion_manos (cura PV, sin Ceniza); también detiene una hemorragia; castigo divino con atacar {castigo: true} (nivel 4+, 5 PV de la reserva). Gracias al juramento, su magia deja la cuarta parte de la Ceniza (una marca cada cuatro usos).
 - Desde el nivel 5, cada voto jurado concede una ventaja mientras lo cumple (la ficha la muestra; aplícala).`;

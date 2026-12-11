@@ -7,7 +7,7 @@ import { localizar, turnoDe, type Combatiente, type DatosAtaque, type ResultadoA
 import { describir, tirar } from "./dados.js";
 import { terminarFuria } from "./furia.js";
 import { motivoNoActua } from "./condiciones.js";
-import { infligir } from "./heridas.js";
+import { anotarNota } from "./heridas.js";
 import { envejecer } from "./magia.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, recursosDe, usarRecurso } from "./recursos.js";
@@ -49,7 +49,7 @@ export function pagarDeuda(p: Personaje, puntos: number, causa: string): string 
   return `Neter recibe ${causa}: la Deuda baja ${antes - p.deuda} (${p.deuda}).`;
 }
 
-/** A 15, Neter cobra por su cuenta: años de vida, una herida grave o la guadaña se resiste un día. */
+/** A 15, Neter cobra por su cuenta: años de vida, un hueso roto (2d6 de daño) o la guadaña se resiste un día. */
 function cobro(p: Personaje): string {
   const d = tirar("1d3").total;
   p.deuda = (p.deuda ?? 0) - 5;
@@ -59,8 +59,10 @@ function cobro(p: Personaje): string {
     return `☠ NETER COBRA: le arranca ${a} año(s) de vida (envejece de golpe). La Deuda baja a ${p.deuda}.`;
   }
   if (d === 2) {
-    const h = infligir(p, { causa: "menor", gravedad: "grave", tipo: "contusion", descripcion: "Neter cobra: un hueso se le parte desde dentro" });
-    return `☠ NETER COBRA: un hueso se le parte desde dentro. ${h} La Deuda baja a ${p.deuda}.`;
+    const dano = tirar("2d6").total;
+    p.pv = Math.max(0, p.pv - dano);
+    anotarNota(p, "un hueso se le partió desde dentro (Neter cobra)");
+    return `☠ NETER COBRA: un hueso se le parte desde dentro: ${dano} de daño (PV ${p.pv}/${p.pv_max}). La Deuda baja a ${p.deuda}.`;
   }
   if (!p.condiciones.includes("guadaña fría (1 día)")) p.condiciones.push("guadaña fría (1 día)");
   p.inventario = p.inventario.filter((x) => !new RegExp(GUADANA, "i").test(x));

@@ -5,7 +5,6 @@ import { nvl } from "./niveles.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { descansar as descansarMagia } from "./magia.js";
-import { pvMaxEfectivo } from "./heridas.js";
 import { efectos } from "./condiciones.js";
 import { recuperarAgotamiento } from "./sustento.js";
 import { selloDe } from "./segador_base.js";
@@ -25,7 +24,7 @@ export interface DefRecurso {
   efecto: (p: Personaje, partida?: Partida) => string;
   /** Se usa con una acción adicional: solo una por asalto en combate. */
   adicional?: boolean;
-  /** Lo gasta el motor al usarlo en su sitio (atacar, tratar_herida): usar_recurso no lo gasta. */
+  /** Lo gasta el motor al usarlo en su sitio (atacar): usar_recurso no lo gasta. */
   automatico?: string;
 }
 
@@ -45,10 +44,10 @@ export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
       recarga: "corto",
       efecto: (p) => {
         const t = tirar("1d10");
-        const max = pvMaxEfectivo(p);
+        const max = p.pv_max;
         const antes = p.pv;
         p.pv = Math.min(max, p.pv + t.total + p.nivel);
-        return `Segundo aliento: 1d10 [${t.total}] + nivel ${p.nivel} → recupera ${p.pv - antes} PV (${p.pv}/${max}). Es una acción adicional y no cierra heridas.`;
+        return `Segundo aliento: 1d10 [${t.total}] + nivel ${p.nivel} → recupera ${p.pv - antes} PV (${p.pv}/${max}). Es una acción adicional y no detiene hemorragias.`;
       },
     },
     {
@@ -79,11 +78,11 @@ export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
     { nombre: "Andar de araña", desde: 1, max: () => 1, recarga: "largo", efecto: (p) => { agregarCondicion(p.condiciones, "andar de araña"); return `${p.nombre} trepa por paredes y techos sin pruebas durante 1 minuto (condición «andar de araña»; se retira al descansar).`; } },
   ],
   Cenizo: [{
-    nombre: USO_BRASA_CORTA, desde: 1, max: () => 1, recarga: "corto", automatico: "tratar_herida {metodo: cauterizar}",
-    efecto: (p) => `${p.nombre} reúne la brasa (uso de descanso corto): cauteriza la herida de un aliado, o la suya, con la mano sin daño adicional. Hazlo con tratar_herida {método: cauterizar}: es esa herramienta la que gasta el uso.`,
+    nombre: USO_BRASA_CORTA, desde: 1, max: () => 1, recarga: "corto",
+    efecto: (p) => `${p.nombre} reúne la brasa (uso de descanso corto): cauteriza con la mano la hemorragia de un aliado, o la suya, sin daño adicional (objetivo en usar_recurso).`,
   }, {
-    nombre: "Brasa interior", desde: 1, max: () => 1, recarga: "largo", automatico: "tratar_herida {metodo: cauterizar}",
-    efecto: (p) => `${p.nombre} reúne la brasa: cauteriza una herida con la mano sin sufrir daño. Hazlo con tratar_herida {método: cauterizar}: es esa herramienta la que gasta el uso, no esta.`,
+    nombre: "Brasa interior", desde: 1, max: () => 1, recarga: "largo",
+    efecto: (p) => `${p.nombre} reúne la brasa: cauteriza una hemorragia con la mano sin sufrir daño (objetivo en usar_recurso).`,
   }],
 };
 /** Rasgos de subespecie del Tritón con usos por descanso corto (por id de subespecie). Aguijón y Descarga los gasta el motor al impactar con atacar; el Destello se usa aquí. */
@@ -174,9 +173,9 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
     if (d.tipo === "largo") { const ag = recuperarAgotamiento(partida, p); if (ag) lineas.push(ag); }
     lineas.push(`${p.nombre}: ${rec.filter((x) => x.gastados).map((x) => x.def.nombre).join(", ") || "sin usos que recuperar"} recuperado${rec.some((x) => x.gastados) ? "s" : ""}; calor y aliento a cero.`);
   }
-  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). No cura heridas ni PV por sí solo (salvo la Canción de descanso de un Cantor): para la convalecencia usa pasar_tiempo.\n${lineas.join("\n")}`;
+  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). No devuelve PV por sí solo (salvo la Canción de descanso de un Cantor) ni detiene hemorragias: para recuperarse usa pasar_tiempo.\n${lineas.join("\n")}`;
 }
 
 export const REGLAS_RECURSOS = `## Rasgos con usos limitados y descansos
 - Los rasgos de clase con usos (Segundo aliento y Acción súbita del Mercenario…) los lleva el programa: se gastan con usar_recurso (en la ficha verás «Usos: … 1/1») y se recuperan con descanso (corto: 1 hora; largo: 8 horas). No los apliques ni los cuentes tú. Segundo aliento y Acción súbita son acciones adicionales.
-- Un descanso no cura heridas ni devuelve PV: eso sigue siendo pasar_tiempo y tratar_herida.`;
+- Un descanso no devuelve PV ni detiene hemorragias: eso sigue siendo pasar_tiempo y detener_hemorragia.`;

@@ -4,6 +4,7 @@ import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { tiene } from "./dotes_base.js";
+import { nvl } from "./niveles.js";
 import { raza } from "./mundo.js";
 import { resolverPrueba } from "./pruebas.js";
 import { marcarMuerto, salvacion } from "./reglas.js";
@@ -84,7 +85,9 @@ function subirAgotamiento(p: Personaje): string {
 }
 
 function extraSalvacion(p: Personaje): number {
-  return raza(p.raza)?.curacion.infeccion ?? 0;
+  const j = p.juramento; // Salud divina (Caballero Juramentado, nivel 5+, con el juramento en pie): casi inmune a las enfermedades comunes
+  const salud = p.clase === "Caballero Juramentado" && p.nivel >= nvl(3) && j && !j.roto && !j.perdido ? 5 : 0;
+  return (raza(p.raza)?.curacion.infeccion ?? 0) + salud;
 }
 
 /** Expone a un personaje: salvación de CON (ventaja con Cicatrizado); si falla, empieza a incubar. */

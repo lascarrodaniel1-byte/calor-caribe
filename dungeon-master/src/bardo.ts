@@ -10,7 +10,6 @@ import { distanciaPlano } from "./espacio.js";
 import { oye } from "./canto.js";
 import { competencia, mod, valor } from "./reglas.js";
 import { ALDESCANSAR, ALDESCANSAR_GRUPO, RECURSOS_CLASE } from "./recursos.js";
-import { pvMaxEfectivo } from "./heridas.js";
 import { tirar } from "./dados.js";
 import { ALCANCE_DISONANCIA, alcanceVoz, dadoCancion, esCantor, MAX_CANCIONES, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
 
@@ -174,13 +173,13 @@ ALDESCANSAR_GRUPO.push((_partida, descansan, tipo) => {
   for (const a of descansan) {
     if (a === c || a.pv <= 0 || a.condiciones.includes("muerto") || !oye(a)) continue;
     if ((a.cancion ?? 0) >= MAX_CANCIONES) { out.push(`🎵 ${a.nombre}: ya disfrutó de la Canción de descanso ${MAX_CANCIONES} veces desde el último descanso largo.`); continue; }
-    const tope = Math.floor(pvMaxEfectivo(a) / 2);
+    const tope = Math.floor(a.pv_max / 2);
     if (a.pv >= tope) { out.push(`🎵 ${a.nombre}: la Canción de descanso de ${c.nombre} no le hace falta (ya tiene la mitad de sus PV o más; no se cuenta).`); continue; }
     const t = tirar(`1d${caras}`);
     const bruto = t.total + bono;
     const cura = Math.min(bruto, tope - a.pv);
     a.pv += cura; a.cancion = (a.cancion ?? 0) + 1;
-    out.push(`🎵 ${a.nombre} recobra el aliento con la Canción de descanso de ${c.nombre}: +${cura} PV (1d${caras} = ${t.total}${bono ? ` + CAR ${bono}` : ""}${cura < bruto ? `, tope: la mitad de sus PV` : ""}) → ${a.pv}/${pvMaxEfectivo(a)}. No cierra heridas ni es magia.`);
+    out.push(`🎵 ${a.nombre} recobra el aliento con la Canción de descanso de ${c.nombre}: +${cura} PV (1d${caras} = ${t.total}${bono ? ` + CAR ${bono}` : ""}${cura < bruto ? `, tope: la mitad de sus PV` : ""}) → ${a.pv}/${a.pv_max}. No cierra heridas ni es magia.`);
   }
   return out;
 });

@@ -31,7 +31,7 @@ import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
 import type { Objeto } from "./equipo.js";
-import { pvMaxEfectivo, resumenHerida, type Herida } from "./heridas.js";
+import { resumenHerida, sangra, type Herida } from "./heridas.js";
 import { magiaInicial, textoMagia, type MagiaPersonaje } from "./magia.js";
 import { mapaVacio, migrarMapa, type EstadoMapa } from "./mapa.js";
 import { normalizarTrama, tramaVacia, type Pnj, type Trama } from "./narrativa.js";
@@ -93,17 +93,12 @@ export interface Personaje {
   oro: number;
   condiciones: string[];
   notas: string;
+  /** Heridas de LECTURA: notas narrativas sin efecto mecánico (lo que sangra es la condición «hemorragia»). */
   heridas: Herida[];
-  /** Secuelas permanentes o de larga duración de heridas ya cerradas. */
+  /** Secuelas permanentes o de larga duración (Behelit, magia, viales…). */
   secuelas: string[];
   /** Marcas de Ceniza por recibir magia divina. */
   ceniza: number;
-  /** Puntos de Fuerza perdidos por pérdida de sangre (falta de hierro). */
-  anemia: number;
-  /** Sangre perdida en el episodio de hemorragia actual: cuanto más alto, más fácil perder Fuerza. */
-  sangrado: number;
-  /** Progreso hacia recuperar 1 punto de anemia. */
-  anemia_progreso: number;
   /** Puntos de atributo robados por criaturas (vuelven cuando muere el ladrón). */
   robado: Partial<Record<"fue" | "des" | "con" | "int" | "sab" | "car", number>>;
   /** Magia: maestría, escuelas, hechizos y tributos acumulados. */
@@ -237,14 +232,32 @@ export function nuevaPartida(): Partida {
   return { creada: new Date().toISOString(), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa: mapaVacio() };
 }
 
+/**
+ * Heridas de partidas anteriores (con gravedad, ubicación y demás) → notas de lectura «gravedad ubicación, descripción»;
+ * las que seguían sangrando activan la hemorragia. Ya no hay máximo efectivo: los PV solo se comparan con `pv_max`; los viejos
+ * campos de anemia se descartan. Es idempotente (una nota ya convertida no se toca).
+ */
+export function migrarHeridas(p: Personaje): void {
+  const viejo = p as Personaje & { anemia?: number; sangrado?: number; anemia_progreso?: number };
+  let sangraba = false;
+  p.heridas = (p.heridas ?? []).map((h, i) => {
+    const v = h as Herida & { gravedad?: string; ubicacion?: string; descripcion?: string; estructura?: string; sangrando?: boolean };
+    if (v.texto !== undefined && v.gravedad === undefined) return { id: v.id ?? `H${i + 1}`, texto: v.texto, ...(v.fecha ? { fecha: v.fecha } : {}) };
+    if (v.sangrando) sangraba = true;
+    const partes = [[v.gravedad, v.ubicacion].filter(Boolean).join(" "), v.descripcion].filter(Boolean).join(", ");
+    return { id: v.id ?? `H${i + 1}`, texto: (partes || v.estructura || "herida").slice(0, 200) };
+  });
+  delete viejo.anemia; delete viejo.sangrado; delete viejo.anemia_progreso;
+  p.condiciones = (p.condiciones ?? []).filter((c) => c !== "inconsciente (anemia)");
+  if (sangraba && !p.condiciones.includes("muerto") && !sangra(p)) p.condiciones.push("hemorragia");
+}
+
 /** Rellena los campos que faltan en fichas y partidas guardadas con versiones anteriores. */
 export function normalizar(p: Personaje): Personaje {
   p.heridas ??= [];
+  migrarHeridas(p);
   p.secuelas ??= [];
   p.ceniza ??= 0;
-  p.anemia ??= 0;
-  p.sangrado ??= 0;
-  p.anemia_progreso ??= 0;
   p.dosis ??= { curacion: 0, sueno: 0 };
   p.robado ??= {};
   p.magia ??= magiaInicial(p.clase);
@@ -275,16 +288,6 @@ export function normalizarPartida(partida: Partida): Partida {
     j.robos ??= [];
   }
   Object.values(partida.personajes).forEach(normalizar);
-  // Heridas guardadas antes de existir las zonas vitales.
-  for (const p of Object.values(partida.personajes)) {
-    for (const h of p.heridas) {
-      h.zona_vital ??= h.gravedad === "critica" ? "roja" : h.gravedad === "grave" ? "ambar" : "verde";
-      h.estructura ??= "";
-      h.fallos_viscerales ??= 0;
-      h.agonia ??= false;
-    }
-    p.pv = Math.min(p.pv, pvMaxEfectivo(p)); // una partida guardada con los PV por encima del máximo efectivo (heridas abiertas) se corrige al cargarla
-  }
   return partida;
 }
 
@@ -293,12 +296,10 @@ const caTexto = (p: Personaje): string => { const ca = caEfectiva(p), m = efecto
 
 /** Ficha abreviada: lo que el DM necesita de un jugador que no actúa en este turno (la completa, con consultar_reglas ficha). */
 export function fichaCorta(p: Personaje): string {
-  const maxEf = pvMaxEfectivo(p);
-  const heridas = p.heridas.map((h) => `${h.id} ${h.gravedad} ${h.ubicacion}${h.sangrando ? " sangrando" : ""}${h.podre ? " con Podre" : ""}`).join("; ");
+  const heridas = p.heridas.map((h) => `${h.id} ${h.texto}`).join("; ");
   return (
-    `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""} — ${p.raza} ${p.clase} nv. ${p.nivel} · PV ${p.pv}/${maxEf} · CA ${caTexto(p)}` +
+    `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""} — ${p.raza} ${p.clase} nv. ${p.nivel} · PV ${p.pv}/${p.pv_max} · CA ${caTexto(p)}` +
     (p.condiciones.length ? ` · ${p.condiciones.join(", ")}` : "") +
-    (p.anemia ? ` · anemia −${p.anemia}` : "") +
     (heridas ? ` · Heridas: ${heridas}` : "") +
     (p.secuelas.length ? ` · ${p.secuelas.length} secuela(s)` : "")
   );
@@ -309,10 +310,9 @@ export function fichaTexto(p: Personaje): string {
     const m = Math.floor((v - 10) / 2);
     return m >= 0 ? `+${m}` : `${m}`;
   };
-  const maxEf = pvMaxEfectivo(p);
   return [
     `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""}${p.genero ? ` [${p.genero}]` : " [género sin definir]"} — ${razaConSubespecie(p)} ${p.clase} nv. ${p.nivel}, ${veteraniaDe(p)}${p.veterania ? "" : " (por nivel)"}${p.personalidad?.length ? `, ${p.personalidad.join(" y ")}` : ""}`,
-    `  PV ${p.pv}/${maxEf}${maxEf < p.pv_max ? ` (máx. ${p.pv_max} sin heridas)` : ""} · CA ${caTexto(p)} · Oro ${p.oro}`,
+    `  PV ${p.pv}/${p.pv_max} · CA ${caTexto(p)} · Oro ${p.oro}`,
     p.enfermedades?.some((e) => e.etapa !== "incubando") ? `  Enfermo: ${p.enfermedades.filter((e) => e.etapa !== "incubando").map((e) => `${e.id.replace(/_/g, " ")} (${e.etapa})`).join(", ")}` : "",
     lineaFicha(p),
     p.idiomas?.length ? `  Idiomas: ${p.idiomas.map((i) => IDIOMAS_NOMBRES[i] ?? i).join(", ")}` : "",
@@ -322,7 +322,7 @@ export function fichaTexto(p: Personaje): string {
       (["fue", "des", "con", "int", "sab", "car"] as const)
         .map((k) => {
           const v = valor(p, k);
-          const marcas = [k === "fue" && p.anemia ? `anemia −${p.anemia}` : "", p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : ""].filter(Boolean);
+          const marcas = [p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : ""].filter(Boolean);
           return `${k.toUpperCase()} ${v}(${mod(v)})${marcas.length ? ` [${marcas.join(", ")}]` : ""}`;
         })
         .join(" "),
@@ -347,11 +347,11 @@ export function fichaTexto(p: Personaje): string {
     textoSegador(p),
     textoBarbero(p),
     textoCantor(p),
-    p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? " · heridas rojas cerradas mientras dure" : ""}` : "",
+    p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),
     (() => { const b = armaduraBloqueaFurtivo(p); return b ? `  ${avisoFichaFurtivo(b)}` : ""; })(),
     p.condiciones.length ? `  Condiciones: ${p.condiciones.join(", ")}${textoEfectos(p.condiciones) ? ` → ${textoEfectos(p.condiciones)}` : ""}` : "",
-    p.heridas.length ? `  Heridas:\n${p.heridas.map((h) => `    ${resumenHerida(h)}`).join("\n")}` : "",
+    p.heridas.length ? `  Heridas (solo lectura):\n${p.heridas.map((h) => `    ${resumenHerida(h)}`).join("\n")}` : "",
     p.secuelas.length ? `  Secuelas: ${p.secuelas.join("; ")}` : "",
     p.ceniza ? `  Ceniza: ${p.ceniza}` : "",
     textoMagia(p.magia, p),

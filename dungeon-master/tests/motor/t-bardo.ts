@@ -415,10 +415,10 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(g.pj("Hugo").pv === 7 + B(g), "el descanso largo reinicia el contador", String(g.pj("Hugo").pv));
   const g0 = nuevo(4); g0.pj("Hugo").pv = 0; g0.pj("Nea").pv = 5; corto(g0);
   t(g0.pj("Hugo").pv === 0 && g0.pj("Nea").pv === 9 + B(g0), "no levanta a quien está a 0 PV");
-  const gh = nuevo(4); gh.pj("Hugo").pv = 10; gh.E("infligir_herida", { nombre: "Hugo", causa: "critico", tipo: "corte", gravedad: "grave" }); gh.pj("Hugo").pv = 10;
+  const gh = nuevo(4); gh.pj("Hugo").pv = 10; gh.E("anotar_herida", { nombre: "Hugo", texto: "grave corte, torso" }); gh.pj("Hugo").pv = 10;
   const hs = (gh.pj("Hugo").heridas ?? []).length, eff = gh.pj("Hugo").pv;
   corto(gh);
-  t(hs >= 1 && (gh.pj("Hugo").heridas ?? []).length === hs && gh.pj("Hugo").pv > eff, "no cierra heridas (y cura PV dentro del máximo efectivo)", `${hs} heridas`);
+  t(hs >= 1 && (gh.pj("Hugo").heridas ?? []).length === hs && gh.pj("Hugo").pv > eff, "no borra las notas de herida (y cura PV)", `${hs} heridas`);
   const gl = nuevo(4); gl.pj("Hugo").pv = 10; gl.E("descanso", { tipo: "largo" });
   t(gl.pj("Hugo").pv === 10, "el descanso largo no cura PV");
   const g1 = nuevo(1); g1.pj("Hugo").pv = 10; corto(g1);

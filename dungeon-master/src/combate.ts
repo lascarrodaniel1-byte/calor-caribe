@@ -10,8 +10,8 @@ import { tiene } from "./dotes_base.js";
 import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { armaduraDe, proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, type TipoDanoArmadura } from "./armadura.js";
-import { infligir, pvMaxEfectivo, tirarUbicacion, type Ubicacion } from "./heridas.js";
+import { armaduraDe, proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
+import { iniciarHemorragia } from "./heridas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
@@ -40,7 +40,7 @@ import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { dadoHaemajitsu } from "./estilos_base.js";
 import { distanciaPlano } from "./espacio.js";
 import { bonoClima, luzActual } from "./clima.js";
-import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, tipoHeridaDe, type FuenteDano, type TipoDano } from "./danos.js";
+import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
 import { bajoElCanto, cdCanto, intentarRecuperar, recordar, recuperacionesDelAsalto } from "./canto.js";
 import { visionEnOscuridad } from "./degollador_base.js";
@@ -718,11 +718,11 @@ export interface DatosAtaque {
   mano_secundaria?: boolean;
   /** Filo del Cuervo (técnica Desarmar): si impacta, el rival salva (FUE o DES) o suelta el arma. */
   desarmar?: boolean;
-  /** Piedra de Karak (Practicante, Golpe de yunque): el golpe aplasta la armadura (como un martillo: penetra y agrava la herida). */
+  /** Piedra de Karak (Practicante, Golpe de yunque): el golpe aplasta la armadura (como un martillo: penetra la armadura). */
   yunque?: boolean;
   /** Estilo de lucha con arma a dos manos: repite los 1 y 2 de los dados de daño. */
   repetir_bajos?: boolean;
-  /** Barbero-Cirujano: golpea un nervio (brazo, pierna o columna) en lugar de buscar una herida: puede incapacitar. */
+  /** Barbero-Cirujano: golpea un nervio (brazo, pierna o columna): puede incapacitar. */
   nervio?: "brazo" | "pierna" | "columna";
   /** Cerbatana del Degollador: qué dardo sopla (por defecto, uno impregnado si tiene). */
   dardo?: "sano" | "impregnado";
@@ -1254,7 +1254,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const etiquetas = {
     torpeza: "TORPEZA: falla y queda expuesto (el siguiente ataque contra él tiene ventaja, o se le cae el arma, o pierde pie: narra según su oficio)",
     fallo: "FALLO",
-    roce: "ROCE: la experiencia lo salva; mitad de daño y sin herida",
+    roce: "ROCE: la experiencia lo salva; mitad de daño",
     impacto: "IMPACTO",
     critico: "¡CRÍTICO! dados de daño dobles",
   } as const;
@@ -1316,14 +1316,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       d.apuntar && d.apuntar !== "hueco" ? d.apuntar : hueco ? (["cuello", "torso", "abdomen", "cabeza"] as const)[tirar("1d4").total - 1] : tirarUbicacion();
     const piezas = ob.tipo === "pj" ? armaduraDe(ob.p).piezas : ob.tipo === "criatura" ? (ob.j.definicion.blindaje ?? []) : (ob.n.armadura ?? []);
     let reduccion = 0;
-    let modGravedad = 0;
     if (tipo) {
       const region = regionDe(ubicacion);
       const prot = proteccion(piezas, region, tipo, hueco);
       const conMetal = proteccion(piezas, region, tipo).valor > proteccion(piezas, region, tipo, true).valor;
       const pen = (arma?.penetracion ?? 0) < 0 && !conMetal ? 0 : (arma?.penetracion ?? 0);
       reduccion = prot.valor < 0 ? prot.valor : Math.max(0, prot.valor - pen);
-      modGravedad = -Math.floor(Math.max(0, reduccion) / 2) + (tipo === "contundente" ? (arma?.brutal ?? 0) : 0) + (hueco ? 2 : 0);
       const cubre = prot.piezas.length ? `${prot.piezas.join(" + ")} (${prot.valor} contra ${tipo})` : `nada lo cubre`;
       lineas.push(
         `Cae en ${ubicacion}${hueco ? " (por un hueco: el metal no cuenta)" : ""}: ${cubre}` +
@@ -1434,9 +1432,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     // Mordisco vampírico (Nacido Pálido): gasta su uso al herir y se cura lo que muerde.
     if (at.tipo === "pj" && /^mordisco vamp[ií]rico$/i.test((d.arma ?? "").trim())) {
       (at.p.gastados ??= {})["Mordisco vampírico"] = 1;
-      const cura = Math.max(0, Math.min(pvMaxEfectivo(at.p) - at.p.pv, dano)); // el tope es el máximo EFECTIVO: las heridas abiertas lo rebajan
+      const cura = Math.max(0, Math.min(at.p.pv_max - at.p.pv, dano)); 
       at.p.pv += cura;
-      lineas.push(`🩸 Mordisco vampírico: ${at.nombre} recupera ${cura} PV (${at.p.pv}/${pvMaxEfectivo(at.p)}). Gasta su uso (vuelve con el descanso corto).`);
+      lineas.push(`🩸 Mordisco vampírico: ${at.nombre} recupera ${cura} PV (${at.p.pv}/${at.p.pv_max}). Gasta su uso (vuelve con el descanso corto).`);
     }
     // Aguijón de cola (Raya): gasta su uso al herir.
     if (at.tipo === "pj" && /^aguij[oó]n( de cola)?$/i.test((d.arma ?? "").trim())) {
@@ -1451,7 +1449,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const estabaEnSuelo = p.pv <= 0;
       const pvAntes = p.pv;
       p.pv = Math.max(0, p.pv - dano);
-      if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${pvMaxEfectivo(p)}.`);
+      if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${p.pv_max}.`);
       if (estabaEnSuelo && dano > 0) {
         const t = danoEnSuelo(p, dano, resultado === "critico");
         if (t) lineas.push(t);
@@ -1459,25 +1457,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         const mi = muerteInstantanea(p, pvAntes, dano);
         if (mi) lineas.push(mi);
       }
-      // «cero_pv» es CAER a 0 PV (la transición), no seguir en el suelo: quien ya estaba a 0 PV paga con salvaciones contra muerte (danoEnSuelo), no con una herida por golpe; y un golpe que la armadura anula entero (daño 0) no abre ninguna.
-      const cayo = pvAntes > 0 && p.pv === 0;
-      const causa =
-        dano === 0 ? null : resultado === "roce" ? (cayo ? "cero_pv" : null) : resultado === "critico" ? "critico" : cayo ? "cero_pv" : dano >= Math.ceil(p.pv_max / 2) ? "golpe_masivo" : null;
-      if (causa && !p.condiciones.includes("muerto")) {
-        const tipoHerida = tipo === "contundente" ? "contusion" : tipo === "corte" ? "corte" : arma?.nombre === "colmillos" ? "mordedura" : tipoCanon && !tipo ? tipoHeridaDe(tipoCanon) : "perforacion";
-        const podre = /podre/i.test(lineaAtaque) || (at.tipo === "criatura" && /no-muerto/.test(at.j.definicion.temple ?? "") && arma?.nombre === "colmillos");
-        const cdPodre = Number(/cd_podre\s*(\d+)/i.exec(lineaAtaque)?.[1]) || undefined;
-        lineas.push(
-          `Herida (${causa}):\n` +
-            infligir(p, {
-              causa,
-              tipo: tipoHerida,
-              ubicacion,
-              mod_gravedad: modGravedad,
-              de_no_muerto: podre || undefined,
-              cd_podre: cdPodre,
-            }),
-        );
+      // Los ataques solo quitan PV. Un crítico con arma cortante o perforante que hiere abre una hemorragia (1 PV por asalto hasta detenerla).
+      if (resultado === "critico" && dano > 0 && (tipoCanon === "cortante" || tipoCanon === "perforante")) {
+        const h = iniciarHemorragia(p, `crítico ${tipoCanon}`);
+        if (h) lineas.push(h);
       }
     } else if (dano) {
       if (ob.n.pv !== undefined) {
@@ -1508,12 +1491,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       lineas.push(...e.lineas);
       if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
     }
-  } else if (resultado === "critico" && ob.tipo === "pj") {
-    lineas.push(`Si el golpe hace daño, usa infligir_herida con causa "critico" para ${ob.nombre}.`);
   }
 
   const icono = resultado === "critico" ? "💥" : resultado === "impacto" ? "⚔️" : resultado === "roce" ? "🗡️" : "💨";
-  const estadoObj = ob.tipo === "criatura" ? ` (${estadoTexto(ob.j)})` : ob.tipo === "pj" && dano ? ` (${ob.p.pv}/${pvMaxEfectivo(ob.p)} PV)` : "";
+  const estadoObj = ob.tipo === "criatura" ? ` (${estadoTexto(ob.j)})` : ob.tipo === "pj" && dano ? ` (${ob.p.pv}/${ob.p.pv_max} PV)` : "";
   // El aviso que ve la mesa lleva la tirada (d20, bonificador, total) y la de daño; la CA solo se enseña si el aviso ya la enseñaba (no la de las criaturas).
   const caras = t.descartados.length ? `${t.dados.join(", ")} | ${t.descartados.join(", ")}` : t.dados.join(", ");
   const d20 = `d20${modo !== "normal" ? ` ${modo}` : ""} [${caras}]${t.modificador ? (t.modificador > 0 ? `+${t.modificador}` : `${t.modificador}`) : ""} = ${t.total}`;
@@ -1558,7 +1539,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
 
 export const REGLAS_COMBATE = `## Combate (iniciativa y ataques los resuelve el programa)
 - Al empezar un combate, iniciativa con todos: PJ, criaturas en escena y los PNJ sin ficha (pnj: nombre, bono_ataque, ca, des, sab, veterania, temple, personalidad). Guarda el orden; repítela solo en un combate nuevo.
-- Cada ataque con armas (de PJ, criatura o PNJ) va con atacar. Si pasas dano (p. ej. "1d8+3", con el modificador ya sumado), se tira, pasa por la armadura y se aplica solo: a las criaturas en escena y a los PJ, con su herida si toca (no repitas infligir_herida). Los hechizos van con lanzar_hechizo.
+- Cada ataque con armas (de PJ, criatura o PNJ) va con atacar. Si pasas dano (p. ej. "1d8+3", con el modificador ya sumado), se tira, pasa por la armadura y se aplica solo: a las criaturas en escena y a los PJ (un crítico cortante o perforante contra un PJ lo deja sangrando: hemorragia). Los hechizos van con lanzar_hechizo.
 - Veteranía (ponla en guardar_personaje según el trasfondo: quien lleva años en el oficio NO es recluta aunque sea nivel 1; sin ella se deduce del nivel). Los PNJ también la tienen: un capitán de la Compañía es veterano o leyenda, un miliciano es recluta.
 ${Object.entries(OFICIO).map(([k, o]) => `  - ${k}: ${o.descripcion}.`).join("\n")}
 - Nervios: cada presión suma (golpear después que el rival, un rival terrible —jefe, peligro 4+ o una criatura marcada «aterrador», que si es de horror suma otra—, estar malherido, un carácter tenso y, en el combate, la situación: inferioridad numérica —los rivales superan en 2 o más a los PJ en pie—, un aliado caído y la oscuridad —de noche, sin visión en la oscuridad y sin antorcha ni linterna en el grupo; atacar {oscuridad: false} si hay luz, {oscuridad: true} si es una cueva a oscuras—; además atacar {presion_extra: 1-2} suma tú el miedo de una escena de horror); quien no se achanta (arrogante, temerario, fanático) no sufre ninguna de las de miedo; el sereno y el confiado quitan una presión de miedo, y el cobarde, el paranoico y el supersticioso se ponen más tensos. Ventaja ante «asustado»: impulsivo, sereno, valiente y los que no se achantan; desventaja: cobarde y supersticioso. El temerario, si golpea después que su rival, suma dos torpezas más. Cuánto restan depende de la veteranía (arriba). Actuar antes que el rival quita una presión y la torpeza extra. Las criaturas y los no-muertos no sienten nervios.

@@ -1,15 +1,12 @@
-// Barbero-Cirujano: cirujano de campo independiente. Anatomía (golpear nervios), diagnóstico, amputación, kit de sanador
-// y Mano firme con usos reales.
+// Barbero-Cirujano: cirujano de campo independiente. Anatomía (golpear nervios), detener hemorragias con sutura de campo,
+// kit de sanador y Mano firme con usos reales.
 import type { Partida, Personaje } from "./estado.js";
 import { aplicarCondicion, condsDe, localizar, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
 import { esBarberoC, KIT_USOS } from "./barbero_base.js";
-import { infligirSecuela, REGLAS, resumenHerida } from "./heridas.js";
-import { resolverPrueba } from "./pruebas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, usarRecurso } from "./recursos.js";
-import { exigirLibre } from "./segador_base.js";
-import { ESTADOS_TEMPORALES, motivoNoActua, reconocer } from "./condiciones.js";
+import { ESTADOS_TEMPORALES, reconocer } from "./condiciones.js";
 import { ESTADO_FRIO_QUIROFANO, estadoPorDano } from "./estados.js";
 
 import { nvl } from "./niveles.js";
@@ -56,7 +53,7 @@ export function rasgoConObjetivoBarbero(partida: Partida, p: Personaje, recurso:
 /** Tipos a los que protege un ungüento (BALANCE §25.4; propuesta a confirmar). */
 export const TIPOS_UNGUENTO = ["fuego", "frío", "eléctrico", "ácido", "veneno", "necrótico"] as const;
 
-/** Cuidados de estado: limpia UN estado temporal (ESTADOS_TEMPORALES) de un aliado, como la Esencia Clara pero de uno solo y sin dejar inmunidad. No toca maldiciones, enfermedades, heridas, agotamiento ni muerte. */
+/** Cuidados de estado: limpia UN estado temporal (ESTADOS_TEMPORALES) de un aliado, como la Esencia Clara pero de uno solo y sin dejar inmunidad. No toca maldiciones, enfermedades, hemorragias, agotamiento ni muerte. */
 export function cuidadosDeEstado(partida: Partida, p: Personaje, objetivo: string | undefined, estado: string | undefined): string {
   if (!objetivo) throw new Error(`${CUIDADOS}: di a qué aliado atiende (objetivo).`);
   const c = localizar(partida, objetivo);
@@ -74,7 +71,7 @@ export function cuidadosDeEstado(partida: Partida, p: Personaje, objetivo: strin
     partida.estadosDano = partida.estadosDano.filter((e) => !(e.nombre === c.nombre && e.id === id && e.inmuneHasta === undefined));
     if (!partida.estadosDano.length) delete partida.estadosDano;
   }
-  return `🩺 ${p.nombre} atiende a ${c.nombre} (una acción): se le va «${elegido}». Solo uno por cuidado; no toca maldiciones, enfermedades, heridas, agotamiento ni muerte, y no deja inmunidad.${candidatos.length > 1 ? ` (Aún sufre: ${candidatos.filter((x) => x !== elegido).join(", ")}.)` : ""}`;
+  return `🩺 ${p.nombre} atiende a ${c.nombre} (una acción): se le va «${elegido}». Solo uno por cuidado; no toca maldiciones, enfermedades, hemorragias, agotamiento ni muerte, y no deja inmunidad.${candidatos.length > 1 ? ` (Aún sufre: ${candidatos.filter((x) => x !== elegido).join(", ")}.)` : ""}`;
 }
 
 /** Ungüento: protección leve (−2 por golpe y ventaja en la salvación del estado: la regla de las prendas de material) a UN tipo de daño para UN aliado durante el combate siguiente (se apaga al acabar ese combate o con un descanso largo). */
@@ -93,13 +90,13 @@ export function preparaUnguento(partida: Partida, p: Personaje, objetivo: string
 export function frioDeQuirofano(partida: Partida, p: Personaje, objetivo: string | undefined): string {
   if (!objetivo) throw new Error(`${FRIO}: di a qué enemigo ralentiza (objetivo).`);
   const ob = localizar(partida, objetivo);
-  if (ob.nombre === p.nombre || ob.tipo === "pj") throw new Error(`${FRIO} ralentiza a un enemigo: ${ob.nombre} es un aliado (para una herida usa el hechizo con lanzar_hechizo).`);
+  if (ob.nombre === p.nombre || ob.tipo === "pj") throw new Error(`${FRIO} ralentiza a un enemigo: ${ob.nombre} es un aliado (para una hemorragia usa detener_hemorragia).`);
   const cd = 8 + competencia(p) + Math.max(...(["fue", "des", "con", "int", "sab", "car"] as const).map((a) => mod(valor(p, a))));
   const e = estadoPorDano({ partida, objetivo: ob, atacante: { tipo: "pj", nombre: p.nombre, p }, tipo: "frío", final: 0, cd, efecto: `el Frío de quirófano de ${p.nombre}`, etiqueta: "helado", def: ESTADO_FRIO_QUIROFANO });
   return `🥶 Frío de quirófano de ${p.nombre} sobre ${ob.nombre} (CON, CD ${cd}):\n${e.lineas.join("\n") || `${ob.nombre} no sufre efecto.`}`;
 }
 
-/** Gasta un uso de Mano firme (para tratar_herida). Devuelve un mensaje si ya no le quedan. */
+/** Gasta un uso de Mano firme (para detener_hemorragia). Devuelve un mensaje si ya no le quedan. */
 export function gastarManoFirme(partida: Partida, p: Personaje): string | null {
   try { usarRecurso(partida, { quien: p.nombre, recurso: "Mano firme" }); return null; } catch (e) { return `${(e as Error).message} No puede repetir la tirada.`; }
 }
@@ -108,11 +105,11 @@ export function gastarManoFirme(partida: Partida, p: Personaje): string | null {
 
 export function usosKit(p: Personaje): number { return p.kit_usos ?? KIT_USOS; }
 
-/** Un tratamiento con el kit gasta un uso (solo se cuenta al Barbero-Cirujano). */
+/** Un vendaje con el kit gasta un uso (solo se cuenta al Barbero-Cirujano). */
 export function gastarKit(p: Personaje): string | null {
   if (!esBarberoC(p)) return null;
   const n = usosKit(p);
-  if (n <= 0) return "El kit de sanador se ha quedado sin usos: repónlo antes de tratar con él.";
+  if (n <= 0) return "El kit de sanador se ha quedado sin usos: repónlo antes de vendar con él.";
   p.kit_usos = n - 1;
   return null;
 }
@@ -151,51 +148,4 @@ export function golpeNervio(partida: Partida, e: DatosAtaque, r: ResultadoAtaque
   const cond = e.nervio === "brazo" ? "brazo entumecido (1 minuto)" : e.nervio === "pierna" ? "pierna entumecida (1 minuto)" : "paralizado (1 asalto)";
   const efecto = aplicarCondicion(partida, { objetivo: c.nombre, accion: "aplicar", condicion: cond }).split("\n")[0];
   return `🩺 Golpe al nervio (${e.nervio}): ${linea} ¡LO INCAPACITA! ${efecto}`;
-}
-
-// ------------------------------------------------------------------ diagnóstico
-
-export function diagnosticar(partida: Partida, d: { quien: string; paciente: string; herida?: string }): string {
-  const b = barbero(partida, d.quien);
-  const p = paciente(partida, d.paciente);
-  const hs = d.herida ? p.heridas.filter((x) => x.id.toLowerCase() === d.herida!.toLowerCase()) : p.heridas;
-  if (!hs.length) throw new Error(`${p.nombre} no tiene ${d.herida ? `la herida ${d.herida}` : "heridas que examinar"}.`);
-  const lineas = hs.map((h) => {
-    const reg = REGLAS[h.gravedad];
-    return `${resumenHerida(h)}\n   Diagnóstico de ${b.nombre}: tratarla CD ${reg.cdTratar}${h.podre ? " (+4, hay Podre)" : ""}${h.estado === "infectada" ? " (+2, infectada)" : ""}; riesgo de infección CD ${reg.cdInfeccion}; convalecencia ${reg.dias} días; ${h.zona_vital === "roja" ? "ZONA ROJA: cuenta atrás" : h.zona_vital === "ambar" ? "zona ámbar" : "zona verde"}${h.estructura ? `; estructura: ${h.estructura}` : ""}.`;
-  });
-  return `${b.nombre} examina a ${p.nombre}:\n${lineas.join("\n")}`;
-}
-
-// ------------------------------------------------------------------ amputación
-
-export function amputar(partida: Partida, d: { quien: string; paciente: string; herida: string; anestesia?: boolean }): string {
-  const b = barbero(partida, d.quien);
-  exigirLibre(b, "Cirugía");
-  const quieto = motivoNoActua(b);
-  if (quieto) throw new Error(`${quieto}: no puede operar.`);
-  const p = paciente(partida, d.paciente);
-  const h = p.heridas.find((x) => x.id.toLowerCase() === d.herida.toLowerCase());
-  if (!h) throw new Error(`${p.nombre} no tiene la herida ${d.herida}.`);
-  if (p.secuelas.some((s) => s === `miembro amputado (${h.ubicacion})`)) throw new Error(`A ${p.nombre} ya le falta ${h.ubicacion}.`);
-  if (!/brazo|pierna/.test(h.ubicacion)) throw new Error(`Solo se amputa un brazo o una pierna: la herida ${h.id} está en ${h.ubicacion}.`);
-  if (h.gravedad === "leve") throw new Error(`La herida ${h.id} es leve: no hay que cortar nada.`);
-  if (!b.inventario.some((x) => /sierra de huesos|herramientas de cirujano/i.test(x))) throw new Error(`${b.nombre} necesita su sierra de huesos o sus herramientas de cirujano.`);
-  const anest = d.anestesia || (p.anestesia ?? 0) > 0;
-  const cd = 15 + (anest ? 0 : 3);
-  const r = resolverPrueba(partida, { quien: b.nombre, habilidad: "medicina", cd, motivo: `amputar ${h.ubicacion} de ${p.nombre}${anest ? " (con anestesia)" : ""}`, bono: 2 + (b.nivel >= nvl(2) ? 1 : 0) });
-  p.anestesia = undefined;
-  const lineas = [r.texto];
-  if (!r.exito) {
-    const dano = tirar("2d6").total;
-    p.pv = Math.max(0, p.pv - dano);
-    lineas.push(`La sierra se encalla: ${p.nombre} pierde ${dano} PV (PV ${p.pv}). Puede reintentarse.`);
-    return lineas.join("\n");
-  }
-  const choque = tirar("2d6").total;
-  p.pv = Math.max(0, p.pv - choque);
-  p.heridas = p.heridas.filter((x) => x !== h);
-  infligirSecuela(p, `miembro amputado (${h.ubicacion})`);
-  lineas.push(`${b.nombre} corta ${h.ubicacion} de ${p.nombre}${h.podre ? " y la Podre se queda en el miembro cortado" : ""}: la herida desaparece. Choque: ${choque} PV (PV ${p.pv}). Le queda una secuela permanente.`);
-  return lineas.join("\n");
 }

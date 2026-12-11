@@ -10,7 +10,7 @@ export interface RasgosCuracion {
   inmunePodre: boolean;
   /** Cómo le afecta la magia divina: "normal" (1 Ceniza), "doble" (2 Ceniza) o "no_funciona". */
   magia: "normal" | "doble" | "no_funciona";
-  /** Las heridas leves sanan en 1 día, sin tratamiento. */
+  /** Heridas leves (sin efecto en el juego). */
   levesRapidas: boolean;
 }
 
@@ -104,7 +104,7 @@ export const RAZAS: Raza[] = [
     velocidad: 12,
     rasgos: ["Velocidad 12 m (zancada de lobo)", "Olfato de lobo: ventaja en Percepción basada en el olfato", "Mordisco: 1d6 + FUE perforante", "Furia de la luna: una vez por descanso largo, +2 al daño cuerpo a cuerpo durante 1 minuto"],
     curacion: { ...CURACION_NORMAL, recuperacion: 2, levesRapidas: true, magia: "doble" },
-    notaCuracion: "Las heridas leves sanan en 1 día; +2 en recuperación; la magia divina le quema (2 de Ceniza).",
+    notaCuracion: "La magia divina le quema (2 de Ceniza).",
   },
   {
     nombre: "Nacido Pálido",
@@ -123,14 +123,14 @@ export const RAZAS: Raza[] = [
     velocidadNado: 12,
     rasgos: ["Anfibio: respira aire y agua; bajo el agua no se ahoga y nada con soltura (sin desventaja al luchar sumergido)", "Nada 12 m por asalto; en tierra, 9 m", "Visión en la oscuridad (18 m), también en aguas turbias", "Resistencia al daño de frío", "Piel que pide agua: en tierra tiene sed el doble de rápido (sin beber, con sed a las 6 h, deshidratado a las 12 h y agotamiento al cabo de un día de tierra seca…) y, tras un día entero sin mojarse, la piel se agrieta (desventaja en pruebas de característica hasta que se moje)", "Lluvia: con llovizna, lluvia o tormenta no pasa sed y gana +1 (+2 en tormenta) a ataques, pruebas y salvaciones (con estaciones activas)"],
     curacion: { ...CURACION_NORMAL, infeccion: 1 },
-    notaCuracion: "+1 en salvaciones contra infección (la sal limpia las heridas).",
+    notaCuracion: "+1 en salvaciones contra infección.",
   },
   {
     nombre: "Cenizo",
     descripcion:
       "Nacidos durante el Eclipse Eterno, con brasas en los ojos y la piel veteada de gris. Muchos creen que llevan dentro una chispa de los dioses muertos.",
     atributos: "+2 CON, +1 SAB",
-    rasgos: ["Resistencia al daño de fuego", "Corazón de brasa: inmune al estado «quemado» (además de resistir el fuego)", "Ojos de brasa: visión en la oscuridad (18 m); el humo y la ceniza no limitan su vista", "Brasa interior: una vez por descanso corto y otra por descanso largo puede cauterizar la herida de un aliado (o la suya) con la mano sin sufrir daño adicional", "Chispa divina: conoce el truco Llama sagrada (SAB, daño radiante, +1 dado en los niveles 7, 11 y 15; con un fallo grave de la salvación puede dejar «quemado»)"],
+    rasgos: ["Resistencia al daño de fuego", "Corazón de brasa: inmune al estado «quemado» (además de resistir el fuego)", "Ojos de brasa: visión en la oscuridad (18 m); el humo y la ceniza no limitan su vista", "Brasa interior: una vez por descanso corto y otra por descanso largo puede cauterizar la hemorragia de un aliado (o la suya) con la mano sin sufrir daño adicional", "Chispa divina: conoce el truco Llama sagrada (SAB, daño radiante, +1 dado en los niveles 7, 11 y 15; con un fallo grave de la salvación puede dejar «quemado»)"],
     curacion: CURACION_NORMAL,
     notaCuracion: "Cauterio sin dolor una vez por descanso corto y otra por descanso largo.",
   },
@@ -145,7 +145,7 @@ export const CLASES: Clase[] = [
     salvaciones: "FUE, CON",
     rasgos: [
       "Estilo de combate (oficio de la Compañía): +1 a todo ataque con armas",
-      "Segundo aliento (1 por descanso corto o largo): acción adicional; recupera 1d10 + nivel PV (no cierra heridas)",
+      "Segundo aliento (1 por descanso corto o largo): acción adicional; recupera 1d10 + nivel PV (no detiene hemorragias)",
       "Competencia con todas las armas, armaduras y escudos",
       "Rango en la Compañía: empieza de Polluelo (recluta) y asciende al subir de nivel: Cuervo (nv. 3), Garra (5), Corax (8), Ala Mayor (11: puede concursar por el puesto de mariscal, Hugin o Munin); cada rango trae ventajas y mando",
       "Pluma del Cuervo Negro: pertenece a la Compañía del Cuervo Negro y la lleva en el sombrero o el hombro. En cualquier cuartel, campamento o puesto de la Compañía (su cuartel general está en Aldenmar) tiene cama, comida y rumores de contratos; los demás mercenarios y desertores lo tratan como a uno de los suyos (ventaja en Persuasión e Intimidación con ellos)",
@@ -160,8 +160,8 @@ export const CLASES: Clase[] = [
     principal: "FUE",
     salvaciones: "FUE, CON",
     rasgos: [
-      "Furia del fuego viejo (acción adicional; 2 usos por descanso largo, 3 desde el nivel 5, 4 desde el 8): es un vestigio de la conexión con Æsir, el dios más antiguo. Cobra su precio: mientras dura, INT y CAR a la mitad y +2 al modificador de FUE (se suma al bono base). Dura 1 minuto: el pelo se vuelve del color de la ceniza, +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante, y las penalizaciones de sus heridas no cuentan. Al terminar, salvación de CON CD 10 o una herida moderada sin tratar se agrava",
-      "Trance (niveles 1-4): en furia entra en trance y no distingue aliados de enemigos; su golpe cae sobre quien tenga a su alcance. Desde el nivel 5 la furia se aclara. En el nivel 7 la furia cierra temporalmente las heridas rojas mientras dura (se reabren al terminar)",
+      "Furia del fuego viejo (acción adicional; 2 usos por descanso largo, 3 desde el nivel 5, 4 desde el 8): es un vestigio de la conexión con Æsir, el dios más antiguo. Cobra su precio: mientras dura, INT y CAR a la mitad y +2 al modificador de FUE (se suma al bono base). Dura 1 minuto: el pelo se vuelve del color de la ceniza, +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante. Al terminar, salvación de CON CD 10 o una herida moderada sin tratar se agrava",
+      "Trance (niveles 1-4): en furia entra en trance y no distingue aliados de enemigos; su golpe cae sobre quien tenga a su alcance. Desde el nivel 5 la furia se aclara. En el nivel 7 la furia contiene su hemorragia mientras dura (se reabre al terminar)",
       "Defensa sin armadura: CA 10 + DES + CON. Furia y armadura (propuesta a confirmar): con una armadura de CA base mayor de 14 (Cota de mallas, Armadura de placas) no puede entrar en furia; el escudo no cuenta",
       "Elegido de Æsir: los Berserkers de Ceniza se eligen desde niños mediante un rito de elección y se les enseña a sobrevivir y a luchar. Se reconocen por la mecha gris que les nace en el pelo; con la furia, el pelo entero se vuelve cenizo",
       "Origen: Skandia, las Islas del norte (un archipiélago helado de inviernos larguísimos, atacado a veces por wyrms y dragones): de allí viene la tradición berserker. En Velmora llegaron como mercenarios, exiliados o náufragos del hielo (los detalles, propuesta a confirmar)",
@@ -180,8 +180,8 @@ export const CLASES: Clase[] = [
     rasgos: [
       "Juramento a Ka'i (honor y fe): le da su poder mágico. Jura de 1 a 5 votos de Ka'i (Verdad, Amparo, Lealtad, Luz, Descanso, Merced); cuantos más, más fuerte su magia —y más grave romperlos, como una liga estirada—: de la debilidad a que su propio poder lo queme y pierda la magia para siempre. Sin juramento no tiene poder",
       "Sentido divino (CAR+1 usos por descanso largo): detecta no-muertos y corruptos a 18 m (36 m desde el nivel 6)",
-      "Imposición de manos: reserva de PV de nivel × (3 + 2 × votos). Curar PV es libre y no deja Ceniza; cerrar una herida cuesta 5 PV de la reserva y cuenta como magia divina",
-      "Luz contra la Podre (nivel 7): su magia divina puede expulsar la Podre de una herida (cuesta 10 PV de la reserva), cosa que ninguna otra magia consigue",
+      "Imposición de manos: reserva de PV de nivel × (3 + 2 × votos). Curar PV es libre y no deja Ceniza; la imposición de manos detiene también una hemorragia",
+      "Luz contra la Podre (nivel 7): su luz purga la Podre de lo que toca (ambientación: sin efecto en las reglas)",
       "Ceniza menor: gracias al juramento, su magia deja una marca de Ceniza de cada cuatro usos",
     ],
     equipo: "Armadura de escamas, espada larga, escudo, símbolo de Ka'i (un sol de hierro), 5 jabalinas, 8 po",
@@ -230,9 +230,9 @@ export const CLASES: Clase[] = [
     rasgos: [
       "Artes marciales: golpes sin armas de 1d4 y ataque adicional con acción adicional",
       "Devoto de Haema, la diosa de la sangre que se sacrificaba y usaba su sangre para dañar y curar: monje guerrero hecho para recibir daño y devolverlo",
-      "Comunión del dolor (siempre activa, no se invoca): los PV máximos se dividen en cuatro cuartos (nivel de dolor 1-4) y cuanto más cerca de la muerte, más daño: +1, +2, +3 o +4. No cambia sus características ni lo ciega: es sereno, siente sus heridas (no las ignora) pero el dolor no le da desventaja ni lo entorpece al atacar (sin penalización de malherido ni torpeza)",
-      "Sangre fría (pasiva): reduce a la mitad las penalizaciones de las heridas (PV máximos) sin quitarles sus efectos. La sangre de Haema lo hace inmune a los efectos secundarios de la Sangre de Santo",
-      "Sangre ajena (sangre_ajena, acción adicional, niveles 1-4): bebe o se unta la sangre de un enemigo herido para curarse (2d6 + nivel) y cerrar sus heridas. Desde el nivel 5 es pasiva: el mero contacto con la sangre de un enemigo al que hiere lo cura, sin untarla",
+      "Comunión del dolor (siempre activa, no se invoca): los PV máximos se dividen en cuatro cuartos (nivel de dolor 1-4) y cuanto más cerca de la muerte, más daño: +1, +2, +3 o +4. No cambia sus características ni lo ciega: es sereno, siente sus heridas pero el dolor no le da desventaja ni lo entorpece al atacar",
+      "Sangre fría (pasiva): la hemorragia no le quita PV y tiene ventaja en las salvaciones contra la muerte. La sangre de Haema lo hace inmune a los efectos secundarios de la Sangre de Santo",
+      "Sangre ajena (sangre_ajena, acción adicional, niveles 1-4): bebe o se unta la sangre de un enemigo herido para curarse (2d6 + nivel) y detener su hemorragia. Desde el nivel 5 es pasiva: el mero contacto con la sangre de un enemigo al que hiere lo cura, sin untarla",
       "Cadenas (cadenas): ata a un enemigo o lo atrae hasta su alcance (hasta 6 m)",
       "Defensa sin armadura: CA 10 + DES + SAB",
     ],
@@ -278,11 +278,10 @@ export const CLASES: Clase[] = [
     principal: "SAB y DES",
     salvaciones: "CON, SAB",
     rasgos: [
-      "Cirujano de campo independiente: no pertenece a ninguna orden (las Hermanas de la Sutura cobran caro y lo miran con recelo); trata heridas donde caen, con el enemigo cerca",
+      "Cirujano de campo independiente: no pertenece a ninguna orden (las Hermanas de la Sutura cobran caro y lo miran con recelo); detiene hemorragias y cura donde caen, con el enemigo cerca",
       "Pericia en Medicina (doble bonificador de competencia)",
       "Mano de cirujano: +2 a toda tirada de tratamiento (+3 desde el nivel 4); la falta de material solo le penaliza a la mitad; Triaje: tratar en pleno combate le pesa la mitad",
       "Mano firme (uso real): una vez por descanso largo puede repetir una tirada de tratamiento fallida",
-      "Diagnóstico (diagnosticar) y Amputación (amputar): examina una herida a fondo y corta el miembro perdido",
       "Anatomía: apuntar le cuesta la mitad y puede golpear nervios (atacar {nervio}): entumece un brazo o una pierna, o paraliza un asalto con la columna",
       "Magia contra el dolor (Adormecer el dolor, Anestesia profunda) y elemental leve de fuego y hielo (Brasa cauterizadora, Frío de quirófano); sin Cerrar la carne",
       "Cuidados de estado, Ungüentos, Cauterio y quemaduras y Frío ralentizador (usar_recurso; consultar_reglas clase)",

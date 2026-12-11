@@ -49,6 +49,7 @@ export const CATALOGO: Condicion[] = [
   { id: "enagua", nombre: "en el agua", patron: /^en el agua/i, regla: "nadando o vadeando, sin pie firme: si no es del agua, ataca cuerpo a cuerpo con desventaja, con −2 al daño y a la mitad de velocidad (los Tritones, sirenas, hombres pez, ahogados y quien nada de verdad no lo sufren)" },
   { id: "sumergido", nombre: "sumergido", patron: /^sumergido/i, regla: "bajo el agua: contiene la respiración (se ahoga si se le acaba); cuerpo a cuerpo con desventaja salvo daga, jabalina, espada corta, lanza o tridente (o si nada de verdad); a distancia, solo ballestas, redes y armas arrojadizas; resiste el fuego" },
   { id: "quemado", nombre: "quemado", patron: /^quemad[oa](?! por la sal)/i, regla: "arde: sufre 1d4 de fuego al empezar cada asalto hasta que se apague (accion_combate apagarse, una acción, o agua)" },
+  { id: "hemorragia", nombre: "hemorragia", patron: /^hemorragia/i, regla: "sangra: pierde 1 PV por asalto hasta detenerla (detener_hemorragia: Medicina CD 10 o vendaje con kit de sanador; cualquier curación mágica la detiene); a 0 PV, cada asalto es un fallo contra la muerte" },
   { id: "ralentizado", nombre: "ralentizado", patron: /^ralentizad[oa]/i, regla: "el frío lo entumece: velocidad a la mitad y desventaja en las salvaciones de DES", velocidadMitad: true, salvDesDesv: true },
   { id: "corroido", nombre: "corroído", patron: /^corro[ií]d[oa]/i, regla: "el ácido le come el equipo: −1 a la CA hasta el próximo descanso", caMenos: 1 },
   { id: "debilitado", nombre: "debilitado", patron: /^debilitad[oa]/i, regla: "la energía necrótica lo vacía: desventaja en pruebas de característica", pruebas: "desventaja" },
@@ -109,7 +110,6 @@ export function tragadoPor(conds: string[]): string | null {
 
 /** La condición del catálogo a la que se refiere el texto (si alguna). */
 export function reconocer(texto: string): Condicion | undefined {
-  // «sin conocimiento / inconsciente (anemia)» etc.: basta que el nombre aparezca.
   return CATALOGO.find((c) => c.patron.test(texto));
 }
 

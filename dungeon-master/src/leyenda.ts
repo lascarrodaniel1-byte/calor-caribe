@@ -2,7 +2,6 @@
 // una fama que cambian cómo reacciona el mundo —para bien o para mal—. Las hazañas las registra el DM con `hazana`; con
 // suficientes, `coronar_leyenda` convierte al personaje en leyenda.
 import type { Partida, Personaje } from "./estado.js";
-import { pvMaxEfectivo } from "./heridas.js";
 import { CLASES } from "./mundo.js";
 import { mod } from "./reglas.js";
 
@@ -124,11 +123,11 @@ export function coronarLeyenda(partida: Partida, d: DatosCoronar): string {
   const dado = CLASES.find((x) => x.nombre === p.clase)?.dadoGolpe ?? 8;
   const pv = Math.max(1, Math.floor(dado / 2) + 1 + mod(p.atributos.con) + 2);
   p.pv_max += pv;
-  if (p.pv > 0) p.pv = Math.min(p.pv + pv, pvMaxEfectivo(p)); // con heridas abiertas el máximo efectivo es menor
+  if (p.pv > 0) p.pv = Math.min(p.pv + pv, p.pv_max); // con heridas abiertas el máximo efectivo es menor
   return [
     `★ ${p.nombre} se convierte en LEYENDA: «${l.titulo}» (${d.tono === "gloria" ? "de gloria" : d.tono === "infamia" ? "de infamia" : "de gloria e infamia"}).`,
     `Por qué: ${l.razon}`,
-    `Nivel de Leyenda: +1 al bonificador de competencia, +${pv} PV máximos (${p.pv}/${pvMaxEfectivo(p)}), ${d.atributo.toUpperCase()} +2 (máx. 22), el rasgo Aliento de leyenda (1 por descanso largo: convierte en éxito una tirada de ataque, prueba o salvación que acaba de fallar) y ventaja en ${d.tono === "infamia" ? "Intimidación" : "Persuasión"} ante quien conozca su nombre.`,
+    `Nivel de Leyenda: +1 al bonificador de competencia, +${pv} PV máximos (${p.pv}/${p.pv_max}), ${d.atributo.toUpperCase()} +2 (máx. 22), el rasgo Aliento de leyenda (1 por descanso largo: convierte en éxito una tirada de ataque, prueba o salvación que acaba de fallar) y ventaja en ${d.tono === "infamia" ? "Intimidación" : "Persuasión"} ante quien conozca su nombre.`,
     `Ahora el mundo lo sabe: los pueblos hablan de ${p.nombre}, y ${d.tono === "gloria" ? "unos lo admiran y otros quieren medirse con él o ella" : d.tono === "infamia" ? "unos lo temen y otros ponen precio a su cabeza" : "unos lo adoran y otros lo maldicen"}. Haz que su fama llegue a la historia (retadores, admiradores, cazadores de leyendas como Kuru, regentes que lo cortejan o lo quieren muerto).`,
   ].join("\n");
 }

@@ -2,7 +2,7 @@
 // tipos literales que usan hoy el bestiario, las guaridas, las trampas, el juramento y las herramientas, y su cableado (fase A):
 // tipoHerida, resistencias raciales y Furia por tipo canónico, y atacar/habilidades/modificar_personaje/nave con alias.
 import { readFileSync } from "node:fs";
-import { ALIAS_DE_DANO, PSEUDO_TIPOS_NO_DANO, TIPOS_DANO_CANONICOS, aVocabularioArmadura, deVocabularioArmadura, esFisico, etiqueta, normalizarTipo, tipoDanoSchema, tipoHeridaDe } from "../../src/danos.ts";
+import { ALIAS_DE_DANO, PSEUDO_TIPOS_NO_DANO, TIPOS_DANO_CANONICOS, aVocabularioArmadura, deVocabularioArmadura, esFisico, etiqueta, normalizarTipo, tipoDanoSchema } from "../../src/danos.ts";
 import { aplicarDanoAPersonaje } from "../../src/rasgos.ts";
 import { normalizarTipo as _nt, notaDano as _nd } from "../../src/danos.ts";
 const danoConResistencia = (p: any, dano: number, tipo?: string) => { const r = aplicarDanoAPersonaje(p, dano, _nt(tipo)); return { dano: r.final, nota: _nd(r.detalle) }; }; // atajo de prueba: el tipo llega como texto libre
@@ -91,13 +91,6 @@ for (const [s, donde] of prosa) {
   }
   for (const m of s.matchAll(/(?:inmune|vulnerable|resiste|resistencia)\s+(?:al?|el)\s+(\p{L}+)/giu)) if (/^(fuego|frío|frio|veneno|ácido|acido|necrótico|necrotico|radiante|psíquico|psiquico|trueno|eléctrico|hielo|rayo)$/iu.test(m[1])) ver(m[1], `${donde} (prosa)`);
 }
-// tipoHerida usa el catálogo: cada tipo canónico da una herida (solo descriptiva) y cada alias, la de su canónico.
-const HERIDA: Record<string, string> = { cortante: "corte", perforante: "perforacion", contundente: "contusion", fuego: "quemadura", ácido: "quemadura", frío: "quemadura", eléctrico: "quemadura", radiante: "quemadura", veneno: "necrotica", necrótico: "necrotica", trueno: "contusion", psíquico: "contusion", fuerza: "contusion" };
-for (const c of TIPOS_DANO_CANONICOS) t(tipoHeridaDe(c) === HERIDA[c], `tipoHeridaDe(${c}) = ${HERIDA[c]}`, tipoHeridaDe(c));
-t(Object.keys(HERIDA).length === TIPOS_DANO_CANONICOS.length, "la tabla de heridas cubre todos los tipos");
-t(tipoHeridaDe(undefined) === "contusion", "sin tipo: contusión (como siempre)");
-for (const x of ALIAS_DE_DANO) t(tipoHeridaDe(normalizarTipo(x.alias)) === HERIDA[x.tipo], `herida por alias «${x.alias}»`);
-t(fuente("bestiario.ts").includes("tipoHeridaDe(h.tipo_dano)") && !/function tipoHerida\b/.test(fuente("bestiario.ts")), "el bestiario usa el catálogo (sin regex propias)");
 t(!/esDanoFisico/.test(fuente("rasgos.ts")), "rasgos.ts ya no tiene esDanoFisico (usa esFisico del catálogo)");
 t(!/\/(?:veneno|fr\[ií\]o|fuego)[^/]*\/i\.test\(tipo\)/.test(fuente("rasgos.ts")), "las razas ya no usan regex sobre texto libre");
 

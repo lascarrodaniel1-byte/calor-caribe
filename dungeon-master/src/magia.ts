@@ -7,7 +7,7 @@ import { motivoNoActua } from "./condiciones.js";
 import { levantarse } from "./muerte.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { bajarZona, cauterizarHerida, infligir, perderSangre, pvMaxEfectivo, REGLAS } from "./heridas.js";
+import { anotarNota, cortarHemorragia, sangra } from "./heridas.js";
 import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./reglas.js";
 
 import { nvl } from "./niveles.js";
@@ -109,8 +109,8 @@ export interface Hechizo {
   dados?: string;
   /** Dados de curación que se aplican al objetivo. */
   cura?: string;
-  /** Niveles de gravedad que baja en una herida del objetivo. */
-  cierra_heridas?: number;
+  /** El hechizo detiene la hemorragia del objetivo (toda curación mágica lo hace además de curar). */
+  detiene_hemorragia?: boolean;
   /** Salvación que hacen los objetivos (CD = la del lanzador). */
   salvacion?: string;
   /** Efecto que el programa aplica a un paciente o a su herida (cirugía). */
@@ -179,17 +179,17 @@ export const HECHIZOS: Hechizo[] = [
   { nombre: "Noche absoluta", escuela: "elemental", tema: "oscuridad", circulo: 5, efecto: "Un kilómetro de radio queda a oscuras una hora: ni el sol ni el fuego alumbran, y los que ven en la oscuridad lo hacen a 9 m" },
   // Curación
   { nombre: "Cerrar la carne", escuela: "curacion", circulo: 1, efecto: "Toque: el objetivo recupera 2d8 + mod. del lanzador PV", cura: "2d8" },
-  { nombre: "Sutura arcana", escuela: "curacion", circulo: 2, efecto: "Toque: baja una herida un nivel de gravedad y detiene su hemorragia", cierra_heridas: 1 },
-  { nombre: "Restaurar", escuela: "curacion", circulo: 3, efecto: "Toque: baja una herida dos niveles y el objetivo recupera 4d8 PV", cierra_heridas: 2, cura: "4d8" },
+  { nombre: "Sutura arcana", escuela: "curacion", circulo: 2, efecto: "Toque: detiene la hemorragia y cierra la carne (el objetivo recupera 1d8 PV)", cura: "1d8", detiene_hemorragia: true },
+  { nombre: "Restaurar", escuela: "curacion", circulo: 3, efecto: "Toque: detiene la hemorragia y el objetivo recupera 4d8 PV", detiene_hemorragia: true, cura: "4d8" },
   { nombre: "Devolver el aliento", escuela: "curacion", circulo: 5, efecto: "Devuelve a la vida a alguien muerto hace menos de un minuto, con 1 PV" },
   { nombre: "Sangre de Haema", escuela: "curacion", circulo: 1, efecto: "Lanza una salpicadura de su propia sangre que quema a un objetivo a 9 m: 2d6 de daño necrótico (la sangre es el precio, como en toda la curación)", dados: "2d6" },
   // Cirugía: magia contra el dolor y elemental leve de fuego y hielo (Barbero-Cirujano)
-  { nombre: "Adormecer el dolor", escuela: "mente", circulo: 0, cuerpo: "anestesia", efecto: "Toque: el paciente no siente dolor durante la operación (+2 al próximo tratamiento, como un paciente sedado, pero despierto)" },
-  { nombre: "Anestesia profunda", escuela: "mente", circulo: 1, cuerpo: "anestesia_profunda", efecto: "Toque: duerme al paciente sin dolor ni sobresalto (+4 al próximo tratamiento y las complicaciones pegan la mitad)" },
-  { nombre: "Brasa cauterizadora", escuela: "elemental", tema: "fuego", circulo: 0, cuerpo: "brasa", efecto: "Una brasa en la punta de los dedos cauteriza una herida de corte, perforación o mordedura sin hierro candente (1d3 de fuego) y detiene la hemorragia" },
-  { nombre: "Frío de quirófano", escuela: "elemental", tema: "hielo", circulo: 0, cuerpo: "frio", efecto: "Toque helado sobre una herida: adormece y enfría, gana tres asaltos a una hemorragia y da +1 al tratamiento" },
+  { nombre: "Adormecer el dolor", escuela: "mente", circulo: 0, cuerpo: "anestesia", efecto: "Toque: el paciente no siente dolor durante la cura (+2 al próximo detener_hemorragia, como un paciente sedado, pero despierto)" },
+  { nombre: "Anestesia profunda", escuela: "mente", circulo: 1, cuerpo: "anestesia_profunda", efecto: "Toque: duerme al paciente sin dolor ni sobresalto (+4 al próximo detener_hemorragia)" },
+  { nombre: "Brasa cauterizadora", escuela: "elemental", tema: "fuego", circulo: 0, cuerpo: "brasa", efecto: "Una brasa en la punta de los dedos cauteriza y detiene la hemorragia sin hierro candente (1d3 de fuego al paciente)" },
+  { nombre: "Frío de quirófano", escuela: "elemental", tema: "hielo", circulo: 0, cuerpo: "frio", efecto: "Toque helado: adormece y enfría la hemorragia (+1 al próximo detener_hemorragia)" },
   { nombre: "Aliento tibio", escuela: "curacion", circulo: 0, efecto: "Toque: estabiliza a alguien a 0 PV o le devuelve 1d4 PV" , cura: "1d4" },
-  { nombre: "Regeneración", escuela: "curacion", circulo: 4, efecto: "Toque: el objetivo recupera 6d8 PV y se cierran dos niveles de gravedad de una herida", cura: "6d8", cierra_heridas: 2 },
+  { nombre: "Regeneración", escuela: "curacion", circulo: 4, efecto: "Toque: detiene la hemorragia y el objetivo recupera 6d8 PV", cura: "6d8", detiene_hemorragia: true },
   { nombre: "Resguardo", escuela: "proteccion", circulo: 0, efecto: "Un escudo de aire: +1 a la CA del lanzador o de un aliado hasta su siguiente turno" },
   { nombre: "Fortaleza", escuela: "proteccion", circulo: 5, efecto: "Los aliados a 9 m ganan +2 a la CA y resistencia a un tipo de daño a elegir durante 10 minutos" },
   { nombre: "Miedo", escuela: "mente", circulo: 3, efecto: "Una oleada de terror en un cono de 9 m: asustado un minuto a quien falle la salvación", salvacion: "SAB" },
@@ -479,7 +479,6 @@ export interface DatosLanzamiento {
   /** Lanzar por encima de la maestría: CD +5 y precio doble. */
   forzar?: boolean;
   objetivo?: Personaje;
-  herida?: string;
   /** La partida (opcional): con ella, apagar el fuego limpia también el registro de estados. */
   partida?: Partida;
 }
@@ -563,44 +562,30 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
       }
     }
     if (o && h.cuerpo) {
-      const her = d.herida ? o.heridas.find((x) => x.id.toLowerCase() === d.herida!.toLowerCase()) : [...o.heridas].sort((a, b) => Number(b.sangrando) - Number(a.sangrando))[0];
       if (h.cuerpo === "anestesia" || h.cuerpo === "anestesia_profunda") {
         o.anestesia = h.cuerpo === "anestesia" ? 2 : 4;
-        log.push(`${o.nombre} deja de sentir dolor: +${o.anestesia} al próximo tratamiento${h.cuerpo === "anestesia_profunda" ? " y las complicaciones pegan la mitad (duerme sin sobresalto)" : ""}.`);
-      } else if (!her) log.push(`${o.nombre} no tiene ninguna herida a la que aplicar el hechizo.`);
-      else if (h.cuerpo === "frio") {
-        her.enfriada = true;
-        if (her.reloj !== undefined) her.reloj += 3;
-        if (her.escalada !== undefined) her.escalada += 3;
-        log.push(`La herida ${her.id} de ${o.nombre} se entumece y se enfría: gana tres asaltos de hemorragia y +1 al tratamiento.`);
-      } else log.push(cauterizarHerida(o, her, "brasa", p.nombre));
+        log.push(`${o.nombre} deja de sentir dolor: +${o.anestesia} al próximo detener_hemorragia${h.cuerpo === "anestesia_profunda" ? " (duerme sin sobresalto)" : ""}.`);
+      } else if (h.cuerpo === "frio") {
+        if (!sangra(o)) log.push(`${o.nombre} no sangra: el frío no tiene nada que enfriar.`);
+        else { o.anestesia = Math.max(o.anestesia ?? 0, 1); log.push(`La sangre de ${o.nombre} se entumece y se enfría: +1 al próximo detener_hemorragia.`); }
+      } else if (!sangra(o)) log.push(`${o.nombre} no sangra: no hay nada que cauterizar.`);
+      else {
+        const t = tirar("1d3");
+        o.pv = Math.max(0, o.pv - t.total);
+        cortarHemorragia(o);
+        log.push(`${p.nombre} cauteriza con su brasa mágica: ${t.total} de daño de fuego (PV ${o.pv}) y la hemorragia de ${o.nombre} se detiene.`);
+      }
     }
     if (o && h.cura && o.condiciones.includes("muerto")) log.push(`${o.nombre} está muerto: la curación no lo devuelve (solo lo hacen Devolver el aliento o la Ceniza Viva).`);
     else if (o && h.cura) {
       const c = tirar(h.cura);
       const curado = c.total + Math.max(0, mod(valor(p, m.atributo)));
       const enSuelo = o.pv <= 0;
-      o.pv = Math.min(pvMaxEfectivo(o), o.pv + curado);
+      o.pv = Math.min(o.pv_max, o.pv + curado);
       log.push(`${o.nombre} recupera ${curado} PV (PV ${o.pv}).`);
       if (enSuelo && o.pv > 0) { const l = levantarse(o); if (l) log.push(l); }
     }
-    if (o && h.cierra_heridas) {
-      const her = d.herida ? o.heridas.find((x) => x.id.toLowerCase() === d.herida!.toLowerCase()) : o.heridas[0];
-      if (her) {
-        for (let i = 0; i < h.cierra_heridas; i++) {
-          her.sangrando = false;
-          bajarZona(her);
-          if (her.gravedad === "leve") {
-            o.heridas = o.heridas.filter((x) => x !== her);
-            log.push(`La herida ${her.id} de ${o.nombre} se cierra del todo.`);
-            break;
-          }
-          her.gravedad = (["leve", "moderada", "grave"] as const)[["moderada", "grave", "critica"].indexOf(her.gravedad)];
-          her.dias_restantes = Math.min(her.dias_restantes, tirar(REGLAS[her.gravedad].dias).total);
-        }
-        if (o.heridas.includes(her)) log.push(`La herida ${her.id} de ${o.nombre} baja a ${her.gravedad} y deja de sangrar.`);
-      }
-    }
+    if (o && (h.cura || h.detiene_hemorragia) && !o.condiciones.includes("muerto") && cortarHemorragia(o)) log.push(`La hemorragia de ${o.nombre} se detiene (toda curación mágica la cierra).`);
   } else {
     log.push(pifia ? "La magia se revuelve contra el lanzador." : "El hechizo se deshace entre los dedos.");
   }
@@ -643,7 +628,6 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
         const pv = tirar(`${coste}d4`).total;
         p.pv = Math.max(0, p.pv - pv);
         log.push(`Precio en sangre: pierde ${pv} PV (PV ${p.pv}).`);
-        perderSangre(p, coste * 3, log);
       } else if (tributo !== "anios") {
         m[tributo] += coste;
         log.push(`Precio: +${coste} de ${tributo} (total ${m[tributo]}).`);
@@ -673,12 +657,12 @@ function consecuencias(p: Personaje, t: "calor" | "aliento" | "cordura", log: st
         marcarMuerto(p);
         log.push(`☠ COMBUSTIÓN: ${s.texto}. ${p.nombre} arde desde dentro y muere.`);
       } else {
-        log.push(`${s.texto}: sobrevive a la combustión por un pelo. ` + infligir(p, { causa: "menor", gravedad: "grave", tipo: "quemadura", ubicacion: "torso", descripcion: "se coció por dentro" }));
+        log.push(`${s.texto}: sobrevive a la combustión por un pelo. ` + `Herida anotada: ${anotarNota(p, "torso: se coció por dentro (combustión)").id}.`);
         m.calor = 6;
       }
     } else if (v >= 7) {
       pon("agotamiento por calor");
-      log.push("Fiebre de mago: la piel humea. Agotamiento y quemaduras internas. " + infligir(p, { causa: "menor", gravedad: "leve", tipo: "quemadura", ubicacion: "torso", descripcion: "quemadura por dentro" }));
+      log.push("Fiebre de mago: la piel humea. Agotamiento y quemaduras internas. " + `Herida anotada: ${anotarNota(p, "torso: quemadura por dentro (fiebre de mago)").id}.`);
     } else if (v >= 4) {
       pon("sobrecalentado (desventaja en salvaciones de CON)");
       log.push("Le arde la sangre: sobrecalentado.");
@@ -783,7 +767,7 @@ export const REGLAS_HECHICERO = `## Hechicero (el sujeto más poderoso posible)
 
 export const REGLAS_MAGIA = `## Magia (usa lanzar_hechizo; el programa tira y cobra el precio)
 La magia es rara y temida. La Inquisición persigue a los magos sin licencia y la gente corriente no la ha visto nunca. Nunca es gratis: cada hechizo se cobra un tributo en quien lo lanza, mayor cuanto más alto es su círculo (0 = truco gratuito, 5 = prohibido).
-- Tributos por escuela: elemental → CALOR (fiebre, quemaduras internas; a 10, combustión); aire y protección → ALIENTO (jadeo, sin voz, asfixia); curación → SANGRE (PV y anemia); mente, sombra y adivinación → CORDURA (voces, pesadillas, delirio, locura); necromancia → AÑOS DE VIDA. Todo hechizo de círculo 4 o 5 cuesta además años de vida. Envejecer resta FUE y DES cada 10 años; con 50 años perdidos el corazón puede pararse.
+- Tributos por escuela: elemental → CALOR (fiebre, quemaduras internas; a 10, combustión); aire y protección → ALIENTO (jadeo, sin voz, asfixia); curación → SANGRE (PV); mente, sombra y adivinación → CORDURA (voces, pesadillas, delirio, locura); necromancia → AÑOS DE VIDA. Todo hechizo de círculo 4 o 5 cuesta además años de vida. Envejecer resta FUE y DES cada 10 años; con 50 años perdidos el corazón puede pararse.
 - El calor y el aliento bajan con unos asaltos de calma y desaparecen al descansar un día; la cordura vuelve despacio con descanso; los años no vuelven nunca.
 - Lanzar: d20 + atributo mágico + maestría (+ competencia si es Hechicero) + afinidad de la raza, contra CD 10 + 2 × círculo. Fallo: se paga la mitad. Pifia (1 natural o fallo por 5): precio doble y revés.
 - Maestría: profano (no lanza), iniciado (hasta círculo 1), adepto (2), maestro (3), archimago (4), ascendido (5, solo el Hechicero con don arcano a nivel 15+). Forzar un círculo por encima: CD +5 y precio doble. El círculo 5 solo lo intenta un archimago forzando, o lo lanza con soltura un ascendido.

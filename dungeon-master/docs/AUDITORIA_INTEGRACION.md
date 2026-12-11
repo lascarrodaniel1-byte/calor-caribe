@@ -30,7 +30,7 @@ No se encontraron fallos en: guardas de cita con programadas y con varias accion
 | **Clima/estaciones** | ok³ | – | – | ok⁷ | – | – | ok⁹ | — | ok | ok¹⁰ |
 
 1. La acción programada entra en la cola con su texto: la página fija «Nombre: texto» (la marca «acción preparada antes» solo la añade `lineaAccion` para el DM y no cuenta como cita). Una cita de la programada vale para `infligir_herida`, `pasar_tiempo`, `viajar`…
-2. Con varias acciones resueltas en una respuesta (jugador y enemigos intercalados) nada se rechaza: en combate `infligir_herida` no pide cita y al terminarlo en el mismo turno la guarda vuelve.
+2. Con varias acciones resueltas en una respuesta (jugador y enemigos intercalados) nada se rechaza: en combate `anotar_herida` no pide cita y al terminarlo en el mismo turno la guarda vuelve.
 3. `clima {anomalia}` exige cita (con contexto) y la prueba de `partida-completa` la cumple.
 4. **Arreglado** (hallazgo 1): la reacción preparada del PJ se gasta una sola vez.
 5. `movido` se reinicia en `siguienteAsalto` y por tanto en el cierre automático; los enemigos resueltos en bloque mueven cada uno lo suyo y los que abren el asalto siguiente lo hacen tras el `siguiente_asalto` del DM.

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { describir, dadosFijados, liberarDados, tirar } from "./dados.js";
 import { aplicarPresa, dardos, estudiarPresa, forzarAcceso, NOMBRES_OBSTACULOS, prepararSoplo, resolverSoplo } from "./degollador.js";
 import { ALCANCE_CERBATANA } from "./degollador_base.js";
-import { amputar, diagnosticar, golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBarbero, usosKit } from "./barbero.js";
+import { golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBarbero, usosKit } from "./barbero.js";
 import { esBarberoC } from "./barbero_base.js";
 import { anotarHerida, cosechar, deudaPorHechizo, entregarAlmas, guadana, hablarConMuertos, invocacion, liberarAlma, liberarSiMuere, prepararDescarga, sellarAlma } from "./segador.js";
 import { esSegador, exigirLibre } from "./segador_base.js";
@@ -29,21 +29,8 @@ import { CALIDADES_OBJETO, crearObjeto, ORIGENES } from "./equipo.js";
 import { CATEGORIAS_BOTIN, generarBotinDe } from "./botin.js";
 import { ACCIONES_BUSCADOS, buscados } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
-import {
-  CALIDADES,
-  avanzarAsaltos,
-  CAUSAS,
-  ENTORNOS,
-  GRAVEDADES,
-  infligir,
-  METODOS,
-  pasarTiempo,
-  pvMaxEfectivo,
-  RECURSOS,
-  TIPOS,
-  tratar,
-  UBICACIONES,
-} from "./heridas.js";
+import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
+import { UBICACIONES } from "./armadura.js";
 import { aprenderTipo, avisoLicencia, comprenderMagia, HORAS_ESTUDIO, inventarHechizo } from "./hechicero.js";
 import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizoDe, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
 import { DIRECCIONES, DISTANCIAS, moverGrupo, NOMBRE_DIRECCION as NOMBRES_DIR, NOMBRES_REGIONES, TIPOS_LUGAR } from "./mapa.js";
@@ -51,10 +38,11 @@ import { actualizarPlano, actualizarReloj, adelantoDeFijar, avanzarSiHay, distan
 import { furiaPorArmadura, pasarAsaltoFuria, redirigirTrance, terminarFuria, terminarTodas } from "./furia.js";
 import { ajustarAtaque, empunar, ESTILOS, estiloCombate } from "./manos.js";
 import { curarConRunas, esMagiaNegra, mascota, mitigacion, papeles, rastroMagico, registrarMagia } from "./cazador.js";
-import { gastarReserva, imponerManos, juramento, romperJuramento } from "./juramento.js";
+import { imponerManos, juramento, romperJuramento } from "./juramento.js";
 import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
+import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
@@ -98,7 +86,6 @@ import { aplicarDanoAPersonaje } from "./rasgos.js";
 import { alientoDeAcido, caducarEstadosFuera, destello, estadoPorDano, pulso, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
 import { notaDano, tipoDanoSchema } from "./danos.js";
 import { accionSaber } from "./saber.js";
-import { nvl } from "./niveles.js";
 import { actualizarCodice, criaturasEnEscena, descubrirCodice } from "./codice.js";
 const habilidad = z.object({
   nombre: z.string(),
@@ -115,8 +102,7 @@ const habilidad = z.object({
     .optional()
     .describe("Muerte instantánea si falla la salvación por este margen o más (0 = cualquier fallo). Úsalo con cuidado"),
   condicion: z.string().optional().describe("Condición que sufre quien falla"),
-  herida: z.enum(CAUSAS).optional().describe("Herida que inflige al fallar"),
-  sangre: z.number().int().min(1).optional().describe("Sangre perdida al fallar (riesgo de anemia)"),
+  sangrante: z.boolean().optional().describe("true: quien falla la salvación sangra (hemorragia: 1 PV por asalto hasta detenerla)"),
   ceniza: z.number().int().min(1).optional(),
   recarga: z.number().int().min(2).max(6).optional().describe("Recarga X-6 en 1d6"),
   robo: z
@@ -201,7 +187,7 @@ const esquemas = {
     personalidad: z.array(z.enum(NOMBRES_PERSONALIDADES)).max(2).optional().describe("Reemplaza sus rasgos de carácter si la historia lo ha cambiado"),
     armadura: z.array(z.enum(NOMBRES_PIEZAS)).optional().describe("Reemplaza las piezas de armadura que lleva puestas ([] si se la quita)"),
     pv_max: z.number().int().min(1).optional(),
-    agregar_secuelas: z.array(z.string()).optional().describe("Secuelas narrativas fuera del sistema de heridas"),
+    agregar_secuelas: z.array(z.string()).optional().describe("Secuelas narrativas permanentes"),
     quitar_secuelas: z.array(z.string()).optional().describe("Solo con magia o ritos extraordinarios"),
     ceniza_cambio: z.number().int().optional().describe("Ceniza ganada o purgada por medios narrativos"),
     maestria: z.enum(MAESTRIAS).optional().describe("Nueva maestría mágica (tras entrenar con un maestro, un grimorio o un pacto)"),
@@ -210,32 +196,24 @@ const esquemas = {
     pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: reemplaza sus habilidades con Pericia (2 hasta el nivel 6, 4 desde el 7)"),
     notas: z.string().optional().describe("Reemplaza las notas de la ficha"),
   }),
-  infligir_herida: z.object({
+  anotar_herida: z.object({
     nombre: z.string().describe("Personaje jugador herido"),
-    causa: z.enum(CAUSAS).describe("critico, golpe_masivo (≥ mitad de PV máx. en un golpe), cero_pv o menor"),
-    tipo: z.enum(TIPOS),
-    gravedad: z.enum(GRAVEDADES).optional().describe("Omítela para que se tire según la causa"),
-    ubicacion: z.enum(UBICACIONES).optional().describe("Omítela para que se tire al azar"),
-    estructura: z
-      .string()
-      .optional()
-      .describe('Estructura concreta solo si la ficción lo exige (p. ej. "arteria femoral", "nervio ciático"); si no, se tira según la gravedad'),
-    de_no_muerto: z.boolean().optional().describe("true si la causa un no-muerto: puede transmitir la Podre"),
-    cd_podre: z.number().int().min(5).max(25).optional().describe("CD para resistir la Podre: 11 Hambriento, 12 por defecto, 13 ghul, 15-17 no-muertos poderosos"),
-    descripcion: z.string().optional().describe('Breve, p. ej. "tajo de hacha oxidada en el antebrazo"'),
+    texto: z.string().min(2).max(200).optional().describe('Nota de lectura, sin efecto en el juego: lugar y descripción, p. ej. "tajo de hacha oxidada en el antebrazo"'),
+    fecha: z.string().max(40).optional().describe("Cuándo ocurrió (libre), p. ej. «día 4»"),
+    quitar: z.string().optional().describe("Id de una nota que borrar (H2), p. ej. cuando ya ha cicatrizado en la historia"),
     cita: z.string().min(5).max(200).optional().describe("Sin combate: cita literal (de las acciones de este turno) de lo que hicieron los jugadores y provoca la herida"),
   }),
-  tratar_herida: z.object({
+  detener_hemorragia: z.object({
     paciente: z.string(),
-    herida: z.string().describe('Id de la herida, p. ej. "H2"'),
-    metodo: z.enum(METODOS),
-    sanador: z.string().describe("Quién trata: un personaje jugador o un PNJ"),
+    sanador: z.string().describe("Quién la trata: un personaje jugador o un PNJ"),
+    metodo: z.enum(["medicina", "vendaje"]).describe("medicina: tirada de Sabiduría (Medicina) · vendaje: con kit de sanador o vendas del inventario, sin tirar"),
     bono_medicina: z
       .number()
       .int()
-      .describe("Bonificador de Sabiduría (Medicina) del sanador; para PNJ, +2 aficionado, +5 Hermana de la Sutura, +7 maestra cirujana"),
-    recursos: z.array(z.enum(RECURSOS)).describe("Material que se usa de verdad (compruébalo en el inventario)"),
-    entorno: z.enum(Object.keys(ENTORNOS) as [keyof typeof ENTORNOS, ...(keyof typeof ENTORNOS)[]]),
+      .optional()
+      .describe("Bonificador de Medicina del sanador (obligatorio para un PNJ: +2 aficionado, +5 Hermana de la Sutura, +7 maestra cirujana)"),
+    entorno: z.enum(Object.keys(ENTORNOS) as [keyof typeof ENTORNOS, ...(keyof typeof ENTORNOS)[]]).optional(),
+    cd: z.number().int().min(8).max(20).optional().describe("CD de Medicina (10 por defecto; más alta si la sangre brota a chorros)"),
     usar_mano_firme: z.boolean().optional().describe("Barbero-Cirujano: repetir si falla (1 vez por descanso largo)"),
   }),
   pasar_tiempo: z.object({
@@ -246,8 +224,7 @@ const esquemas = {
   }),
   avanzar_asaltos: z.object({
     asaltos: z.number().int().min(1).max(600).describe("Asaltos de 6 s; 10 = 1 minuto"),
-    personajes: z.array(z.string()).optional().describe("Por defecto, todos los que sangran o tienen costillas rotas"),
-    esfuerzo: z.boolean().optional().describe("false si el herido está quieto (no combate ni corre): las costillas no perforan el pulmón"),
+    personajes: z.array(z.string()).optional().describe("Por defecto, todos los que sangran"),
   }),
   usar_vial: z.object({
     vial: z.enum(NOMBRES_VIALES),
@@ -260,7 +237,6 @@ const esquemas = {
       .describe("Solo para envenenar a un PNJ"),
     via: z.enum(["bebido", "arma"]).optional().describe("Hiel: bebida (CD 15) o en un arma (CD 13)"),
     dosis: z.number().int().min(1).max(10).optional().describe("Leche de Amapola: dosis que toma ahora"),
-    herida: z.string().optional().describe("Sangre de Santo: herida que cerrar (por defecto, la más grave)"),
   }),
   generar_botin: z.object({
     origen: z.enum(ORIGENES),
@@ -350,17 +326,6 @@ const esquemas = {
   sangre_ajena: z.object({
     quien: z.string().describe("El Flagelante"),
     objetivo: z.string().describe("Enemigo vivo y herido a su alcance (2 m) cuya sangre recoge"),
-  }),
-  diagnosticar: z.object({
-    quien: z.string().describe("El Barbero-Cirujano"),
-    paciente: z.string(),
-    herida: z.string().optional().describe("Id de la herida (por defecto, todas)"),
-  }),
-  amputar: z.object({
-    quien: z.string().describe("El Barbero-Cirujano"),
-    paciente: z.string(),
-    herida: z.string().describe("Id de la herida de un brazo o una pierna"),
-    anestesia: z.boolean().optional().describe("true si el paciente está sedado o anestesiado (CD 15 en vez de 18)"),
   }),
   kit_sanador: z.object({
     quien: z.string().describe("El Barbero-Cirujano"),
@@ -664,8 +629,7 @@ const esquemas = {
     circulo: z.number().int().min(0).max(5).optional().describe("Lanzarlo en un círculo más alto: más efecto, más precio"),
     catalizador: z.string().optional().describe("Catalizador del inventario que absorbe el precio"),
     forzar: z.boolean().optional().describe("Lanzar un círculo por encima de su maestría (CD +5, precio doble)"),
-    objetivo: z.string().optional().describe("Personaje jugador al que cura o cierra heridas"),
-    herida: z.string().optional().describe("Herida concreta del objetivo, p. ej. H2"),
+    objetivo: z.string().optional().describe("Personaje jugador al que cura"),
   }),
   ubicacion: z.object({
     lugar: z.string().describe("Dónde está el grupo ahora (o de dónde parte si viaja). Reutiliza el mismo nombre para el mismo sitio"),
@@ -878,7 +842,7 @@ const esquemas = {
     lugar: z.string().optional(),
     cd_detectar: z.number().int().min(5).max(30).optional(),
     cd_desarmar: z.number().int().min(5).max(30).optional(),
-    efecto: habilidad.optional().describe("colocar: lo que hace al saltar (salvación, cd, dano, tipo_dano, condicion, herida…)"),
+    efecto: habilidad.optional().describe("colocar: lo que hace al saltar (salvación, cd, dano, tipo_dano, condicion, sangrante…)"),
     reutilizable: z.boolean().optional(),
     contiene: z.object({ peligro: z.number().int().min(1).max(5), cantidad: z.number().int().min(1).max(10).optional(), categorias: z.array(z.enum(CATEGORIAS_BOTIN as [string, ...string[]])).optional() }).optional().describe("colocar: la trampa guarda un cofre con tesoro de ese peligro (sale al desarmarla o con abrir)"),
     quienes: z.array(z.string()).optional().describe("detectar activo / desarmar: quién lo intenta · disparar: quién la sufre"),
@@ -929,11 +893,10 @@ const esquemas = {
     objetivos: z.array(z.string()).optional().describe("actuar: por defecto, todos los personajes en pie"),
   }),
   sal: z.object({
-    accion: z.enum(["circulo", "lanzar", "herida", "cadaver", "romper"]),
+    accion: z.enum(["circulo", "lanzar", "cadaver", "romper"]),
     quien: z.string().describe("Quién usa la sal (debe llevar frascos de sal)"),
-    objetivo: z.string().optional().describe("lanzar: el no-muerto · herida: el herido (por defecto, él mismo) · cadaver: el muerto"),
+    objetivo: z.string().optional().describe("lanzar: el no-muerto · cadaver: el muerto"),
     protegidos: z.array(z.string()).optional().describe("circulo: quiénes quedan dentro (por defecto, todo el grupo)"),
-    herida: z.string().optional().describe("herida: id de la herida (por defecto, una con Podre)"),
   }),
   enfermedad: z.object({
     accion: z.enum(["catalogo", "exponer", "tratar", "curar", "aislar", "ver"]),
@@ -992,7 +955,7 @@ const descripciones: Record<Nombre, string> = {
   guarida:
     "Combate en la guarida de un jefe: declararla y, en la iniciativa 20 de cada asalto, una acción de guarida (el lugar ataca) sin repetir la misma dos asaltos seguidos. ver enseña las acciones y los efectos regionales.",
   sal:
-    "La sal de los frascos: círculo que frena a los no-muertos, lanzarla contra uno, salar una herida (la Podre retrocede 3 días) o el rito del cadáver (no se alza). Gasta frascos de sal del inventario.",
+    "La sal de los frascos: círculo que frena a los no-muertos, lanzarla contra uno o el rito del cadáver (no se alza). Gasta frascos de sal del inventario.",
   enfermedad:
     "Enfermedades: exponer (salvación de CON; si falla incuba en secreto), tratar (cuidados, hierbas, remedio raro, magia divina), curar, aislar, ver y catalogo. El reloj hace avanzar la enfermedad solo.",
   dote:
@@ -1007,15 +970,14 @@ const descripciones: Record<Nombre, string> = {
     "Crea o reemplaza la ficha completa de un personaje jugador. Úsala al terminar la creación de personaje.",
   modificar_personaje:
     "Aplica cambios a la ficha de un personaje: daño/curación, oro, objetos, condiciones, subida de nivel.",
-  infligir_herida:
-    "Causa una herida física real a un personaje jugador (críticos recibidos, golpes masivos, caer a 0 PV, accidentes). " +
-    "El programa tira gravedad y ubicación y aplica efectos, hemorragia y Podre. Sin combate exige cita literal de la acción de un jugador de este turno.",
-  tratar_herida:
-    "Intenta tratar una herida: detener hemorragia, medicina/cirugía, cauterizar, magia divina o remedio raro. El programa tira y aplica el resultado.",
+  anotar_herida:
+    "Anota (o borra con quitar) una herida de LECTURA en la ficha: texto libre sin efecto en el juego. Los ataques solo quitan PV; lo que sangra es la condición «hemorragia». Sin combate exige cita literal de la acción de un jugador de este turno.",
+  detener_hemorragia:
+    "Intenta detener una hemorragia: Medicina contra CD 10 (metodo medicina) o vendaje con kit de sanador o vendas, sin tirar. Cualquier curación mágica también la detiene.",
   pasar_tiempo:
-    "Hace avanzar días: convalecencia, infecciones, agravamientos, recuperación de PV y secuelas al cerrar las heridas. También mueve el reloj del mundo 24 h por día: no avances el tiempo otra vez con tiempo por lo mismo, y cuida los plazos de la trama. Exige cita literal de la acción de un jugador de este turno que lo pida.",
+    "Hace avanzar días: recuperación de PV según la calidad del descanso (quien sigue sangrando muere). También mueve el reloj del mundo 24 h por día: no avances el tiempo otra vez con tiempo por lo mismo, y cuida los plazos de la trama. Exige cita literal de la acción de un jugador de este turno que lo pida.",
   avanzar_asaltos:
-    "Hace avanzar las hemorragias asalto a asalto: PV perdidos y riesgo creciente de perder FUE por anemia. Llámala al final de cada asalto si alguien sangra.",
+    "Fuera de combate, hace avanzar las hemorragias asalto a asalto (1 PV por asalto). En combate sangran solas al cambiar de asalto.",
   usar_vial:
     "Usa un vial (Sangre de Santo, Ceniza Viva, Hiel de Víbora Gris, Leche de Amapola Negra). El programa aplica efectos y riesgos y lo descuenta del inventario del portador.",
   generar_botin:
@@ -1027,7 +989,7 @@ const descripciones: Record<Nombre, string> = {
     "Pone en escena una criatura peligrosa (del bestiario, basada en una plantilla o inventada con definicion) y lleva sus PV.",
   danar_criatura: "Aplica daño (o curación) a una criatura en escena.",
   habilidad_criatura:
-    "Resuelve una habilidad especial de una criatura (registrada o improvisada): salvaciones reales, daño, condiciones, heridas, anemia y muerte instantánea.",
+    "Resuelve una habilidad especial de una criatura (registrada o improvisada): salvaciones reales, daño, condiciones, hemorragia y muerte instantánea.",
   presagio_criatura:
     "Para criaturas que ven el futuro: consulta sus presagios, impón uno en lugar de una tirada (de un jugador o suya) o renueva uno al inicio de su ronda.",
   behelit:
@@ -1049,13 +1011,9 @@ const descripciones: Record<Nombre, string> = {
   empunar:
     "Dice qué empuña un personaje en cada mano: un arma a dos manos (o una versátil a dos manos) ocupa ambas; el escudo da +2 a la CA mientras está en la mano. El programa lo comprueba al atacar y calcula la CA.",
   sangre_ajena:
-    "Flagelante de Haema (acción adicional): bebe o se unta la sangre de un enemigo vivo y herido a su alcance y recupera PV. Recupera 2d6 + nivel PV y cierra la hemorragia de sus heridas, bajando la más grave un nivel. No sirve con no-muertos.",
-  diagnosticar:
-    "Barbero-Cirujano: examina las heridas de un paciente y dice su estructura, zona, reloj, dificultad de tratarlas y riesgo de infección.",
-  amputar:
-    "Barbero-Cirujano: amputa el brazo o la pierna de una herida (Medicina CD 15, 18 sin anestesia): la herida y su Podre desaparecen, queda una secuela y un choque de 2d6.",
+    "Flagelante de Haema (acción adicional): bebe o se unta la sangre de un enemigo vivo y herido a su alcance y recupera PV. Recupera 2d6 + nivel PV y detiene su hemorragia. No sirve con no-muertos.",
   kit_sanador:
-    "Barbero-Cirujano: ver o reponer los usos de su kit de sanador (10); cada tratamiento con el kit gasta uno.",
+    "Barbero-Cirujano: ver o reponer los usos de su kit de sanador (10); cada vendaje con el kit gasta uno.",
   guadana:
     "Segador: invoca (acción adicional) o despide la guadaña de huesos de Neter (1d10 cortante, alcance 3 m, a dos manos, ataca con CAR). Se ataca con atacar {arma: «Guadaña de Neter»}.",
   descarga:
@@ -1103,7 +1061,7 @@ const descripciones: Record<Nombre, string> = {
   romper_juramento:
     "Un Caballero viola uno de sus votos: consecuencias según cuántos votos tenía jurados, de la debilidad a que su propio poder lo queme y pierda la magia para siempre.",
   imposicion_manos:
-    "Imposición de manos: el Caballero gasta PV de su reserva para curar PV a alguien (sin Ceniza). Para cerrar una herida usa tratar_herida con magia divina (5 PV de la reserva).",
+    "Imposición de manos: el Caballero gasta PV de su reserva para curar PV a alguien (sin Ceniza). También detiene una hemorragia.",
   concurso_compania:
     "Puntúa el concurso de méritos de la Compañía del Cuervo Negro (mínimo 24 de 40) y dice quién cede el puesto a quién. Cuatro pruebas de 0-10: hazañas, clamor de la tropa, combate de prueba y decisión de los mariscales.",
   hazana:
@@ -1115,7 +1073,7 @@ const descripciones: Record<Nombre, string> = {
   grabar_runa:
     "Enano de Karak-Dûm (nivel 7+): graba una runa de forja en un arma o en una armadura. Arma: +1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño; armadura: protección leve a un tipo. Gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11).",
   descanso:
-    "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan heridas ni PV.",
+    "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan PV.",
   caida:
     "Una caída desde cierta altura: 1d6 de daño contundente por cada 3 m (máx. 20d6), derriba y puede herir.",
   experiencia:
@@ -1143,6 +1101,14 @@ const descripciones: Record<Nombre, string> = {
 };
 
 /** Quita del esquema JSON lo que no dice nada: los límites de entero seguro y «additionalProperties: false» (zod ya valida). */
+/** Brasa interior (Cenizo): cauteriza con la mano la hemorragia de un aliado o la propia, sin daño. */
+function brasaInterior(partida: Partida, p: Personaje, objetivo?: string): string {
+  const o = objetivo ? buscar(partida, objetivo) : p;
+  if (!sangra(o)) throw new Error(`${o.nombre} no sangra: no hay hemorragia que cauterizar (el uso no se gasta).`);
+  cortarHemorragia(o);
+  return `${p.nombre} cauteriza con la mano la hemorragia de ${o.nombre} sin daño adicional.`;
+}
+
 function aligerar(x: unknown): unknown {
   if (Array.isArray(x)) return x.map(aligerar);
   if (x && typeof x === "object") {
@@ -1475,9 +1441,6 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           ceniza: partida.personajes[e.nombre]?.ceniza ?? 0,
           ceniza_fija: partida.personajes[e.nombre]?.ceniza_fija,
           furia: partida.personajes[e.nombre]?.furia,
-          anemia: partida.personajes[e.nombre]?.anemia ?? 0,
-          sangrado: partida.personajes[e.nombre]?.sangrado ?? 0,
-          anemia_progreso: partida.personajes[e.nombre]?.anemia_progreso ?? 0,
           dosis: partida.personajes[e.nombre]?.dosis ?? { curacion: 0, sueno: 0 },
           robado: partida.personajes[e.nombre]?.robado ?? {},
           magia: !nuevoEnClase && previo?.magia ? previo.magia : magiaInicial(e.clase, e.escuelas_magia, don, e.tipos_magia),
@@ -1488,7 +1451,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
           for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
-        p.pv = Math.min(p.pv, pvMaxEfectivo(p)); // volver a guardar con heridas abiertas: los PV no pasan del máximo efectivo
+        p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;
         consumirDon?.();
         p.idiomas = nuevoPj ? idiomasIniciales(p, e.idiomas).idiomas : previo?.idiomas ?? idiomasIniciales(p).idiomas;
@@ -1521,7 +1484,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const cambios: string[] = [];
         let avisoEstadoMod = "";
         const lineasEstadoMod: string[] = [];
-        if (e.pv_max !== undefined) { p.pv_max = e.pv_max; p.pv = Math.min(p.pv, pvMaxEfectivo(p)); } // bajar el máximo no deja los PV por encima
+        if (e.pv_max !== undefined) { p.pv_max = e.pv_max; p.pv = Math.min(p.pv, p.pv_max); } // bajar el máximo no deja los PV por encima
         if (e.nivel !== undefined) {
           p.nivel = e.nivel;
           cambios.push(`nivel ${p.nivel}`);
@@ -1539,8 +1502,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (e.pv_cambio) {
           let cambio = e.pv_cambio, nota = "";
           if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); cambio = -r.final; nota = notaDano(r.detalle); }
-          p.pv = Math.max(0, Math.min(pvMaxEfectivo(p), p.pv + cambio)); // el tope es el máximo EFECTIVO: las heridas abiertas lo rebajan
-          cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${pvMaxEfectivo(p)})${nota}`);
+          p.pv = Math.max(0, Math.min(p.pv_max, p.pv + cambio)); // el tope es pv_max
+          cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${p.pv_max})${nota}`);
           // El daño elemental narrado por el DM da estado igual que sobre una criatura (salvación; sin_estado: true lo evita)
           if (cambio < 0 && e.tipo_dano && !e.sin_estado) {
             const est = estadoPorDano({ partida, objetivo: localizarCombatiente(partida, p.nombre), tipo: e.tipo_dano, final: -cambio, cd: e.cd_estado, atributo: e.atributo });
@@ -1601,39 +1564,40 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           aviso: [cambios.length ? `✏️  ${p.nombre}: ${cambios.join(" · ")}` : "", avisoEstadoMod].filter(Boolean).join("\n") || null,
         };
       }
-      case "infligir_herida": {
-        const e = validado.data as z.infer<typeof esquemas.infligir_herida>;
+      case "anotar_herida": {
+        const e = validado.data as z.infer<typeof esquemas.anotar_herida>;
+        const p = buscar(partida, e.nombre);
+        if (e.quitar) {
+          const h = quitarNota(p, e.quitar);
+          if (!h) throw new Error(`${p.nombre} no tiene la nota ${e.quitar}. Notas: ${p.heridas.map((x) => x.id).join(", ") || "ninguna"}.`);
+          return { contenido: `Nota ${h.id} borrada de ${p.nombre}.`, aviso: null };
+        }
+        if (!e.texto) throw new Error("Pasa texto: lo que se anota (lugar y descripción) o quitar con el id de la nota.");
         if (contextoTurno && !partida.combate && !citaValida(e.cita)) {
-          throw new Error(`No inflijas heridas por tu cuenta: sin combate, una herida solo nace de lo que han hecho los jugadores en este turno (una trampa que activan, una caída, un conjuro que sale mal, un golpe a un PNJ…). Pasa en cita la frase literal de su acción que la provoca. Acciones de este turno: ${listaAcciones()}. Si nadie ha hecho nada que hiera, no hay herida: narra el peligro y deja que decidan.`);
+          throw new Error(`No anotes heridas por tu cuenta: sin combate, una herida solo nace de lo que han hecho los jugadores en este turno. Pasa en cita la frase literal de su acción que la provoca. Acciones de este turno: ${listaAcciones()}.`);
         }
-        const texto = infligir(buscar(partida, e.nombre), e);
-        return { contenido: texto, aviso: `🩸 ${texto}` };
+        const h = anotarNota(p, e.texto, e.fecha);
+        return { contenido: `${p.nombre}: herida anotada (solo lectura, sin efecto en el juego) ${h.id}: ${h.texto}${h.fecha ? ` (${h.fecha})` : ""}.`, aviso: `🩸 ${p.nombre}: ${h.texto}` };
       }
-      case "tratar_herida": {
-        const e = validado.data as z.infer<typeof esquemas.tratar_herida>;
+      case "detener_hemorragia": {
+        const e = validado.data as z.infer<typeof esquemas.detener_hemorragia>;
         const p = buscar(partida, e.paciente);
-        const h = p.heridas.find((x) => x.id.toLowerCase() === e.herida.toLowerCase());
-        if (!h) {
-          const hay = p.heridas.map((x) => x.id).join(", ") || "ninguna";
-          throw new Error(`${p.nombre} no tiene la herida ${e.herida}. Heridas abiertas: ${hay}`);
-        }
+        if (!sangra(p)) throw new Error(`${p.nombre} no sangra.`);
         const sanador = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === e.sanador.toLowerCase());
         if (sanador) {
           const quieto = motivoNoActua(sanador);
-          if (quieto) throw new Error(`${quieto}: no puede tratar heridas.`);
+          if (quieto) throw new Error(`${quieto}: no puede atender a nadie.`);
           if (esBarberoC(sanador)) exigirLibre(sanador, "Cirugía");
         }
-        const costeReserva = h.podre && (sanador?.nivel ?? 0) >= nvl(5) ? 10 : 5;
-        const reservaAntes = sanador?.juramento?.reserva;
-        if (e.metodo === "magia divina" && sanador?.clase === "Caballero Juramentado") gastarReserva(sanador, costeReserva); // cerrar una herida cuesta 5 PV de su reserva (10 si además expulsa la Podre)
-        const conKit = !!sanador && esBarberoC(sanador) && e.recursos.includes("kit de sanador");
-        if (conKit && usosKit(sanador!) <= 0) throw new Error("El kit de sanador se ha quedado sin usos: repónlo antes de tratar con él.");
-        const texto = tratar(p, h, { ...e, sanador, nombre_sanador: e.sanador, gastar_mano_firme: sanador ? () => gastarManoFirme(partida, sanador) : undefined });
-        // Lo que no llegó a hacerse (la herida ya tenía magia, no sangraba, faltaba el hierro…) no gasta ni reserva ni kit.
-        const sinEfecto = /no responde una segunda vez|no tiene efecto|no sangra|Para cauterizar hace falta|No se puede cauterizar|No hay Podre que curar|no se puede|no puede/i.test(texto.split("\n")[0]) || /La herida .* ya recibió magia divina/.test(texto);
-        if (sinEfecto && reservaAntes !== undefined && sanador?.juramento) sanador.juramento.reserva = reservaAntes;
-        if (conKit && !sinEfecto) gastarKit(sanador!); // el uso se gasta cuando el tratamiento se hizo, no si falló por una orden mal dada
-        return { contenido: `${texto}\n\nFicha actual:\n${fichaTexto(p)}`, aviso: `🩹 ${texto}` };
+        const barbero = !!sanador && esBarberoC(sanador);
+        if (e.metodo === "vendaje") {
+          if (barbero && usosKit(sanador!) <= 0) throw new Error("El kit de sanador se ha quedado sin usos: repónlo antes de vendar con él.");
+          if (sanador && !barbero && !sanador.inventario.some((x) => /kit de sanador|venda|vendaje/i.test(x))) throw new Error(`${sanador.nombre} no lleva kit de sanador ni vendas en el inventario.`);
+        } else if (e.bono_medicina === undefined) throw new Error("Pasa bono_medicina: el bonificador de Sabiduría (Medicina) de quien trata.");
+        const r = detenerHemorragia(p, { ...e, sanador, nombre_sanador: e.sanador, barbero, gastar_mano_firme: sanador ? () => gastarManoFirme(partida, sanador) : undefined });
+        if (e.metodo === "vendaje" && barbero && r.hecho) gastarKit(sanador!); // el vendaje gasta un uso del kit; el DM descuenta el de los demás
+        const recuerdo = e.metodo === "vendaje" && !barbero && r.hecho ? "\n(Recuerda gastar 1 uso del kit de sanador o unas vendas con modificar_personaje.)" : "";
+        return { contenido: `${r.texto}${recuerdo}\n\nFicha actual:\n${fichaTexto(p)}`, aviso: `🩹 ${r.texto}` };
       }
       case "pasar_tiempo": {
         const e = validado.data as z.infer<typeof esquemas.pasar_tiempo>;
@@ -1652,13 +1616,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "avanzar_asaltos": {
         const e = validado.data as z.infer<typeof esquemas.avanzar_asaltos>;
-        const ps = e.personajes?.length
-          ? e.personajes.map((n) => buscar(partida, n))
-          : Object.values(partida.personajes).filter((p) => p.heridas.some((h) => h.sangrando || /costillas/.test(h.estructura ?? "")));
+        const ps = e.personajes?.length ? e.personajes.map((n) => buscar(partida, n)) : Object.values(partida.personajes).filter((p) => sangra(p));
         for (const p of Object.values(partida.personajes)) enfriar(p, e.asaltos);
         avanzarSiHay(partida, e.asaltos * 6);
         if (!ps.length) return { contenido: "Nadie está sangrando.", aviso: null };
-        const texto = ps.map((p) => avanzarAsaltos(p, e.asaltos, e.esfuerzo ?? true)).join("\n");
+        const texto = ps.map((p) => sangrar(p, e.asaltos) || `${p.nombre} no sangra.`).join("\n");
         return { contenido: texto, aviso: `🩸 ${texto}` };
       }
       case "usar_vial": {
@@ -1849,16 +1811,6 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const texto = sangreAjena(partida, e);
         return { contenido: texto, aviso: `🩸 ${texto}` };
       }
-      case "diagnosticar": {
-        const e = validado.data as z.infer<typeof esquemas.diagnosticar>;
-        const texto = diagnosticar(partida, e);
-        return { contenido: texto, aviso: `🩺 ${texto}` };
-      }
-      case "amputar": {
-        const e = validado.data as z.infer<typeof esquemas.amputar>;
-        const texto = amputar(partida, e);
-        return { contenido: texto, aviso: `🩺 ${texto}` };
-      }
       case "kit_sanador": {
         const e = validado.data as z.infer<typeof esquemas.kit_sanador>;
         const texto = kitSanador(partida, e);
@@ -2012,7 +1964,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => (recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion))) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion))) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {

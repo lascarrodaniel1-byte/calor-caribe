@@ -5,12 +5,12 @@ import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { agregarCondicion, efectos, textoEfectos, type CondicionInmune } from "./condiciones.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { infligir, perderSangre, type Causa } from "./heridas.js";
+import { iniciarHemorragia } from "./heridas.js";
 import { clase, raza } from "./mundo.js";
 import { ATRIBUTOS, marcarMuerto, salvacion, valor, type Atributo } from "./reglas.js";
 
 import { aplicarDanoAPersonaje } from "./rasgos.js";
-import { aplicarDano, esFisico, notaDano, tipoHeridaDe, type FuenteDano, type PerfilDano, type ReglaDano, type ReglaFicha, type TipoDano } from "./danos.js";
+import { aplicarDano, esFisico, notaDano, type FuenteDano, type PerfilDano, type ReglaDano, type ReglaFicha, type TipoDano } from "./danos.js";
 export interface Habilidad {
   nombre: string;
   descripcion: string;
@@ -30,10 +30,8 @@ export interface Habilidad {
   presencia?: boolean;
   /** Estado por tipo de daño (estados.ts): false = esta habilidad no deja estado aunque su daño sea elemental; un texto = deja ESE estado (condición del catálogo). Por defecto, el del tipo de daño (y ninguno si ya trae `condicion`). */
   estado?: false | string;
-  /** Herida que causa al fallar (usa la tabla de esa causa). */
-  herida?: Causa;
-  /** Puntos de sangre perdida al fallar (riesgo de anemia). */
-  sangre?: number;
+  /** Quien falla la salvación sangra: hemorragia (1 PV por asalto hasta detenerla). */
+  sangrante?: boolean;
   ceniza?: number;
   /** Recarga: la habilidad vuelve con este número o más en 1d6 (p. ej. 5 = recarga 5-6). */
   recarga?: number;
@@ -215,7 +213,7 @@ export const BESTIARIO: Criatura[] = [
     pv: "4d8+8",
     velocidad: "6 m",
     atributos: "FUE 13 DES 6 CON 16 INT 3 SAB 6 CAR 5",
-    ataques: ["Mordisco: +3, 1d6+1 perforante; puede transmitir la Podre (de_no_muerto, cd_podre 11)", "Agarrón: +3, apresado (CD 11)"],
+    ataques: ["Mordisco: +3, 1d6+1 perforante; su mordisco huele a Podre (solo ambientación)", "Agarrón: +3, apresado (CD 11)"],
     rasgos: ["No-muerto: inmune al veneno", "Tenacidad de los muertos: al caer a 0 PV, salvación de CON CD 5 + daño o se queda con 1 PV (no con fuego ni críticos)", "Manada: ventaja si hay otro Hambriento adyacente al objetivo"],
     habilidades: [],
     botinItems: [{ id: "bolsa_cambio", probabilidad: 60 }, { id: "anillo_difunto", probabilidad: 35 }, { id: "carta_sin_enviar", probabilidad: 30 }],
@@ -253,7 +251,7 @@ export const BESTIARIO: Criatura[] = [
     pv: "5d8",
     velocidad: "9 m",
     atributos: "FUE 13 DES 15 CON 10 INT 7 SAB 10 CAR 6",
-    ataques: ["Mordisco: +2, 2d6+2 perforante (Podre, cd_podre 13)", "Garras: +4, 2d4+2 cortante"],
+    ataques: ["Mordisco: +2, 2d6+2 perforante (huele a Podre)", "Garras: +4, 2d4+2 cortante"],
     rasgos: ["Visión en la oscuridad", "No-muerto: inmune al veneno"],
     habilidades: [
       { nombre: "Toque paralizante", descripcion: "Al acertar con las garras.", salvacion: "con", cd: 10, condicion: "paralizado 1 minuto (repite al final de cada turno)" },
@@ -274,7 +272,7 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "12 m",
     atributos: "FUE 19 DES 8 CON 16 INT 5 SAB 7 CAR 7",
     ataques: ["Garrote: +6, 2d8+4 contundente", "Jabalina: +6, 2d6+4 perforante"],
-    rasgos: ["Huesos rotos: sus críticos causan herida con causa golpe_masivo"],
+    rasgos: ["Huesos rotos: sus críticos cortantes o perforantes dejan sangrando (hemorragia)"],
     habilidades: [
       { nombre: "Barrido", descripcion: "Gira el garrote contra todos los adyacentes.", salvacion: "des", cd: 14, dano: "2d8+4", tipo_dano: "contundente", mitad_si_exito: true, condicion: "derribado", recarga: 5 },
     ],
@@ -297,7 +295,7 @@ export const BESTIARIO: Criatura[] = [
     ataques: ["Mordisco: +7, 1d6+4 perforante", "Garras (x2): +7, 2d6+4 cortante"],
     rasgos: ["Regeneración: recupera 10 PV al inicio de su turno salvo que haya recibido fuego o ácido; solo muere si empieza su turno a 0 PV sin regenerar"],
     habilidades: [
-      { nombre: "Desgarro", descripcion: "Si acierta con ambas garras, desgarra la carne.", salvacion: "con", cd: 15, herida: "golpe_masivo", sangre: 6 },
+      { nombre: "Desgarro", descripcion: "Si acierta con ambas garras, desgarra la carne.", salvacion: "con", cd: 15, sangrante: true },
     ],
   },
   {
@@ -318,7 +316,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: ["Ataque en picado: si vuela al menos 9 m en línea recta, +2d6 al primer ataque"],
     habilidades: [
       { nombre: "Aguijón venenoso", descripcion: "Ataque de cola (+7, 2d6+4 perforante) y veneno.", salvacion: "con", cd: 15, dano: "7d6", tipo_dano: "veneno", mitad_si_exito: true, muerte_si_falla_por: 10, condicion: "envenenado" },
-      { nombre: "Soltar desde lo alto", descripcion: "Suelta a la presa que lleva en las garras desde 18 m de altura.", salvacion: "des", cd: 14, dano: "6d6", tipo_dano: "contundente", mitad_si_exito: true, herida: "golpe_masivo" },
+      { nombre: "Soltar desde lo alto", descripcion: "Suelta a la presa que lleva en las garras desde 18 m de altura.", salvacion: "des", cd: 14, dano: "6d6", tipo_dano: "contundente", mitad_si_exito: true },
     ],
   },
   {
@@ -361,7 +359,7 @@ export const BESTIARIO: Criatura[] = [
     ataques: ["Mordisco: +5, 1d8+3", "Garras: +5, 1d6+3"],
     rasgos: ["Habla y negocia; prefiere jugar con la comida"],
     habilidades: [
-      { nombre: "Lluvia de púas", descripcion: "Dispara púas de la cola contra hasta 3 objetivos.", salvacion: "des", cd: 14, dano: "3d8", tipo_dano: "perforante", mitad_si_exito: true, sangre: 3, recarga: 5 },
+      { nombre: "Lluvia de púas", descripcion: "Dispara púas de la cola contra hasta 3 objetivos.", salvacion: "des", cd: 14, dano: "3d8", tipo_dano: "perforante", mitad_si_exito: true, sangrante: true, recarga: 5 },
     ],
   },
   {
@@ -456,7 +454,7 @@ export const BESTIARIO: Criatura[] = [
     ataques: ["Puño de huesos (x2): +10, 3d8+6 contundente", "Roca: +10, 4d10+6"],
     rasgos: ["Vulnerable al daño contundente", "Inmune al veneno y a la condición asustado"],
     habilidades: [
-      { nombre: "Pisotón", descripcion: "Aplasta a un objetivo derribado.", salvacion: "des", cd: 17, dano: "6d10", tipo_dano: "contundente", herida: "golpe_masivo", muerte_si_falla_por: 10 },
+      { nombre: "Pisotón", descripcion: "Aplasta a un objetivo derribado.", salvacion: "des", cd: 17, dano: "6d10", tipo_dano: "contundente", muerte_si_falla_por: 10 },
     ],
   },
   {
@@ -501,7 +499,7 @@ export const BESTIARIO: Criatura[] = [
     ataques: ["Forma demoníaca (x3): +11, 3d10+7 del tipo que encaje con su forma", "Mordisco: +11, 4d8+7 perforante"],
     rasgos: ["Regeneración 10 salvo fuego o armas de plata", "Forma humana: puede volver a ella a voluntad", "Inmune al veneno y a la condición asustado", "La marca del sacrificio de los marcados sangra en su presencia"],
     habilidades: [
-      { nombre: "Devorar", descripcion: "Contra un objetivo apresado o derribado.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "perforante", herida: "critico", muerte_si_falla_por: 10 },
+      { nombre: "Devorar", descripcion: "Contra un objetivo apresado o derribado.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "perforante", sangrante: true, muerte_si_falla_por: 10 },
       { nombre: "Horror verdadero", descripcion: "Muestra su forma verdadera por primera vez.", salvacion: "sab", cd: 16, condicion: "asustado 1 minuto" },
     ],
   },
@@ -597,7 +595,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: [
       "Origen (secreto del DM): un Berserker de Ceniza que murió durante su furia vistiendo una piel de lobo y no recibió el rito de sal y fuego: se alzó sin salir de ella y la piel se le fundió con la carne, hasta hacerlo un hombre lobo. No es un Varg ni sufre su maldición: es otra, la de su propia furia",
       "Piel fusionada: el pelo y el hocico son suyos y no se arrancan; ataca con garras y mordisco además del hacha",
-      "Furia sin fin: nunca sale de la furia (+2 al daño cuerpo a cuerpo, resistencia al daño de corte, punta y contundente no mágico, ignora las penalizaciones de sus heridas)",
+      "Furia sin fin: nunca sale de la furia (+2 al daño cuerpo a cuerpo, resistencia al daño de corte, punta y contundente no mágico)",
       "En trance: no distingue aliados de enemigos; cada ataque cae sobre quien tenga a su alcance (el DM lo decide al azar entre los cercanos)",
       "No-muerto: inmune al veneno y a las condiciones asustado y agotado; no siente dolor ni se cura; vulnerable al fuego de la Llama Gris",
       "Descansa si se le da el rito de sal y fuego sobre su cuerpo caído: no vuelve a alzarse",
@@ -634,7 +632,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: [
       "Origen (secreto del DM): un Berserker de Ceniza que murió durante su furia, solo y en pleno invierno, vistiendo una piel de oso y refugiado en una cueva; no recibió el rito de sal y fuego y se alzó sin salir de ella: la piel se le fundió con la carne, hasta hacerlo un hombre oso. No es un cambiaformas: no puede volver a ser hombre, y ya no recuerda otra cosa que su cubil",
       "Piel fusionada: la cabeza y las zarpas de oso son suyas y no se arrancan; destroza con garras y mordisco además del hacha de leñador",
-      "Furia de cubil: la furia de su muerte no se apaga mientras alguien esté en su territorio (+2 al daño cuerpo a cuerpo, ignora las penalizaciones de sus heridas); la grasa y el pelaje apelmazado de ceniza le dan resistencia al daño de corte, punta y contundente no mágico",
+      "Furia de cubil: la furia de su muerte no se apaga mientras alguien esté en su territorio (+2 al daño cuerpo a cuerpo); la grasa y el pelaje apelmazado de ceniza le dan resistencia al daño de corte, punta y contundente no mágico",
       "Rabia ciega: no distingue aliados de enemigos; cada zarpazo cae sobre lo que tenga más cerca (el DM lo decide al azar entre los cercanos)",
       "Carne vieja: no-muerto, inmune al veneno y a las condiciones asustado y agotado; no siente dolor ni se cura; el fuego de la Llama Gris prende en su pelaje seco como en leña vieja (vulnerable: doble daño)",
       "Solo reposa de verdad con el rito de sal y fuego sobre su cuerpo caído: entonces no vuelve a alzarse",
@@ -702,7 +700,7 @@ export const BESTIARIO: Criatura[] = [
       "Obedece al pie de la letra: se burla con órdenes ambiguas",
     ],
     habilidades: [
-      { nombre: "Golpe aplastante", descripcion: "Un puñetazo con todo su peso contra un objetivo.", salvacion: "con", cd: 17, dano: "4d10+6", tipo_dano: "contundente", herida: "golpe_masivo", mitad_si_exito: true, recarga: 5 },
+      { nombre: "Golpe aplastante", descripcion: "Un puñetazo con todo su peso contra un objetivo.", salvacion: "con", cd: 17, dano: "4d10+6", tipo_dano: "contundente", mitad_si_exito: true, recarga: 5 },
     ],
     botinItems: [{ id: "piedra_runica", probabilidad: 90 }, { id: "palabra_golem", probabilidad: 30 }],
     botin: "Piedra tallada con restos de escritura antigua (un erudito la compra) y, si se rompe la frente, la palabra que lo movía",
@@ -1438,7 +1436,7 @@ export const BESTIARIO: Criatura[] = [
     ataques: ["Mordisco: +12, 3d10+7 perforante", "Garras (x2): +12, 2d8+7 cortante"],
     rasgos: ["Regeneración 15 por turno salvo plata o fuego", "3 acciones legendarias por ronda (garra, moverse sin provocar, aullido corto)", "Resistencia legendaria (3/día): puede convertir una salvación fallada en éxito"],
     habilidades: [
-      { nombre: "Desgarrar la garganta", descripcion: "Contra un objetivo derribado o apresado.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "perforante", muerte_si_falla_por: 0, herida: "critico" },
+      { nombre: "Desgarrar la garganta", descripcion: "Contra un objetivo derribado o apresado.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "perforante", muerte_si_falla_por: 0, sangrante: true },
       { nombre: "Aullido del Eclipse", descripcion: "Todos a 36 m. Un Varg que falle por 5 o más se transforma y lucha a su lado durante 1 minuto.", salvacion: "sab", cd: 17, condicion: "asustado 1 minuto", recarga: 5 },
     ],
     botinItems: [{ id: "piel_lobo_gris", probabilidad: 100 }],
@@ -1550,7 +1548,7 @@ export const BESTIARIO: Criatura[] = [
     habilidades: [
       { nombre: "Convocar a la Corte", descripcion: "Chasquea los dedos y acuden 1d4 esbirros o caballeros por el pasillo más cercano en la ronda siguiente (aparecer_criatura o pnj)." },
       { nombre: "Mirada de la Reina", descripcion: "Un objetivo que la vea.", salvacion: "sab", cd: 19, condicion: "hechizado: la ve como su más querida aliada 1 hora" },
-      { nombre: "Vaciar", descripcion: "Bebe hasta el fondo de un objetivo apresado. Quien muere así se levanta al día siguiente como su siervo.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "necrótico", sangre: 15, muerte_si_falla_por: 10 },
+      { nombre: "Vaciar", descripcion: "Bebe hasta el fondo de un objetivo apresado. Quien muere así se levanta al día siguiente como su siervo.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "necrótico", sangrante: true, muerte_si_falla_por: 10 },
     ],
     botinItems: [{ id: "escrituras_marca", probabilidad: 100 }],
     botin: "La corona pálida (maldita); las escrituras de media Marca",
@@ -1582,7 +1580,7 @@ export const BESTIARIO: Criatura[] = [
     pv: "260",
     velocidad: "6 m",
     atributos: "FUE 22 DES 6 CON 24 INT 8 SAB 14 CAR 3",
-    ataques: ["Brazos de la fosa (x3): +10, 2d10+6 contundente; apresado (CD 17); Podre (cd_podre 16)"],
+    ataques: ["Brazos de la fosa (x3): +10, 2d10+6 contundente; apresado (CD 17)"],
     regente: {
       titulo: "madre y soberana de los Hambrientos",
       corte: "No piensa, pero manda: los muertos de las Ciénagas obedecen su hambre, los ghuls la rodean como hijos mayores y los Devotos del Dios Hambriento le llevan carne y la cuidan como a una diosa.",
@@ -1606,7 +1604,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: ["Parto de muertos: al inicio de cada ronda nacen 1d4 Hambrientos", "REGENTE: pare y envía a los suyos; sus Hambrientos, ghuls y devotos actúan por ella a distancia y la rodean si se la ataca", "Regeneración 10 al inicio de su turno, salvo que haya recibido más de 10 de fuego o sal en la ronda; el Colmillo de Hierro la anula y permite destruirla","Inmune al veneno y al necrótico, y a la condición asustada"],
     habilidades: [
       { nombre: "Abrazo de la fosa", descripcion: "Contra un objetivo apresado al inicio de su turno: lo hunde en la masa. Quien muere así es absorbido: su cuerpo pasa a formar parte de la Madre.", salvacion: "fue", cd: 17, dano: "4d10", tipo_dano: "contundente", muerte_si_falla_por: 5 },
-      { nombre: "Vómito de Podre", descripcion: "Cono de 9 m de carne licuada.", salvacion: "con", cd: 16, dano: "8d8", tipo_dano: "necrótico", mitad_si_exito: true, herida: "menor", recarga: 5 },
+      { nombre: "Vómito de Podre", descripcion: "Cono de 9 m de carne licuada.", salvacion: "con", cd: 16, dano: "8d8", tipo_dano: "necrótico", mitad_si_exito: true, recarga: 5 },
     ],
     botinItems: [{ id: "costuras_madre", probabilidad: 100 }, { id: "cera_sepulcro", probabilidad: 100 }, { id: "moneda_antigua", probabilidad: 100 }],
     botin:
@@ -1627,7 +1625,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: ["Sentido sísmico 36 m", "Resistencia legendaria (3/día)"],
     habilidades: [
       { nombre: "Tragar", descripcion: "Tras un mordisco.", salvacion: "des", cd: 19, condicion: "tragado: 6d6 ácido por turno; sale si causa 30 de daño desde dentro en un turno; si muere dentro, no queda cadáver", muerte_si_falla_por: 10 },
-      { nombre: "Derrumbe", descripcion: "Golpea el techo de la caverna.", salvacion: "des", cd: 17, dano: "8d10", tipo_dano: "contundente", mitad_si_exito: true, herida: "golpe_masivo", condicion: "enterrado (asfixia en CON asaltos)", recarga: 6 },
+      { nombre: "Derrumbe", descripcion: "Golpea el techo de la caverna.", salvacion: "des", cd: 17, dano: "8d10", tipo_dano: "contundente", mitad_si_exito: true, condicion: "enterrado (asfixia en CON asaltos)", recarga: 6 },
     ],
     botinItems: [{ id: "cristal_hondos", probabilidad: 100 }, { id: "mena_viva", probabilidad: 100 }, { id: "planos_fortaleza", probabilidad: 100 }],
     botin:
@@ -1687,8 +1685,7 @@ export const BESTIARIO: Criatura[] = [
         dano: "8d8",
         tipo_dano: "cortante",
         mitad_si_exito: true,
-        sangre: 6,
-        herida: "golpe_masivo",
+        sangrante: true,
       },
     ],
     presagios: 3,
@@ -1804,9 +1801,9 @@ export const BESTIARIO: Criatura[] = [
     ],
     habilidades: [
       { nombre: "Estudiar a la presa", descripcion: "Acción adicional: elige a un enemigo que pueda ver; sus ataques contra él tienen ventaja hasta que ese enemigo cambie de táctica o caiga.", condicion: "marcado: Kuru tiene ventaja contra él hasta que cambie de táctica" },
-      { nombre: "Danza de las cien heridas", descripcion: "Gira entre sus rivales cortando a todos los que estén a 3 m.", salvacion: "des", cd: 19, dano: "4d8+7", tipo_dano: "cortante", mitad_si_exito: true, herida: "critico", recarga: 5 },
+      { nombre: "Danza de las cien heridas", descripcion: "Gira entre sus rivales cortando a todos los que estén a 3 m.", salvacion: "des", cd: 19, dano: "4d8+7", tipo_dano: "cortante", mitad_si_exito: true, sangrante: true, recarga: 5 },
       { nombre: "Humo de ceniza", descripcion: "Rompe una bolsa de ceniza y resina: una nube de 6 m de radio en la que solo él ve. Se retira o se reposiciona dentro.", salvacion: "con", cd: 18, condicion: "cegado hasta el final de su siguiente turno", recarga: 6 },
-      { nombre: "Estocada de leyenda", descripcion: "Un único golpe contra un objetivo que haya estudiado y que esté solo, derribado, apresado o sorprendido.", salvacion: "con", cd: 20, dano: "6d10+7", tipo_dano: "perforante", muerte_si_falla_por: 10, herida: "critico" },
+      { nombre: "Estocada de leyenda", descripcion: "Un único golpe contra un objetivo que haya estudiado y que esté solo, derribado, apresado o sorprendido.", salvacion: "con", cd: 20, dano: "6d10+7", tipo_dano: "perforante", muerte_si_falla_por: 10, sangrante: true },
     ],
     botinItems: [{ id: "diario_kuru", probabilidad: 100 }],
     botin: "Colmillo de wyverno engarzado en su lanza (arma encantada, +2); el diario donde apunta cómo mató a cada leyenda y a quién busca ahora",
@@ -2146,12 +2143,7 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
         agregarCondicion(p.condiciones, h.condicion);
         log.push(`  Condición: ${h.condicion}.${textoEfectos([h.condicion]) ? ` Efecto: ${textoEfectos([h.condicion])}` : ""}`);
       }
-      if (h.herida) log.push("  " + infligir(p, { causa: h.herida, tipo: tipoHeridaDe(h.tipo_dano), descripcion: h.nombre }).replace(/\n/g, "\n  "));
-      if (h.sangre) {
-        const sub: string[] = [];
-        perderSangre(p, h.sangre, sub);
-        if (sub.length) log.push("  " + sub.join("\n  "));
-      }
+      if (h.sangrante && !p.condiciones.includes("muerto")) { const x = iniciarHemorragia(p, h.nombre); if (x) log.push("  " + x); }
       if (h.ceniza) {
         p.ceniza += h.ceniza;
         log.push(`  +${h.ceniza} de Ceniza (total ${p.ceniza}).`);

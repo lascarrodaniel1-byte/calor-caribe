@@ -32,9 +32,9 @@ const sinTildes = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
   // la programada entra a la cola como una acción más: la página fija «nombre: texto» (la marca «programada» no entra en el texto)
   const acc = [{ nombre: "Ana", texto: "Me tumbo junto al fuego a descansar hasta el amanecer", programada: true }, { nombre: "Beto", texto: "Vigilo la puerta" }];
   fijarAccionesDelTurno(acc.map((a) => a.nombre + ": " + a.texto));
-  const h = { nombre: "Beto", causa: "menor", tipo: "corte", gravedad: "leve", ubicacion: "brazo derecho" };
-  let r = E("infligir_herida", { ...h, cita: "descansar hasta el amanecer" });
-  t(!r.error && p.personajes.Beto.heridas.length === 1, "la cita de una acción programada vale para infligir_herida (sin combate)", r.error ? r.contenido.slice(0, 80) : "");
+  const h = { nombre: "Beto", texto: "leve corte, brazo derecho" };
+  let r = E("anotar_herida", { ...h, cita: "descansar hasta el amanecer" });
+  t(!r.error && p.personajes.Beto.heridas.length === 1, "la cita de una acción programada vale para anotar_herida (sin combate)", r.error ? r.contenido.slice(0, 80) : "");
   const s0 = p.reloj.segundos;
   r = E("pasar_tiempo", { dias: 1, calidad: "esfuerzo", cita: "Me tumbo junto al fuego" });
   t(!r.error && p.reloj.segundos === s0 + 86400, "pasar_tiempo con cita de la programada mueve el reloj", r.error ? r.contenido.slice(0, 80) : "");
@@ -54,10 +54,10 @@ const sinTildes = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
   E("plano", { poner: [{ nombre: "Beto", ref: ogro, direccion: "N", metros: 1.5 }, { nombre: ham, ref: "Ana", direccion: "E", metros: 1.5 }] });
   const rs = [E("atacar", { atacante: "Ana", objetivo: ogro, arma: "Espada larga", dano: "1d8+3" }), E("atacar", { atacante: ogro, objetivo: "Beto", arma: "Maza", dano: "2d8+4" }), E("atacar", { atacante: ham, objetivo: "Ana", arma: "garras", dano: "1d6" })];
   t(rs.every((r) => !r.error), "tres turnos resueltos en una respuesta (jugador y dos enemigos): ninguno es rechazado", rs.map((r) => (r.error ? r.contenido.slice(0, 60) : "ok")).join(" | "));
-  const r = E("infligir_herida", { nombre: "Beto", causa: "menor", tipo: "contusion", gravedad: "leve", ubicacion: "brazo derecho" });
-  t(!r.error, "en combate infligir_herida no pide cita (con varias acciones resueltas)", r.error ? r.contenido.slice(0, 80) : "");
+  const r = E("anotar_herida", { nombre: "Beto", texto: "leve contusión, brazo derecho" });
+  t(!r.error, "en combate anotar_herida no pide cita (con varias acciones resueltas)", r.error ? r.contenido.slice(0, 80) : "");
   E("terminar_combate", {});
-  const r2 = E("infligir_herida", { nombre: "Beto", causa: "menor", tipo: "contusion", gravedad: "leve", ubicacion: "brazo derecho" });
+  const r2 = E("anotar_herida", { nombre: "Beto", texto: "leve contusión, brazo derecho" });
   t(!!r2.error, "al terminar el combate en el mismo turno, la guarda vuelve a pedir cita");
   liberarDados(); fijarAccionesDelTurno(null);
 }

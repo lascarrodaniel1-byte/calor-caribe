@@ -1,9 +1,20 @@
-// Armaduras y armas: lo que llevas puesto decide si un golpe atraviesa y lo
-// grave que es la herida. Cada pieza protege unas regiones y frena distinto el
+// Armaduras y armas: lo que llevas puesto decide si un golpe atraviesa y cuánto
+// daño frena. Cada pieza protege unas regiones y frena distinto el
 // corte, la punta y el golpe contundente; cada arma penetra distinto. Un cuchillo
-// lanzado al azar no pasa una coraza; una maza hace daño grave aun a través de ella.
+// lanzado al azar no pasa una coraza; una maza hace más daño a través de ella.
 import type { Personaje } from "./estado.js";
-import type { Ubicacion } from "./heridas.js";
+import { tirar } from "./dados.js";
+
+export const UBICACIONES = ["cabeza", "cuello", "torso", "abdomen", "brazo izquierdo", "brazo derecho", "pierna izquierda", "pierna derecha"] as const;
+export type Ubicacion = (typeof UBICACIONES)[number];
+const TABLA_UBICACION: [number, Ubicacion][] = [
+  [1, "cabeza"], [2, "cuello"], [6, "torso"], [9, "abdomen"], [11, "brazo izquierdo"], [13, "brazo derecho"], [16, "pierna izquierda"], [20, "pierna derecha"],
+];
+/** Tira en qué parte del cuerpo cae un golpe (decide qué pieza de armadura lo frena). */
+export function tirarUbicacion(): Ubicacion {
+  const d = tirar("1d20").total;
+  return TABLA_UBICACION.find(([max]) => d <= max)![1];
+}
 
 export const TIPOS_DANO_ARMADURA = ["corte", "punta", "contundente"] as const;
 export type TipoDanoArmadura = (typeof TIPOS_DANO_ARMADURA)[number];

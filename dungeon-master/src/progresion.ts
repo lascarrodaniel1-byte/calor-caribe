@@ -8,7 +8,6 @@ import { despertarMagia, ajustarMaestriaHechicero } from "./magia.js";
 import type { Partida, Personaje } from "./estado.js";
 import { CLASES } from "./mundo.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
-import { pvMaxEfectivo } from "./heridas.js";
 import { CON_ATAQUE_ADICIONAL } from "./rasgos.js";
 import { ATRIBUTOS, mod, valor, type Atributo } from "./reglas.js";
 
@@ -29,14 +28,14 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
   "Berserker de Ceniza": {
     2: ["Ataque temerario: ventaja en sus ataques cuerpo a cuerpo de FUE, pero los ataques contra él tienen ventaja", "Sentido del peligro: ventaja en salvaciones de DES contra efectos que pueda ver"],
     3: ["Furia lúcida: el trance de la furia se aclara; ya distingue aliados de enemigos", "Furia (3 usos por descanso largo)", "Senda de la Ceniza: en furia, la ceniza de su piel arde: los atacantes cuerpo a cuerpo que lo golpean sufren 1d4 de fuego"],
-    5: ["Movimiento rápido: +3 m de velocidad sin armadura pesada", "Furia que cierra las heridas: mientras dura la furia, sus heridas rojas dejan de sangrar (se reabren al terminar)"],
+    5: ["Movimiento rápido: +3 m de velocidad sin armadura pesada", "Furia que contiene la sangre: mientras dura la furia, su hemorragia deja de sangrar (se reabre al terminar)"],
     6: ["Furia (4 usos por descanso largo)"],
   },
   "Caballero Juramentado": {
     2: ["Estilo de combate", "Castigo divino (atacar {castigo: true}): al impactar, gasta 5 PV de su reserva para +2d8 de daño radiante (3d8 con 3 votos, 4d8 con 5; un dado más contra no-muertos y malditos)"],
-    3: ["Salud divina: casi inmune a las infecciones comunes (+5 a esas salvaciones; no a la Podre)", "Ventaja de cada voto: mientras cumple un voto jurado, obtiene su ventaja concreta (la ficha la muestra)"],
+    3: ["Salud divina: casi inmune a las enfermedades comunes (+5 a esas salvaciones)", "Ventaja de cada voto: mientras cumple un voto jurado, obtiene su ventaja concreta (la ficha la muestra)"],
     4: ["Sentido divino mayor: su alcance sube a 36 m"],
-    5: ["Luz contra la Podre: su magia divina expulsa la Podre de una herida (tratar_herida con magia divina; cuesta 10 PV de la reserva en vez de 5). Es la única magia que puede con ella"],
+    5: ["Luz contra la Podre: su luz purga la Podre de lo que toca (ambientación: sin efecto en las reglas)"],
   },
   "Cazador de Brujas": {
     2: ["Estilo de combate"],
@@ -314,7 +313,7 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   }
   p.nivel = nuevo;
   p.pv_max += ganado;
-  if (p.pv > 0) p.pv = Math.min(p.pv + ganado, pvMaxEfectivo(p)); // subir de nivel no cura a quien está a 0 PV ni pasa del máximo efectivo (heridas abiertas)
+  if (p.pv > 0) p.pv = Math.min(p.pv + ganado, p.pv_max); // subir de nivel no cura a quien está a 0 PV ni pasa del máximo efectivo (heridas abiertas)
   if (p.px === undefined || p.px < PX_NIVEL[nuevo - 1]) p.px = PX_NIVEL[nuevo - 1];
   const rasgos = [...(RASGOS_NIVEL[p.clase]?.[nuevo] ?? [])];
   if (p.clase === "Mercenario del Cuervo") {
@@ -340,7 +339,7 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   const comp = 2 + Math.floor((nuevo - 1) / 4);
   return [
     `⬆ ${p.nombre} sube al nivel ${nuevo} (${p.clase}).`,
-    `PV: +${ganado} (${detalle}) → ${p.pv}/${pvMaxEfectivo(p)}.`,
+    `PV: +${ganado} (${detalle}) → ${p.pv}/${p.pv_max}.`,
     `Bonificador de competencia: +${comp}.`,
     cambioAtr.length ? `Aumento de característica: ${cambioAtr.join(", ")}.` : "",
     rasgos.length ? `Rasgos nuevos:\n- ${rasgos.join("\n- ")}` : nuevo > 5 ? "Sin rasgos de clase predefinidos para este nivel: el DM puede concederle uno acorde a su clase (anótalo en notas)." : "",

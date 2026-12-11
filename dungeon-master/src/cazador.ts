@@ -7,7 +7,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { curaConRunas, esCazador, MAX_HOJAS, papelesDe, potenciaDe, type RegistroMagia } from "./cazador_base.js";
 import type { EstadoJefe, Criatura } from "./bestiario.js";
 import { aplicarCondicion, localizar } from "./combate.js";
-import { bajarHerida } from "./heridas.js";
+import { cortarHemorragia } from "./heridas.js";
 import { buscarLugar, rumboEntre } from "./mapa.js";
 import { distanciaPlano } from "./espacio.js";
 import { registrarPnj } from "./narrativa.js";
@@ -67,7 +67,7 @@ function herido(partida: Partida, nombre: string): { nombre: string; herido: boo
   const pnj = Object.values(partida.combate?.pnj ?? {}).find((x) => norm(x.nombre) === n);
   if (pnj) return { nombre: pnj.nombre, herido: pnj.pv !== undefined && pnj.pv_max !== undefined ? pnj.pv < pnj.pv_max : true };
   const pj = Object.values(partida.personajes).find((x) => norm(x.nombre) === n);
-  if (pj) return { nombre: pj.nombre, herido: pj.pv < pj.pv_max || pj.heridas.length > 0 };
+  if (pj) return { nombre: pj.nombre, herido: pj.pv < pj.pv_max };
   throw new Error(`«${nombre}» no es un rival conocido en la escena.`);
 }
 
@@ -156,26 +156,14 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
   }
 }
 
-/** Con runas de curación y un combate en curso: cada asalto cierran una herida leve; cada tres, una moderada baja a leve. */
+/** Con runas de curación y un combate en curso: cada asalto cierran la hemorragia de quien sangra dentro de las runas. */
 export function curarConRunas(partida: Partida): string[] {
   const z = partida.runas;
   if (!z?.curacion || !partida.combate) return [];
   const out: string[] = [];
-  const ronda = partida.combate.ronda;
   for (const p of Object.values(partida.personajes)) {
     if (p.condiciones.includes("muerto") || p.pv <= 0) continue;
-    const leve = p.heridas.find((h) => h.gravedad === "leve");
-    if (leve) {
-      p.heridas = p.heridas.filter((h) => h !== leve);
-      out.push(`📜 Las runas cierran la herida leve ${leve.id} de ${p.nombre}.`);
-    }
-    if (ronda % 3 === 0) {
-      const mod = p.heridas.find((h) => h.gravedad === "moderada" && h.zona_vital !== "roja");
-      if (mod) {
-        bajarHerida(mod);
-        out.push(`📜 Las runas bajan la herida ${mod.id} de ${p.nombre} un nivel (ahora ${mod.gravedad}).`);
-      }
-    }
+    if (cortarHemorragia(p)) out.push(`📜 Las runas cierran la hemorragia de ${p.nombre}.`);
   }
   return out;
 }

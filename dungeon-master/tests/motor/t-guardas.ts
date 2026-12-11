@@ -1,4 +1,4 @@
-// Guardas del turno: sin combate, infligir_herida y los saltos de tiempo de 6 h o más exigen citar lo que escribieron los jugadores.
+// Guardas del turno: sin combate, anotar_herida y los saltos de tiempo de 6 h o más exigen citar lo que escribieron los jugadores.
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar, fijarAccionesDelTurno, accionesDelTurno } from "../../src/herramientas.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
@@ -12,7 +12,7 @@ function mesa() {
   E("tiempo", { fijar: { dia: 1, hora: 9 } });
   return { p, E, varok: p.personajes.Varok, ana: p.personajes.Ana };
 }
-const herida = { nombre: "Varok", causa: "menor", tipo: "corte", gravedad: "leve", ubicacion: "brazo derecho" };
+const herida = { nombre: "Varok", texto: "leve corte, brazo derecho" };
 const seg = (p: any) => p.reloj.segundos;
 const estados = (p: any) => Object.values<any>(p.personajes).map((x) => `${x.sustento?.hambre ?? 0}/${x.sustento?.sed ?? 0}/${x.condiciones.join(",")}`).join(";");
 
@@ -20,17 +20,17 @@ const estados = (p: any) => Object.values<any>(p.personajes).map((x) => `${x.sus
 { const { p, E, varok } = mesa();
   fijarAccionesDelTurno(["Ana: Pulso la palanca del Altar Quemado con cuidado", "Varok: Miro el mapa"]);
   t(accionesDelTurno()?.length === 2, "accionesDelTurno devuelve las acciones fijadas");
-  let r = E("infligir_herida", herida);
-  t(!!r.error && /No inflijas heridas por tu cuenta/.test(r.contenido) && /Ana: Pulso la palanca/.test(r.contenido), "sin cita: error claro en español con la lista de acciones", r.contenido.slice(0, 90));
+  let r = E("anotar_herida", herida);
+  t(!!r.error && /No anotes heridas por tu cuenta/.test(r.contenido) && /Ana: Pulso la palanca/.test(r.contenido), "sin cita: error claro en español con la lista de acciones", r.contenido.slice(0, 90));
   t(varok.heridas.length === 0, "sin cita: no se crea la herida");
-  r = E("infligir_herida", { ...herida, cita: "esto no lo escribió nadie" });
+  r = E("anotar_herida", { ...herida, cita: "esto no lo escribió nadie" });
   t(!!r.error && varok.heridas.length === 0, "cita falsa: error y sin herida");
-  r = E("infligir_herida", { ...herida, cita: "corto" });
+  r = E("anotar_herida", { ...herida, cita: "corto" });
   t(!!r.error && varok.heridas.length === 0, "cita de 5 letras que no aparece: error");
-  r = E("infligir_herida", { ...herida, cita: "PULSO LA PALANCA DEL ALTAR   QUEMADO" });
+  r = E("anotar_herida", { ...herida, cita: "PULSO LA PALANCA DEL ALTAR   QUEMADO" });
   t(!r.error && varok.heridas.length === 1, "cita literal con otra capitalización: herida creada", String(r.error ? r.contenido : ""));
   fijarAccionesDelTurno(["Ana: Pulsó la acción del péndulo"]);
-  r = E("infligir_herida", { ...herida, cita: "PULSO LA ACCION DEL PENDULO" });
+  r = E("anotar_herida", { ...herida, cita: "PULSO LA ACCION DEL PENDULO" });
   t(!r.error, "la cita ignora tildes", String(r.error ? r.contenido : ""));
   fijarAccionesDelTurno(null);
   t(accionesDelTurno() === null, "fijar null limpia el contexto"); }
@@ -40,15 +40,15 @@ const estados = (p: any) => Object.values<any>(p.personajes).map((x) => `${x.sus
   E("aparecer_criatura", { nombre: "Hambriento", repetir: true }); E("iniciativa", { participantes: ["Ana", "Varok", "Hambriento"] });
   t(!!p.combate, "hay combate en curso");
   fijarAccionesDelTurno(["Ana: Ataco"]);
-  const r = E("infligir_herida", herida);
-  t(!r.error && varok.heridas.length === 1, "con combate: infligir sin cita funciona", String(r.error ? r.contenido : ""));
+  const r = E("anotar_herida", herida);
+  t(!r.error && varok.heridas.length === 1, "con combate: anotar sin cita funciona", String(r.error ? r.contenido : ""));
   fijarAccionesDelTurno(null); }
 
 // (b) sin contexto: todo como antes
 { const { p, E, varok } = mesa();
   t(accionesDelTurno() === null, "por defecto no hay contexto");
-  let r = E("infligir_herida", herida);
-  t(!r.error && varok.heridas.length === 1, "sin contexto: infligir sin cita funciona");
+  let r = E("anotar_herida", herida);
+  t(!r.error && varok.heridas.length === 1, "sin contexto: anotar sin cita funciona");
   const a = seg(p);
   r = E("pasar_tiempo", { dias: 1, calidad: "esfuerzo" });
   t(!r.error && seg(p) === a + 86400, "sin contexto: pasar_tiempo sin cita avanza el reloj");
@@ -95,7 +95,7 @@ const estados = (p: any) => Object.values<any>(p.personajes).map((x) => `${x.sus
 { const { p, E, varok, ana } = mesa();
   fijarAccionesDelTurno(["Ana: Miro el mapa"]);
   const a = seg(p), antes = estados(p);
-  let r = E("infligir_herida", { nombre: "Varok", causa: "menor", tipo: "quemadura", ubicacion: "pierna derecha", descripcion: "quemadura en la pierna" });
+  let r = E("anotar_herida", { nombre: "Varok", texto: "quemadura en la pierna derecha" });
   t(!!r.error && varok.heridas.length === 0, "incidente: la herida inventada se rechaza");
   r = E("pasar_tiempo", { dias: 1, calidad: "esfuerzo" });
   t(!!r.error, "incidente: el día inventado se rechaza");

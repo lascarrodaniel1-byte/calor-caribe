@@ -1,6 +1,7 @@
 // Estados por tipo de daño (docs/DANOS.md, «Estados por tipo de daño»; BALANCE §18): un golpe elemental que causa daño FINAL > 0 puede dejar un estado
 // (fuego → quemado, eléctrico → paralizado…), con SALVACIÓN contra una CD fija derivada del atacante. Todo el mapa es PROPUESTA A CONFIRMAR.
 // Usa el catálogo de condiciones (condiciones.ts): no inventa efectos que el motor no sepa aplicar.
+import { sangra, sangrar } from "./heridas.js";
 import { describir, tirar } from "./dados.js";
 import { condicionInmune, mismaCondicion, reconocer } from "./condiciones.js";
 import { esFisico, ventajaDeEstado, type FuenteDano, type PerfilDano, type TipoDano } from "./danos.js";
@@ -17,7 +18,6 @@ import { distanciaPlano } from "./espacio.js";
 import { BONO_CAUTERIO, RAZA_CENIZO } from "./razas_buffs.js";
 import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
 import { dadosAliento, LARGO_ALIENTO } from "./draconiano.js";
-import { pvMaxEfectivo } from "./heridas.js";
 
 /** Cuánto dura un estado: N asaltos, «breve» (hasta el final de su siguiente turno) o «descanso» (hasta el próximo descanso). */
 type Duracion = number | "breve" | "descanso";
@@ -302,7 +302,7 @@ export function alientoDeAcido(partida: Partida, p: Personaje, objetivos: string
       final = res.final; q.pv = Math.max(0, q.pv - final);
       if (res.detalle.length) log.push(`  ${notaDano(res.detalle).trim()}`);
       if (suelo && final > 0) { const x = danoEnSuelo(q, final, false); if (x) log.push(`  ${x}`); } else { const mi = muerteInstantanea(q, antes, final); if (mi) log.push(`  ${mi}`); }
-      log.push(`  Recibe ${final} de daño (PV ${q.pv}/${pvMaxEfectivo(q)}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
+      log.push(`  Recibe ${final} de daño (PV ${q.pv}/${q.pv_max}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
     } else if (c.tipo === "criatura") {
       const dt = danarConTipo(c.j, falla ? t.total : Math.floor(t.total / 2), "ácido", undefined, ronda(partida));
       final = dt.final; log.push(`  ${dt.texto}`);
@@ -345,7 +345,7 @@ function danarArde(partida: Partida, c: Combatiente): string | null {
     const res = aplicarDanoAPersonaje(p, t.total, "fuego");
     const suelo = p.pv <= 0;
     p.pv = Math.max(0, p.pv - res.final);
-    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${pvMaxEfectivo(p)}).`;
+    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${p.pv_max}).`;
     if (suelo && res.final > 0) { const x = danoEnSuelo(p, res.final, false); if (x) s += ` ${x}`; }
     return s;
   }
@@ -407,8 +407,11 @@ export function purgarEstadosHeredados(partida: Partida): string[] {
 export function pasarAsaltoEstados(partida: Partida): string[] {
   const r = ronda(partida);
   const reg = partida.estadosDano;
-  if (!reg?.length || !partida.combate) return [];
+  if (!partida.combate) return [];
   const out: string[] = [];
+  // Hemorragia: 1 PV por asalto a cada PJ que sangra (la persona que la sufre sigue en pie; a 0 PV cuenta como golpe en el suelo).
+  for (const p of Object.values(partida.personajes)) if (sangra(p) && !p.condiciones.includes("muerto")) { const x = sangrar(p, 1); if (x) out.push(x); }
+  if (!reg?.length) return out;
   for (const e of [...reg]) {
     let c: Combatiente;
     try { c = localizar(partida, e.nombre); } catch { reg.splice(reg.indexOf(e), 1); continue; } // ya no está en escena
@@ -436,4 +439,5 @@ ${Object.entries(ESTADOS_POR_DANO).map(([t, d]) => `- ${t} → ${d!.normal.map((
 - Equipo: una resistencia completa al tipo (encantamiento, racial…) o un material rudimentario (pieles de bárbaro: frío…) da ventaja en la salvación del estado (una sola vez) y la tirada dice cuál (consultar_reglas equipo).
 - Esencia Clara (vial, 50 po; nombre propuesto): quita TODOS los estados temporales (quemado, paralizado, ralentizado, envenenado, ensordecido, cegado, aturdido, corroído, debilitado), también los de la Hiel y los puestos a mano, sin dejar asalto de inmunidad. No toca maldiciones, enfermedades, heridas ni agotamiento. Pide receptor; si está incapacitado, otro debe dársela (portador distinto).
 - Duración: en combate, por asaltos. Fuera de combate, por RELOJ («breve» = 1 asalto = 6 s; N asaltos = 6·N s): caducan cuando el reloj avanza (pasar_tiempo, tiempo avanzar); no arden fuera de combate. Al iniciar un combate se purgan los que venían de fuera (menos corroído, hasta el descanso). La Hiel de Víbora Gris deja envenenado 1 h y paralizado 1 min por reloj (sobreviven al combate). Ralentizado: velocidad a la mitad y desventaja en salvaciones de DES. Corroído: CA −1. Debilitado: desventaja en pruebas.
+- Hemorragia: 1 PV por asalto (PJ) hasta detener_hemorragia o curación mágica; en combate sangra sola al cambiar de asalto.
 - Tragado: el daño de dentro (eléctrico, ácido) no da estado.`;

@@ -60,8 +60,8 @@ t(idiomasIniciales({ raza: VIEJA, clase: "Mercenario del Cuervo", atributos: { i
     intenta("salvacion", () => E("prueba", { quien: "Pip", salvacion: "sab", cd: 12, motivo: "miedo: asustado por el ogro" })),
     intenta("empunar", () => E("empunar", { quien: "Pip", principal: "Hacha de guerra", a_dos_manos: true })),
     intenta("descanso", () => E("descanso", { tipo: "corto" })), intenta("recursos", () => E("usar_recurso", { quien: "Pip", accion: "ver" })),
-    intenta("idiomas", () => E("idioma", { accion: "ver", quien: "Pip" })), intenta("curacion", () => E("tratar_herida", { quien: "Pip", herida: 1 })),
-  ].filter(Boolean).filter((x) => !/tratar_herida|herida/i.test(x)); // tratar_herida sin heridas puede avisar: no es lo que se prueba
+    intenta("idiomas", () => E("idioma", { accion: "ver", quien: "Pip" })), intenta("curacion", () => E("detener_hemorragia", { quien: "Pip", herida: 1 })),
+  ].filter(Boolean).filter((x) => !/detener_hemorragia|herida/i.test(x)); // detener_hemorragia sin hemorragia puede avisar: no es lo que se prueba
   t(fallos.length === 0, "ficha, estado del DM, rasgos, ayuda, clima, daño, velocidad, pruebas, empuñar, descanso, recursos e idiomas funcionan", fallos.join(" / ").slice(0, 300));
   t(rasgosAutomaticos(pip).length === rasgosAutomaticos(copia.personajes.Hugo).length - 1 || !rasgosAutomaticos(pip).some((x) => /Valiente|Sigilo natural|Afortunado|Obstinación/.test(x)), "sin rasgos de raza: ni Valiente, ni Sigilo natural, ni Afortunado, ni Obstinación");
   t(ventajaRacial(pip, "miedo") === null && adaptacionDe(pip).frio === undefined && adaptacionDe(pip).humedad === undefined, "sin ventaja contra el miedo y neutral al clima");

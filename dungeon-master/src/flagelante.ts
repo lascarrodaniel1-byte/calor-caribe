@@ -1,12 +1,12 @@
 // Flagelante de Haema: monje guerrero hecho para recibir daño y devolverlo. Su comunión del dolor le da más daño cuanto
 // más cerca de la muerte está (cuatro niveles por cuartos de PV, sin tocar sus características), devuelve el golpe a
-// quien lo hiere, cura sus heridas con la sangre ajena y ata o acerca a sus enemigos con las cadenas.
+// quien lo hiere, se cura con la sangre ajena y ata o acerca a sus enemigos con las cadenas.
 import type { Partida, Personaje } from "./estado.js";
 import { danar } from "./bestiario.js";
 import { aplicarCondicion, condsDe, localizar, puedeActuar, turnoDe, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
 import { bonoDolor, esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "./flagelante_base.js";
-import { bajarZona, pvMaxEfectivo, REGLAS } from "./heridas.js";
+import { cortarHemorragia } from "./heridas.js";
 import { motivoNoActua, reconocer } from "./condiciones.js";
 import { actualizarPlano, distanciaPlano } from "./espacio.js";
 import { bonoManiobra } from "./maniobras.js";
@@ -69,9 +69,6 @@ export function devolverDolor(partida: Partida, e: DatosAtaque, r: ResultadoAtaq
 
 // ------------------------------------------------------------------ sangre ajena
 
-const ORDEN = ["critica", "grave", "moderada", "leve"] as const;
-const ZONAS = ["roja", "ambar", "verde"];
-
 export function sangreAjena(partida: Partida, d: { quien: string; objetivo: string }): string {
   const p = flagelante(partida, d.quien);
   exigirLibre(p, "Sangre ajena");
@@ -93,24 +90,14 @@ export function sangreAjena(partida: Partida, d: { quien: string; objetivo: stri
   return curarConSangre(p, c.nombre, `2d6+${p.nivel}`).join("\n");
 }
 
-/** Cura al Flagelante con sangre ajena: PV, hemorragias cerradas y su herida más grave baja un nivel. */
+/** Cura al Flagelante con sangre ajena: PV y su hemorragia se detiene. */
 function curarConSangre(p: Personaje, de: string, dados: string): string[] {
   const lineas: string[] = [];
   const cura = tirar(dados);
   const antes = p.pv;
-  p.pv = Math.min(pvMaxEfectivo(p), p.pv + cura.total);
-  lineas.push(`${p.nombre} recoge la sangre de ${de}: ${describir(cura)} → recupera ${p.pv - antes} PV (${p.pv}/${pvMaxEfectivo(p)}).`);
-  for (const h of p.heridas) { h.sangrando = false; h.escalada = undefined; h.reloj = undefined; }
-  const h = [...p.heridas].sort((a, b) => ZONAS.indexOf(a.zona_vital) - ZONAS.indexOf(b.zona_vital) || ORDEN.indexOf(a.gravedad) - ORDEN.indexOf(b.gravedad))[0];
-  if (h) {
-    bajarZona(h);
-    if (h.gravedad === "leve") { p.heridas = p.heridas.filter((x) => x !== h); lineas.push(`La herida ${h.id} se cierra del todo.`); }
-    else {
-      h.gravedad = ORDEN[ORDEN.indexOf(h.gravedad) + 1];
-      h.dias_restantes = Math.min(h.dias_restantes, tirar(REGLAS[h.gravedad].dias).total);
-      lineas.push(`La herida ${h.id} se cierra un poco (ahora ${h.gravedad}) y todas dejan de sangrar.`);
-    }
-  } else lineas.push("No tiene heridas que cerrar.");
+  p.pv = Math.min(p.pv_max, p.pv + cura.total);
+  lineas.push(`${p.nombre} recoge la sangre de ${de}: ${describir(cura)} → recupera ${p.pv - antes} PV (${p.pv}/${p.pv_max}).`);
+  if (cortarHemorragia(p)) lineas.push("Su hemorragia se detiene.");
   lineas.push(`Su dolor baja a ${nivelDolor(p)}/4.`);
   return lineas;
 }

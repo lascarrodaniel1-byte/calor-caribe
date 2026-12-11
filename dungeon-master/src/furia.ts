@@ -1,11 +1,11 @@
 // La furia del Berserker de Ceniza: un vestigio de la conexión con Æsir, el dios más antiguo. Al invocarla el pelo se vuelve del
 // color de la ceniza. Nivel 1-4: entra en trance y no distingue aliados de enemigos. Desde el nivel 5, el trance se
-// aclara. En el nivel 7 la furia cierra temporalmente las heridas rojas. Siempre: +2 al daño cuerpo a cuerpo, resistencia
-// al daño físico y las penalizaciones de las heridas no cuentan mientras dura. Siempre cobra su precio: INT y CAR
+// aclara. En el nivel 7 la furia contiene temporalmente la hemorragia. Siempre: +2 al daño cuerpo a cuerpo y resistencia
+// al daño físico. Siempre cobra su precio: INT y CAR
 // a la mitad (para +2 a FUE) mientras dura. Es el fuego de Æsir, el dios más antiguo.
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { ajustarPV, pvMaxEfectivo } from "./heridas.js";
+import { sangra } from "./heridas.js";
 import { localizar, puedeActuar, type Combatiente } from "./combate.js";
 import { distanciaPlano } from "./espacio.js";
 import { agregarCondicion } from "./condiciones.js";
@@ -30,7 +30,7 @@ export const ASALTOS_FURIA = 10;
 export const enFuria = (p: Personaje) => !!p.furia?.activa;
 /** Nivel 1-4: el trance lo ciega. */
 export const enTrance = (p: Personaje) => enFuria(p) && p.nivel < nvl(3);
-/** Nivel 7: la furia cierra las heridas rojas mientras dura. */
+/** Nivel 7: la furia contiene la hemorragia mientras dura (se reabre al terminar). */
 export const cierraRojas = (p: Personaje) => enFuria(p) && p.nivel >= nvl(5);
 export const usosFuria = (nivel: number) => (nivel >= nvl(12) ? 5 : nivel >= nvl(6) ? 4 : nivel >= nvl(3) ? 3 : 2);
 
@@ -39,41 +39,31 @@ export function entrarFuria(p: Personaje): string {
   const pesada = armaduraBloqueaFuria(p);
   if (pesada) throw new Error(textoBloqueoFuria(pesada)); // no se gasta el uso: el error corta antes
   p.furia = { activa: true, asaltos: ASALTOS_FURIA };
-  const base = `${p.nombre} invoca la furia: su pelo se vuelve del color de la ceniza y los ojos le arden como brasas. Durante 1 minuto: +2 al modificador de FUE (a cambio, INT y CAR a la mitad), +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante, y las penalizaciones de sus heridas no cuentan.`;
+  const base = `${p.nombre} invoca la furia: su pelo se vuelve del color de la ceniza y los ojos le arden como brasas. Durante 1 minuto: +2 al modificador de FUE (a cambio, INT y CAR a la mitad), +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante y, al ser más fuerte que su dolor, ignora lo que sangra mientras dura (desde el nivel 7).`;
   if (p.nivel < nvl(3))
     return `${base}\nEN TRANCE: a este nivel la furia lo ciega. No distingue aliados de enemigos: cada ataque suyo cae sobre quien tenga a su alcance, amigo o enemigo (el programa lo decide al atacar). Narra su mirada vacía y los gritos de sus compañeros intentando que vuelva en sí.`;
   if (p.nivel >= nvl(5)) {
-    const rojas = p.heridas.filter((h) => h.zona_vital === "roja");
-    return `${base}\nLucidez de furia: distingue a aliados de enemigos. Sus heridas ROJAS se cierran mientras dura${rojas.length ? ` (${rojas.map((h) => h.id).join(", ")} dejan de sangrar y no avanzan)` : ""}: se reabrirán al terminar.`;
+    return `${base}\nLucidez de furia: distingue a aliados de enemigos. Su hemorragia se contiene mientras dura${sangra(p) ? " (deja de perder PV)" : ""}: se reabrirá al terminar.`;
   }
   return `${base}\nLucidez de furia: distingue a aliados de enemigos (el trance de los primeros niveles ya no lo ciega).`;
 }
 
 export function terminarFuria(p: Personaje, motivo = "se apaga"): string {
   if (!enFuria(p)) return "";
-  const cerradas = cierraRojas(p) ? p.heridas.filter((h) => h.zona_vital === "roja") : [];
+  const sangraba = cierraRojas(p) && sangra(p); // la hemorragia que la furia tenía contenida
   p.furia = undefined;
   const lineas = [`La furia de ${p.nombre} ${motivo}: el pelo recobra su color, y el cuerpo cobra lo que la furia ignoró.`];
-  // Las penalizaciones de las heridas vuelven.
-  p.pv = Math.min(p.pv, pvMaxEfectivo(p));
-  // Salvación de CON: si falla, una herida moderada sin tratar se agrava.
-  const cd = 10 + 2 * cerradas.length;
-  const s = salvacion(p, "con", cd);
-  lineas.push(`Salvación de CON al terminar (CD ${cd}${cerradas.length ? `, +2 por cada herida roja reabierta` : ""}): ${s.texto}.`);
-  if (!s.exito) {
-    const mod = p.heridas.find((h) => h.gravedad === "moderada" && h.estado === "sin tratar");
-    if (mod) {
-      mod.gravedad = "grave";
-      ajustarPV(p); // grave resta 6 en vez de 3: los PV actuales no pueden pasar del nuevo máximo
-      lineas.push(`${mod.id} (${mod.descripcion}) se agrava: ahora es GRAVE.`);
-    }
-    if (cerradas.length) {
-      for (const h of cerradas) if (h.reloj !== undefined) h.reloj = Math.max(1, h.reloj - 2);
+  if (sangraba) {
+    // Salvación de CON: si falla, la sangre perdida pasa factura (agotamiento 1).
+    const cd = 12;
+    const s = salvacion(p, "con", cd);
+    lineas.push(`Salvación de CON al terminar (CD ${cd}, la hemorragia se reabre): ${s.texto}.`);
+    if (!s.exito) {
       agregarCondicion(p.condiciones, "agotamiento 1");
-      lineas.push(`Las heridas rojas se reabren peor de lo que se cerraron (−2 asaltos de vida cada una) y queda con agotamiento 1.`);
+      lineas.push("Queda con agotamiento 1.");
     }
+    lineas.push(`La hemorragia de ${p.nombre} vuelve a sangrar: ¡atiéndela ya!`);
   }
-  if (cerradas.length) lineas.push(`Las heridas rojas (${cerradas.map((h) => h.id).join(", ")}) vuelven a sangrar: ¡atiéndelas ya!`);
   return lineas.join("\n");
 }
 
@@ -130,6 +120,6 @@ export function redirigirTrance(partida: Partida, atacante: string, objetivo: st
 }
 
 export const REGLAS_FURIA = `## Furia del Berserker de Ceniza
-- Se invoca con usar_recurso {recurso: "Furia"} (acción adicional; se acaba sola a los 10 asaltos o con usar_recurso {accion: terminar}). Mientras dura: el pelo se vuelve del color de la ceniza; INT y CAR a la mitad y +2 al modificador de FUE (se suma al bono base) (lo aplica el programa en todas las tiradas); +2 al daño cuerpo a cuerpo (lo suma atacar); resistencia al daño contundente, cortante y perforante (lo aplica atacar); las penalizaciones de las heridas no cuentan.
-- Niveles 1-4: es un TRANCE. No distingue aliados de enemigos: al atacar, el programa hace caer el golpe sobre cualquiera a su alcance. Narra su mirada vacía y a los compañeros intentando contenerlo. Desde el nivel 5 el trance se aclara. En el nivel 7 la furia cierra las heridas rojas mientras dura; al terminar se reabren.
-- Al acabar la furia, el programa pide salvación de CON: si falla, una herida moderada sin tratar se agrava (y, en nivel 7, las rojas reabiertas empeoran).`;
+- Se invoca con usar_recurso {recurso: "Furia"} (acción adicional; se acaba sola a los 10 asaltos o con usar_recurso {accion: terminar}). Mientras dura: el pelo se vuelve del color de la ceniza; INT y CAR a la mitad y +2 al modificador de FUE (se suma al bono base) (lo aplica el programa en todas las tiradas); +2 al daño cuerpo a cuerpo (lo suma atacar); resistencia al daño contundente, cortante y perforante (lo aplica atacar).
+- Niveles 1-4: es un TRANCE. No distingue aliados de enemigos: al atacar, el programa hace caer el golpe sobre cualquiera a su alcance. Narra su mirada vacía y a los compañeros intentando contenerlo. Desde el nivel 5 el trance se aclara. En el nivel 7 la furia contiene la hemorragia mientras dura; al terminar se reabre.
+- Al acabar la furia con la hemorragia contenida (nivel 7), el programa pide salvación de CON (CD 12): si falla, agotamiento 1.`;

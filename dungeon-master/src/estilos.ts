@@ -25,7 +25,7 @@ export const ESTILOS: Estilo[] = [
     id: "haemajitsu", nombre: "Haemajitsu", centro: "impacto y dureza",
     principio: "Sangre propia acumulada en los puntos de contacto y liberada a gran velocidad: sus golpes sin armas pegan como una maza (daño por nivel, contundentes y brutales) y sus manos no se rompen. Pasivo, sin coste en PV: es su forma de pelear.",
     tecnicas: [
-      { nombre: "Puño de Haema", efecto: "golpe que agrava la herida como una maza (pasivo, siempre activo)" },
+      { nombre: "Puño de Haema", efecto: "golpe que golpea como una maza (pasivo, siempre activo)" },
       { nombre: "Fluir", efecto: "reacción (solo cuerpo a cuerpo): la sangre acude al punto del golpe y reduce su daño en un dado de Haemajitsu + mod. CON, mínimo 1 (automático)" },
       { nombre: "Corriente carmesí", efecto: "sus golpes se resuelven como un martillo de guerra: rompen la guardia, penetran y agravan la herida más hondo que una maza (automático)" },
     ],
@@ -46,7 +46,7 @@ export const ESTILOS: Estilo[] = [
     principio: "Pies clavados: ventaja en las pruebas para no ser empujado ni lanzado (automático).",
     tecnicas: [
       { nombre: "Postura de muro", efecto: "+1 a la CA contra ataques cuerpo a cuerpo mientras no haya corrido ni se haya retirado este asalto (automático)" },
-      { nombre: "Golpe de yunque", efecto: "atacar con yunque: true; el golpe aplasta la armadura (se resuelve como un martillo de guerra: penetra y agrava la herida) (automático)" },
+      { nombre: "Golpe de yunque", efecto: "atacar con yunque: true; el golpe aplasta la armadura (se resuelve como un martillo de guerra: penetra la armadura) (automático)" },
       { nombre: "Montaña", efecto: "inmóvil: nadie puede empujarlo ni lanzarlo, ni derribarlo con una maniobra (automático)" },
     ],
     ensena: "Los enanos de Karak-Dûm", clases: ["Berserker de Ceniza", "Caballero Juramentado"],

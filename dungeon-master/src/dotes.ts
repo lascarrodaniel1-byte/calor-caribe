@@ -4,7 +4,6 @@ import type { Partida, Personaje } from "./estado.js";
 import { ALDESCANSAR } from "./recursos.js";
 import { valor, type Atributo } from "./reglas.js";
 import { tiene } from "./dotes_base.js";
-import { pvMaxEfectivo } from "./heridas.js";
 import { CLASE_CANTOR, TOPE_CAR_CANTOR } from "./bardo_base.js";
 
 export { tiene, opcionDe } from "./dotes_base.js";
@@ -20,7 +19,7 @@ export interface Dote {
 }
 
 export const DOTES: Dote[] = [
-  { id: "cicatrizado", nombre: "Cicatrizado", requisito: { atributos: ["con"], minimo: 13 }, mas1: "con", efecto: "+2 a las tiradas de recuperación de heridas y ventaja en las salvaciones contra infección y Podre" },
+  { id: "cicatrizado", nombre: "Cicatrizado", requisito: { atributos: ["con"], minimo: 13 }, mas1: "con", efecto: "Ventaja en las salvaciones contra enfermedades" },
   { id: "terco", nombre: "Terco", requisito: { atributos: ["con"], minimo: 13 }, efecto: "ventaja en las salvaciones contra muerte; una vez por descanso largo, al caer a 0 PV se queda en pie con 1 PV" },
   { id: "duro_de_pelar", nombre: "Duro de pelar", requisito: { atributos: ["con"], minimo: 13 }, efecto: "+2 PV máximos por nivel (también los ya ganados)" },
   { id: "golpe_demoledor", nombre: "Golpe demoledor", requisito: { atributos: ["fue"], minimo: 13 }, efecto: "con arma pesada o a dos manos puede atacar con −5 al ataque y +10 al daño (atacar {golpe_demoledor: true})" },
@@ -33,7 +32,7 @@ export const DOTES: Dote[] = [
   { id: "jinete", nombre: "Jinete", requisito: { atributos: ["des"], minimo: 11 }, efecto: "si lo derriban de la montura aterriza de pie sin tirada; su montura controlada también puede atacar" },
   { id: "pasos_de_gato", nombre: "Pasos de gato", requisito: { atributos: ["des"], minimo: 13 }, mas1: "des", efecto: "ventaja en Sigilo" },
   { id: "lengua_de_plata", nombre: "Lengua de plata", requisito: { atributos: ["car"], minimo: 13 }, mas1: "car", opciones: ["persuasion", "intimidacion"], efecto: "ventaja en Persuasión o en Intimidación (la que elija al tomarla)" },
-  { id: "manos_de_cirujano", nombre: "Manos de cirujano", requisito: { atributos: ["int", "sab"], minimo: 13 }, efecto: "+2 al tratar heridas y el kit de sanador le vale como herramientas de cirujano" },
+  { id: "manos_de_cirujano", nombre: "Manos de cirujano", requisito: { atributos: ["int", "sab"], minimo: 13 }, efecto: "+2 a detener hemorragias (Medicina)" },
   { id: "discipulo_de_escuela", nombre: "Discípulo de escuela", requisito: { atributos: ["int"], minimo: 15, clase: "Hechicero" }, efecto: "puede dominar un tipo de magia más de los que le tocan por nivel (aprender_tipo)" },
 ];
 
@@ -74,7 +73,7 @@ export function tomarDote(p: Personaje, nombre: string, opcion?: string): string
   if (d.id === "duro_de_pelar") {
     const mas = 2 * p.nivel;
     p.pv_max += mas;
-    if (p.pv > 0) p.pv = Math.min(p.pv + mas, pvMaxEfectivo(p));
+    if (p.pv > 0) p.pv = Math.min(p.pv + mas, p.pv_max);
     lineas.push(`+${mas} PV máximos (${p.pv_max}).`);
   }
   (p.dotes ??= []).push(id);

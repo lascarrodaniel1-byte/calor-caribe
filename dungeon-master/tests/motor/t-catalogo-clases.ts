@@ -33,7 +33,7 @@ for (const n of ["lanzar_hechizo", "aprender_tipo", "inventar_hechizo", "compren
 t(nombres.every((n) => linea(tipica, n) || aparte.includes(n)), "todas las herramientas siguen alcanzables (línea o nombre)");
 t(catalogoCompacto(["Hechicero", "Flagelante", "Mercenario del Cuervo"]) === tipica, "el orden de las clases no cambia el texto (prefijo estable)");
 t(catalogoCompacto([]) !== completo && catalogoCompacto([]).includes("sangre_ajena,"), "lista vacía: todas por nombre");
-t(tipica.length < completo.length - 3500, `ahorro real: ${completo.length} → ${tipica.length} car.`);
+t(tipica.length < completo.length - 3000, `ahorro real: ${completo.length} → ${tipica.length} car.`);
 const r = consultarReglas("accion", "papeles");
 t(/papeles:/.test(r) && /Esquema:/.test(r), "una acción omitida se sigue consultando con consultar_reglas {tema: accion}");
 const web = readFileSync(new URL("../../web/artifact.template.html", import.meta.url), "utf8");

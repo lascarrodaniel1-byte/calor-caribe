@@ -1,5 +1,5 @@
 // La sal: en Velmora los muertos sin rito de sal y fuego se levantan. Los frascos de sal del Cazador de Brujas (y de quien los lleve)
-// sirven para cuatro cosas: un círculo que frena a los no-muertos, lanzarla contra ellos, salar una herida con Podre y el rito del cadáver.
+// sirven para tres cosas: un círculo que frena a los no-muertos, lanzarla contra ellos y el rito del cadáver.
 import { aplicarCondicion, localizar, type Combatiente } from "./combate.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -48,13 +48,11 @@ export function bloqueoDeSal(partida: Partida, at: Combatiente, ob: Combatiente,
 }
 
 export interface DatosSal {
-  accion: "circulo" | "lanzar" | "herida" | "cadaver" | "romper";
+  accion: "circulo" | "lanzar" | "cadaver" | "romper";
   quien: string;
-  /** circulo: quiénes quedan dentro (por defecto, todo el grupo). lanzar: el no-muerto. herida/cadaver: a quién. */
+  /** circulo: quiénes quedan dentro (por defecto, todo el grupo). lanzar: el no-muerto. cadaver: a quién. */
   objetivo?: string;
   protegidos?: string[];
-  /** herida: la herida (por defecto, una con Podre). */
-  herida?: string;
 }
 
 const vivos = (partida: Partida) => Object.values(partida.personajes).filter((p) => !p.condiciones.includes("muerto"));
@@ -96,21 +94,6 @@ export function sal(partida: Partida, d: DatosSal, atacar: AtacarFn): { texto: s
     }
     return { texto: r.texto + extra, publico: r.aviso };
   }
-  if (d.accion === "herida") {
-    const paciente = d.objetivo ? pj(partida, d.objetivo) : p;
-    const h = d.herida ? paciente.heridas.find((x) => x.id.toLowerCase() === d.herida!.toLowerCase()) : paciente.heridas.find((x) => x.podre) ?? paciente.heridas[0];
-    if (!h) throw new Error(`${paciente.nombre} no tiene esa herida.`);
-    if (h.salada) throw new Error(`La herida ${h.id} ya está salada: la sal no vuelve a morder.`);
-    gastar(p, 1);
-    h.salada = true;
-    if (h.podre) {
-      const antes = h.dias_podre ?? 0;
-      h.dias_podre = Math.max(0, antes - 3);
-      return { texto: `${p.nombre} sala la herida ${h.id} de ${paciente.nombre} (escuece como el fuego): la Podre retrocede 3 días (${antes}/7 → ${h.dias_podre}/7). Gana tiempo, no la cura: hay que cortarla o cauterizarla.`, publico: `🧂 ${p.nombre} sala la herida de ${paciente.nombre}.` };
-    }
-    h.desinfectada = true;
-    return { texto: `${p.nombre} sala la herida ${h.id} de ${paciente.nombre}: queda desinfectada (ayuda contra la infección).`, publico: `🧂 ${p.nombre} sala la herida de ${paciente.nombre}.` };
-  }
   // cadaver
   if (!d.objetivo) throw new Error("cadaver: di el muerto (objetivo).");
   const muerto = pj(partida, d.objetivo);
@@ -118,7 +101,7 @@ export function sal(partida: Partida, d: DatosSal, atacar: AtacarFn): { texto: s
   if (muerto.salado) throw new Error(`${muerto.nombre} ya recibió el rito.`);
   gastar(p, 2);
   muerto.salado = true;
-  return { texto: `${p.nombre} cubre el cuerpo de ${muerto.nombre} de sal (2 frascos) y le prende fuego: el rito de sal y fuego. ${muerto.nombre} descansa y no se alzará, ni por la Podre.`, publico: `🧂 ${p.nombre} da a ${muerto.nombre} el rito de sal y fuego: descansa.` };
+  return { texto: `${p.nombre} cubre el cuerpo de ${muerto.nombre} de sal (2 frascos) y le prende fuego: el rito de sal y fuego. ${muerto.nombre} descansa y no se alzará.`, publico: `🧂 ${p.nombre} da a ${muerto.nombre} el rito de sal y fuego: descansa.` };
 }
 
 export function textoSal(partida: Partida): string {
@@ -126,4 +109,4 @@ export function textoSal(partida: Partida): string {
   return s ? `## Círculo de sal\nProtege a ${s.protegidos.join(", ")} (lo trazó ${s.por}, CD ${s.cd}): los no-muertos necesitan superar SAB cada asalto para atacarlos cuerpo a cuerpo.` : "";
 }
 
-export const REGLAS_SAL = `- La sal (sal): los muertos sin rito de sal y fuego se levantan, y la sal los frena. El Cazador lleva 5 frascos («Frascos de sal (5)» en el inventario) y cualquiera con frascos puede usarlos. Círculo (1 frasco el Cazador, 2 el resto): los no-muertos deben superar SAB (CD 8 + competencia + SAB del que lo traza) cada asalto para atacar cuerpo a cuerpo a los de dentro; dura una hora; no frena ataques a distancia ni a los vivos. Lanzar (1 frasco): ataque a distancia contra un no-muerto; si impacta, hace 1d6 y no regenera ni se cura hasta el final del combate (sirve contra las regeneraciones). Salar una herida (1 frasco, una vez por herida): con Podre, la hace retroceder 3 días; sin Podre, la desinfecta. Rito del cadáver (2 frascos y fuego): el muerto descansa y no se alza, ni por la Podre.`;
+export const REGLAS_SAL = `- La sal (sal): los muertos sin rito de sal y fuego se levantan, y la sal los frena. El Cazador lleva 5 frascos («Frascos de sal (5)» en el inventario) y cualquiera con frascos puede usarlos. Círculo (1 frasco el Cazador, 2 el resto): los no-muertos deben superar SAB (CD 8 + competencia + SAB del que lo traza) cada asalto para atacar cuerpo a cuerpo a los de dentro; dura una hora; no frena ataques a distancia ni a los vivos. Lanzar (1 frasco): ataque a distancia contra un no-muerto; si impacta, hace 1d6 y no regenera ni se cura hasta el final del combate (sirve contra las regeneraciones). Rito del cadáver (2 frascos y fuego): el muerto descansa y no se alza.`;

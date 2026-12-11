@@ -3,6 +3,7 @@
 // lo levanta con 1 PV. Tres éxitos lo estabilizan; tres fallos lo matan. Cada golpe que recibe en el suelo es un fallo
 // (dos si es crítico) y un golpe de tantos PV como su máximo lo mata en el acto.
 import { tiene } from "./dotes_base.js";
+import { sangreFria } from "./flagelante_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { resolverPrueba } from "./pruebas.js";
@@ -35,11 +36,10 @@ export function caerA0(p: Personaje): string {
   if (tiene(p, "terco") && !p.gastados?.["Terco"]) {
     (p.gastados ??= {})["Terco"] = 1;
     p.pv = 1;
-    // Si el mismo golpe abrió una herida que «cae inconsciente» (zona roja), Terco manda: sigue en pie con la herida abierta
-    // (sangrado, reloj y demás efectos siguen), pero no queda inconsciente por ella.
+    // Terco manda: sigue en pie (si venía inconsciente por otra causa, deja de estarlo).
     const eraInconsciente = p.condiciones.includes("inconsciente");
     quitarInconsciente(p);
-    return `💪 ${p.nombre} debería caer a 0 PV, pero es Terco: se queda en pie con 1 PV (una vez por descanso largo)${eraInconsciente ? "; la herida sigue abierta, pero no cae inconsciente" : ""}.`;
+    return `💪 ${p.nombre} debería caer a 0 PV, pero es Terco: se queda en pie con 1 PV (una vez por descanso largo)${eraInconsciente ? "; no cae inconsciente" : ""}.`;
   }
   p.muerte = { exitos: 0, fallos: 0, estable: false, ...(p.muerte?.desventaja ? { desventaja: true } : {}) };
   if (!p.condiciones.includes("inconsciente")) p.condiciones.push("inconsciente");
@@ -89,7 +89,7 @@ export function salvacionMuerte(partida: Partida, nombre: string): string {
   if (m.estable) return `${p.nombre} está estable (inconsciente pero sin riesgo): no necesita más salvaciones. Con 1 PV de cualquier curación despierta; si no, recupera 1 PV en 1d4 horas.`;
   // Objetos que dan ventaja o desventaja en estas salvaciones (los que lleva puestos o consigo).
   const propios = (p.inventario ?? []).map((nom) => Object.values(partida.objetos ?? {}).find((o) => o.nombre.toLowerCase() === nom.toLowerCase())?.verdad ?? "").join(" | ");
-  const ventaja = tiene(p, "terco") || /ventaja en (las )?salvaciones contra muerte/i.test(propios.replace(/desventaja/gi, ""));
+  const ventaja = tiene(p, "terco") || sangreFria(p) || /ventaja en (las )?salvaciones contra muerte/i.test(propios.replace(/desventaja/gi, ""));
   const desventaja = !!m.desventaja || /desventaja en las salvaciones contra muerte/i.test(propios);
   const modo = ventaja && !desventaja ? "ventaja" : desventaja && !ventaja ? "desventaja" : "normal";
   const t = tirar("1d20", modo);
@@ -151,7 +151,7 @@ export function revisarCaidas(partida: Partida, antes: Record<string, { pv: numb
     } else if (a.pv === 0 && p.pv > 0 && vivo(p)) {
       const t = levantarse(p);
       if (t) out.push(t);
-    } else if (p.pv === 0 && vivo(p) && !p.muerte && !p.condiciones.includes("inconsciente (anemia)")) {
+    } else if (p.pv === 0 && vivo(p) && !p.muerte) {
       // Llegó a 0 por un camino que no pasó por aquí (p. ej. se guardó ya a 0 PV).
       const t = caerA0(p);
       if (t) out.push(t);
@@ -168,4 +168,4 @@ export function textoMuerte(p: Personaje): string {
 export const REGLAS_MUERTE = `## A 0 PV: salvaciones contra muerte
 - Quien llega a 0 PV queda inconsciente y el programa lleva la cuenta (verás «A 0 PV, muriéndose: éxitos/fallos» en su ficha). En su turno, haz salvacion_muerte (no tires a mano): 10+ éxito, menos de 10 fallo, 1 son dos fallos, 20 lo levanta con 1 PV. Tres éxitos: estable. Tres fallos: muerto.
 - Cada golpe que recibe en el suelo es un fallo (dos si es crítico) y un golpe de tantos PV como su máximo lo mata: atacar y las habilidades de criaturas lo aplican solos. Un compañero lo estabiliza con estabilizar (prueba de Medicina CD 10). Cualquier curación que le devuelva PV lo despierta.
-- Las hemorragias y las heridas graves siguen su propio sistema: estabilizarlo no detiene una herida roja.`;
+- Una hemorragia sigue: cada asalto que sangra a 0 PV es un fallo, y estabilizarlo no la detiene (detener_hemorragia o curación).`;

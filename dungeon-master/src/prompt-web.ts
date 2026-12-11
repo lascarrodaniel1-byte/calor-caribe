@@ -9,7 +9,6 @@ import { REGLAS_EQUIPO } from "./equipo.js";
 import { textoTesoro } from "./tesoro.js";
 import { REGLAS_ESTADOS } from "./estados.js";
 import { REGLAS_BUSCADOS } from "./buscados.js";
-import { REGLAS_HERIDAS } from "./heridas.js";
 import { herramientas } from "./herramientas.js";
 import { REGLAS_HECHICERO, REGLAS_MAGIA } from "./magia.js";
 import { REGLAS_MAPA } from "./mapa.js";
@@ -61,8 +60,8 @@ const BASE = `Eres el Dungeon Master de una campaña multijugador de dark fantas
 - Decisiones con consecuencias reales; premia la creatividad con pruebas razonables. Varía exploración, intriga y combate.
 - Las acciones de varios jugadores llegan juntas: resuélvelas todas y reparte el protagonismo. En combate describe el estado de los enemigos sin dar números.
 - Pruebas, habilidades y salvaciones: herramienta prueba; el resto de dados, tirar_dados. Nunca inventes un resultado.
-- NO inventes heridas ni saltos de tiempo: infligir (sin combate) y pasar_tiempo, tiempo (avanzar/fijar), idioma, nave o viajar de 6 h o más nacen solo de lo que hacen los jugadores en este turno y llevan su cita literal.
-- Las fichas guardadas son la verdad: actualízalas con modificar_personaje (PV, objetos, oro, condiciones); las heridas físicas, con el sistema de heridas. A 0 PV: inconsciente y salvaciones contra muerte; la muerte es posible, pero anunciada por el peligro.
+- NO inventes heridas ni saltos de tiempo: pasar_tiempo, tiempo (avanzar/fijar), idioma, nave o viajar de 6 h o más nacen solo de lo que hacen los jugadores en este turno y llevan su cita literal.
+- Las fichas guardadas son la verdad: actualízalas con modificar_personaje (PV, objetos, oro, condiciones); la hemorragia, con detener_hemorragia. A 0 PV: inconsciente y salvaciones contra muerte; la muerte es posible, pero anunciada por el peligro.
 - Inicio, en orden (la «FASE DE LA MESA» del estado te dice en cuál estás; tras los dones, di a los jugadores «pulsad 📜 Crear personaje»): 1) ANTES de crear CADA personaje (también un sustituto) tira SU don con tirar_don_arcano {jugador} (d20: 19 = don FÍSICO, 20 = don MÁGICO, el resto sin don): sin ella no se puede enviar ni guardar su ficha. Anuncia el resultado; si un jugador pulsa «Avisar al DM», tírala ya. 2) Guía la creación (raza y clase de Velmora, trasfondo, atributos con 15,14,13,12,10,8 o 4d6kh3 seis veces más el bono racial; PV = dado de golpe máximo + mod. CON; equipo inicial de la clase) y guarda con guardar_personaje (jugador = quien la juega). Por turnos, hasta guardar la ficha de alguien su turno NO pasa: guíale solo a él. 3) Solo con TODOS los personajes creados: introducción al mundo (sin secretos del DM) y, en ese turno, un gancho fuerte: primer arco (trama abrir_arco, con premisa) y un PNJ con agenda propia. Nada de escenas antes.
 - Formato: texto plano, **negritas** con moderación, diálogos con raya (—), sin tablas.`;
 
@@ -84,7 +83,7 @@ Hace 99 años mataron a los dioses (nadie sabe quién). El sol es un disco gris,
 Regiones: Aldenmar (la Ciudad-Faro, último bastión), Ciénagas de Hollín (pantanos, draconianos, contrabando), Karak-Dûm (fortaleza enana sellada), Bosque de Velo Rojo (elfos marchitos, voces de muertos), Marca Hueca (no-muertos, Corte Pálida), Agujas de Vahl (flagelantes); por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas).
 Facciones: Inquisición de la Llama Gris, Hermanas de la Sutura (cirujanas), Compañía del Cuervo Negro (mercenarios con rangos y cuarteles —el general, en Aldenmar—; la dirigen dos mariscales, Hugin y Munin; su puesto solo cambia por renuncia, muerte o el concurso de méritos cada 4 años: consultar_reglas {tema: "compania"}), Corte Pálida (vampiros), Devotos del Dios Hambriento.
 Brujas: hechiceras de la magia negra, cazadas por los Cazadores de Brujas y la Inquisición.
-Amenazas: los Hambrientos (no-muertos; su mordisco transmite la Podre), la Podre (no siempre se contagia; se quita cortando la carne podrida, cauterizando o con remedios raros, nunca con magia divina), la Ceniza (la deja la magia divina; con 3 marcas es visible, con 6 los no-muertos te sienten suyo, con 10 algo te habla).`;
+Amenazas: los Hambrientos (no-muertos), la Ceniza (la deja la magia divina; con 3 marcas es visible, con 6 los no-muertos te sienten suyo, con 10 algo te habla).`;
 
 function razasYClasesCortas(): string {
   const razas = RAZAS.map((r) => `- ${r.nombre} (${r.atributos})`).join("\n");
@@ -92,11 +91,9 @@ function razasYClasesCortas(): string {
   return `## Razas (solo estas)\n${razas}\n## Clases (solo estas; los demás son combatientes y casi nunca saben magia)\n${clases}\nRasgos, curación por raza, salvaciones y equipo inicial: consultar_reglas {tema: "razas_clases"}.`;
 }
 
-const HERIDAS = `## Heridas (el programa las resuelve; tú las narras)
-- infligir_herida con un crítico, un golpe de la mitad de los PV máx. o más, al caer a 0 PV o en accidentes (el programa tira gravedad y región). Si la causa un no-muerto: de_no_muerto=true y cd_podre (11 Hambriento, 13 ghul, 15-17 poderosos); los rasguños no contagian.
-- Zonas: ROJA (aorta, corazón, femoral, encéfalo…): un minuto de vida como mucho; solo se comprime en algunas arterias; si no, cirugía desesperada CD 22, Sangre de Santo o magia divina. ÁMBAR: secuelas casi seguras; cuello y arterias de miembros pasan a roja en pocos asaltos sin compresión; vísceras y cráneo empeoran cada día sin cirugía. VERDE: superficial, pero se infecta.
-- tratar_herida: sin el material que pide (kit de sanador, herramientas de cirujano) la CD sube hasta −10 y un fallo puede herir al paciente: compruébalo ANTES y avisa si es una apuesta desesperada. Métodos: detener hemorragia, medicina (CD 10/13/16/19), cauterizar, magia divina (da Ceniza), remedio raro (Podre).
-- avanzar_asaltos al final de cada asalto si alguien sangra (pierde PV y Fuerza por anemia); pasar_tiempo cuando pasan días. Un descanso no lo cura todo. Detalle: consultar_reglas {tema: "heridas"}.`;
+const HERIDAS = `## Hemorragia y heridas
+- Los ataques solo quitan PV. Un crítico cortante o perforante, o un ataque sangrante, deja HEMORRAGIA: −1 PV por asalto (avanzar_asaltos al final de cada asalto) hasta detener_hemorragia (medicina con CD, vendaje) o cualquier curación mágica.
+- Las heridas son notas de lectura (anotar_herida): cicatrices y lesiones para narrar, sin efecto mecánico.`;
 
 const COMBATE = `## Combate
 - Al empezar: iniciativa con todos (PJ, criaturas en escena y PNJ sin ficha en pnj). Si alguien embosca o sigue un plan, pásalo en tactica (bando, emboscada, plan improvisado/bueno/brillante, alerta de los rivales): el programa decide quién queda sorprendido. Asalto nuevo: siguiente_asalto, salvo que «TURNOS DE COMBATE» diga que lo avanza el programa. Al acabar: terminar_combate.
@@ -104,7 +101,7 @@ const COMBATE = `## Combate
 - En combate la mesa sigue la iniciativa: tras narrar al jugador, resuelve los turnos de enemigos, PNJ y ausentes que van antes del siguiente jugador, y entrégale la palabra.
 - Todo ataque con armas, de quien sea, va con atacar (con dano para que se aplique solo).
 - La veteranía pesa más que el nivel: fíjala en guardar_personaje según el trasfondo (recluta, curtido, veterano, leyenda). Los nervios (presión) hunden a los reclutas (hasta −5) y apenas tocan a los veteranos, que además rozan si fallan por poco. Raza, clase y personalidad pesan: pon 1-2 rasgos de personalidad en guardar_personaje y a tus PNJ.
-- La armadura cuenta: cada golpe cae en una región y su protección (según pieza y tipo de arma) se resta al daño y rebaja la herida. Pon la armadura de cada PJ (armadura en guardar_personaje; la malla con gambeson) y de tus PNJ (pnj.armadura); nombra el arma en atacar o pasa tipo_dano. atacar inflige solo las heridas de los PJ (no repitas infligir_herida). Detalle (nervios, raza, huecos): consultar_reglas {tema: "combate"}.`;
+- La armadura cuenta: cada golpe cae en una región y su protección (según pieza y tipo de arma) se resta al daño. Pon la armadura de cada PJ (armadura en guardar_personaje; la malla con gambeson) y de tus PNJ (pnj.armadura); nombra el arma en atacar o pasa tipo_dano. Detalle (nervios, raza, huecos): consultar_reglas {tema: "combate"}.`;
 
 const RESTO = `## Más sistemas (consulta el detalle solo cuando lo necesites)
 - Viales (Sangre de Santo, Ceniza Viva, Hiel de Víbora Gris, Leche de Amapola Negra) con usar_vial: tema "viales". Botín con generar_botin {origen, cantidad, peligro, region, criatura} (objetos, trofeos y oro sugerido), crear_objeto y examinar_objeto: temas "equipo" y "tesoro".
@@ -140,7 +137,7 @@ function tipo(s: Record<string, unknown> | undefined): string {
 /** Acciones exclusivas de una clase (la descripción de cada una empieza por la clase). Si esa clase no está en la mesa, su línea no va en el catálogo. */
 export const ACCIONES_DE_CLASE: Record<string, string[]> = {
   Flagelante: ["sangre_ajena", "paso_elusivo", "cadenas"],
-  "Barbero-Cirujano": ["diagnosticar", "amputar", "kit_sanador"],
+  "Barbero-Cirujano": ["kit_sanador"],
   Segador: ["guadana", "descarga", "sellar_alma", "liberar_alma", "entregar_almas", "hablar_con_muertos", "invocacion"],
   Degollador: ["estudiar_presa", "dardos", "forzar_acceso"],
   "Cazador de Brujas": ["papeles", "mascota", "rastro_magico"],
@@ -174,7 +171,7 @@ export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string
   return `## Acciones del motor (herramienta "motor")
 ${lineas.join("\n")}${aparte}${porNombre}
 - actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
-- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | heridas | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
+- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
 Si una acción falla por los datos, el error dice qué falta; consulta su esquema con consultar_reglas {tema: "accion", nombre}.`;
 }
 
@@ -259,8 +256,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return AMBIENTACION;
     case "razas_clases":
       return `${textoRazasYClases()}\n\n${textoSubespecies()}`;
-    case "heridas":
-      return REGLAS_HERIDAS;
     case "combate":
       return REGLAS_COMBATE;
     case "viales":
@@ -315,6 +310,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
     default:
-      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, heridas, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, criatura, accion, compania.`);
+      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, criatura, accion, compania.`);
   }
 }

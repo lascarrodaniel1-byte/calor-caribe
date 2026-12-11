@@ -35,7 +35,7 @@ export function sucesoDeHerramienta(partida: Partida, nombre: string, entrada: u
     case "trama":
       for (const l of contenido.split("\n")) if (/^(Arco (abierto|cerrado)|Pista revelada)/.test(l)) anotarSuceso(partida, `📖 ${l.slice(0, 160)}`);
       break;
-    case "experiencia": case "subir_nivel": case "eleccion_nivel": case "modificar_personaje": case "tratar_herida": case "infligir_herida":
+    case "experiencia": case "subir_nivel": case "eleccion_nivel": case "modificar_personaje": case "detener_hemorragia": case "anotar_herida":
       anotarSuceso(partida, `✎ ${primera}`);
       break;
     case "buscados":
@@ -85,8 +85,8 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
   if (nuevos.size && !usa("pnj")) pistas.push(`Aparecen personajes con nombre que no están en la lista de PNJ: ${[...nuevos].join(", ")} (pnj {nombre, rol, actitud, quiere}).`);
   if (/\b([Ll]legan?|[Ee]ntran? en|[Ee]ntras en|[Aa]lcanzan?|[Cc]ruzan?|[Ss]alen? de|[Pp]arten? hacia|[Ss]e dirigen a)\s+(?:a |al |en |hacia )?(?:la |el |las |los )?[A-ZÁÉÍÓÚÑ]/.test(t) && !usa("ubicacion"))
     pistas.push("El grupo parece cambiar de lugar y no registraste la ubicación: ubicacion {lugar}.");
-  if (/\b(sangra|herid[oa]|se rompe|se fractura|cojea|queda inconsciente|cae inconsciente|envenenad[oa]|quemadur)/i.test(t) && !usa("infligir_herida", "condicion", "modificar_personaje", "atacar", "tratar_herida", "danar_criatura"))
-    pistas.push("Alguien sale herido, envenenado o inconsciente y no registraste heridas ni condiciones (infligir_herida / condicion).");
+  if (/\b(sangra|herid[oa]|se rompe|se fractura|cojea|queda inconsciente|cae inconsciente|envenenad[oa]|quemadur)/i.test(t) && !usa("anotar_herida", "condicion", "modificar_personaje", "atacar", "detener_hemorragia", "danar_criatura"))
+    pistas.push("Alguien sale herido, envenenado o inconsciente y no registraste heridas, hemorragia ni condiciones (anotar_herida / condicion «hemorragia»).");
   if (/\b(promete|prometen|jura|juran|acuerdan|se compromete|queda en|te debe|le debe|deuda|trato hecho)\b/i.test(t) && !usa("anotar_mundo", "pnj", "trama"))
     pistas.push("Hay una promesa, una deuda o un trato en la escena que no está anotado: anotar_mundo o la trama (para que no se olvide).");
   for (const x of fugasDeSaber(partida, t)) pistas.push(`La narración parece soltar un secreto de «${x.nombre}» que el mundo aún no sabe: si ya es público (lo contó un testigo, lo publicaron los jugadores) regístralo con saber {accion: revelar, tema: «${x.nombre}»}; si fue un desliz, que ningún PNJ lo repita.`);
@@ -99,7 +99,7 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
  *  Todo lo que tira dados visibles, ataca, daña o resuelve el combate queda fuera: eso ya se resolvió en el turno. */
 const REPASO_PERMITIDAS = new Set([
   "tiempo", "pasar_tiempo", "descanso", "sustento", "clima", "ubicacion", "plano", "pnj", "saber", "trama", "anotar_mundo", "crear_objeto", "examinar_objeto",
-  "modificar_personaje", "guardar_personaje", "infligir_herida", "tratar_herida", "condicion", "experiencia", "subir_nivel", "eleccion_nivel",
+  "modificar_personaje", "guardar_personaje", "anotar_herida", "detener_hemorragia", "condicion", "experiencia", "subir_nivel", "eleccion_nivel",
   "buscados", "idioma", "dote", "montura", "empunar", "mascota", "estilo_combate", "papeles", "terminar_combate", "usar_recurso",
 ]);
 
@@ -147,7 +147,7 @@ export function promptRepaso(d: { acciones: string; texto: string; llamadas: str
   return [
     "# REPASO DE REGISTRO (no narres: solo registra)",
     "Acabas de narrar un turno de la partida. Esta segunda pasada es breve y solo sirve para que NADA se quede sin registrar ni se olvide. Compara lo narrado con el estado y, con las herramientas del motor, registra lo que falte:",
-    "- hora y lugar (tiempo, ubicacion), personajes nuevos o que cambian de actitud/estado (pnj), objetos ganados, perdidos o gastados, oro, heridas, condiciones y PV (modificar_personaje, infligir_herida, condicion), trama (trama), y los detalles que deben recordarse siempre: nombres, precios, promesas, deudas, secretos descubiertos (anotar_mundo; corrige las notas que ya no sean ciertas).",
+    "- hora y lugar (tiempo, ubicacion), personajes nuevos o que cambian de actitud/estado (pnj), objetos ganados, perdidos o gastados, oro, heridas, condiciones y PV (modificar_personaje, anotar_herida, condicion), trama (trama), y los detalles que deben recordarse siempre: nombres, precios, promesas, deudas, secretos descubiertos (anotar_mundo; corrige las notas que ya no sean ciertas).",
     "- No repitas lo que ya está registrado ni inventes nada que la narración no diga. No hagas tiradas nuevas ni cambies el resultado de lo narrado.",
     "- Si todo está registrado, responde solo «ok».",
     d.pistas.length ? `\n## Posibles omisiones (detectadas automáticamente; pueden ser falsas alarmas, compruébalas)\n${d.pistas.map((p) => `- ${p}`).join("\n")}` : "",
