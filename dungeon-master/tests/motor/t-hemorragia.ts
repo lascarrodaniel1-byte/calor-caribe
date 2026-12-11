@@ -58,6 +58,18 @@ const sangra = (x: any) => x.condiciones.includes("hemorragia");
   const r = lanza(() => E("detener_hemorragia", { paciente: "Tez", sanador: "Doc", metodo: "vendaje" }));
   t(!sangra(tez), "tras detenerla, ya no sangra", r.slice(0, 60)); }
 
+// 3b. Anestesia del paciente: suma a la tirada de Medicina y se consume una sola vez; el vendaje no la gasta.
+{ const { E, tez } = mesa(); E("modificar_personaje", { nombre: "Tez", agregar_condiciones: ["hemorragia"] }); tez.anestesia = 4;
+  fijar([20, 8]); const r = lanza(() => E("detener_hemorragia", { paciente: "Tez", sanador: "Doc", metodo: "medicina", bono_medicina: 0 })); liberarDados();
+  t(!sangra(tez) && /anestesia \+4/.test(r), "con anestesia +4: 8+4 ≥ CD 10 detiene la hemorragia", r.slice(0, 120));
+  t(!tez.anestesia, "la anestesia se consume");
+  E("modificar_personaje", { nombre: "Tez", agregar_condiciones: ["hemorragia"] });
+  fijar([20, 8]); const r2 = lanza(() => E("detener_hemorragia", { paciente: "Tez", sanador: "Doc", metodo: "medicina", bono_medicina: 0 })); liberarDados();
+  t(sangra(tez) && !/anestesia/.test(r2), "sin anestesia: 8 < CD 10 falla, como antes", r2.slice(0, 100)); }
+{ const { E, tez } = mesa(); E("modificar_personaje", { nombre: "Tez", agregar_condiciones: ["hemorragia"] }); tez.anestesia = 2;
+  E("detener_hemorragia", { paciente: "Tez", sanador: "Doc", metodo: "vendaje" });
+  t(!sangra(tez) && tez.anestesia === 2, "el vendaje sin tirada no gasta la anestesia"); }
+
 // 4. Notas de herida: solo lectura.
 { const { E, tez } = mesa();
   E("anotar_herida", { nombre: "Tez", texto: "cicatriz en el antebrazo izquierdo" });

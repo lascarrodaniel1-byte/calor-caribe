@@ -173,6 +173,7 @@ function amapola(p: Personaje, dosis: number, log: string[]) {
   log.push(`${p.nombre} toma ${dosis} dosis de Leche de Amapola Negra (llevaba ${total - dosis} en las últimas 24 h; total ${total}).`);
   const dormir = (horas: string) => {
     if (!p.condiciones.includes("dormido")) p.condiciones.push("dormido");
+    p.anestesia = Math.max(p.anestesia ?? 0, 2); // sedado: +2 al próximo detener_hemorragia
     log.push(`Duerme profundamente ${tirar(horas).total} horas.`);
   };
   if (total === 1) {

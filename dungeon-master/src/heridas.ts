@@ -121,6 +121,7 @@ export function detenerHemorragia(p: Personaje, d: DatosDetener): { texto: strin
     bono += mano; mods.push(`Barbero-Cirujano +${mano}`);
     if (d.entorno === "en combate") { bono += 2; mods.push("Triaje +2 (el combate le pesa la mitad)"); }
   }
+  if (p.anestesia && p.anestesia > 0) { bono += p.anestesia; mods.push(`anestesia +${p.anestesia}`); p.anestesia = undefined; } // se consume con la tirada (una sola vez)
   const cd = d.cd ?? CD_HEMORRAGIA;
   let t = tirar(`1d20${signo(bono)}`);
   const log = [`${d.nombre_sanador} intenta detener la hemorragia de ${p.nombre}: ${describir(t)} vs CD ${cd} [${mods.join(", ")}]`];
