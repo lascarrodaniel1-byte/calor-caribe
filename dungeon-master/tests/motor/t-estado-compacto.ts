@@ -134,7 +134,7 @@ t(/No hay ningún PNJ "Zzz"/.test(consultaDeEstado(L, "pnj", "Zzz")!), "PNJ inex
 // ---- trama: sin duplicar el desenlace de los arcos cerrados en «Ya revelado»; solo los 2 últimos con desenlace
 {
   const p = nuevaPartida(); normalizarPartida(p);
-  for (let i = 1; i <= 5; i++) { ejecutar("trama", { abrir_arco: `Arco${i}`, premisa: `premisa ${i}` }, p); ejecutar("trama", { cerrar_arco: `Arco${i}`, desenlace: `Fin${i} ${"d".repeat(40)}`, importancia: "menor" }, p); }
+  for (let i = 1; i <= 5; i++) { ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: `Arco${i}`, premisa: `premisa ${i}`, quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" }, p); ejecutar("trama", { cerrar_arco: `Arco${i}`, conseguido: `Fin${i} ${"d".repeat(40)}`, costo: "un precio pagado", importancia: "menor" }, p); }
   ejecutar("trama", { revelar_pista: "Una pista suelta importante" }, p);
   ejecutar("trama", { objetivo: "Hallar la verdad", proximo_paso: "Ir a la cripta" }, p);
   const tr = estadoParaDM(p).split("## Trama\n")[1];

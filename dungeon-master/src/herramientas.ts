@@ -741,18 +741,25 @@ const esquemas = {
     revelar_pista: z.string().optional().describe("Algo que los jugadores acaban de descubrir"),
     retirar_pista: z.string().optional().describe("Un trozo del texto de una pista que resultó falsa o que ya no vale; se borra (si hay una versión corregida, pásala en revelar_pista)"),
     importancia: z.enum(["menor", "normal", "mayor", "epica"]).optional().describe("Al cerrar el arco: cuánta experiencia da (normal 30 % del tramo del nivel; menor 15, mayor 50, épica 80)"),
-    abrir_arco: z.string().optional().describe("Nombre de un arco nuevo (empieza en INICIO; como mucho 3 abiertos). Requiere premisa"),
+    abrir_arco: z.string().optional().describe("Nombre de un arco nuevo (empieza en INICIO; como mucho 3 abiertos). Requiere premisa, quien, quiere, porque y si_nadie_lo_frena, y una amenaza ya fijada"),
     premisa: z.string().optional().describe("El principio del arco: de qué va, quién interviene y qué se juega"),
+    quien: z.string().optional().describe("abrir_arco (obligatorio): quién mueve esto, un nombre o grupo concreto"),
+    quiere: z.string().optional().describe("abrir_arco (obligatorio): qué quiere conseguir, concreto"),
+    porque: z.string().optional().describe("abrir_arco (obligatorio): motivo humano reconocible (dinero, poder, miedo, venganza, familia, herencia, lealtad…), no un concepto abstracto"),
+    si_nadie_lo_frena: z.string().optional().describe("abrir_arco (obligatorio): qué pasa si nadie interviene, qué se pierde y a quién afecta"),
+    situacion: z.string().optional().describe("«Qué está pasando», UNA frase (quién mueve qué, qué saben los jugadores y qué solo sospechan). Actualízala al abrir o cerrar arcos y cuando cambie; se ve en la página"),
     final_previsto: z.string().optional().describe("Hacia dónde apunta el final del arco (puede cambiar)"),
     avanzar_arco: z.string().optional().describe("Arco que pasa a su siguiente tiempo (requiere fase y hito)"),
     fase: z.enum(["nudo", "desenlace"]).optional().describe("Fase a la que pasa el arco"),
     hito: z.string().optional().describe("Qué ha pasado para que el arco avance: la complicación, el giro, la decisión"),
-    cerrar_arco: z.string().optional().describe("Arco que termina (requiere desenlace)"),
-    desenlace: z.string().optional().describe("Cómo acaba el arco: qué se consiguió, qué costó, qué cambia"),
-    abrir_hilo: z.string().optional().describe("(Antiguo) igual que abrir_arco, con el texto como premisa"),
+    cerrar_arco: z.string().optional().describe("Arco que termina (requiere conseguido y costo)"),
+    conseguido: z.string().optional().describe("cerrar_arco (obligatorio): qué se consiguió, concreto"),
+    costo: z.string().optional().describe("cerrar_arco (obligatorio): qué costó o qué se perdió"),
+    desenlace: z.string().optional().describe("cerrar_arco (opcional): qué cambia después, sin dejar otro misterio abierto"),
+    abrir_hilo: z.string().optional().describe("(Antiguo) igual que abrir_arco, con el texto como premisa (exige los mismos campos)"),
     cerrar_hilo: z.string().optional().describe("(Antiguo) igual que cerrar_arco"),
     resolucion: z.string().optional().describe("(Antiguo) igual que desenlace"),
-    amenaza: z.string().optional().describe("Fija una amenaza nueva (lo que pasará si no actúan); reinicia su reloj"),
+    amenaza: z.string().optional().describe("Fija la amenaza (quién, qué quiere y su plan en marcha aunque nadie intervenga); reinicia su reloj. No puede estar vacía con arcos abiertos"),
     avanzar_amenaza: z.number().int().min(1).max(6).optional().describe("Pasos que avanza el reloj de la amenaza (a 6 golpea)"),
   }),
   plano: z.object({
@@ -930,7 +937,7 @@ type Nombre = keyof typeof esquemas;
 const descripciones: Record<Nombre, string> = {
   pnj: "Registra o actualiza un PNJ con nombre: su voz, lo que quiere, su actitud, su agenda (qué hace cuando no lo ven) y lo que ya ha dicho, para que hable siempre como él, no se repita y no se quede parado.",
   trama:
-    "Lleva la trama en arcos con inicio, nudo y desenlace (abrir_arco, avanzar_arco, cerrar_arco; como mucho 3 abiertos), el objetivo, las pistas reveladas y el reloj de la amenaza. Úsala cada vez que la historia avance.",
+    "Lleva la trama en arcos con inicio, nudo y desenlace (abrir_arco con quien/quiere/porque/si_nadie_lo_frena, avanzar_arco, cerrar_arco con conseguido/costo; como mucho 3 abiertos), la situación, el objetivo, las pistas y el reloj de la amenaza (que debe estar fijada). Úsala cada vez que la historia avance.",
   iniciativa:
     "Empieza un combate: tira la iniciativa de PJ, criaturas y PNJ con su destreza, veteranía, raza, clase y carácter, y resuelve emboscadas (sorpresa) y planes. Actuar antes que el rival calma los nervios de los novatos.",
   atacar:
@@ -2081,7 +2088,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           try { xpArco = darExperiencia(partida, { accion: "mision", importancia: e.importancia ?? "normal", motivo: "cerrar el arco" }); } catch { /* sin personajes vivos */ }
           if (xpArco) texto += `\n${xpArco}`;
         }
-        const visible = texto.split("\n").filter((l) => /^(Pista revelada|Hilo cerrado|Objetivo|Arco)/.test(l));
+        const visible = texto.split("\n").filter((l) => /^(Pista revelada|Hilo cerrado|Objetivo|Situación|Arco)/.test(l));
         const arcos = visible.filter((l) => l.startsWith("Arco")).map((l) => `📖 ${l}`);
         const otros = visible.filter((l) => !l.startsWith("Arco"));
         return { contenido: texto, aviso: [...arcos, ...(otros.length ? [`🧭 ${otros.join("\n")}`] : []), ...(xpArco ? [`✨ ${xpArco.split("\n")[0]}`] : [])].join("\n") || null };

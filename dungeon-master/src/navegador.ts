@@ -78,7 +78,7 @@ export function textoFase(p: Partida, sinFicha?: string[]): string {
     return [
       "## FASE DE LA MESA: INTRODUCCIÓN AL MUNDO",
       "Todos los personajes están creados. En este mismo turno: 1) da la INTRODUCCIÓN GENERAL a Velmora (entre 5 y 8 párrafos breves, en tu voz de narrador, sin listas): el Reino del Sol Herido y la herida de Ka'i, la Inquisición, la Corte Pálida y los regentes, cómo se vive (el precio de la magia, las heridas, la ceniza), las regiones del mapa y el tono oscuro; sin revelar ningún secreto del DM. Dirígete al grupo concreto: sus nombres, razas y clases, y los dones que nacieron con ellos si se notan.",
-      "2) Después, sin cortar el ritmo, abre el primer arco (trama abrir_arco con su premisa) y un PNJ con agenda propia, y da la palabra al primer jugador.",
+      "2) Después, sin cortar el ritmo, fija la BASE de operaciones (pueblo, ciudad o campamento donde descansar, comprar y recibir pistas; anotar_mundo) y la amenaza (trama amenaza: quién, qué quiere, su plan en marcha), abre el primer arco (trama abrir_arco con premisa, quien, quiere, porque y si_nadie_lo_frena) y un PNJ con agenda propia (quiere), y planta a los personajes en una situación concreta desde la primera escena. Da la palabra al primer jugador.",
     ].join("\n");
   return "";
 }

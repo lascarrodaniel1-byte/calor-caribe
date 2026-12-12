@@ -43,6 +43,11 @@ export interface Arco {
   final_previsto?: string;
   /** Qué ha pasado en el último paso de fase. */
   hito?: string;
+  /** Prueba del «para qué» (arcos nuevos; los antiguos no la tienen): quién mueve esto, qué quiere, por qué y qué pasa si nadie lo frena. */
+  quien?: string;
+  quiere?: string;
+  porque?: string;
+  si_nadie_lo_frena?: string;
   pnjs: string[];
   /** Turnos desde que se abrió. */
   turnos: number;
@@ -57,6 +62,8 @@ export interface ArcoCerrado {
 
 export interface Trama {
   objetivo: string;
+  /** «Qué está pasando»: una frase con quién mueve qué, qué saben los jugadores y qué solo sospechan. */
+  situacion?: string;
   /** El siguiente paso concreto que el grupo puede dar ahora (quién, dónde, qué). */
   paso?: string;
   /** Turnos desde que se actualizó el objetivo o el paso. */
@@ -77,6 +84,9 @@ export interface Trama {
 }
 
 export const MAX_ARCOS = 3;
+const MIN_CAMPO = 12;
+const MAX_SITUACION = 300;
+const recorta = (x: string, n: number) => (x.length > n ? x.slice(0, n - 1).trimEnd() + "…" : x);
 /** Cuántos turnos como mucho en cada fase antes de que el programa avise al DM de que empuje. */
 export const RITMO = { inicio: 3, nudo: 7, desenlace: 3 } as const;
 /** Turnos fuera de escena tras los que un PNJ con nombre tiene que mover ficha (y que su eco llegue a los protagonistas). */
@@ -122,6 +132,7 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   const clave = Object.keys(partida.pnjs).find((k) => igual(k, d.nombre)) ?? d.nombre;
   const previo = partida.pnjs[clave];
   if (!previo && !d.voz) throw new Error(`${d.nombre} es nuevo: dale una voz (cómo habla) para que no suene como los demás.`);
+  if (!previo && !(d.quiere ?? "").trim()) throw new Error(`${d.nombre} es nuevo: di qué quiere (quiere) y para qué sirve en la historia; un PNJ sin objetivo no se introduce.`);
   const p: Pnj = previo ?? { nombre: d.nombre, rol: "", voz: "", quiere: "", actitud: "", en_escena: true, dicho: [] };
   if (d.rol !== undefined) p.rol = d.rol;
   if (d.voz !== undefined) p.voz = d.voz;
@@ -175,17 +186,32 @@ export interface DatosTrama {
   resolucion?: string;
   abrir_arco?: string;
   premisa?: string;
+  quien?: string;
+  quiere?: string;
+  porque?: string;
+  si_nadie_lo_frena?: string;
+  situacion?: string;
   final_previsto?: string;
   avanzar_arco?: string;
   fase?: "nudo" | "desenlace";
   hito?: string;
   cerrar_arco?: string;
   desenlace?: string;
+  /** Al cerrar: qué se consiguió y qué costó (obligatorios). */
+  conseguido?: string;
+  costo?: string;
   /** Al cerrar: cuánta experiencia da el arco. */
   importancia?: "menor" | "normal" | "mayor" | "epica";
   amenaza?: string;
   avanzar_amenaza?: number;
 }
+
+const VACIO = /^(algo|alguien|desconocid[oa]s?|nada|no se sabe|se desconoce|misterio|misterios[oa]|secreto|por determinar|sin definir|tbd|n\/?a|\?+|\.+)\W*$/i;
+/** Un campo del «para qué»: corto pero concreto (al menos 12 caracteres y 2 palabras, y no «algo» ni «desconocido»). */
+const campoValido = (x: string | undefined) => {
+  const v = (x ?? "").replace(/\s+/g, " ").trim();
+  return v.length >= MIN_CAMPO && v.split(" ").length >= 2 && !VACIO.test(v);
+};
 
 function buscarArco(t: Trama, nombre: string): Arco {
   const n = nombre.toLowerCase().trim();
@@ -200,11 +226,28 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   const t = normalizarTrama(partida.trama);
   const log: string[] = [];
   let avanza = false;
+  // Validaciones antes de tocar nada: si la llamada se rechaza, no queda a medias.
+  const abrir = d.abrir_arco ?? d.abrir_hilo;
+  if (abrir) {
+    const campos = { quien: d.quien, quiere: d.quiere, porque: d.porque, si_nadie_lo_frena: d.si_nadie_lo_frena };
+    const ayuda = { quien: "quien (quién mueve esto)", quiere: "quiere (qué quiere conseguir)", porque: "porque (motivo humano: dinero, poder, miedo, venganza, familia, herencia, lealtad…)", si_nadie_lo_frena: "si_nadie_lo_frena (qué pasa, qué se pierde y a quién le afecta)" } as const;
+    const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !campoValido(campos[k])).map((k) => ayuda[k]);
+    if (faltan.length)
+      throw new Error(`«${abrir}» no se abre sin su «para qué»: faltan o son demasiado vagos ${faltan.join("; ")}. Cada campo, una frase corta y concreta (mínimo ${MIN_CAMPO} caracteres, nada de «algo» ni «desconocido»). Si no sabes qué quiere nadie ni para qué, no abras el arco.`);
+    const amenaza = d.amenaza ?? t.amenaza;
+    if (!campoValido(amenaza) || amenaza.trim().length < 20)
+      throw new Error(`Antes de abrir «${abrir}» la amenaza no puede estar vacía: fíjala (trama {amenaza}) en una frase con quién es, qué quiere y su plan en marcha aunque nadie intervenga.`);
+  }
+  if (d.situacion !== undefined && !campoValido(d.situacion)) throw new Error("La situación («qué está pasando») es una frase concreta: quién mueve qué, qué saben los jugadores y qué solo sospechan.");
+  if (d.amenaza !== undefined && ((((t.arcos ?? []).length - ((d.cerrar_arco ?? d.cerrar_hilo) ? 1 : 0)) > 0 || abrir) && (!campoValido(d.amenaza) || d.amenaza.trim().length < 20)))
+    throw new Error("La amenaza no puede quedar vacía ni vaga mientras haya arcos abiertos: quién es, qué quiere y su plan en marcha, en una frase.");
   const cerrar = d.cerrar_arco ?? d.cerrar_hilo;
   if (cerrar) {
     const a = buscarArco(t, cerrar);
-    const fin = d.desenlace ?? d.resolucion;
-    if (!fin) throw new Error(`Un arco no se cierra sin desenlace: di cómo acaba «${a.nombre}» (qué se consiguió, qué costó, qué cambia).`);
+    const faltan = [["conseguido (qué se consiguió)", d.conseguido], ["costo (qué costó o qué se perdió)", d.costo]].filter(([, v]) => !campoValido(v as string | undefined)).map(([k]) => k);
+    if (faltan.length)
+      throw new Error(`Un arco no se cierra con un desenlace vacío: faltan o son demasiado cortos ${faltan.join(" y ")} de «${a.nombre}» (frases concretas, mínimo ${MIN_CAMPO} caracteres). Opcional: desenlace (qué cambia). No lo cierres dejando otra puerta, llave o nombre que abra otro misterio.`);
+    const fin = `${d.conseguido!.trim()}. Costó: ${d.costo!.trim()}.${(d.desenlace ?? d.resolucion) ? ` ${(d.desenlace ?? d.resolucion)!.trim()}` : ""}`;
     t.arcos = t.arcos!.filter((x) => x !== a);
     t.cerrados = [...(t.cerrados ?? []), { nombre: a.nombre, desenlace: fin }].slice(-MAX_CERRADOS);
     t.pistas.push(`${a.nombre}: ${fin}`);
@@ -217,14 +260,14 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     if (d.objetivo === undefined && d.proximo_paso === undefined)
       log.push(`⚠ Al cerrar «${a.nombre}» la historia no puede quedarse sin rumbo: en este mismo turno fija el NUEVO objetivo y el próximo paso (trama {objetivo, proximo_paso}), que nazcan de lo que acaba de pasar, y abre su arco (abrir_arco) si hace falta. Sin personajes ni facciones nuevos que no vengan ya de este arco.`);
   }
-  const abrir = d.abrir_arco ?? d.abrir_hilo;
   if (abrir) {
     if ((t.arcos ?? []).length >= MAX_ARCOS)
       throw new Error(`Ya hay ${MAX_ARCOS} arcos abiertos (${t.arcos!.map((a) => a.nombre).join(" | ")}). Lleva uno al desenlace (cerrar_arco) antes de abrir otro: la historia debe avanzar hasta su final, no acumular asuntos.`);
     if (t.arcos!.some((a) => igual(a.nombre, abrir))) throw new Error(`Ya existe un arco llamado "${abrir}".`);
     const premisa = d.premisa ?? (d.abrir_hilo ? abrir : "");
     if (!premisa) throw new Error("Un arco empieza con su premisa: de qué va, quién interviene y qué se juega (premisa).");
-    t.arcos!.push({ nombre: abrir, premisa, fase: "inicio", final_previsto: d.final_previsto, pnjs: [], turnos: 0, turnos_fase: 0 });
+    t.arcos!.push({ nombre: abrir, premisa, fase: "inicio", final_previsto: d.final_previsto, quien: d.quien!.trim(), quiere: d.quiere!.trim(), porque: d.porque!.trim(), si_nadie_lo_frena: d.si_nadie_lo_frena!.trim(), pnjs: [], turnos: 0, turnos_fase: 0 });
+    if (d.situacion === undefined && !t.situacion) t.situacion = recorta(`${d.quien!.trim()} quiere ${d.quiere!.trim()}`, MAX_SITUACION);
     log.push(`Arco abierto (inicio): ${abrir} — ${premisa}`);
   }
   if (d.avanzar_arco) {
@@ -271,6 +314,11 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
       avanza = true;
     } else log.push("Objetivo revisado: sigue vigente.");
   }
+  if (d.situacion !== undefined) {
+    const v = d.situacion.replace(/\s+/g, " ").trim();
+    t.situacion = recorta(v, MAX_SITUACION);
+    log.push(`Situación: ${t.situacion}`);
+  } else if ((abrir || cerrar) && !t.situacion) log.push("⚠ Falta la SITUACIÓN: una frase con quién mueve qué, qué saben los jugadores y qué solo sospechan (trama {situacion}).");
   if (d.amenaza !== undefined) {
     t.amenaza = d.amenaza;
     t.reloj = 0;
@@ -335,6 +383,7 @@ export function textoTrama(t: Trama): string {
   normalizarTrama(t);
   const arcos = t.arcos ?? [];
   return [
+    t.situacion ? `Qué está pasando: ${t.situacion}` : "",
     `Objetivo del grupo: ${t.objetivo || "(sin fijar) ⚠ fija ya un objetivo claro con trama {objetivo}"}`,
     `Próximo paso concreto: ${t.paso || "(sin fijar) ⚠ dile al grupo qué puede hacer ahora y apúntalo con trama {proximo_paso}"}`,
     (t.paso_turnos ?? 0) >= 5 && (t.objetivo || t.paso) ? `⚠ Hace ${t.paso_turnos} turnos que no revisas el objetivo y el próximo paso: ¿siguen vigentes? Si cambiaron, actualízalos (trama) y que los jugadores lo noten en la narración.` : "",
@@ -344,6 +393,7 @@ export function textoTrama(t: Trama): string {
           (a) =>
             `- «${a.nombre}» [${ETAPA[a.fase]} · ${a.turnos_fase} turno(s) en esta fase] ${a.premisa}` +
             (a.nudo ? ` | Nudo: ${a.nudo}` : "") +
+            (a.quien ? ` | Mueve: ${recorta(a.quien, 60)} quiere ${recorta(a.quiere ?? "?", 80)} por ${recorta(a.porque ?? "?", 60)}; si nadie lo frena: ${recorta(a.si_nadie_lo_frena ?? "?", 90)}` : "") +
             (a.final_previsto ? ` | Final previsto: ${a.final_previsto}` : "") +
             (a.pnjs.length ? ` | Inciden: ${a.pnjs.join(", ")}` : "") +
             (avisoArco(a) ? `\n  ${avisoArco(a)}` : ""),
@@ -351,7 +401,7 @@ export function textoTrama(t: Trama): string {
       : ["  ninguno" + (t.objetivo ? " ⚠ abre un arco (abrir_arco) para el siguiente tramo de la historia: la historia necesita siempre su próximo inicio, nudo y desenlace" : "")]),
     resueltos(t),
     pistasVisibles(t).length ? `Ya revelado (no lo contradigas ni lo vuelvas a esconder): ${pistasVisibles(t).join(" | ")}` : "",
-    t.amenaza ? `Amenaza: ${t.amenaza} — reloj ${t.reloj}/6` : "",
+    t.amenaza ? `Amenaza: ${t.amenaza} — reloj ${t.reloj}/6` : arcos.length ? "Amenaza: (sin fijar) fíjala con trama {amenaza}: quién, qué quiere y su plan en marcha" : "",
     t.sin_avance >= 3 ? `⚠ Llevas ${t.sin_avance} turnos sin que la trama avance: en este turno haz avanzar un arco (nudo, desenlace), revela una pista o haz avanzar la amenaza.` : "",
   ]
     .filter(Boolean)
@@ -420,23 +470,28 @@ export function textoPnjsFuera(pnjs: Pnj[]): string {
 /** Lo esencial de voces, arcos y PNJ vivos (lo que va siempre en el prompt web); el detalle completo es REGLAS_NARRATIVA (consultar_reglas {tema: "arcos"}). */
 export const REGLAS_NARRATIVA_BASE = `## Voces y trama
 - Cada PNJ con nombre tiene su voz (pnj: rol, voz, quiere, actitud) y su agenda (pnj agenda: qué hace cuando nadie lo ve); habla siempre desde ahí y nunca repite una frase ya dicha (si insisten, reacciona distinto; lo importante que revele, prometa o mienta, a dijo). Fuera de escena avanza y llega a los protagonistas como ECO breve, no en cada turno.
-- La historia va en arcos (trama): abrir_arco (premisa) → avanzar_arco (nudo: complicación o decisión difícil) → cerrar_arco (desenlace con consecuencias). Como mucho ${MAX_ARCOS} abiertos a la vez: antes de abrir otro, cierra uno. Todo lo que introduzcas (promesa, misterio, deuda, amenaza) se resuelve o se descarta de forma explícita; el siguiente objetivo nace de las consecuencias del anterior y de la amenaza principal.
-- CLARIDAD: el misterio puede estar en el quién y el porqué, nunca en qué hay que hacer: fija trama {objetivo, proximo_paso} al abrir cada arco y cuando cambien. Tú marcas el ritmo: empuja hacia el siguiente beat con una ocasión concreta y, si los jugadores se atascan, dales una salida clara y avanza el reloj de la amenaza (avanzar_amenaza; a 6, golpea).
+- La historia va en arcos (trama): abrir_arco exige premisa, quien, quiere, porque (motivo humano: dinero, poder, miedo, venganza, familia, herencia…) y si_nadie_lo_frena, con la amenaza ya fijada (quién, qué quiere, su plan en marcha), o el motor lo rechaza → avanzar_arco (nudo) → cerrar_arco (conseguido y costo). Como mucho ${MAX_ARCOS} abiertos y UN solo misterio: antes de abrir otro, cierra uno. Todo elemento nuevo (objeto, cargo, ser, nombre) se explica en una frase y tiene dueño y utilidad la 2.ª vez que sale, o se descarta de forma explícita. El motor del conflicto es terrenal; lo fantástico, el medio. Nunca cierres con «queda otra puerta, llave o nombre».
+- CLARIDAD: el misterio puede estar en el quién, nunca en qué hay que hacer: al abrir o cerrar un arco y cuando cambien, fija trama {objetivo, proximo_paso, situacion (una frase: quién mueve qué, qué sabe el grupo y qué sospecha)}. Tú marcas el ritmo: empuja con una ocasión concreta; si se atascan, una salida clara y avanza el reloj de la amenaza (avanzar_amenaza; a 6, golpea).
 - Detalle (ritmo de fases, claridad, PNJ vivos, no enredar la historia): consultar_reglas {tema: "arcos"}.`;
 
 export const REGLAS_NARRATIVA = `## Voces y trama (que no se repita, no dé vueltas y nada quede en el aire)
 - Cada PNJ con nombre tiene su propia voz: regístralo con pnj (rol, voz —léxico, muletillas, ritmo, lo que nunca diría—, quiere, actitud). Habla siempre con esa voz y desde lo que quiere.
-- Nunca repitas una frase ya dicha: si insisten, el PNJ reacciona (se impacienta, sospecha, cede algo más) y dice algo distinto. Lo importante que revele, prometa o mienta, a dijo. Soborno, amenaza, adulación y pregunta directa no producen el mismo diálogo; su actitud cambia según cómo lo traten (actualiza actitud).
+- Nunca repitas una frase ya dicha: si insisten, el PNJ reacciona (se impacienta, sospecha, cede algo más) y dice algo distinto. Lo importante que revele, prometa o mienta, a dijo.
 
 ## Arcos: la historia se cuenta en principio, nudo y desenlace
-- TODO se narra en arcos de tres tiempos. INICIO: quién, qué se juega y por qué importa (premisa). NUDO: complicación, giro, coste o decisión difícil; aquí está la tensión. DESENLACE: se resuelve con consecuencias claras (qué se consiguió, qué costó, qué cambia) y se cierra. Herramienta trama: abrir_arco (nombre, premisa, final_previsto), avanzar_arco (fase nudo o desenlace + hito) y cerrar_arco (desenlace). Llegan al jugador como avisos 📖.
-- Hay arcos grandes (el objetivo de la campaña) y pequeños (un encargo, un misterio, una escena). Como mucho ${MAX_ARCOS} abiertos a la vez: antes de abrir otro, cierra uno. Cada escena es un mini-arco: entra con un gancho, tensa algo y SALE cerrando o pasando el testigo. Ritmo (el programa avisa con ⚠ si un arco se alarga): inicio 1-3 turnos, nudo 4-7, desenlace 1-3. Lo ganado con una buena tirada o idea se da claro, sin más enigmas.
-- Nada queda en el aire: toda promesa, pregunta, misterio, deuda, amenaza u objeto que introduzcas se resuelve (en su arco) o se descarta de forma explícita («el rumor era falso»). No abras un misterio nuevo sin cerrar otro ni escondas lo que ya se supo. Los pendientes de la marca de secuencia deben ir vaciándose.
-- CLARIDAD (muy importante): el misterio puede estar en el quién y el porqué, NUNCA en qué hay que hacer. Los jugadores deben saber siempre (1) su OBJETIVO en una frase concreta (qué lograr, con quién o dónde, por qué importa, qué pasa si fallan o tardan), (2) su PRÓXIMO PASO (a quién ver, adónde ir, qué hacer) y (3) qué saben y qué solo sospechan. Fija trama {objetivo, proximo_paso} al abrir cada arco y cuando cambien (se ven en una barra). Quien encarga una misión dice qué quiere, dónde, para cuándo y qué paga; las pistas apuntan a algo concreto, no a augurios vagos. Máximo UN enigma sin resolver a la vez. Cada 3-4 turnos y al cerrar un arco, un breve resumen de lo que está en juego y lo que toca hacer.
-- TÚ MARCAS EL RITMO: los jugadores deciden cómo, tú adónde va la historia: haz que lleguen a los sitios y personas que importan (un encargo, una citación, un mensajero, una huida, una consecuencia que los obliga a moverse). Cada turno: «¿qué beat toca y cómo les llega?», con una ocasión concreta. Si se desvían, ata el desvío al hilo (cobra su precio o descubre algo) y retoma el rumbo.
-- NO SE ENREDA TRAS EL PRIMER OBJETIVO: el siguiente nace de las CONSECUENCIAS del anterior (lo conseguido, lo revelado, a quién enfadó), no de un tema nuevo. Hay una línea principal (la amenaza grande) y todo arco pequeño debe empujarla o tocarla; si no, ciérralo. Al cerrar un arco, en ese turno: di cómo se resolvió, fija nuevo objetivo y próximo paso y muestra el vínculo («y esto os lleva a…»). Como mucho UN personaje o facción nuevo con peso por arco. Una revelación responde una pregunta antes de plantear otra. Con más de 5 pendientes o 3 arcos abiertos, no añadas nada: simplifica y cierra. Nunca menciones a los jugadores pendientes, avisos ⚠ ni cuántos hilos hay.
+- TODO se narra en arcos de tres tiempos. INICIO: quién, qué se juega y por qué importa (premisa). NUDO: complicación, giro, coste o decisión difícil; aquí está la tensión. DESENLACE: se resuelve con consecuencias claras (qué se consiguió, qué costó, qué cambia) y se cierra. Herramienta trama: abrir_arco (nombre, premisa, quien, quiere, porque, si_nadie_lo_frena, final_previsto), avanzar_arco (fase nudo o desenlace + hito) y cerrar_arco (conseguido, costo, desenlace opcional). Llegan al jugador como avisos 📖.
+- Arcos grandes (la campaña) y pequeños (un encargo, un misterio). Como mucho ${MAX_ARCOS} abiertos a la vez: antes de abrir otro, cierra uno. Ritmo (el programa avisa con ⚠ si un arco se alarga): inicio 1-3 turnos, nudo 4-7, desenlace 1-3.
+- EL «PARA QUÉ» (el motor lo exige al abrir un arco): quien (nombre o grupo concreto), quiere, porque (dinero, poder, miedo, venganza, familia, herencia, lealtad…; nunca un concepto abstracto como «un nombre dado» o «una llave»), si_nadie_lo_frena (qué se pierde y quién lo sufre). Mal: «una sombra antigua despierta el Libro de nombres». Bien: «el prestamista Orlo quiere el astillero porque lo arruinaron; si nadie lo frena, 40 familias pierden el trabajo». Lo fantástico es el medio, no el motivo. Si no sabes qué quiere nadie ni para qué, no abras el arco.
+- ELEMENTOS CON FINALIDAD: todo objeto, cargo, ser o nombre nuevo se explica en una frase y, la 2.ª vez que sale, ya tiene dueño y utilidad; si no, no lo introduzcas o descártalo explícitamente. Prohibido cerrar con «queda otra puerta/nombre/llave» que abra otro misterio: cerrar_arco pide conseguido y costo (desenlace opcional: qué cambia).
+- ANTAGONISTA: la amenaza (trama {amenaza}, fijada siempre con arcos abiertos) tiene quién, qué quiere y un PLAN EN MARCHA aunque nadie intervenga, ligado a lugares, aliados o problemas que el grupo ya valora. Si lo ignoran, avanza o golpea algo cercano; si lo enfrentan, reacciona.
+- SITUACIONES, NO GUIONES: problemas, pistas y encuentros modulares. PNJ nuevo con nombre: rol, rasgo, quiere (obligatorio) y utilidad. Entre tramas mayores, UNA misión secundaria o rumor breve que toque la línea principal o dé recompensa clara.
+- PUNTO DE PARTIDA: una BASE (pueblo, ciudad o campamento: descansar, comprar, pistas; anotar_mundo) y un GANCHO DIRECTO en la primera escena.
+- Nada queda en el aire: toda promesa, pregunta, misterio, deuda, amenaza u objeto que introduzcas se resuelve (en su arco) o se descarta de forma explícita («el rumor era falso»). No abras un misterio nuevo sin cerrar otro (solo UNO a la vez) ni escondas lo que ya se supo. 
+- CLARIDAD (muy importante): el misterio puede estar en el quién y el porqué, NUNCA en qué hay que hacer. Los jugadores deben saber siempre (1) su OBJETIVO en una frase concreta (qué lograr, con quién o dónde, por qué importa, qué pasa si fallan o tardan), (2) su PRÓXIMO PASO (a quién ver, adónde ir, qué hacer) y (3) qué saben y qué solo sospechan. Fija trama {objetivo, proximo_paso} al abrir cada arco y cuando cambien (se ven en una barra). Quien encarga una misión dice qué quiere, dónde, cuándo y qué paga; las pistas, concretas. Fija también trama {situacion}: una frase de «qué está pasando». Cada 3-4 turnos y al cerrar un arco, un resumen breve de lo que está en juego.
+- TÚ MARCAS EL RITMO: los jugadores deciden cómo, tú adónde va la historia: que lleguen a lo que importa (encargo, mensajero, huida, consecuencia). Cada turno, una ocasión concreta; si se desvían, ata el desvío al hilo y retoma el rumbo.
+- NO SE ENREDA TRAS EL PRIMER OBJETIVO: el siguiente nace de las CONSECUENCIAS del anterior (lo conseguido, lo revelado, a quién enfadó), no de un tema nuevo. Hay una línea principal (la amenaza grande) y todo arco pequeño debe empujarla o tocarla; si no, ciérralo. Al cerrar un arco, en ese turno: di cómo se resolvió, fija nuevo objetivo y próximo paso y muestra el vínculo («y esto os lleva a…»). Como mucho UN personaje o facción nuevo con peso por arco. Con más de 5 pendientes o 3 arcos abiertos, no añadas nada: simplifica y cierra. No menciones a los jugadores pendientes ni avisos ⚠.
 
 ## PNJ vivos: nadie se queda parado porque el grupo se vaya
-- Cada PNJ con nombre tiene una agenda (pnj agenda) y, si pesa, un arco (pnj arco): no esperan, persiguen lo que quieren y eso cambia el mundo. Fuera de escena, su avance llega como ECO breve (una o dos frases: rumor, mensaje, huella, consecuencia, llegada) cuando toca, no en cada turno; la narración se centra en los protagonistas. El programa avisa de los que llevan turnos fuera sin moverse: que muevan ficha (y actualiza su agenda). Si su arco se cierra, dale agenda nueva o un final (se va, muere, cambia de bando).
-- Antes de narrar registra TODO lo que cambió (modificar_personaje, ubicación, pnj: estado, actitud, agenda, en_escena; trama; notas). Un hecho que sustituye a otro se corrige con anotar_mundo (nota + reemplaza) o se borra (olvidar), sin dos versiones; una pista falsa se retira con trama.retirar_pista. Al recapitular, parte del ESTADO ACTUAL, no de turnos antiguos; si dos fuentes se contradicen, vale la más reciente; lo que cambió se cuenta como cambio («antes…, ahora…»); si dudas, no lo afirmes.
+- Cada PNJ con nombre tiene una agenda (pnj agenda) y, si pesa, un arco (pnj arco): no esperan, persiguen lo que quieren y eso cambia el mundo. Fuera de escena, su avance llega como ECO breve (rumor, mensaje, huella, llegada) cuando toca; la narración se centra en los protagonistas. El programa avisa de los que llevan turnos fuera sin moverse: que muevan ficha (y actualiza su agenda). Si su arco se cierra, dale agenda nueva o un final (se va, muere, cambia de bando).
+- Antes de narrar registra TODO lo que cambió (personaje, ubicación, pnj, trama, notas). Un hecho que sustituye a otro se corrige con anotar_mundo (nota + reemplaza) o se borra (olvidar), sin dos versiones; una pista falsa se retira con trama.retirar_pista. Al recapitular, parte del ESTADO ACTUAL; si dos fuentes se contradicen, vale la más reciente; lo que cambió se cuenta como cambio; si dudas, no lo afirmes.
 - Si están atascados, no añadas complicaciones: una salida clara (un PNJ que habla, una pista evidente, la amenaza que obliga a moverse) y lleva el arco al siguiente tiempo. Cada vez que pierdan tiempo, avanza el reloj de la amenaza (avanzar_amenaza); a 6, golpea.`;

@@ -73,11 +73,13 @@ const TXT = "Un regreso a casa que descubre que su familia es investigada por la
   const i = e.indexOf("## FASE DE LA MESA"), j = e.indexOf("SUGERENCIA DEL DUEÑO PARA LA HISTORIA");
   t(i >= 0 && j > i && e.includes(TXT) && /no la cites literalmente/.test(e), "antes del primer arco, el DM la recibe dentro de «Fase de la mesa»");
   // el DM abre el primer arco: la línea queda de solo lectura y deja de enviarse
-  await pg.evaluate(() => { window.__accionesDM = [{ accion: "trama", datos: { abrir_arco: "La llama gris", premisa: "Una familia investigada por la Inquisición" } }]; });
+  await pg.evaluate(() => { window.__accionesDM = [{ accion: "trama", datos: { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "La llama gris", premisa: "Una familia investigada por la Inquisición", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo", situacion: "Orlo compra las deudas del puerto; el grupo sabe de los pagarés y sospecha del escribano" } }]; });
   await narrar(pg, "Sigo adelante");
   await pg.evaluate(() => { window.__accionesDM = null; });
   const arcos = await pg.evaluate(() => (window.__store.get("mesa/estado")?.partida?.trama?.arcos || []).length);
   t(arcos === 1, "el DM abrió el primer arco");
+  const barra = await pg.evaluate(() => { const e = document.getElementById("objetivo-barra"); return { visible: !e.hidden, txt: e.textContent }; });
+  t(barra.visible && barra.txt.includes("Qué está pasando: Orlo compra las deudas del puerto"), "la barra de la página muestra «Qué está pasando» (situacion de la trama)");
   await narrar(pg, "Hablo con el posadero");
   e = await ultimaEntrada(pg);
   t(!e.includes("SUGERENCIA DEL DUEÑO"), "tras abrir el primer arco, el DM ya no la recibe");

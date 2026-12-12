@@ -354,7 +354,8 @@
   }
   .objetivo-barra[hidden] { display: none; }
   .objetivo-barra b { color: var(--lumbre); font-weight: 700; }
-  .objetivo-barra .paso { display: block; margin-top: 2px; opacity: .92; }
+  .objetivo-barra .paso, .objetivo-barra .situacion { display: block; margin-top: 2px; opacity: .92; }
+  .objetivo-barra .situacion { margin: 0 0 2px; }
 
   @media (max-width: 999px) {
     .fichas { display: none; }
@@ -1748,9 +1749,10 @@
   function pintarObjetivo(p) {
     const el = $("objetivo-barra");
     const t = p && p.trama;
-    if (!t || (!t.objetivo && !t.paso)) { el.hidden = true; el.textContent = ""; return; }
+    if (!t || (!t.objetivo && !t.paso && !t.situacion)) { el.hidden = true; el.textContent = ""; return; }
     el.hidden = false;
     el.innerHTML = "";
+    if (t.situacion) { const s = document.createElement("span"); s.className = "situacion"; const b = document.createElement("b"); b.textContent = "📍 Qué está pasando: "; s.append(b, document.createTextNode(t.situacion)); el.append(s); }
     if (t.objetivo) { const b = document.createElement("b"); b.textContent = "🎯 Objetivo: "; el.append(b, document.createTextNode(t.objetivo)); }
     if (t.paso) { const s = document.createElement("span"); s.className = "paso"; const b = document.createElement("b"); b.textContent = "➡ Ahora: "; s.append(b, document.createTextNode(t.paso)); el.append(s); }
   }
@@ -2419,7 +2421,7 @@
   /** Huella corta y estable de un texto (dos FNV de 32 bits en base 36). */
   function huella(txt) {
     let a = 0x811c9dc5, b = 0x01000193;
-    for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; b ^= b >>> 13; }
+    for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; b = (b ^ (b >>> 13)) >>> 0; }
     return a.toString(36) + b.toString(36);
   }
 
@@ -2742,6 +2744,7 @@
       cola.forEach((a) => idsNarradas.add(a.id)); // aunque la base de datos tarde en mostrar el turno, esta página no repite la acción
       if (siguienteOrden) orden = { ...orden, ...siguienteOrden };
       turnoVivo = null;
+      pintarObjetivo(partida); // un snapshot a mitad del turno pudo repintar la barra con la trama de antes
       pintar();
       await completarPendiente(pendiente).catch(() => {}); // si falla, lo completa el siguiente al sincronizar
       return true;

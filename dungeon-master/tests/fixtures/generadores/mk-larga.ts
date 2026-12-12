@@ -40,8 +40,8 @@ export function partidaLarga(turnos = 100, semilla = 7): Partida {
     if (t % 3 === 0 && Object.keys(p.pnjs ?? {}).length < 40) E("pnj", { nombre: nombrePropio(t), rol: frase(55), voz: frase(110), quiere: frase(70), actitud: frase(70), dijo: frase(90), saber: "vulgo", ...(t % 9 === 0 ? { agenda: frase(90) } : {}) });
     else if (t % 3 === 1 && Object.keys(p.pnjs ?? {}).length > 0) { const k = Object.keys(p.pnjs!); E("pnj", { nombre: k[t % k.length], dijo: frase(90), actitud: frase(60) }); }
     if (t % 2 === 0) E("anotar_mundo", { nota: `Día ${1 + Math.floor(t / 6)}: ${frase(200 + Math.floor(rnd() * 80))}` });
-    if (t % 10 === 5) { const a = `${frase(14)} ${t}`; arcos.push(a); E("trama", { abrir_arco: a, premisa: frase(160), final_previsto: frase(90) }); }
-    if (t % 10 === 9 && arcos.length) E("trama", { cerrar_arco: arcos.shift()!, desenlace: frase(230), importancia: "menor" });
+    if (t % 10 === 5) { const a = `${frase(14)} ${t}`; arcos.push(a); E("trama", { amenaza: frase(70), abrir_arco: a, premisa: frase(160), quien: frase(30), quiere: frase(40), porque: frase(40), si_nadie_lo_frena: frase(60), situacion: frase(120), final_previsto: frase(90) }); }
+    if (t % 10 === 9 && arcos.length) E("trama", { cerrar_arco: arcos.shift()!, conseguido: frase(120), costo: frase(100), desenlace: frase(100), importancia: "menor" });
     if (t % 7 === 0) E("trama", { revelar_pista: frase(180) });
     anotarSuceso(p, `👤 ${frase(14)} · actitud: ${frase(70)} · dijo: «${frase(70)}»`);
     anotarSuceso(p, `✎ ${frase(100)}`);

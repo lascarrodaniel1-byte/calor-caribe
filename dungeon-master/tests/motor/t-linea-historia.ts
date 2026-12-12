@@ -10,8 +10,8 @@ const t = (c: boolean, m: string) => { console.log(c ? "ok   " : "FALLA", m); c 
 const cfg = (texto: unknown) => ({ nivel: "default", por: "Ana", ts: 1, linea: { texto, por: "Ana", ts: 2 } });
 const nueva = () => { const p = nuevaPartida(); normalizarPartida(p); return p; };
 const conPj = (p: any) => { ejecutar("guardar_personaje", { don_arcano: false, nombre: "Kai", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 30, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 10, sab: 14, car: 10 }, inventario: [], dote: "Terco" }, p); return p; };
-const conArco = () => { const p = nueva(); ejecutar("trama", { abrir_arco: "Arco uno", premisa: "Algo ocurre" }, p); return p; };
-const conCerrado = () => { const p = conArco(); ejecutar("trama", { cerrar_arco: "Arco uno", desenlace: "Termina", importancia: "menor" }, p); return p; };
+const conArco = () => { const p = nueva(); ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco uno", premisa: "Algo ocurre", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" }, p); return p; };
+const conCerrado = () => { const p = conArco(); ejecutar("trama", { cerrar_arco: "Arco uno", conseguido: "Se resolvió el asunto", costo: "Un aliado perdido", importancia: "menor" }, p); return p; };
 
 t(deNavegador.lineaHistoria === lineaHistoria, "V.linea expone las funciones puras");
 // saneado
@@ -51,7 +51,7 @@ t(!e2.includes("SUGERENCIA") && e2 === estadoParaDM(pa, undefined, []), "con arc
 // el DM abre el arco con la herramienta real y la línea deja de enviarse
 const pj = conPj(nueva());
 t(estadoParaDM(pj, undefined, [], cfg("Semilla")).includes("SUGERENCIA"), "antes de abrir_arco: se envía");
-ejecutar("trama", { abrir_arco: "Arco uno", premisa: "Premisa del primer arco" }, pj);
+ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco uno", premisa: "Premisa del primer arco", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" }, pj);
 t(!puedeEditarLinea(pj) && !estadoParaDM(pj, undefined, [], cfg("Semilla")).includes("SUGERENCIA"), "tras abrir_arco con el motor: ya no se envía");
 // partida antigua sin trama
 const vieja = normalizarPartida({ ...nuevaPartida(), trama: undefined } as never);
