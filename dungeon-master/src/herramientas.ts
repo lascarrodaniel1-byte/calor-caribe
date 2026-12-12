@@ -747,7 +747,7 @@ const esquemas = {
     quiere: z.string().optional().describe("abrir_arco (obligatorio): qué quiere conseguir, concreto"),
     porque: z.string().optional().describe("abrir_arco (obligatorio): motivo humano reconocible (dinero, poder, miedo, venganza, familia, herencia, lealtad…), no un concepto abstracto"),
     si_nadie_lo_frena: z.string().optional().describe("abrir_arco (obligatorio): qué pasa si nadie interviene, qué se pierde y a quién afecta"),
-    situacion: z.string().optional().describe("«Qué está pasando», UNA frase (quién mueve qué, qué saben los jugadores y qué solo sospechan). Actualízala al abrir o cerrar arcos y cuando cambie; se ve en la página"),
+    situacion: z.string().optional().describe("«Qué está pasando», UNA frase (quién mueve qué, qué saben los jugadores y qué solo sospechan). Nota interna del DM (los jugadores no la ven): actualízala al abrir o cerrar arcos y cuando cambie"),
     final_previsto: z.string().optional().describe("Hacia dónde apunta el final del arco (puede cambiar)"),
     avanzar_arco: z.string().optional().describe("Arco que pasa a su siguiente tiempo (requiere fase y hito)"),
     fase: z.enum(["nudo", "desenlace"]).optional().describe("Fase a la que pasa el arco"),
@@ -2088,8 +2088,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           try { xpArco = darExperiencia(partida, { accion: "mision", importancia: e.importancia ?? "normal", motivo: "cerrar el arco" }); } catch { /* sin personajes vivos */ }
           if (xpArco) texto += `\n${xpArco}`;
         }
-        const visible = texto.split("\n").filter((l) => /^(Pista revelada|Hilo cerrado|Objetivo|Situación|Arco)/.test(l));
-        const arcos = visible.filter((l) => l.startsWith("Arco")).map((l) => `📖 ${l}`);
+        const visible = texto.split("\n").filter((l) => /^(Pista revelada|Hilo cerrado|Objetivo|Arco)/.test(l));
+        const arcos = visible.filter((l) => l.startsWith("Arco")).map((l) => `📖 ${l.replace(/^(Arco cerrado: .+?) → .*$/, "$1")}`); // conseguido/costo son notas del DM: la mesa solo ve que el arco se cerró
         const otros = visible.filter((l) => !l.startsWith("Arco"));
         return { contenido: texto, aviso: [...arcos, ...(otros.length ? [`🧭 ${otros.join("\n")}`] : []), ...(xpArco ? [`✨ ${xpArco.split("\n")[0]}`] : [])].join("\n") || null };
       }

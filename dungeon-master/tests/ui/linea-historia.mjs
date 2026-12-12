@@ -78,11 +78,14 @@ const TXT = "Un regreso a casa que descubre que su familia es investigada por la
   await pg.evaluate(() => { window.__accionesDM = null; });
   const arcos = await pg.evaluate(() => (window.__store.get("mesa/estado")?.partida?.trama?.arcos || []).length);
   t(arcos === 1, "el DM abrió el primer arco");
-  const barra = await pg.evaluate(() => { const e = document.getElementById("objetivo-barra"); return { visible: !e.hidden, txt: e.textContent }; });
-  t(barra.visible && barra.txt.includes("Qué está pasando: Orlo compra las deudas del puerto"), "la barra de la página muestra «Qué está pasando» (situacion de la trama)");
+  // Los datos de la trama con finalidad son notas del DM: ni la barra de objetivo ni la página ni los avisos los muestran.
+  const vis = await pg.evaluate(() => { const e = document.getElementById("objetivo-barra"); return { barra: e.textContent, pagina: document.body.innerText }; });
+  const INTERNO = /Qué está pasando|Mueve:|Orlo|venganza|40 familias|escribano|pagarés|Costó/;
+  t(!INTERNO.test(vis.barra) && !INTERNO.test(vis.pagina), "la página y la barra de objetivo NO muestran situación, quién/quiere/porqué ni la amenaza (notas internas del DM)");
   await narrar(pg, "Hablo con el posadero");
   e = await ultimaEntrada(pg);
   t(!e.includes("SUGERENCIA DEL DUEÑO"), "tras abrir el primer arco, el DM ya no la recibe");
+  t(/Qué está pasando: Orlo compra/.test(e) && /Mueve: El prestamista Orlo/.test(e), "el DM sí recibe la situación y el «Mueve:» en su estado (notas internas)");
   c = await caja(pg);
   t(c.visible && c.ro && !c.guardar && c.v === TXT && /Ya empez/.test(c.nota), "el dueño la ve de solo lectura (sin botones) con su nota");
   t((await cfg(pg)).linea?.texto === TXT, "el texto sigue guardado (historial)");

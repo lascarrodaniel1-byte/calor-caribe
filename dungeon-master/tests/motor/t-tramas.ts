@@ -64,6 +64,19 @@ for (const campo of ["quien", "quiere", "porque", "si_nadie_lo_frena"] as const)
   t(p.trama!.arcos!.length === 0 && /Costó: El grupo gastó/.test(p.trama!.cerrados![0].desenlace), "completo: se cierra y el desenlace recoge qué se consiguió y qué costó");
 }
 
+// ---- notas internas del DM: no llegan a los avisos que ven los jugadores
+{
+  const p = nueva();
+  const r1 = ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "El astillero", premisa: "Deudas que ahogan al puerto", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: el gremio lo arruinó", si_nadie_lo_frena: "40 familias pierden el trabajo", situacion: "Orlo compra deudas; el grupo sabe de los pagarés y sospecha del escribano" } as any, p);
+  t(/Situación: Orlo compra deudas/.test(r1.contenido), "el DM recibe la situación en el resultado de la herramienta");
+  t(!!r1.aviso && !/Orlo|venganza|40 familias|escribano|Situación|Qué está pasando/.test(r1.aviso), "el aviso visible no lleva situación, quien/quiere/porqué ni amenaza");
+  const r2 = ejecutar("trama", { cerrar_arco: "El astillero", conseguido: "Se salvó el astillero", costo: "El grupo gastó sus ahorros" } as any, p);
+  t(/Costó: El grupo gastó/.test(r2.contenido), "el DM recibe conseguido y costo al cerrar");
+  t(/Arco cerrado: El astillero/.test(r2.aviso ?? "") && !/Se salvó|Costó|ahorros/.test(r2.aviso ?? ""), "el aviso visible solo dice que el arco se cerró, sin conseguido ni costo");
+  const r3 = ejecutar("trama", { abrir_arco: "Otro", premisa: "algo más" } as any, p);
+  t(!!r3.error && r3.aviso === null, "el rechazo del motor es un error para el DM, sin aviso visible");
+}
+
 // ---- PNJ nuevo sin «quiere»
 {
   const p = nueva();

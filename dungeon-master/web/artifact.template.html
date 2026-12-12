@@ -354,8 +354,7 @@
   }
   .objetivo-barra[hidden] { display: none; }
   .objetivo-barra b { color: var(--lumbre); font-weight: 700; }
-  .objetivo-barra .paso, .objetivo-barra .situacion { display: block; margin-top: 2px; opacity: .92; }
-  .objetivo-barra .situacion { margin: 0 0 2px; }
+  .objetivo-barra .paso { display: block; margin-top: 2px; opacity: .92; }
 
   @media (max-width: 999px) {
     .fichas { display: none; }
@@ -1749,10 +1748,9 @@
   function pintarObjetivo(p) {
     const el = $("objetivo-barra");
     const t = p && p.trama;
-    if (!t || (!t.objetivo && !t.paso && !t.situacion)) { el.hidden = true; el.textContent = ""; return; }
+    if (!t || (!t.objetivo && !t.paso)) { el.hidden = true; el.textContent = ""; return; }
     el.hidden = false;
     el.innerHTML = "";
-    if (t.situacion) { const s = document.createElement("span"); s.className = "situacion"; const b = document.createElement("b"); b.textContent = "📍 Qué está pasando: "; s.append(b, document.createTextNode(t.situacion)); el.append(s); }
     if (t.objetivo) { const b = document.createElement("b"); b.textContent = "🎯 Objetivo: "; el.append(b, document.createTextNode(t.objetivo)); }
     if (t.paso) { const s = document.createElement("span"); s.className = "paso"; const b = document.createElement("b"); b.textContent = "➡ Ahora: "; s.append(b, document.createTextNode(t.paso)); el.append(s); }
   }

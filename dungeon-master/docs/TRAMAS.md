@@ -2,6 +2,8 @@
 
 Objetivo: que cada arco responda, en frases cortas y concretas, a «¿para qué?». Lo obliga el motor (`src/narrativa.ts`, herramienta `trama`) además del texto del prompt (`consultar_reglas {tema: "arcos"}`).
 
+**Son notas internas del DM, no se muestran a la mesa.** `quien`, `quiere`, `porque`, `si_nadie_lo_frena`, `situacion`, la amenaza y `conseguido`/`costo` viven en el estado que ve el modelo (bloque `## Trama`), pero ni la página ni los avisos de turno los enseñan (la barra de objetivo y los avisos 📖/🧭 quedan como antes). Los rechazos del motor son errores de herramienta para el DM, sin aviso visible. El DM los hace sentir con la narración (actos, diálogos, consecuencias, pistas) y nunca los cita ni los enumera; que los personajes descubran «qué quiere X y para qué» jugando.
+
 ## Abrir un arco (`abrir_arco`)
 
 Campos obligatorios, cada uno una frase de al menos 12 caracteres y 2 palabras, que no sea «algo», «desconocido», «misterio»…:
@@ -27,11 +29,11 @@ Bueno: motor terrenal, lo fantástico es el medio («un veneno», «un fantasma 
 
 ## Situación («qué está pasando»)
 
-`trama {situacion}`: una frase (máx. 300 caracteres) con quién mueve qué, qué sabe el grupo y qué solo sospecha. Se siembra con `quien` y `quiere` al abrir el primer arco y el DM la actualiza al abrir o cerrar arcos y cuando cambie. Se ve en el estado del DM (`## Trama`) y en la barra de la página.
+`trama {situacion}`: una frase (máx. 300 caracteres) con quién mueve qué, qué sabe el grupo y qué solo sospecha. Se siembra con `quien` y `quiere` al abrir el primer arco y el DM la actualiza al abrir o cerrar arcos y cuando cambie. Solo se ve en el estado del DM (`## Trama`); no sale en la página ni en los avisos.
 
 ## Cerrar un arco (`cerrar_arco`)
 
-`conseguido` (qué se logró) y `costo` (qué costó o se perdió), obligatorios; `desenlace` opcional (qué cambia). Se guardan como «conseguido. Costó: costo. desenlace». No se cierra dejando «una puerta, un nombre o una llave más» que abra otro misterio.
+`conseguido` (qué se logró) y `costo` (qué costó o se perdió), obligatorios; `desenlace` opcional (qué cambia). Se guardan como «conseguido. Costó: costo. desenlace» para el DM; el aviso 📖 de la mesa solo dice que el arco se cerró. No se cierra dejando «una puerta, un nombre o una llave más» que abra otro misterio.
 
 ## Otras reglas
 
