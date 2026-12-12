@@ -2371,14 +2371,20 @@
   }
   const soltarTurnoNarrador = (ref, holder) => ref.acquire({ holder, ttlMs: 1000 }).catch(() => {});
 
+  // Entre pedir el turno de narrador y marcar `narrandoYo` hay esperas (red): sin este cerrojo síncrono, dos disparadores a la vez
+  // (botón + temporizador, relevo, entrega tardía…) pasaban los dos, y como el candado se renueva con el mismo titular, ambos narraban lo mismo.
+  let arrancandoNarrar = false;
   async function narrarCola() {
-    if (!db || narrandoYo || soloLectura) return;
+    if (!db || narrandoYo || arrancandoNarrar || soloLectura) return;
     if (!sample) { privados.push("Esta vista no puede usar Claude. Abre la página en claude.ai (navegador o app)."); pintar(); return; }
     const ref = db.doc("mesa/turno");
     const holder = (uid || "anon") + ":" + pestana;
     titular = holder;
     leasePerdido = false;
-    if (!(await tomarTurnoNarrador(ref, holder))) return;
+    arrancandoNarrar = true;
+    let tomado = false;
+    try { tomado = await tomarTurnoNarrador(ref, holder); } finally { arrancandoNarrar = false; }
+    if (!tomado || narrandoYo) return;
     reintentoPendiente = false;
     narrandoYo = true;
     pintarMesa();
@@ -2408,6 +2414,30 @@
       pintar();
       compactarEnSegundoPlano();
     }
+  }
+
+  /** Huella corta y estable de un texto (dos FNV de 32 bits en base 36). */
+  function huella(txt) {
+    let a = 0x811c9dc5, b = 0x01000193;
+    for (let i = 0; i < txt.length; i++) { const c = txt.charCodeAt(i); a = Math.imul(a ^ c, 16777619) >>> 0; b = Math.imul(b + c, 2246822519) >>> 0; b ^= b >>> 13; }
+    return a.toString(36) + b.toString(36);
+  }
+
+  /** Cierra la sección crítica del guardado: candado propio de esta ejecución (titular distinto por turno), corto. */
+  async function tomarGuardado(turnoId) {
+    const g = db.doc("mesa/guardado"), titularG = (titular || "anon") + ":" + turnoId;
+    const r = await g.acquire({ holder: titularG, ttlMs: 20000 }).catch(() => null); // sin respuesta de la plataforma: las comprobaciones de abajo siguen valiendo
+    if (r && r.acquired === false) throw { code: "conflicto" };
+    return () => g.acquire({ holder: titularG, ttlMs: 1000 }).catch(() => {});
+  }
+
+  /** Justo antes de escribir: ¿alguna de estas acciones ya está en un turno guardado o apuntado como pendiente? ¿cambió el estado? */
+  async function comprobarNoRepetido(ids, turnoId) {
+    const [est, rec] = await Promise.all([db.doc("mesa/estado").get(), db.collection("turnos").orderBy("ts", "desc").limit(60).get()]);
+    const e = est.exists ? est.data() : {};
+    const usadas = new Set([...rec.docs.flatMap((d) => d.data().ids || []), ...(e.pendiente?.tipo === "turno" ? e.pendiente.ids || [] : [])]);
+    if (ids.some((id) => usadas.has(id)) || rec.docs.some((d) => d.id === turnoId) || e.pendiente?.id === turnoId) throw { code: "duplicado" };
+    if (Number(e.actualizado || 0) !== versionEstado) throw { code: "conflicto" };
   }
 
   async function narrar(ref, cola) {
@@ -2485,7 +2515,8 @@
     const vivo = { narrando: true, por: infoTurno?.actuante || nombre, ids: cola.map((a) => a.id), acciones, texto: "", avisos: [], latido: Date.now() };
     enCadenaVivo(() => ref.set(vivo)); // no se espera: el modelo empieza ya
     // Copia para poder deshacer el turno: se guarda mientras el modelo piensa, así no añade espera al final.
-    const turnoId = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // Id determinista (acciones + versión del estado al empezar): dos ejecuciones sobre las mismas acciones escriben el MISMO documento, no dos.
+    const turnoId = "t" + huella(claveIds + "@" + versionEstado);
     const docCopia = { turnoId, ts: Date.now(), partida: JSON.parse(previa), cronica: cronicaPrevia, orden: ordenPrevio, acciones: cola.map(({ id, correccion: _c, ...a }) => a) };
     const guardarCopia = previa.length < 200000
       ? reintentar(() => db.doc("mesa/deshacer").set(docCopia)).then(() => { copiaLocal = docCopia; return true; }, () => false)
@@ -2652,7 +2683,6 @@
       }
       if (ctl.signal.aborted) throw { code: "cancelled" }; // «Detener al DM» durante el repaso: el turno no se guarda
       const deshacerOk = await guardarCopia;
-      registrarConsumo({ jugador: infoTurno?.actuante || [...new Set(acciones.map((a) => a.nombre))].join(", "), entrada: consumo.entrada, salida: consumo.salida, herramientas: llamadasTurno.length, uso: consumo.uso, partes: consumo.partes, vueltas: consumo.vueltas, acc: consumo.acc, repaso: consumo.repaso, sinNarracion: consumo.sinNarracion, nivel: res.modelTierApplied || nivelT.nivel, origen: nivelT.origen });
       const turnoDoc = { ts: siguienteTs(), deshacer: deshacerOk, ids: cola.map((a) => a.id), acciones, texto, avisos, tiradas: V.dados.registroDados().slice(0, 300), ...(infoTurno ? { jugador: infoTurno.actuante, ronda: infoTurno.ronda } : {}), ...(nota ? { nota } : {}), nivel: res.modelTierApplied };
       // Si en este turno la trama no avanzó, se cuenta: a los 3 turnos, el DM recibe un aviso.
       if (copia.trama && (copia.trama.avances ?? 0) === avancesAntes) copia.trama.sin_avance = (copia.trama.sin_avance ?? 0) + 1;
@@ -2696,7 +2726,14 @@
       // PUNTO DE CONFIRMACIÓN: una sola escritura guarda el estado nuevo y apunta lo que falta (el turno, el orden, la cola).
       // Si algo falla después, quien narre a continuación lo completa al sincronizar; nada se repite ni se pierde.
       const pendiente = { tipo: "turno", id: turnoId, doc: turnoDoc, ids: turnoDoc.ids, orden: siguienteOrden, ...(porLimpiar.length ? { limpiar: porLimpiar } : {}), ...(entrega ? { programada: entrega } : {}) };
-      await reintentar(() => db.doc("mesa/estado").set({ partida: sinHistorial, cronica: cronicaNueva, actualizado: version, pendiente }));
+      // Sección crítica: candado de guardado, comprobación de que nadie ha consumido ya estas acciones y escritura única. Un trabajo duplicado se descarta sin efectos.
+      const soltarGuardado = await tomarGuardado(turnoId);
+      try {
+        if (leasePerdido) throw { code: "lease_perdido" };
+        await comprobarNoRepetido(turnoDoc.ids, turnoId);
+        await reintentar(() => db.doc("mesa/estado").set({ partida: sinHistorial, cronica: cronicaNueva, actualizado: version, pendiente }));
+      } finally { soltarGuardado(); }
+      registrarConsumo({ jugador: infoTurno?.actuante || [...new Set(acciones.map((a) => a.nombre))].join(", "), entrada: consumo.entrada, salida: consumo.salida, herramientas: llamadasTurno.length, uso: consumo.uso, partes: consumo.partes, vueltas: consumo.vueltas, acc: consumo.acc, repaso: consumo.repaso, sinNarracion: consumo.sinNarracion, nivel: res.modelTierApplied || nivelT.nivel, origen: nivelT.origen });
       partida = copia;
       cronicaDM = cronicaNueva;
       versionEstado = version;
@@ -2716,6 +2753,13 @@
       try { pintarFichas(); } catch { /* la barra de objetivo y el mapa vuelven a lo guardado */ }
       if (e?.code === "conflicto") {
         privados.push("Otro jugador guardó cambios mientras el DM narraba: se repite el turno con la partida al día.");
+        pintar();
+        return "reintentar";
+      }
+      if (e?.code === "duplicado") {
+        registrarError("dm", "turno duplicado descartado: esas acciones ya estaban narradas", { code: "duplicado", ids: cola.map((a) => a.id) });
+        cola.forEach((a) => reintentar(() => db.doc("acciones/" + a.id).delete()).catch(() => {}));
+        privados.push("Esas acciones ya las había narrado otra ejecución a la vez: se descarta este turno repetido y no se aplica nada dos veces.");
         pintar();
         return "reintentar";
       }

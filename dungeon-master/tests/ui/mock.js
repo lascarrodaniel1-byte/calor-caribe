@@ -14,7 +14,14 @@
     update: async (d) => { store.set(ruta, { ...(store.get(ruta) || {}), ...clon(d) }); avisar(ruta); },
     delete: async () => { store.delete(ruta); avisar(ruta); },
     onSnapshot: (ok) => { (oyentes.get(ruta) || oyentes.set(ruta, []).get(ruta)).push(ok); setTimeout(() => ok(snapDe(ruta)), 0); return () => {}; },
-    acquire: async () => ({ acquired: true }),
+    // Por defecto siempre se concede; con window.__leasesReales = true se comporta como el candado real (otro titular, mientras no caduque, recibe acquired:false).
+    acquire: async ({ holder, ttlMs } = {}) => {
+      if (!window.__leasesReales) return { acquired: true };
+      const l = (window.__leases = window.__leases || {})[ruta], t = Date.now();
+      if (l && l.hasta > t && l.holder !== holder) return { acquired: false };
+      window.__leases[ruta] = { holder, hasta: t + Math.max(1000, ttlMs || 30000) };
+      return { acquired: true };
+    },
   });
   const lista = (col) => [...store.keys()].filter((k) => k.startsWith(col + "/") && !k.slice(col.length + 1).includes("/")).map((k) => ({ id: k.split("/").pop(), data: () => clon(store.get(k)) }));
   const consulta = (col) => { const q = { dir: 1, lim: 0, get: async () => snapCol(col, q.dir, q.lim), orderBy: (_c, d) => { q.dir = d === "desc" ? -1 : 1; return q; }, limit: (n) => { q.lim = n; return q; }, where: () => q, onSnapshot: (ok) => { (colOyentes.get(col) || colOyentes.set(col, []).get(col)).push({ ok, q }); setTimeout(() => ok(snapCol(col, q.dir, q.lim)), 0); return () => {}; } }; return q; };
