@@ -303,6 +303,8 @@ export const CLASES: Clase[] = [
       "Instrumento de oficio: empieza con uno a su elección (flauta de hueso, zanfona, arpa de tripa, tambor de pellejo, cuerno de latón o laúd de oficio) y puede llevar hasta 3; solo narrativos",
       "Inspiración bárdica (usar_recurso, acción adicional; max(2, mod CAR) usos por descanso largo): da a un aliado que lo oye un dado (d6; d8 desde el nivel 7, d10 desde el 11, d12 desde el 15) para una tirada de ataque, salvación o prueba que falle por poco",
       "Canto (usar_recurso, acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11): Himno de pira (desde el 1), Contracanto y Disonancia (desde el nivel 4), sin tributo ni Ceniza. Cantar exige voz",
+      "Voz que mueve a la gente: con un Canto (opcion actitud, Persuasión; o arenga, Interpretación ante un gentío) mueve UN peldaño la actitud de un PNJ (hostil, receloso, neutral, amistoso, devoto), una vez por PNJ y día; una arenga muy buena ofrece una hazaña por arco",
+      "Secretos mágicos (desde el nivel 7: 2, 4 desde el 11 y 6 desde el 15): hechizos prestados de otras clases, de una lista cerrada de 12 sin daño y de círculo 2 como mucho (modificar_personaje {agregar_hechizos}); lanza con CAR y cobra el tributo normal",
       "Competencias: Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia",
       "Pericia (competencia doble) en 2 de esas habilidades al crear (por defecto Persuasión y Engaño) y en 2 más desde el nivel 7 (por defecto Percepción y Sigilo); solo en pruebas de habilidad",
       "Aprendiz de mucho: en las pruebas de habilidad en que no es competente suma la mitad de su competencia (redondeando abajo)",

@@ -11,7 +11,9 @@ import { oye } from "./canto.js";
 import { competencia, mod, valor } from "./reglas.js";
 import { ALDESCANSAR, ALDESCANSAR_GRUPO, RECURSOS_CLASE } from "./recursos.js";
 import { tirar } from "./dados.js";
-import { ALCANCE_DISONANCIA, alcanceVoz, dadoCancion, esCantor, MAX_CANCIONES, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
+import { marcaDeArco } from "./razas_buffs.js";
+import { resolverPrueba } from "./pruebas.js";
+import { ALCANCE_DISONANCIA, alcanceVoz, CD_ACTITUD, MARGEN_HAZANA, PELDANOS, peldanoDe, dadoCancion, esCantor, MAX_CANCIONES, ASALTOS_HIMNO, caras, nivelCantos, NOMBRE_CANTO, NOMBRE_CONTRACANTO, NOMBRE_DISONANCIA, objetivosContracanto, objetivosDisonancia, NOMBRE_INSPIRACION, sinVoz, usosCanto, usosInspiracion } from "./bardo_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -38,7 +40,8 @@ export function rasgoConObjetivoCantor(partida: Partida, p: Personaje, recurso: 
     if (/^himno/.test(o)) return himnoDePira(partida, p);
     if (o === NOMBRE_CONTRACANTO) return contracanto(partida, p, lista);
     if (o === NOMBRE_DISONANCIA) return disonancia(partida, p, lista);
-    throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno, contracanto o disonancia).`);
+    if (o === "actitud" || o === "arenga") return moverActitud(partida, p, o, objetivo ?? lista[0]);
+    throw new Error(`${NOMBRE_CANTO}: elige el canto con opcion (himno, contracanto, disonancia, actitud o arenga).`);
   }
   return undefined;
 }
@@ -159,6 +162,40 @@ export function disonancia(partida: Partida, p: Personaje, nombres: string[]): s
     // «psíquico» es solo la etiqueta que exige estadoPorDano: con `efecto` no hay daño (final 0), no se mira la resistencia ni la inmunidad al daño y la salvación va sin ventaja por tipo; solo frena la inmunidad a la CONDICIÓN «asustado» (t-bardo §13).
     const e = estadoPorDano({ partida, objetivo: c, atacante: yo, tipo: "psíquico", final: 0, cd, efecto: `la Disonancia de ${p.nombre}`, etiqueta: "disonancia", def: ESTADO_DISONANCIA });
     out.push(...(e.lineas.length ? e.lineas : [`${c.nombre} no sufre efecto.`]));
+  }
+  return out.join("\n");
+}
+
+/**
+ * Actitud (Persuasión) y arenga (Interpretación, ante un gentío: CD +2) sobre un PNJ registrado: tira la prueba del Cantor con su Pericia y, si sale, el PNJ sube UN peldaño
+ * (hostil · receloso · neutral · amistoso · devoto); si falla por 5 o más, baja uno. Una vez por PNJ y día (el reloj de la partida). Fuera de combate; la arenga también a un PNJ
+ * aliado del combate, que recibe un solo dado de Inspiración compartido (apoyo breve, sin daño). Una arenga que sale por 5 o más ofrece una hazaña (una por arco). Cuesta un Canto.
+ */
+export function moverActitud(partida: Partida, p: Personaje, opcion: "actitud" | "arenga", objetivo: string | undefined): string {
+  exigirVoz(p, "cantar");
+  if (!objetivo) throw new Error(`${opcion}: di a qué PNJ (objetivo, registrado con pnj; para un gentío, el PNJ que lo representa).`);
+  const clave = Object.keys(partida.pnjs ?? {}).find((k) => norm(k) === norm(objetivo));
+  const n = clave ? partida.pnjs![clave] : undefined;
+  if (!n) throw new Error(`«${objetivo}» no es un PNJ registrado: créalo con pnj (voz, quiere) para que su actitud quede anotada.`);
+  if (/muert|abatid|cad[aá]ver/i.test(n.estado ?? "")) throw new Error(`${n.nombre} está muerto: no oye a nadie.`);
+  const aliado = Object.values(partida.combate?.pnj ?? {}).find((x) => norm(x.nombre) === norm(n.nombre));
+  if (partida.combate && !(opcion === "arenga" && aliado?.aliado)) throw new Error(opcion === "arenga" ? `En combate la arenga solo vale para un PNJ aliado (iniciativa {pnj, aliado: true}); contra el miedo, usa el Himno.` : "La actitud se mueve fuera del combate: en la pelea usa el Himno, la Inspiración o la Disonancia.");
+  const dia = Math.floor((partida.reloj?.segundos ?? 0) / 86400);
+  if (n.cantada?.dia === dia) throw new Error(`${n.nombre} ya oyó hoy a ${n.cantada.por}: no se le mueve la actitud dos veces en un día.`);
+  const antes = peldanoDe(n.actitud);
+  if (antes >= PELDANOS.length - 1) throw new Error(`${n.nombre} ya es devoto: no hay un peldaño más.`);
+  const cd = CD_ACTITUD[antes] + (opcion === "arenga" ? 2 : 0);
+  const r = resolverPrueba(partida, { quien: p.nombre, habilidad: opcion === "arenga" ? "interpretacion" : "persuasion", cd, motivo: `${opcion === "arenga" ? "arenga a" : "gana a"} ${n.nombre} (hoy ${PELDANOS[antes]})` });
+  const margen = r.margen ?? 0;
+  const despues = r.exito ? antes + 1 : margen <= -MARGEN_HAZANA ? Math.max(0, antes - 1) : antes;
+  n.cantada = { por: p.nombre, dia };
+  if (despues !== antes) n.actitud = PELDANOS[despues];
+  const out = [`🎶 ${p.nombre} canta ante ${n.nombre} (${opcion}; acción, sin tributo ni Ceniza):`, r.texto, despues === antes ? `${n.nombre} sigue ${PELDANOS[antes]}.` : `${n.nombre} pasa de ${PELDANOS[antes]} a ${PELDANOS[despues]} (pnj {nombre: «${n.nombre}», actitud} ya anotada).`];
+  if (r.exito && aliado?.aliado) out.push(`Apoyo breve: ${n.nombre} suma 1d${caras(p.nivel)} (tira tirar_dados, un solo dado para todo el grupo que representa) a su primera tirada de ataque o salvación de su siguiente turno; no hace daño por sí solo.`);
+  const arco = marcaDeArco(partida.trama?.cerrados);
+  if (opcion === "arenga" && r.exito && margen >= MARGEN_HAZANA && p.hazana_arco !== arco) {
+    p.hazana_arco = arco;
+    out.push(`Hazaña por el canto: puedes anotarla con hazana {quienes: [«${p.nombre}»], magnitud 1 o 2, tono gloria}; es la única de este arco (el canto, no la espada).`);
   }
   return out.join("\n");
 }

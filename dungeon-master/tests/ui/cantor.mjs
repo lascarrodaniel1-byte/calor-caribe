@@ -39,7 +39,7 @@ t(await pg.inputValue("#pj-pericia1") === "persuasion" && await pg.inputValue("#
 const per = await pg.locator("#pj-pericia1 option").allTextContents();
 t(per.length === 7 && ["Persuasión", "Engaño", "Interpretación", "Percepción", "Sigilo", "Perspicacia", "Historia"].every((n) => per.includes(n)), "las pericias a elegir son las 7 de oficio", per.join(" | "));
 const ayuda = await pg.textContent("#pj-clase-ayuda");
-t(/atributo principal CAR y DES/.test(ayuda) && /\+1 CAR de clase/.test(ayuda) && /CAR hasta 22/.test(ayuda) && /instrumento/.test(ayuda) && /Draconiano/.test(ayuda), "la ayuda de la clase dice +1 CAR, tope 22, instrumento y la restricción del Draconiano", ayuda.slice(0, 120));
+t(/atributo principal CAR y DES/.test(ayuda) && /\+1 CAR de clase/.test(ayuda) && /CAR hasta 22/.test(ayuda) && /instrumento/.test(ayuda) && /Draconiano/.test(ayuda) && /actitud de la gente/.test(ayuda) && /Secretos mágicos/.test(ayuda), "la ayuda de la clase dice +1 CAR, tope 22, instrumento, la voz que mueve la actitud, los Secretos mágicos y la restricción del Draconiano", ayuda.slice(0, 120));
 t(/Narrativo/.test(await pg.textContent("#pj-instrumento-ayuda")) && /Doble competencia/.test(await pg.textContent("#pj-pericia1-ayuda")), "los campos nuevos explican qué hacen");
 const carCantor = await fin("car");
 const num = (s) => Number((/= (\d+)/.exec(s) || [])[1]);

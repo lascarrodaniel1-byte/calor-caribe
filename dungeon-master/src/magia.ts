@@ -11,6 +11,7 @@ import { anotarNota, cortarHemorragia, sangra } from "./heridas.js";
 import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./reglas.js";
 
 import { nvl } from "./niveles.js";
+import { ajustarMagiaCantor, CLASE_CANTOR, secretoDe } from "./bardo_base.js";
 import { esDraconiano, registrarHechizosMagicos, SIN_DON_DRACONIANO } from "./draconiano.js";
 export const ESCUELAS = ["elemental", "curacion", "necromancia", "mente", "proteccion", "sombra", "adivinacion"] as const;
 export type Escuela = (typeof ESCUELAS)[number];
@@ -37,6 +38,7 @@ export function maestriaHechicero(nivel: number, don = true): Maestria {
 
 /** Sube la maestría de un Hechicero a la de su nivel (nunca la baja). Devuelve la nueva si cambió. */
 export function ajustarMaestriaHechicero(p: Personaje): Maestria | null {
+  if (p.clase === CLASE_CANTOR) { ajustarMagiaCantor(p); return null; } // el Cantor de Pira es adepto de sus Secretos mágicos desde el nivel 7 (bardo_base.ts)
   if (p.clase !== "Hechicero" || !p.magia) return null;
   const nueva = maestriaHechicero(p.nivel, !!p.magia.don);
   if (nueva === p.magia.maestria) { sincronizarGrimorio(p); return null; }
@@ -508,6 +510,8 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     const tipos = m.tipos ?? tiposDeEscuelas(m.escuelas);
     if (!tipos.includes(tipoDe(h))) throw new Error(`${p.nombre} comprende la magia de ${tipoDe(h)} pero no la domina: solo ha estudiado ${tipos.join(", ")}. Para lanzar ${h.nombre} necesita estudiar ese tipo en una escuela (aprender_tipo; puede dominar ${tiposMax(p.nivel, false)} a su nivel).`);
   }
+  if (p.clase === CLASE_CANTOR && !(secretoDe(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+    throw new Error(`Un Cantor de Pira solo lanza los Secretos mágicos que ha aprendido (de su lista cerrada, sin daño y de círculo 2 como mucho): ${h.nombre} no es uno de ellos.`);
   if (p.clase === "Berserker de Ceniza" && h.escuela === "elemental" && !(h.tema && ["rayo", "hielo"].includes(h.tema) && h.circulo <= 2))
     throw new Error(`Un Berserker de Ceniza solo domina de la magia elemental los rayos y el hielo básicos (hasta círculo 2): ${h.nombre} queda fuera.`);
   if (p.clase === "Barbero-Cirujano" && h.escuela === "elemental" && !(h.tema && ["fuego", "hielo"].includes(h.tema) && h.circulo <= 1))

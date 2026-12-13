@@ -64,7 +64,7 @@ const NOTA_ARMADURA_CLASE: Record<string, string> = {
 
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
-  [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. No lo puede ser el Draconiano de Hollín.",
+  [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
 };
 
 export const DATOS_FORMULARIO = {

@@ -134,6 +134,8 @@ export interface Personaje {
   himno?: Himno;
   /** Veces que la Canción de descanso de un Cantor lo ha curado desde el último descanso largo (tope 2). */
   cancion?: number;
+  /** Cantor de Pira: el arco (marcaDeArco) en que ya se le ofreció su hazaña por el canto (una por arco). */
+  hazana_arco?: string;
   /** Estilos de artes marciales que conoce (ver estilos.ts); el Flagelante lleva el Haemajitsu de serie. */
   artes?: string[];
   /** Degollador: a quién estudió (su primer ataque contra él lleva ventaja) y los dardos de su cerbatana. */

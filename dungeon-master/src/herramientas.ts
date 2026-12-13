@@ -46,7 +46,7 @@ import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
-import { CLASE_CANTOR, errorPericias, fijarPartidaActiva, PERICIAS_POSIBLES } from "./bardo_base.js";
+import { ajustarMagiaCantor, CLASE_CANTOR, errorPericias, errorSecretos, fijarPartidaActiva, PERICIAS_POSIBLES, secretoDe } from "./bardo_base.js";
 import { rasgoConObjetivoCantor } from "./bardo.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
@@ -499,8 +499,8 @@ const esquemas = {
     quien: z.string(),
     recurso: z.string().optional().describe("Segundo aliento, Acción súbita, Aliento de ácido, Pulso… (omítelo con accion ver para listar)"),
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
-    objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra. Cantor de Pira (Inspiración): el aliado al que inspira"),
-    opcion: z.string().optional().describe("Barbero-Cirujano: Cuidados de estado (el estado que limpia, si hay varios) o Ungüento (fuego, frío, eléctrico, ácido, veneno o necrótico). Cantor de Pira: el canto (himno)"),
+    objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra. Cantor de Pira: el aliado al que inspira (Inspiración) o el PNJ (actitud, arenga)"),
+    opcion: z.string().optional().describe("Barbero-Cirujano: Cuidados de estado (el estado que limpia, si hay varios) o Ungüento (fuego, frío, eléctrico, ácido, veneno o necrótico). Cantor de Pira: el canto (himno, contracanto, disonancia, actitud, arenga)"),
     objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
   }),
   grabar_runa: z.object({
@@ -1552,10 +1552,16 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           cambios.push(`maestría ${e.maestria}`);
         }
         for (const x of e.agregar_escuelas ?? []) if (!p.magia.escuelas.includes(x)) p.magia.escuelas.push(x);
+        if (p.clase === CLASE_CANTOR && e.agregar_hechizos?.length) { // Secretos mágicos: solo su lista cerrada y los que le da su nivel
+          const mal = errorSecretos(p, e.agregar_hechizos);
+          if (mal) throw new Error(mal);
+          if (p.magia.maestria === "profano") p.magia.maestria = "iniciado";
+        }
         for (const x of e.agregar_hechizos ?? []) if (!p.magia.hechizos.includes(x)) {
-          p.magia.hechizos.push(x);
+          p.magia.hechizos.push(p.clase === CLASE_CANTOR ? secretoDe(x)!.nombre : x);
           cambios.push(`aprende ${x}`);
         }
+        if (p.clase === CLASE_CANTOR) ajustarMagiaCantor(p);
         if (e.pericias) {
           const mal = errorPericias(p, e.pericias);
           if (mal) throw new Error(`${p.nombre}: ${mal}`);

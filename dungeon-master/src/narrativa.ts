@@ -27,6 +27,8 @@ export interface Pnj {
   visto?: number;
   /** Lo que ya ha revelado, prometido o dicho de importante (lo más reciente al final). */
   dicho: string[];
+  /** Un Cantor de Pira le movió la actitud con el Canto (actitud o arenga): quién y qué día del reloj; solo una vez por día (ver bardo.ts). */
+  cantada?: { por: string; dia: number };
 }
 
 export type FaseArco = "inicio" | "nudo" | "desenlace";

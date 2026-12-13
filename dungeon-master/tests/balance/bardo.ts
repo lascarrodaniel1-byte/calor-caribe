@@ -2,15 +2,17 @@
 //  C. Inspiración y Himno en un combate fijo de 4 asaltos contra un Ogro (CA 15 + 1 cada 4 niveles; Garrote +6 2d8+4), como `barbero.ts`: filas «referencia», «Inspiración» (una por asalto al aliado sin dado; el motor aplica solo
 //     los topes: 2 por combate y solo si el dado cambia la tirada), «Himno» (asalto 1; los ataques de los PJ llevan presion_extra 1: hay una presión de miedo) y «Himno + Inspiración». Daño al Ogro, daño recibido.
 //  E. Economía de PV: tres combates seguidos contra un Ogro con un descanso corto entre cada uno, con y sin Cantor (Canción de descanso): PV recuperados, % de los PV perdidos y grupos que llegan en pie al último combate.
+//  G. Secretos mágicos (fase 3): probabilidad exacta de lanzar los de círculo 1 y 2 (adepto: +2 y CAR, sin competencia) frente a un Hechicero maestro, y su coste medio en tributo.
+//  H. Capa social (fase 3): probabilidad exacta de subir un peldaño de actitud (Persuasión con Pericia, Interpretación con CD +2) y días esperados hasta amistoso y devoto (una prueba por PNJ y día).
 //  F. Pruebas de habilidad: probabilidad exacta de éxito (d20, 20 natural siempre pasa, 1 natural siempre falla) con y sin Pericia / Aprendiz de mucho, contra CD 10-25 en los niveles 1, 7 y 15.
-// Uso: npx tsx tests/balance/bardo.ts [--n 400] [--semilla 1] [--nivel 1,4,7,11,15] [--solo c,e,f]
+// Uso: npx tsx tests/balance/bardo.ts [--n 400] [--semilla 1] [--nivel 1,4,7,11,15] [--solo c,e,f,g,h]
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 
 const argv = process.argv.slice(2);
 const opt = (n: string, def: string) => { const i = argv.indexOf(`--${n}`); return i >= 0 && argv[i + 1] ? argv[i + 1] : def; };
 const N = Number(opt("n", "400")), SEMILLA = Number(opt("semilla", "1")), NIVELES = opt("nivel", "1,4,7,11,15").split(",").map(Number);
-const SOLO = opt("solo", "c,e,f").split(",");
+const SOLO = opt("solo", "c,e,f,g,h").split(",");
 let estado = (SEMILLA * 2654435761) | 0 || 1;
 const mulberry = (): number => { estado = (estado + 0x6d2b79f5) | 0; let t = Math.imul(estado ^ (estado >>> 15), 1 | estado); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; };
 (globalThis.crypto as unknown as { getRandomValues: (b: Uint32Array) => Uint32Array }).getRandomValues = (b: Uint32Array) => { b[0] = mulberry(); return b; };
@@ -124,6 +126,45 @@ function tablaF() {
   }
 }
 
+// ------------------------------------------------------------------ G. Secretos mágicos (cálculo exacto)
+function tablaG() {
+  console.log("\n### G. Secretos mágicos: probabilidad de lanzar (d20 + CAR + adepto +2 contra CD 10 + 2 × círculo; el 20 natural pasa y el 1 falla)\n");
+  console.log("| Nivel | CAR | Cantor, círculo 1 (CD 12) | Cantor, círculo 2 (CD 14) | Hechicero maestro INT 18, círculo 2 | Tributo medio del Cantor por lanzamiento (círculo 1 / 2) |\n|---|---|---|---|---|---|");
+  for (const [nivel, car] of [[7, 18], [11, 20], [15, 22]] as const) {
+    const m = Math.floor((car - 10) / 2), comp = 2 + Math.floor((nivel - 1) / 4);
+    const p1 = pExito(m + 2, 12), p2 = pExito(m + 2, 14), ph = pExito(4 + 4 + comp, 14);
+    // éxito: círculo; fallo (sin pifia): la mitad redondeada hacia arriba; pifia (nat. 1 o 5 por debajo): el doble. Aproximación: pifia = d < CD - 5 - bono o nat. 1.
+    const coste = (circ: number, cd: number) => { let t = 0; for (let d = 1; d <= 20; d++) { const ok = d === 20 || (d !== 1 && d + m + 2 >= cd), pif = d !== 20 && (d === 1 || d + m + 2 <= cd - 5); t += ok ? circ : pif ? 2 * circ : Math.ceil(circ / 2); } return t / 20; };
+    console.log(`| ${nivel} | ${car} (+${m}) | ${Math.round(100 * p1)} % | ${Math.round(100 * p2)} % | ${Math.round(100 * ph)} % | ${coste(1, 12).toFixed(2)} / ${coste(2, 14).toFixed(2)} |`);
+  }
+  console.log("\nLos trucos (círculo 0: Aliento tibio, Resguardo, Presentir, Luz, Susurro) no se tiran ni cuestan. Ningún secreto hace daño: el simulador de victorias no cambia.");
+}
+
+// ------------------------------------------------------------------ H. Capa social (cálculo exacto)
+function tablaH() {
+  console.log("\n### H. Actitud de un PNJ: probabilidad de subir un peldaño (una prueba por PNJ y día; CAR 18, +4; Pericia en Persuasión; en la arenga, Interpretación sin Pericia y CD +2)\n");
+  const CD = [18, 15, 13, 16]; // hostil, receloso, neutral, amistoso → un peldaño más
+  const NOM = ["hostil", "receloso", "neutral", "amistoso"];
+  console.log("| Nivel | Prueba | " + NOM.map((n, i) => `${n} (CD ${CD[i]})`).join(" | ") + " | Días esperados hostil → amistoso | Días esperados neutral → devoto |\n|---|---|" + NOM.map(() => "---").join("|") + "|---|---|");
+  const dias = (up: number[], down: number[], meta: number, desde: number): number => { // esperanza de días hasta llegar al peldaño `meta` (cadena de Markov: sube con up, baja con down, si no se queda)
+    const e = new Array(5).fill(0);
+    for (let it = 0; it < 4000; it++) for (let s = 0; s < meta; s++) e[s] = 1 + up[s] * e[s + 1] + down[s] * e[Math.max(0, s - 1)] + (1 - up[s] - down[s]) * e[s];
+    return e[desde];
+  };
+  for (const nivel of [1, 7, 15]) {
+    const comp = 2 + Math.floor((nivel - 1) / 4);
+    for (const [nombre, bono, extra] of [["actitud (Persuasión, Pericia)", 4 + 2 * comp, 0], ["arenga (Interpretación, competente)", 4 + comp, 2]] as [string, number, number][]) {
+      const up = CD.map((cd) => pExito(bono, cd + extra));
+      let down = CD.map((cd, i) => { let k = 0; for (let d = 1; d <= 20; d++) if (!(d === 20 || (d !== 1 && d + bono >= cd + extra)) && d + bono <= cd + extra - 5 && i > 0) k++; return k / 20; });
+      down = down.map((x, i) => (i === 0 ? 0 : x));
+      console.log(`| ${nivel} | ${nombre} (${bono >= 0 ? "+" : ""}${bono}) | ${up.map((x) => `${Math.round(100 * x)} %`).join(" | ")} | ${dias(up, down, 3, 0).toFixed(1)} | ${dias(up, down, 4, 2).toFixed(1)} |`);
+    }
+  }
+  console.log("\nSolo hay un intento por PNJ y día y cuesta un Canto (2-4 usos por descanso corto), así que la actitud se mueve poco a poco; el DM sigue mandando sobre lo que el PNJ hace.");
+}
+
 if (SOLO.includes("c")) tablaC();
 if (SOLO.includes("e")) tablaE();
 if (SOLO.includes("f")) tablaF();
+if (SOLO.includes("g")) tablaG();
+if (SOLO.includes("h")) tablaH();

@@ -2,6 +2,7 @@
 // Es la clase base Bardo de la campaña: juglar de las piras del rito de sal y fuego. Apoyo y oficio, no magia: sus cantos
 // no cobran tributo (los hechizos prestados, de la fase de magia, sí). Detalle de cada rasgo en docs/BARDO.md.
 import type { Personaje } from "./estado.js";
+import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
 import { efectos } from "./condiciones.js";
 import type { Partida } from "./estado.js";
@@ -36,6 +37,55 @@ export function errorPericias(p: { clase: string; nivel: number }, pericias: str
   if (pericias.length > maxPericias(p.nivel)) return `A nivel ${p.nivel} el Cantor tiene Pericia en ${maxPericias(p.nivel)} habilidades como mucho (4 desde el nivel ${nvl(5)}).`;
   return null;
 }
+
+// ---- Secretos mágicos (fase 3): unos pocos hechizos prestados de otras clases. Lista cerrada, sin daño y de círculo 2 como mucho; cobran el tributo normal (los trucos, nada).
+/** Los 12 hechizos que el Cantor puede aprender (nombre, círculo y escuela; `t-bardo` comprueba que coinciden con el catálogo de magia.ts). Sin «Cerrar la carne» (la curación grande es de otros), sin daño, sombra ni necromancia. */
+export const SECRETOS_CANTOR: readonly { nombre: string; circulo: number; escuela: Escuela }[] = [
+  { nombre: "Aliento tibio", circulo: 0, escuela: "curacion" }, { nombre: "Resguardo", circulo: 0, escuela: "proteccion" }, { nombre: "Presentir", circulo: 0, escuela: "adivinacion" },
+  { nombre: "Luz", circulo: 0, escuela: "elemental" }, { nombre: "Susurro", circulo: 0, escuela: "mente" },
+  { nombre: "Piel de hierro", circulo: 1, escuela: "proteccion" }, { nombre: "Leer el rastro", circulo: 1, escuela: "adivinacion" }, { nombre: "Ojo de bruja", circulo: 1, escuela: "adivinacion" }, { nombre: "Encantar", circulo: 1, escuela: "mente" },
+  { nombre: "Escudo de sal", circulo: 2, escuela: "proteccion" }, { nombre: "Ilusión mayor", circulo: 2, escuela: "mente" }, { nombre: "Hablar con los muertos", circulo: 2, escuela: "adivinacion" },
+];
+/** Secretos que puede saber: 2 desde el nivel 7, 4 desde el 11 y 6 desde el 15. */
+export const secretosMax = (nivel: number): number => (nivel >= nvl(13) ? 6 : nivel >= nvl(9) ? 4 : nivel >= nvl(5) ? 2 : 0);
+const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+export const secretoDe = (nombre: string) => SECRETOS_CANTOR.find((x) => sinTildes(x.nombre) === sinTildes(nombre));
+/** Secretos que ya sabe (los hechizos de su ficha que están en la lista). */
+export const secretosSabidos = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!secretoDe(h));
+/** ¿Puede aprender estos hechizos? Devuelve el motivo del rechazo o null. Solo la lista cerrada y hasta los que le da su nivel. */
+export function errorSecretos(p: Personaje, nuevos: string[]): string | null {
+  const fuera = nuevos.filter((n) => !secretoDe(n));
+  if (fuera.length) return `${p.nombre} es Cantor de Pira: solo aprende de otras escuelas los Secretos mágicos de su lista (${SECRETOS_CANTOR.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
+  const tiene = new Set(secretosSabidos(p).map(sinTildes));
+  const suma = new Set([...tiene, ...nuevos.map((n) => sinTildes(secretoDe(n)!.nombre))]);
+  const max = secretosMax(p.nivel);
+  if (suma.size > max) return `${p.nombre} (nivel ${p.nivel}) sabe ${max} Secreto${max === 1 ? "" : "s"} mágico${max === 1 ? "" : "s"} como mucho (2 desde el nivel ${nvl(5)}, 4 desde el ${nvl(9)} y 6 desde el ${nvl(13)}); ya sabe ${tiene.size}.`;
+  return null;
+}
+/** A partir del nivel 7 el Cantor es adepto de sus Secretos (círculo 2 como mucho), con CAR como atributo mágico y las escuelas de los que sabe. Idempotente. */
+export function ajustarMagiaCantor(p: Personaje): void {
+  if (!esCantor(p) || p.nivel < nvl(5) || !p.magia) return;
+  const m = p.magia;
+  if (m.maestria === "profano" || m.maestria === "iniciado") m.maestria = "adepto";
+  m.atributo = "car";
+  m.escuelas = [...new Set(secretosSabidos(p).map((h) => secretoDe(h)!.escuela))];
+}
+
+// ---- Capa social (fase 3): actitud de un PNJ en cinco peldaños, arengas y hazañas. Sin herramientas nuevas: Canto (opcion actitud o arenga) tira la prueba con la Pericia del Cantor y deja la actitud escrita en el PNJ.
+export const PELDANOS = ["hostil", "receloso", "neutral", "amistoso", "devoto"] as const;
+/** Peldaño (0 hostil … 4 devoto) que dice un texto libre de actitud; sin palabra reconocible, neutral. */
+export function peldanoDe(actitud: string | undefined): number {
+  const a = sinTildes(actitud ?? "");
+  if (/devot|leal|entregad|adora|fervient/.test(a)) return 4;
+  if (/hostil|enemig|agresiv|odia|furios|colerico/.test(a)) return 0;
+  if (/recel|desconf|suspica|reticen|frio|esquiv|cauto/.test(a)) return 1;
+  if (/amist|amigable|favorable|cordial|simpatic|afable|ayuda/.test(a)) return 3;
+  return 2;
+}
+/** CD para subir un peldaño desde el actual: hostil 18, receloso 15, neutral 13, amistoso 16 (hacerlo devoto cuesta). La arenga ante un gentío suma 2. */
+export const CD_ACTITUD = [18, 15, 13, 16] as const;
+/** Una arenga que sale por 5 o más permite anotar UNA hazaña por arco (magnitud 1 o 2, gloria). */
+export const MARGEN_HAZANA = 5;
 
 export const NOMBRE_INSPIRACION = "Inspiración";
 export const NOMBRE_CANTO = "Canto";
@@ -120,7 +170,7 @@ export function textoCantor(p: Personaje): string {
   const him = p.himno ? `  🔥 Bajo el Himno de pira de ${p.himno.por} (hasta el asalto ${p.himno.hasta}): una presión de miedo menos y ventaja contra el miedo` : "";
   if (!esCantor(p)) return [insp, him].filter(Boolean).join("\n");
   const inst = p.inventario.filter((x) => (INSTRUMENTOS as readonly string[]).some((i) => x.toLowerCase().startsWith(i.toLowerCase())));
-  return [`  🎵 Cantor de Pira · Inspiración d${caras(p.nivel)} · Pericia: ${periciasDe(p).map((x) => NOMBRE_PERICIA[x]).join(", ")} · Aprendiz de mucho${inst.length ? ` · instrumento: ${inst.join(", ")}` : " · sin instrumento"}`, insp].filter(Boolean).join("\n");
+  return [`  🎵 Cantor de Pira · Inspiración d${caras(p.nivel)} · Pericia: ${periciasDe(p).map((x) => NOMBRE_PERICIA[x]).join(", ")} · Aprendiz de mucho${inst.length ? ` · instrumento: ${inst.join(", ")}` : " · sin instrumento"}${secretosMax(p.nivel) ? ` · Secretos: ${secretosSabidos(p).join(", ") || "ninguno aún"} (${secretosSabidos(p).length}/${secretosMax(p.nivel)})` : ""}`, insp].filter(Boolean).join("\n");
 }
 
 export const REGLAS_CANTOR_STUB = `## Cantor de Pira (juglar de las piras; CAR)
@@ -129,8 +179,10 @@ export const REGLAS_CANTOR_STUB = `## Cantor de Pira (juglar de las piras; CAR)
 const R_PERICIA = `- Pericia (competencia doble): en 2 habilidades al crear, a elegir entre Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia e Historia (por defecto Persuasión y Engaño), y en 2 más desde el nivel 7 (por defecto Percepción y Sigilo). Solo pruebas de habilidad, no ataques ni salvaciones. Aprendiz de mucho: en las pruebas de habilidad sin competencia suma la mitad de la competencia (redondeando abajo; no se suma a la Pericia; no cuenta para la iniciativa). Ficha: guardar_personaje {pericias}; modificar_personaje {pericias} al llegar al 7.`;
 const R_INSPIRACION = `- Inspiración (usar_recurso {recurso: «Inspiración», objetivo}; acción adicional; max(2, mod CAR) usos por descanso largo, +1 en los niveles 7, 11 y 15): da a UN aliado que oye (a 18 m, 36 desde el 11; no a sí mismo) un dado d6 (d8 desde el 7, d10 desde el 11, d12 desde el 15). Uno por aliado: no se reasigna hasta gastarse o caducar (con un descanso). Es un solo dado para una tirada de ataque, salvación o prueba que el aliado FALLE por un margen no mayor que el máximo del dado: se suma y se gasta aunque no baste; si el margen es mayor, se conserva. Nunca a salvaciones de muerte, ni al daño ni a la CA. El motor lo aplica solo (no lo sumes tú): una Inspiración por asalto y dos por combate entre todo el grupo. A un PNJ, suma el dado a su siguiente tirada (no lleva ficha de dado). Una sola acción adicional por asalto: inspirar, cantar o la segunda arma.`;
 const R_CANTO = `- Canto (usar_recurso {recurso: «Canto», opcion}; acción adicional; 2 usos por descanso corto, 3 desde el nivel 4, 4 desde el 11). Himno de pira (opcion himno, solo en combate): hasta el fin del combate (máx. 10 asaltos), los aliados que oyen (18 m, 36 desde el 11) tienen una presión de miedo menos en sus nervios y ventaja en las salvaciones contra el miedo; no se suma a sereno ni confiado (vale el mayor), no afecta a quien no teme (sin terror) ni quita «golpea después» o «malherido». Dos Cantores no acumulan: vale el de mayor nivel. Contracanto (opcion contracanto, desde el nivel 4; objetivos: aliados que oyen, 1, 2 desde el 7 y 3 desde el 9): quita asustado y hechizado por voz (y, si están bajo el canto de la Falsa hidra, les da su salvación con ventaja para romperlo); no vale si nadie lo sufre. Canción de descanso (automática en descanso {tipo: corto} si un Cantor del grupo, vivo, consciente, con voz y de nivel 4 o más, descansa con ellos: no la pides): cada aliado que oye recupera UN dado (d6; d8 desde el 11, d10 desde el 15) más el mod. de CAR del Cantor (mín. +0), sin pasar de la mitad de sus PV máximos efectivos; una vez por aliado y descanso corto y como mucho dos entre descansos largos; no cierra heridas ni hemorragias, no levanta a nadie a 0 PV, no es magia (sin Ceniza; cura también al Nacido Pálido y al Varg) y no sustituye a pasar_tiempo, a las Hermanas de la Sutura ni al Barbero; el propio Cantor no se cura con ella. Disonancia (opcion disonancia, desde el 4; objetivos: enemigos a 9 m, 1 y 2 desde el 7): salvación de SAB contra 8 + competencia + CAR o asustado hasta el final de su siguiente turno; no encadena, respeta las inmunidades y no afecta a quien no oye. Se apaga si el cantor cae, queda incapacitado o sin voz. Oído entrenado: ventaja en las salvaciones contra voces, cantos, lamentos, aullidos y gritos.`;
+const R_SECRETOS = `- Secretos mágicos (desde el nivel 7: 2, 4 desde el 11 y 6 desde el 15): hechizos tomados de otras clases, solo de esta lista cerrada (sin daño, círculo 2 como mucho): ${SECRETOS_CANTOR.map((x) => `${x.nombre} (${x.circulo === 0 ? "truco" : "círculo " + x.circulo})`).join(", ")}. El jugador los elige al subir (modificar_personaje {agregar_hechizos}; el motor rechaza otros y los que pasan de su cupo); es adepto de ellos (círculo 2 como mucho), lanza con CAR y paga el tributo de la escuela (los trucos, nada). No inventa hechizos ni lanza lo que no ha aprendido; no tiene Cerrar la carne ni curación mayor que Aliento tibio.`;
+const R_SOCIAL = `- Voz que mueve a la gente (usar_recurso {recurso: «Canto», opcion: «actitud» o «arenga», objetivo: el PNJ registrado}; cuesta un Canto; fuera de combate): la actitud de un PNJ tiene cinco peldaños (hostil, receloso, neutral, amistoso, devoto; el texto de su actitud los nombra). El motor tira la prueba del Cantor, con su Pericia: actitud es Persuasión (convencer a uno); arenga es Interpretación ante un gentío (el PNJ que lo representa; CD +2). CD para subir un peldaño: hostil 18, receloso 15, neutral 13, amistoso 16. Si sale, sube UN peldaño; si falla por 5 o más, baja uno; si no, sigue igual. Una vez por PNJ y día, y no se sube de devoto. El peldaño se escribe en pnj {actitud}: el DM interpreta al PNJ desde ahí (sin quitarle su quiere: un devoto no hace lo que va contra lo que le importa). Una arenga a un PNJ aliado del combate (aliado: true) que sale da un solo dado de Inspiración al grupo que representa para su primera tirada. Una arenga que sale por 5 o más ofrece una hazaña por el canto (hazana, magnitud 1 o 2, gloria; una por arco): reputación, sin puntos de Leyenda automáticos.`;
 const R_BASE = `## Cantor de Pira (juglar de las piras del rito de sal y fuego; CAR y DES)
 - Oficio, no magia: sus cantos no cobran tributo ni dejan Ceniza ni cuentan como hechizo. Cuero y armas muy ligeras (daga, espada corta, sable de abordaje, kunai, honda), sin escudo (la mano libre es del instrumento). Sin Ataque adicional. +1 CAR de clase al crear (CAR hasta 22). Draconiano de Hollín: no puede ser Cantor (no aprende magia arcana).
 - Instrumento: uno al empezar y hasta 3 (narrativos, en el inventario; el formulario lo pasa). Cantar exige voz: no sirve incapacitado, a 0 PV ni sin voz; quien tiene los oídos tapados o está ensordecido no oye al cantor.`;
 
-export const REGLAS_CANTOR = [R_BASE, R_INSPIRACION, R_CANTO, R_PERICIA].join("\n");
+export const REGLAS_CANTOR = [R_BASE, R_INSPIRACION, R_CANTO, R_SOCIAL, R_SECRETOS, R_PERICIA].join("\n");

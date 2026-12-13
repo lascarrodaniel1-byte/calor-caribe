@@ -19,7 +19,8 @@ import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
 import { mod, valor } from "../../src/reglas.ts";
 import { ventajaRacial, modoMiedoPersonaje } from "../../src/rasgos.ts";
-import { revisarHimnos } from "../../src/bardo_base.ts";
+import { revisarHimnos, SECRETOS_CANTOR, secretosMax, errorSecretos, peldanoDe, PELDANOS, CD_ACTITUD } from "../../src/bardo_base.ts";
+import { HECHIZOS } from "../../src/magia.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
 const lanza = (f: () => any): string => { try { const r = f(); return r?.error ? "ERROR: " + txt(r) : txt(r); } catch (e) { return "ERROR: " + (e as Error).message; } };
@@ -489,6 +490,104 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(!asustado(gs), "si supera la salvación no se asusta (aunque sea inmune al psíquico)");
   const gh = nuevo({}); disonar(gh, 1); const antes = gh.j.pv;
   t(gh.j.pv === antes && antes === 500, "la Disonancia no hace daño");
+}
+
+// ---- 14. Secretos mágicos (fase 3): lista cerrada de 12 hechizos sin daño, círculo ≤ 2
+{
+  const nombres = SECRETOS_CANTOR.map((x) => x.nombre);
+  t(nombres.length === 12 && new Set(nombres).size === 12, "la lista cerrada tiene 12 secretos distintos", String(nombres.length));
+  const cat = SECRETOS_CANTOR.map((x) => ({ x, h: HECHIZOS.find((h) => h.nombre === x.nombre) }));
+  t(cat.every(({ x, h }) => !!h && h.circulo === x.circulo && h.escuela === x.escuela), "todos existen en el catálogo con su círculo y su escuela", cat.filter(({ x, h }) => !h || h.circulo !== x.circulo || h.escuela !== x.escuela).map(({ x }) => x.nombre).join());
+  t(cat.every(({ x, h }) => x.circulo <= 2 && !h!.dados && !h!.tipo_dano && !["necromancia", "sombra"].includes(x.escuela)), "ninguno hace daño ni es de sombra o necromancia, y todos son de círculo 2 como mucho");
+  t(nombres.includes("Aliento tibio") && !nombres.includes("Cerrar la carne") && !nombres.some((n) => /Chispazo|Escarcha|Sutura|Restaurar|Sangre de Haema/.test(n)), "con Aliento tibio y sin Cerrar la carne ni los hechizos de daño o de curación mayor");
+  t([1, 6, 7, 10, 11, 14, 15, 20].map(secretosMax).join() === "0,0,2,2,4,4,6,6" && secretosMax(nvl(5)) === 2 && secretosMax(nvl(9)) === 4 && secretosMax(nvl(13)) === 6, "cupo: 2 desde el nivel 7, 4 desde el 11 y 6 desde el 15", [1, 6, 7, 10, 11, 14, 15, 20].map(secretosMax).join());
+  const aprende = (m: any, hs: string[]) => lanza(() => m.E("modificar_personaje", { nombre: "Lira", agregar_hechizos: hs }));
+  const bajo = mk({ nivel: 6 });
+  t(/^ERROR/.test(aprende(bajo, ["Aliento tibio"])) && /sabe 0 Secretos/.test(aprende(bajo, ["Aliento tibio"])) && !bajo.v().magia.hechizos.length, "antes del nivel 7 no aprende ninguno (y la ficha no cambia)", aprende(bajo, ["Aliento tibio"]).slice(0, 90));
+  const m = mk({ nivel: 7, car: 17 });
+  t(m.v().magia.maestria === "profano" || m.v().magia.maestria === "adepto", "sin elegir aún, el Cantor del 7 no lanza nada", m.v().magia.maestria);
+  const cerrar = aprende(m, ["Cerrar la carne"]); const dano = aprende(m, ["Chispazo"]); const inv = aprende(m, ["Aliento tibio", "Rayo de la nada"]);
+  t(/^ERROR/.test(cerrar) && /Secretos mágicos de su lista/.test(cerrar) && /^ERROR/.test(dano) && /^ERROR/.test(inv) && !m.v().magia.hechizos.length, "Cerrar la carne, un hechizo de daño o uno inventado se rechazan sin aprender nada", cerrar.slice(0, 80));
+  const a1 = aprende(m, ["aliento tibio", "Piel de hierro"]);
+  const mg = m.v().magia;
+  t(!/^ERROR/.test(a1) && mg.hechizos.join() === "Aliento tibio,Piel de hierro" && mg.maestria === "adepto" && mg.atributo === "car" && mg.escuelas.includes("curacion") && mg.escuelas.includes("proteccion"), "a nivel 7 aprende 2 (el nombre se normaliza), es adepto, con CAR y las escuelas de sus secretos", `${mg.hechizos} ${mg.maestria} ${mg.atributo}`);
+  const a2 = aprende(m, ["Presentir"]);
+  t(/^ERROR/.test(a2) && /sabe 2 Secretos/.test(a2) && mg.hechizos.length === 2, "un tercero pasa de su cupo y se rechaza", a2.slice(0, 100));
+  t(/Secretos: Aliento tibio, Piel de hierro \(2\/2\)/.test(fichaTexto(m.v())) && /Magia: adepto/.test(fichaTexto(m.v())), "la ficha enseña los secretos con el cupo");
+  // lanzar
+  m.E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"] });
+  m.p.personajes.Hugo.pv = 5;
+  const cura = lanza(() => m.E("lanzar_hechizo", { lanzador: "Lira", hechizo: "Aliento tibio", objetivo: "Hugo" }));
+  t(!/^ERROR/.test(cura) && /recupera \d+ PV/.test(cura) && m.p.personajes.Hugo.pv > 5, "Aliento tibio (truco) cura sin tirada ni coste", cura.split("\n").find((l) => /recupera/.test(l)));
+  const piel = lanza(() => m.E("lanzar_hechizo", { lanzador: "Lira", hechizo: "Piel de hierro", objetivo: "Hugo" }));
+  t(!/^ERROR/.test(piel) && /Lanzamiento/.test(piel) && /círculo 1/.test(piel), "Piel de hierro (círculo 1) se lanza con tirada y tributo", piel.split("\n")[0].slice(0, 90));
+  const no1 = lanza(() => m.E("lanzar_hechizo", { lanzador: "Lira", hechizo: "Ojo de bruja" })), no2 = lanza(() => m.E("lanzar_hechizo", { lanzador: "Lira", hechizo: "Chispazo" })), no3 = lanza(() => m.E("lanzar_hechizo", { lanzador: "Lira", hechizo_nuevo: { nombre: "Canción mortal", escuela: "mente", circulo: 1, efecto: "daña" } }));
+  t(/^ERROR/.test(no1) && /domina la escuela|ha aprendido/.test(no1) && /^ERROR/.test(no2) && /^ERROR/.test(no3), "no lanza un secreto que no aprendió, un hechizo de otra lista ni uno improvisado", no1.slice(0, 80));
+  // niveles 11 y 15
+  m.E("modificar_personaje", { nombre: "Lira", nivel: 11 });
+  t(!/^ERROR/.test(aprende(m, ["Presentir", "Encantar"])) && /^ERROR/.test(aprende(m, ["Luz"])) && mg.hechizos.length === 4, "a nivel 11 aprende 2 más (4 en total) y no más");
+  m.E("modificar_personaje", { nombre: "Lira", nivel: 15 });
+  t(!/^ERROR/.test(aprende(m, ["Luz", "Hablar con los muertos"])) && /^ERROR/.test(aprende(m, ["Susurro"])) && mg.hechizos.length === 6, "a nivel 15 aprende 2 más (6 en total) y no más");
+  // otras clases no cambian
+  const otro = mk({ nivel: 7 }); otro.E("guardar_personaje", { don_arcano: false, nombre: "Orn", jugador: "Orn", raza: "Humano del Faro", clase: "Caballero Juramentado", nivel: 7, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"] });
+  const ro = lanza(() => otro.E("modificar_personaje", { nombre: "Orn", maestria: "iniciado", agregar_hechizos: ["Cerrar la carne"] }));
+  t(!/^ERROR/.test(ro) && otro.p.personajes.Orn.magia.hechizos.includes("Cerrar la carne"), "las demás clases siguen aprendiendo lo que el DM les dé");
+  t(errorSecretos(otro.v(), ["Luz"]) === null && /sabe 0 Secretos/.test(errorSecretos(bajo.v(), ["Luz"]) ?? ""), "errorSecretos: la regla pura");
+  t(/Secretos mágicos \(desde el nivel 7: 2, 4 desde el 11 y 6 desde el 15\)/.test(consultarReglas("clase", "Cantor de Pira")) && SECRETOS_CANTOR.every((x) => consultarReglas("clase", "Cantor de Pira").includes(x.nombre)), "consultar_reglas lista los 12 secretos y el cupo");
+  t(!sistemaWeb().includes("Secretos mágicos (desde") && sistemaWeb().length <= 67600, "el detalle no va en el prompt fijo", String(sistemaWeb().length));
+}
+
+// ---- 15. Capa social (fase 3): actitud en cinco peldaños, arenga y hazaña por el canto
+{
+  const fijarD = (...v: number[]) => iniciarRegistroDados(v.flatMap((valor) => [{ caras: 20, valor }, { caras: 20, valor }])); // dos dados iguales: la Lengua de plata del Humano da ventaja en Persuasión
+  const social = (o: { nivel?: number; car?: number } = {}) => {
+    const m = mk({ nivel: o.nivel ?? 1, car: o.car ?? 17 });
+    m.E("pnj", { nombre: "Tarso", rol: "tabernero", voz: "áspera", quiere: "que no haya líos", actitud: "receloso, mira de reojo" });
+    return m;
+  };
+  const canta = (m: any, opcion: string, objetivo = "Tarso", quien = "Lira") => lanza(() => m.E("usar_recurso", { quien, recurso: "Canto", opcion, objetivo }));
+  const act = (m: any) => m.p.pnjs.Tarso.actitud as string;
+  t(PELDANOS.join() === "hostil,receloso,neutral,amistoso,devoto" && CD_ACTITUD.join() === "18,15,13,16", "cinco peldaños y sus CD para subir");
+  t(peldanoDe("receloso, mira de reojo") === 1 && peldanoDe("Hostil") === 0 && peldanoDe("amigable y servicial") === 3 && peldanoDe("Devoto") === 4 && peldanoDe("") === 2 && peldanoDe("curioso") === 2 && peldanoDe(undefined) === 2, "el texto libre de la actitud se lee como peldaño (sin palabra: neutral)");
+  // éxito: sube un peldaño (CAR 18 +4, Pericia en Persuasión +4 a nivel 1 = +8; con un 12 natural saca 20 contra CD 15)
+  const m = social(); fijarD(12);
+  const r = canta(m, "actitud"); liberarDados();
+  t(!/^ERROR/.test(r) && act(m) === "neutral" && /de receloso a neutral/.test(r) && /pericia/.test(r) && m.v().gastados?.Canto === 1, "éxito en Persuasión (con Pericia): sube un peldaño, escribe la actitud y gasta un Canto", r.split("\n").slice(0, 3).join(" | ").slice(0, 200));
+  const rr = canta(m, "actitud");
+  t(/^ERROR/.test(rr) && /ya oyó hoy a Lira/.test(rr) && m.v().gastados?.Canto === 1, "una vez por PNJ y día (y el uso no se gasta)", rr.slice(0, 80));
+  m.p.reloj!.segundos += 86400; fijarD(12); const r2 = canta(m, "actitud"); liberarDados();
+  t(!/^ERROR/.test(r2) && act(m) === "amistoso" && /CD 13/.test(r2), "al día siguiente, otro peldaño (desde neutral la CD es 13)", r2.split("\n")[1]?.slice(0, 120));
+  m.p.reloj!.segundos += 86400; m.v().gastados = {}; fijarD(12); const r3 = canta(m, "actitud"); liberarDados();
+  t(act(m) === "devoto" && /CD 16/.test(r3), "de amistoso a devoto cuesta CD 16", r3.split("\n")[1]?.slice(0, 120));
+  m.p.reloj!.segundos += 86400; m.v().gastados = {}; const r4 = canta(m, "actitud");
+  t(/^ERROR/.test(r4) && /ya es devoto/.test(r4), "no se sube de devoto");
+  // fallo y fallo grave
+  const f = social(); fijarD(5); const rf = canta(f, "actitud"); liberarDados();
+  t(act(f) === "receloso, mira de reojo" && /sigue receloso/.test(rf), "fallo por poco (5 + 8 = 13 contra 15): no cambia nada", rf.split("\n")[1]?.slice(0, 100));
+  const g = social({ car: 8 }); g.E("pnj", { nombre: "Tarso", actitud: "hostil" }); fijarD(2); const rg = canta(g, "actitud"); liberarDados();
+  t(act(g) === "hostil" && /sigue hostil/.test(rg), "un hostil que falla no baja del peldaño más bajo");
+  const h = social({ car: 8 }); h.E("pnj", { nombre: "Tarso", actitud: "neutral" }); h.v().pericias = ["historia", "perspicacia"]; fijarD(2); const rh = canta(h, "actitud"); liberarDados();
+  t(act(h) === "receloso" && /de neutral a receloso/.test(rh), "fallo por 5 o más: baja un peldaño", rh.split("\n").slice(0, 3).join(" | ").slice(0, 160));
+  // límites
+  const c = social(); c.E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); c.E("iniciativa", { participantes: ["Lira", "Lobo de Ceniza"] });
+  t(/^ERROR/.test(canta(c, "actitud")) && /fuera del combate/.test(canta(c, "actitud")) && /^ERROR/.test(canta(c, "arenga")) && c.v().gastados?.Canto === undefined, "en combate no se mueve la actitud ni se arenga a quien no es aliado (no se gasta)");
+  const n = social(); t(/^ERROR/.test(canta(n, "actitud", "Nadie")) && /no es un PNJ registrado/.test(canta(n, "actitud", "Nadie")) && /^ERROR/.test(lanza(() => n.E("usar_recurso", { quien: "Lira", recurso: "Canto", opcion: "actitud" }))), "pide un PNJ registrado");
+  n.E("pnj", { nombre: "Tarso", estado: "muerto" }); t(/^ERROR/.test(canta(n, "actitud")) && /muerto/.test(canta(n, "actitud")), "un PNJ muerto no oye");
+  const v = social(); v.v().condiciones.push("sin voz"); t(/^ERROR/.test(canta(v, "actitud")) && /sin voz/.test(canta(v, "actitud")), "sin voz no canta");
+  // arenga: Interpretación, CD +2, hazaña por 5 o más (una por arco)
+  const a = social(); fijarD(17); const ra = canta(a, "arenga"); liberarDados();
+  t(!/^ERROR/.test(ra) && /CD 17/.test(ra) && /Interpretación/.test(ra) && act(a) === "neutral", "la arenga es Interpretación con CD +2 (receloso 15 → 17)", ra.split("\n")[1]?.slice(0, 130));
+  t(/Hazaña por el canto/.test(ra) && a.v().hazana_arco !== undefined, "una arenga que sale por 5 o más ofrece la hazaña y la anota como ofrecida este arco", ra.split("\n").slice(-1)[0].slice(0, 120));
+  a.p.reloj!.segundos += 86400; a.E("pnj", { nombre: "Tarso", actitud: "receloso" }); a.v().gastados = {}; fijarD(17); const rb = canta(a, "arenga"); liberarDados();
+  t(!/^ERROR/.test(rb) && !/Hazaña por el canto/.test(rb), "otra arenga buena en el mismo arco ya no ofrece hazaña");
+  // arenga a un PNJ aliado en combate: apoyo breve
+  const al = social(); al.E("aparecer_criatura", { nombre: "Lobo de Ceniza" }); al.E("iniciativa", { participantes: ["Lira", "Lobo de Ceniza"], pnj: [{ nombre: "Tarso", bono_ataque: 3, ca: 12, pv: 20, aliado: true }] });
+  fijarD(12); const rl = canta(al, "arenga"); liberarDados();
+  t(!/^ERROR/.test(rl) && /Apoyo breve/.test(rl) && /1d6/.test(rl) && /no hace daño/.test(rl), "arenga a un PNJ aliado del combate: un dado de Inspiración compartido, sin daño", rl.split("\n").find((l) => /Apoyo/.test(l))?.slice(0, 120));
+  // reglas
+  const reglas = consultarReglas("clase", "Cantor de Pira");
+  t(/Voz que mueve a la gente/.test(reglas) && /hostil 18, receloso 15, neutral 13, amistoso 16/.test(reglas) && /[Uu]na vez por PNJ y día/.test(reglas), "consultar_reglas explica la capa social con sus CD y topes");
+  t(!sistemaWeb().includes("Voz que mueve a la gente"), "tampoco la capa social va en el prompt fijo");
 }
 
 console.log(`${ok} ok, ${mal} fallas`);
