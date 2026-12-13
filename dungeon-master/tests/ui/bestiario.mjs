@@ -27,6 +27,15 @@ for (const [w, h, n] of [[1280, 900, "escritorio"], [390, 844, "movil"]]) {
   const y = await pg.locator('#bestiario-lista details[data-nombre^="Ysolde"]').count();
   console.log(n, "· con partida: insignia", insignia, "· entradas", n1, "· Ysolde visible", y, "· ghul bloqueadas", bloqueadas);
   console.log("   wendigo:", cuerpoW);
+  // Seres fuera del catálogo que han caído: criatura ad hoc y PNJ dado por muerto, con la marca de actualizada
+  const cen = pg.locator('#bestiario-lista details[data-nombre="Centinela de sal"]');
+  const orv = pg.locator('#bestiario-lista details[data-nombre="Maese Orvo"]');
+  const nCen = await cen.count(), nOrv = await orv.count();
+  const marca = nCen ? await cen.locator(".nuevo").count() : 0, marcaO = nOrv ? await orv.locator(".nuevo").count() : 0;
+  if (nCen) await cen.locator("summary").click(); if (nOrv) await orv.locator("summary").click();
+  const tCen = nCen ? (await cen.locator(".cuerpo").innerText()).replace(/\n+/g, " | ") : "", tOrv = nOrv ? (await orv.locator(".cuerpo").innerText()).replace(/\n+/g, " | ") : "";
+  console.log(n, "· fuera del catálogo: criatura", nCen, "marca", marca, "· PNJ", nOrv, "marca", marcaO, "| sin pistas del DM:", !/seca|deuda/.test(tOrv), "| rasgos:", /agua dulce/.test(tCen), "| rol:", /Cambista/.test(tOrv), "| dado por muerto:", /dado por muerto/.test(tOrv));
+  if (!(nCen === 1 && nOrv === 1 && marca === 1 && marcaO === 1 && /agua dulce/.test(tCen) && /Cambista/.test(tOrv) && !/seca|deuda/.test(tOrv))) { console.log("FALLA: el bestiario no muestra a los seres derrotados fuera del catálogo"); process.exitCode = 1; }
   await pg.fill("#bestiario-buscar", "lich"); await pg.waitForTimeout(150);
   const filtrados = await pg.locator("#bestiario-lista details").count();
   const lich = pg.locator('#bestiario-lista details[data-nombre="Lich"]'); await lich.locator("summary").click();

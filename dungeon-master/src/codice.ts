@@ -3,7 +3,9 @@
 // ficha crece con la experiencia: enfrentarse a una criatura enseña cómo ataca, derrotarla enseña sus rasgos y
 // debilidades, y el DM puede dar al grupo más conocimiento de lore (capas de saber.ts) o notas con saber {descubrir}.
 import { BESTIARIO, buscarCriatura, type Criatura, type EstadoJefe } from "./bestiario.js";
+import type { PnjCombate } from "./combate.js";
 import type { Partida } from "./estado.js";
+import { MUERTO } from "./narrativa.js";
 import { buscarTema, TEMAS, type Capa, type TemaSaber } from "./saber.js";
 
 export interface RegistroCodice {
@@ -13,7 +15,24 @@ export interface RegistroCodice {
   capas: Capa[];
   /** Cosas que el grupo ha averiguado (las anota el DM). */
   notas: string[];
+  /** Solo para lo que NO está en el catálogo (una criatura ad hoc, un PNJ nombrado, un combatiente sin ficha) y ha caído: lo poco que el grupo sabe de ello. */
+  ficha?: FichaCodice;
 }
+
+/** Ficha mínima de un ser fuera del catálogo: nombre, descripción y los datos que el grupo ha podido ver. */
+export interface FichaCodice {
+  nombre: string;
+  categoria: Criatura["categoria"] | "pnj";
+  peligro: number;
+  vd?: string;
+  region: string;
+  descripcion: string;
+  ataques: string[];
+  rasgos: string[];
+}
+
+/** Tope de seres fuera del catálogo que recuerda el bestiario (los más antiguos se olvidan). */
+const MAX_AD_HOC = 60;
 
 export interface SeccionCodice {
   titulo: string;
@@ -24,7 +43,7 @@ export interface SeccionCodice {
 
 export interface EntradaCodice {
   nombre: string;
-  categoria: Criatura["categoria"];
+  categoria: FichaCodice["categoria"];
   peligro: number;
   vd?: string;
   region: string;
@@ -46,28 +65,80 @@ const JEFES_PUBLICOS = new Set(["el juez sin ojos", "hugin, el pensamiento", "mu
 const registro = (p: Partida, nombre: string): RegistroCodice => ((p.codice ??= {})[norm(nombre)] ??= { vistas: 0, derrotadas: 0, capas: [], notas: [] });
 const registroDe = (p: Partida, nombre: string): RegistroCodice | undefined => p.codice?.[norm(nombre)];
 
-/** Antes de una herramienta: las criaturas en escena (para ver después cuáles han caído). */
-export const criaturasEnEscena = (p: Partida): EstadoJefe[] => Object.values(p.jefes);
+/** Quién está en escena antes de una herramienta (para ver después quién ha caído): criaturas y combatientes sin ficha. */
+export const criaturasEnEscena = (p: Partida): (EstadoJefe | PnjCombate)[] => [...Object.values(p.jefes), ...Object.values(p.combate?.pnj ?? {})];
 
-/** Después de una herramienta: anota las criaturas nuevas como vistas y las caídas como derrotadas. */
-export function actualizarCodice(p: Partida, antes: EstadoJefe[]): void {
-  const visibles = new Set<EstadoJefe>([...antes, ...Object.values(p.jefes)]);
+const sinArticulo = (t: string) => norm(t).replace(/^(el|la|los|las)\s+/, "");
+/** La criatura del catálogo a la que se refiere un nombre (el mismo, sin artículo, o un alias): «Juez sin ojos» es «El Juez Sin Ojos». */
+const delCatalogo = (nombre: string): Criatura | undefined => { const n = sinArticulo(nombre); return BESTIARIO.find((c) => sinArticulo(c.nombre) === n || c.alias?.some((a) => sinArticulo(a) === n)); };
+
+/** Anota una baja de un ser que no está en el catálogo con su ficha mínima; si es la primera vez, cuenta como visto y derrotado. */
+function anotarBaja(p: Partida, f: FichaCodice): void {
+  const c = p.codice ??= {};
+  const clave = norm(f.nombre);
+  const r = c[clave] ??= { vistas: 0, derrotadas: 0, capas: [], notas: [] };
+  r.ficha ??= f;
+  r.vistas = Math.max(r.vistas, 1);
+  r.derrotadas++;
+  const fuera = Object.keys(c).filter((k) => c[k].ficha);
+  for (const k of fuera.slice(0, Math.max(0, fuera.length - MAX_AD_HOC))) delete c[k];
+}
+
+const fichaDeCriatura = (d: Criatura): FichaCodice => ({ nombre: d.nombre, categoria: d.categoria, peligro: d.peligro, vd: d.vd, region: d.region, descripcion: d.descripcion, ataques: d.ataques.slice(0, 6), rasgos: d.rasgos.slice(0, 10) });
+
+/** Después de una herramienta: anota las criaturas nuevas como vistas y las caídas (en combate o dadas por muertas) como derrotadas. */
+export function actualizarCodice(p: Partida, antes: (EstadoJefe | PnjCombate)[]): void {
+  const visibles = new Set<EstadoJefe | PnjCombate>([...antes, ...criaturasEnEscena(p)]);
   for (const j of visibles) {
-    const nombre = j.definicion?.nombre;
-    if (!nombre || !BESTIARIO.some((c) => c.nombre === nombre)) continue;
-    const m = j as EstadoJefe & { cod_visto?: boolean; cod_derrota?: boolean };
-    if (!m.cod_visto) { m.cod_visto = true; registro(p, nombre).vistas++; }
-    if (j.pv <= 0 && !m.cod_derrota) { m.cod_derrota = true; registro(p, nombre).derrotadas++; }
+    const m = j as (EstadoJefe | PnjCombate) & { cod_visto?: boolean; cod_derrota?: boolean };
+    if ("definicion" in j) {
+      const cat = delCatalogo(j.definicion.nombre);
+      if (cat) {
+        if (!m.cod_visto) { m.cod_visto = true; registro(p, cat.nombre).vistas++; }
+        if (j.pv <= 0 && !m.cod_derrota) { m.cod_derrota = true; registro(p, cat.nombre).derrotadas++; }
+      } else if (j.pv <= 0 && !m.cod_derrota) { m.cod_derrota = true; anotarBaja(p, fichaDeCriatura(j.definicion)); }
+    } else if (j.pv !== undefined && j.pv <= 0 && !j.aliado && !m.cod_derrota) { // combatiente sin ficha caído (un aliado que cae no es una baja del enemigo)
+      m.cod_derrota = true;
+      const cat = delCatalogo(j.nombre);
+      if (cat) { const r = registro(p, cat.nombre); r.vistas = Math.max(r.vistas, 1); r.derrotadas++; } else anotarBaja(p, fichaDePnj(p, j.nombre));
+    }
+  }
+  // PNJ nombrados dados por muertos (pnj {estado: muerto}): una sola vez; si ya cayó en combate con ese nombre, no se cuenta otra vez.
+  for (const n of Object.values(p.pnjs ?? {})) {
+    if (!muerto(n.estado)) continue;
+    const cat = delCatalogo(n.nombre);
+    const r = cat ? registro(p, cat.nombre) : p.codice?.[norm(n.nombre)];
+    if (r?.derrotadas) continue;
+    if (cat) { r!.vistas = Math.max(r!.vistas, 1); r!.derrotadas++; } else anotarBaja(p, fichaDePnj(p, n.nombre));
   }
 }
 
+/** «Muerto», «abatido»… pero no «herido, no muerto». */
+const muerto = (estado?: string): boolean => !!estado && MUERTO.test(estado) && !/\b(no|casi|a punto de)\b[^,.;]{0,15}(muert|abatid)/i.test(estado);
+
+/** Lo que el grupo sabe de un ser sin ficha: su nombre y, si es un PNJ de la trama, su rol (nunca su voz ni lo que quiere: eso es del DM). */
+function fichaDePnj(p: Partida, nombre: string): FichaCodice {
+  const n = Object.values(p.pnjs ?? {}).find((x) => norm(x.nombre) === norm(nombre));
+  return { nombre: n?.nombre ?? nombre, categoria: "pnj", peligro: 0, region: "—", descripcion: n?.rol ? n.rol.charAt(0).toUpperCase() + n.rol.slice(1) + "." : "Un combatiente que se enfrentó al grupo.", ataques: [], rasgos: [] };
+}
+
+/** Lo que hace falta de un ser para su ficha: una criatura del catálogo o la ficha mínima de uno que no lo está. */
+type FichaBestiario = FichaCodice & { trasfondo?: Criatura["trasfondo"] };
+
 /** El tema de lore de una criatura (si lo hay): el escrito a mano o el de su ficha. */
-const temaDe = (c: Criatura): TemaSaber | undefined => buscarTema(c.nombre);
+const temaDe = (c: FichaBestiario): TemaSaber | undefined => buscarTema(c.nombre);
 
 const primera = (t: string) => t.split(/(?<=[.!?])\s/)[0] ?? t;
 
+/** Nombres propios que solo aparecen en la capa secreta de un tema (p. ej. «Ka'i» en el Juez): un rasgo que los cita delataría el secreto antes de tiempo. */
+function nombresSecretos(t: TemaSaber): string[] {
+  const resto = norm([t.publico, t.rumor, t.erudito, t.restringido].filter(Boolean).join(" "));
+  const nombres = (t.secreto ?? "").match(/(?<=[\s,;(])[A-ZÁÉÍÓÚÑÆ][\wáéíóúñæ']{2,}/g) ?? [];
+  return [...new Set(nombres.map(norm))].filter((n) => !resto.includes(n));
+}
+
 /** La ficha del bestiario de una criatura según lo que el grupo sabe. */
-function entradaDe(p: Partida, c: Criatura): EntradaCodice {
+function entradaDe(p: Partida, c: FichaBestiario): EntradaCodice {
   const r = registroDe(p, c.nombre) ?? { vistas: 0, derrotadas: 0, capas: [], notas: [] };
   const tema = temaDe(c);
   const curado = !!tema && TEMAS.some((t) => t.id === tema.id);
@@ -82,8 +153,8 @@ function entradaDe(p: Partida, c: Criatura): EntradaCodice {
     if (c.categoria === "jefe" && tema?.publico) secciones[0].texto = `${primera(c.descripcion)} ${tema.publico}`;
   }
   if (tema?.rumor) secciones.push({ titulo: "Lo que se dice (rumor)", texto: tema.rumor });
-  secciones.push(r.vistas > 0 ? { titulo: "Cómo ataca", texto: c.ataques.join(" · ") } : { titulo: "Cómo ataca", bloqueada: "Hay que enfrentarse a ella para saberlo." });
-  secciones.push(r.derrotadas > 0 ? { titulo: "Rasgos y puntos débiles", texto: c.rasgos.filter((x) => !/^Origen \(secreto/.test(x)).join(" · ") } : { titulo: "Rasgos y puntos débiles", bloqueada: "Se descubre al derrotarla (o con la ayuda de un erudito)." });
+  if (c.ataques.length) secciones.push(r.vistas > 0 ? { titulo: "Cómo ataca", texto: c.ataques.join(" · ") } : { titulo: "Cómo ataca", bloqueada: "Hay que enfrentarse a ella para saberlo." });
+  if (c.rasgos.length) secciones.push(r.derrotadas > 0 ? { titulo: "Rasgos y puntos débiles", texto: c.rasgos.filter((x) => !/^Origen \(secreto/.test(x) && !(tema && !sabe("secreto") && nombresSecretos(tema).some((n) => norm(x).includes(n)))).join(" · ") } : { titulo: "Rasgos y puntos débiles", bloqueada: "Se descubre al derrotarla (o con la ayuda de un erudito)." });
   const conErudito = r.derrotadas > 0 || sabe("erudito");
   if (tema?.erudito) secciones.push(conErudito ? { titulo: "Lo que dicen los eruditos", texto: tema.erudito } : { titulo: "Lo que dicen los eruditos", bloqueada: "Los escribas y eruditos saben más: derrótala o pregúntales." });
   if (tema?.restringido && sabe("restringido")) secciones.push({ titulo: "Lo que sólo saben unos pocos", texto: tema.restringido });
@@ -109,6 +180,8 @@ export function bestiarioGrupo(p: Partida): { entradas: EntradaCodice[]; ocultos
   const entradas: EntradaCodice[] = [];
   let ocultos = 0;
   for (const c of BESTIARIO) { if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; }
+  // Los seres que no están en el catálogo y han caído (criaturas ad hoc, PNJ de la trama, combatientes sin ficha).
+  for (const r of Object.values(p.codice ?? {})) if (r.ficha && !delCatalogo(r.ficha.nombre)) entradas.push(entradaDe(p, r.ficha));
   entradas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   return { entradas, ocultos };
 }

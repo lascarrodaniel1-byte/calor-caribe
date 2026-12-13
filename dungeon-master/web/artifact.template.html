@@ -3059,15 +3059,15 @@
       if (abiertas.has(e.nombre)) d.open = true;
       const s = document.createElement("summary");
       const b = document.createElement("b"); b.textContent = e.nombre;
-      const et = document.createElement("span"); et.className = "etiqueta"; et.textContent = e.categoria === "jefe" ? "jefe" : e.categoria === "bestia" ? "bestia" : "monstruo";
-      const pe = document.createElement("span"); pe.className = "peligro"; pe.title = "Peligro " + e.peligro + " de 5" + (e.vd ? " · VD " + e.vd : ""); pe.textContent = "☠".repeat(e.peligro);
+      const et = document.createElement("span"); et.className = "etiqueta"; et.textContent = e.categoria === "jefe" ? "jefe" : e.categoria === "bestia" ? "bestia" : e.categoria === "pnj" ? "personaje" : "monstruo";
+      const pe = document.createElement("span"); pe.className = "peligro"; pe.title = e.peligro ? "Peligro " + e.peligro + " de 5" + (e.vd ? " · VD " + e.vd : "") : ""; pe.textContent = "☠".repeat(e.peligro);
       const ba = document.createElement("span"); ba.className = "conocimiento"; ba.title = "Cuánto sabe el grupo de ella";
       const i = document.createElement("i"); i.textContent = "◆".repeat(e.conocido) + "◇".repeat(Math.max(0, e.total - e.conocido)); ba.append(i);
       s.append(b, et, pe);
       if ((v[e.nombre] ?? 0) < e.version && e.version > 0) { const n = document.createElement("span"); n.className = "nuevo"; n.textContent = "● actualizada"; s.append(n); }
       s.append(ba);
       const cu = document.createElement("div"); cu.className = "cuerpo";
-      const reg = document.createElement("p"); reg.className = "etiqueta"; reg.textContent = "Zona: " + e.region + (e.vistas ? ` · enfrentada ${e.vistas} ${e.vistas === 1 ? "vez" : "veces"}` : "") + (e.derrotadas ? ` · derrotada ${e.derrotadas}` : ""); cu.append(reg);
+      const reg = document.createElement("p"); reg.className = "etiqueta"; reg.textContent = (e.region && e.region !== "—" ? "Zona: " + e.region : "") + (e.vistas ? `${e.region && e.region !== "—" ? " · " : ""}enfrentada ${e.vistas} ${e.vistas === 1 ? "vez" : "veces"}` : "") + (e.derrotadas ? ` · ${e.categoria === "pnj" ? "dado por muerto" : "derrotada"} ${e.derrotadas}` : ""); cu.append(reg);
       for (const sec of e.secciones) {
         const h = document.createElement("h4"); h.textContent = sec.titulo;
         const p = document.createElement("p"); if (sec.bloqueada) { p.className = "bloqueada"; p.textContent = "🔒 " + sec.bloqueada; } else p.textContent = sec.texto || "";

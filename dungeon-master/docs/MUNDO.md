@@ -183,3 +183,14 @@ No se crean idiomas nuevos. Propuestas documentadas por si el dueño las confirm
 ## Prompt fijo
 
 El prompt fijo pasó de **67.465 a 67.537** caracteres y, con la cadena de Zhal, a **67.561** (tope 67.600; margen 39: el único texto fijo que cambió es la primera línea de `REGLAS_CAZADOR`, que sustituye «Se parece más a un mercenario que a un inquisidor» por «Más mercenario que inquisidor» y añade «para cazar a las brujas necromantes de Zhal»): una frase corta en la línea «Regiones» («por mar, Califato zhalsemenida (desierto, monopolio de la sal) y Skandia (islas heladas)»), compensada acortando «monasterios de flagelantes» a «flagelantes» y el texto del Cazador. Todo el lore largo va bajo demanda: `consultar_reglas {tema: "mapa"}` (regiones, lugares, travesías), `{tema: "ambientacion"}`, `{tema: "razas_clases"}`, `{tema: "clima"}`, `{tema: "lugar", nombre}` (un lugar fijo o una región, aunque aún no esté en el mapa de la partida) y `{tema: "tesoro"}`. Pruebas: `t-zonas-nuevas` vigila el tope y que el lore largo no esté en el prompt fijo.
+
+## Bestiario del grupo: bajas fuera del catálogo
+
+**Causa del fallo** («el bestiario no se actualiza aunque matamos al Juez sin ojos»): `actualizarCodice` (`src/codice.ts`) solo miraba `partida.jefes` y, de ellos, solo las criaturas cuyo nombre estaba en el catálogo `BESTIARIO`. Así, (1) un PNJ nombrado de la trama que moría con `pnj {estado: "muerto"}` no pasaba nunca por ese código (el Juez es PNJ, no está en `jefes`); (2) un combatiente sin ficha (`iniciativa {pnj}`) que caía se perdía al cerrar el combate; (3) una criatura creada con `definicion` ad hoc que no estaba en el catálogo se ignoraba, y el panel solo listaba nombres del catálogo.
+
+**Criterio (simple):** todo ser derrotado en combate o dado por muerto entra en el bestiario del grupo.
+- Criatura del catálogo (por nombre sin artículo o alias: «Juez sin ojos» = «El Juez Sin Ojos»), esté en `jefes` o sea un PNJ muerto: cuenta como vista y derrotada en SU ficha (las capas de `saber.ts` no cambian; un rasgo que cita un nombre que solo aparece en la capa secreta no se enseña hasta que el secreto sea público).
+- Criatura ad hoc o PNJ nombrado/combatiente sin ficha: `p.codice[clave].ficha` guarda lo mínimo (nombre, categoría, peligro, descripción y los ataques y rasgos de la definición; de un PNJ, solo su rol; nunca su voz, lo que quiere ni su estado). Máximo 60 seres fuera del catálogo (los más antiguos se olvidan).
+- Solo entran al caer: ver a una criatura ad hoc no la registra; un aliado que cae en combate no es una baja; «herido, no muerto» no cuenta.
+- El panel los muestra con la misma marca «● actualizada» que las demás; los PNJ salen como «personaje», sin peligro y como «dado por muerto». El bestiario no enseña imágenes, así que `urlArte` no interviene.
+- Sin cambios en el prompt fijo. Pruebas: `tests/motor/t-codice.ts`, `tests/ui/bestiario.mjs`.

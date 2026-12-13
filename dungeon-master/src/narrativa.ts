@@ -92,7 +92,7 @@ export const RITMO = { inicio: 3, nudo: 7, desenlace: 3 } as const;
 /** Turnos fuera de escena tras los que un PNJ con nombre tiene que mover ficha (y que su eco llegue a los protagonistas). */
 export const FUERA_ECO = 3;
 const MAX_CERRADOS = 8;
-const MUERTO = /muert|abatid|cad[aá]ver|ejecutad|destruid/i;
+export const MUERTO = /muert|abatid|cad[aá]ver|ejecutad|destruid/i;
 const MAX_PNJS = 40;
 const MAX_DICHO = 8;
 
