@@ -6,6 +6,7 @@ import { describir, tirar } from "./dados.js";
 import type { Personaje } from "./estado.js";
 import { sangreFria } from "./flagelante_base.js";
 import { danoEnSuelo } from "./muerte.js";
+import { dadosDelLargo, recuperarDados } from "./dadosgolpe.js";
 import { nvl } from "./niveles.js";
 import { marcarMuerto, valor } from "./reglas.js";
 
@@ -153,7 +154,7 @@ function sutura(p: Personaje, b?: Personaje): string {
  * Días de reposo: recupera PV según la calidad y quita las condiciones pasajeras. Una hemorragia sin detener mata
  * (un día entero dura mucho más que lo que aguanta nadie). Las heridas de lectura no cambian.
  */
-export function pasarTiempo(p: Personaje, dias: number, calidad: Calidad): string {
+export function pasarTiempo(p: Personaje, dias: number, calidad: Calidad, diasSinCura = 0): string {
   p.dosis = { curacion: 0, sueno: 0 };
   if (p.condiciones.includes("muerto")) return `${p.nombre} está muerto.`;
   if (sangra(p)) {
@@ -166,6 +167,9 @@ export function pasarTiempo(p: Personaje, dias: number, calidad: Calidad): strin
   p.condiciones = p.condiciones.filter((c) => !PASAJERAS.test(c));
   const base = Math.max(1, p.nivel + MOD_CON(p));
   const pvDia = { esfuerzo: 0, precario: Math.max(1, Math.floor(base / 2)), reposo: base, enfermeria: base * 2 }[calidad];
-  p.pv = Math.min(p.pv_max, p.pv + pvDia * dias);
-  return `Tras ${dias} día(s) (${calidad}): PV ${p.pv}/${p.pv_max}.`;
+  const diasCura = Math.max(0, dias - diasSinCura); // el día en que ya hubo un descanso largo completo no cura dos veces
+  p.pv = Math.min(p.pv_max, p.pv + pvDia * diasCura);
+  // Con reposo o enfermería cada día equivale a un descanso largo para los dados de golpe (mitad de los totales, mín. 1).
+  const dg = calidad === "reposo" || calidad === "enfermeria" ? recuperarDados(p, dadosDelLargo(p) * diasCura) : 0;
+  return `Tras ${dias} día(s) (${calidad}): PV ${p.pv}/${p.pv_max}${diasSinCura && diasCura < dias ? " (el día del descanso largo no cura otra vez)" : ""}${dg ? `; recupera ${dg} dado(s) de golpe` : ""}.`;
 }

@@ -514,6 +514,7 @@ const esquemas = {
   descanso: z.object({
     tipo: z.enum(["corto", "largo"]).describe("corto: 1 hora; largo: 8 horas"),
     quienes: z.array(z.string()).optional().describe("Por defecto, todo el grupo"),
+    dados: z.array(z.object({ quien: z.string(), cantidad: z.number().int().min(1).max(20) })).optional().describe("Solo en el corto: dados de golpe que gasta cada jugador a petición suya (el programa tira dado de clase + CON, mín. 1 por dado, sin pasar de pv_max)"),
   }),
   caida: z.object({
     quien: z.string(),
@@ -984,7 +985,7 @@ const descripciones: Record<Nombre, string> = {
   detener_hemorragia:
     "Intenta detener una hemorragia: Medicina contra CD 10 (metodo medicina) o vendaje con kit de sanador o vendas, sin tirar. Cualquier curación mágica también la detiene.",
   pasar_tiempo:
-    "Hace avanzar días: recuperación de PV según la calidad del descanso (quien sigue sangrando muere). También mueve el reloj del mundo 24 h por día: no avances el tiempo otra vez con tiempo por lo mismo, y cuida los plazos de la trama. Exige cita literal de la acción de un jugador de este turno que lo pida.",
+    "Hace avanzar días de convalecencia: recuperación de PV según la calidad del descanso (no cura el día de un descanso largo; quien sigue sangrando muere). También mueve el reloj del mundo 24 h por día: no avances el tiempo otra vez con tiempo por lo mismo, y cuida los plazos de la trama. Exige cita literal de la acción de un jugador de este turno que lo pida.",
   avanzar_asaltos:
     "Fuera de combate, hace avanzar las hemorragias asalto a asalto (1 PV por asalto). En combate sangran solas al cambiar de asalto.",
   usar_vial:
@@ -1082,7 +1083,7 @@ const descripciones: Record<Nombre, string> = {
   grabar_runa:
     "Enano de Karak-Dûm (forja, en un arma o armadura) o Flagelante (runa de Haema, en su cuerpo): graba una runa. Enano (nivel 7+): arma, +1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño; armadura, protección leve a un tipo; gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11). Flagelante: tatúa una de las 8 runas de Haema en una región del cuerpo (1/2/3/4 casillas a los niveles 1/5/9/13); solo 1 hora de reloj, sin coste y no en combate.",
   descanso:
-    "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan PV.",
+    "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. El largo devuelve todos los PV y la mitad de los dados de golpe; en el corto, dados: gasta dados de golpe a petición del jugador. No detienen hemorragias.",
   caida:
     "Una caída desde cierta altura: 1d6 de daño contundente por cada 3 m (máx. 20d6), derriba y puede herir.",
   experiencia:
@@ -1622,6 +1623,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (contextoTurno) exigirCitaDeSalto(e.cita, `${e.dias} día(s)`);
         const ps = e.personajes?.length ? e.personajes.map((n) => buscar(partida, n)) : Object.values(partida.personajes);
         const furias = terminarTodas(partida, "se apaga con el paso del tiempo");
+        const diaIni = partida.reloj ? Math.floor(partida.reloj.segundos / 86400) : undefined;
         for (const p of ps) descansar(p, e.dias, e.calidad);
         avanzarSiHay(partida, e.dias * 86400);
         const otros = Object.values(partida.personajes).filter((p) => !ps.includes(p)).length;
@@ -1629,7 +1631,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           ...(contextoTurno ? [avisoSustento(`${e.dias} día(s)`)] : []),
           ...(e.personajes?.length && otros ? [`Ojo: el reloj del mundo avanza para todos (${otros} personajes no descansan y sufren hambre y sed).`] : []),
         ];
-        const texto = [...furias, ...ps.map((p) => `## ${p.nombre}\n${pasarTiempo(p, e.dias, e.calidad)}`), ...aviso].join("\n\n");
+        const texto = [...furias, ...ps.map((p) => `## ${p.nombre}\n${pasarTiempo(p, e.dias, e.calidad, p.largo_dia !== undefined && p.largo_dia === diaIni ? 1 : 0)}`), ...aviso].join("\n\n");
         return { contenido: texto, aviso: `⏳ ${e.dias} día(s), ${e.calidad}\n${texto}` };
       }
       case "avanzar_asaltos": {
@@ -1994,7 +1996,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.descanso>;
         const furias = terminarTodas(partida, "se apaga con el descanso");
         const texto = [...furias, descanso(partida, e)].join("\n");
-        return { contenido: texto, aviso: `🛏 Descanso ${e.tipo}: se recuperan fuerzas y rasgos.` };
+        return { contenido: texto, aviso: `🛏 Descanso ${e.tipo}: ${e.tipo === "largo" ? "se recuperan PV, fuerzas y rasgos" : "se recuperan rasgos y se gastan dados de golpe"}.` };
       }
       case "caida": {
         const e = validado.data as z.infer<typeof esquemas.caida>;

@@ -421,7 +421,7 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   corto(gh);
   t(hs >= 1 && (gh.pj("Hugo").heridas ?? []).length === hs && gh.pj("Hugo").pv > eff, "no borra las notas de herida (y cura PV)", `${hs} heridas`);
   const gl = nuevo(4); gl.pj("Hugo").pv = 10; gl.E("descanso", { tipo: "largo" });
-  t(gl.pj("Hugo").pv === 10, "el descanso largo no cura PV");
+  t(gl.pj("Hugo").pv === 40, "el descanso largo devuelve todos los PV (cambio: antes no curaba)", String(gl.pj("Hugo").pv));
   const g1 = nuevo(1); g1.pj("Hugo").pv = 10; corto(g1);
   t(g1.pj("Hugo").pv === 10, "antes del nivel 4 no hay Canción");
   const gm = nuevo(4); gm.pj("Hugo").pv = 10; gm.pj("Lira").condiciones.push("sin voz"); corto(gm);

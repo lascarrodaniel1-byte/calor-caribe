@@ -40,7 +40,7 @@ import { REGLAS_MONTURA } from "./montura.js";
 import { REGLAS_AGUA } from "./agua.js";
 import { REGLAS_NAVES } from "./naves.js";
 import { REGLAS_LEYENDA } from "./leyenda.js";
-import { REGLAS_RECURSOS } from "./recursos.js";
+import { REGLAS_DESCANSOS, REGLAS_RECURSOS } from "./recursos.js";
 import { REGLAS_MANIOBRAS } from "./maniobras.js";
 import { REGLAS_PROGRESION } from "./progresion.js";
 import { REGLAS_MUERTE } from "./muerte.js";
@@ -277,6 +277,8 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return `${REGLAS_MAPA}\n\n${textoRegiones()}`;
     case "clima":
       return REGLAS_CLIMA;
+    case "descansos":
+      return REGLAS_DESCANSOS;
     case "naves":
       return REGLAS_NAVES;
     case "agua":
@@ -311,6 +313,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
     default:
-      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, criatura, accion, compania.`);
+      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania.`);
   }
 }

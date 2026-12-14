@@ -1,12 +1,14 @@
 // Rasgos de clase con usos limitados (Segundo aliento, Acción súbita…): el programa lleva cuántos usos quedan y
-// los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. Ninguno cura heridas: eso sigue
-// siendo cosa del sistema de heridas (pasar_tiempo).
+// los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. El LARGO devuelve todos los PV y la mitad de los dados de golpe;
+// en el CORTO se gastan dados de golpe (dadosgolpe.ts). Ninguno detiene una hemorragia ni cura heridas de lectura; el reposo por días es pasar_tiempo.
 import { nvl } from "./niveles.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { descansar as descansarMagia } from "./magia.js";
 import { efectos } from "./condiciones.js";
 import { recuperarAgotamiento } from "./sustento.js";
+import { dadosDelLargo, gastarDados, recuperarDados } from "./dadosgolpe.js";
+import { sangra } from "./heridas.js";
 import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
@@ -156,10 +158,13 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   return `${efecto} Quedan ${r.max - r.gastados - 1}/${r.max}.`;
 }
 
-export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes?: string[] }): string {
+export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes?: string[]; /** Solo en el corto: dados de golpe que gasta cada personaje. */ dados?: { quien: string; cantidad: number }[] }): string {
   const pjs = d.quienes?.length ? d.quienes.map((q) => personaje(partida, q)) : Object.values(partida.personajes).filter((p) => !p.condiciones.includes("muerto"));
   if (!pjs.length) throw new Error("No hay personajes que descansen.");
   limpiarEstados(partida, { descanso: pjs.map((p) => p.nombre) }); // los estados por tipo de daño (también corroído) acaban al descansar
+  if (d.dados?.length && d.tipo !== "corto") throw new Error("Los dados de golpe se gastan en un descanso CORTO (el largo devuelve todos los PV).");
+  const gasto = (d.dados ?? []).map((x) => ({ p: personaje(partida, x.quien), n: x.cantidad }));
+  for (const g of gasto) if (!pjs.includes(g.p)) throw new Error(`${g.p.nombre} no participa en este descanso: no puede gastar dados de golpe.`);
   const horas = d.tipo === "corto" ? 1 : 8;
   if (partida.reloj) partida.reloj.segundos += horas * 3600;
   const lineas: string[] = [];
@@ -170,12 +175,34 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
     for (const x of rec) if (x.gastados) delete p.gastados![x.def.nombre];
     for (const g of ALDESCANSAR) g(p, d.tipo);
     descansarMagia(p, 0, "normal"); // el calor y el aliento bajan con la calma
-    if (d.tipo === "largo") { const ag = recuperarAgotamiento(partida, p); if (ag) lineas.push(ag); }
+    if (d.tipo === "largo") {
+      if (partida.reloj) p.largo_dia = Math.floor(partida.reloj.segundos / 86400);
+      if (sangra(p)) lineas.push(`${p.nombre}: sangra; un descanso no detiene la hemorragia (detener_hemorragia primero): no recupera PV ni dados de golpe.`);
+      else {
+        const antes = p.pv;
+        p.pv = p.pv_max;
+        const dg = recuperarDados(p, dadosDelLargo(p));
+        lineas.push(`${p.nombre}: descanso largo → +${p.pv - antes} PV (${p.pv}/${p.pv_max})${dg ? ` y recupera ${dg} dado(s) de golpe` : ""}.`);
+      }
+      const ag = recuperarAgotamiento(partida, p); if (ag) lineas.push(ag);
+    }
     lineas.push(`${p.nombre}: ${rec.filter((x) => x.gastados).map((x) => x.def.nombre).join(", ") || "sin usos que recuperar"} recuperado${rec.some((x) => x.gastados) ? "s" : ""}; calor y aliento a cero.`);
   }
-  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). No devuelve PV por sí solo (salvo la Canción de descanso de un Cantor) ni detiene hemorragias: para recuperarse usa pasar_tiempo.\n${lineas.join("\n")}`;
+  for (const g of gasto) {
+    if (sangra(g.p)) { lineas.push(`${g.p.nombre}: sangra; no gasta dados de golpe hasta detener la hemorragia.`); continue; }
+    lineas.push(`🎲 ${gastarDados(g.p, g.n)}`); // se gastan tras la Canción de descanso; ambos respetan pv_max
+  }
+  return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). ${d.tipo === "largo" ? "Devuelve todos los PV y la mitad de los dados de golpe" : "Se gastan dados de golpe (dados) para curar; la Canción de descanso del Cantor se suma"}; no detiene hemorragias.\n${lineas.join("\n")}`;
 }
 
 export const REGLAS_RECURSOS = `## Rasgos con usos limitados y descansos
 - Los rasgos de clase con usos (Segundo aliento y Acción súbita del Mercenario…) los lleva el programa: se gastan con usar_recurso (en la ficha verás «Usos: … 1/1») y se recuperan con descanso (corto: 1 hora; largo: 8 horas). No los apliques ni los cuentes tú. Segundo aliento y Acción súbita son acciones adicionales.
-- Un descanso no devuelve PV ni detiene hemorragias: eso sigue siendo pasar_tiempo y detener_hemorragia.`;
+- Descanso largo: todos los PV y la mitad de los dados de golpe; corto: dados de golpe a petición (descanso {dados}). Detalle: consultar_reglas descansos.`;
+
+/** Detalle de los descansos (consultar_reglas {tema: «descansos»}); en el prompt fijo solo va una línea. */
+export const REGLAS_DESCANSOS = `## Descansos, dados de golpe y curación (PHB 2014)
+- Dados de golpe: uno por nivel, del dado de la clase (ficha: «Dados de golpe: n/N»). Solo personajes jugadores; los PNJ y las criaturas los lleva el DM (sin dados de golpe). Una partida antigua sin el campo tiene todos.
+- DESCANSO LARGO (descanso {tipo: largo}, 8 h): todos los PV, la mitad de los dados de golpe totales (mínimo 1) y los usos de rasgos; el agotamiento baja un nivel solo si comió y bebió en el último día. A 0 PV no descansa (estabilízalo antes). Con una hemorragia sin detener no cura ni recupera dados: detener_hemorragia primero.
+- DESCANSO CORTO (descanso {tipo: corto, dados: [{quien, cantidad}]}, 1 h): cada jugador decide cuántos dados gasta; el programa tira cada uno (dado de clase + mod. CON, mínimo 1 por dado), suma los PV sin pasar de pv_max y no gasta un dado si ya está al máximo. Pide los dados solo si el jugador los pide. No se gastan en combate ni en el largo.
+- Conviven así: la Canción de descanso del Cantor es del descanso corto y va antes que los dados (se suma; ambas respetan el tope: la Canción, la mitad de los PV máximos; los dados, pv_max). Viales, Esencia Clara, imposición de manos, la curación pasiva del Flagelante (Sangre ajena, runas) y los hechizos de curar siguen igual y también se topan en pv_max.
+- Reposo por días: pasar_tiempo sigue siendo la convalecencia de varios días (nivel + mod. CON por día; mitad en precario; ×2 en enfermería; nada en esfuerzo). El día en que hubo un descanso largo completo no cura otra vez; con reposo o enfermería cada día devuelve además la mitad de los dados (mín. 1). Quien sangra sigue muriendo con pasar_tiempo.`;

@@ -16,6 +16,7 @@ import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
+import { textoDadosGolpe } from "./dadosgolpe.js";
 import { textoRunasForja } from "./runas_forja_base.js";
 import { textoCestos, textoRunasHaema } from "./runas_haema_base.js";
 import { bonoDesTiburon, lineaFicha, razaConSubespecie } from "./subespecies.js";
@@ -119,6 +120,10 @@ export interface Personaje {
   tatuajes?: import("./runas_haema_base.js").Tatuaje[];
   pv_runa?: number;
   cestos?: import("./runas_haema_base.js").EstadoCestos;
+  /** Dados de golpe gastados desde el último descanso (ver dadosgolpe.ts); ausente = todos. */
+  dg_gastados?: number;
+  /** Día del reloj del último descanso largo (el reposo por días de pasar_tiempo no cura ese mismo día). */
+  largo_dia?: number;
   /** Usos gastados de rasgos con usos limitados (ver recursos.ts). */
   gastados?: Record<string, number>;
   /** Hazañas, fama y, si la hay, la Leyenda (ver leyenda.ts). */
@@ -342,6 +347,7 @@ export function fichaTexto(p: Personaje): string {
     textoMuerte(p) ? `  ${textoMuerte(p)}` : "",
     textoProgresion(p),
     textoRecursos(p),
+    textoDadosGolpe(p),
     textoRunasForja(p),
     textoLeyenda(p),
     textoManos(p),
