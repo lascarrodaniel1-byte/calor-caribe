@@ -4,6 +4,7 @@
 import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
+import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
 import { pesoPorInfluencia } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
 import { enZhal, esAlzado } from "./zonas.js";
@@ -277,7 +278,7 @@ export const NIVEL_JEFE_EN_PERSONA = 7;
 const horaDe = (p: Partida) => (p.reloj ? Math.floor((p.reloj.segundos % 86400) / 3600) : null);
 
 /** Un jefe fuera de su zona: casi siempre sus señales o un emisario, rara vez en persona, y siempre con su plan detrás. */
-function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, nivel: number, motivo: string): string | null {
+function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, nivel: number, motivo: string, fama: FamaGrupo | null = null): string | null {
   const h = partida.encuentros ?? [];
   const recientes = new Set(h.slice(-10).filter((x) => x.familia === "jefe").map((x) => x.nombre));
   const quiere = (d.jefe ?? "azar").toLowerCase();
@@ -311,6 +312,7 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
           ? `Lo envía a cumplir su voluntad, sin estar presente: ${usoServidor}. Que se note quién los manda (insignia, sentencia, invitación, marea) y qué buscan.`
           : `Un emisario suyo (un servidor, un rastreador, un agente que no sabe todo): usa un enemigo corriente acorde al nivel, con un encargo y una pista de quién lo manda. El jefe sigue lejos.`
         : `Solo indicios, sin enemigos a la vista: ${j.senales}.`,
+    porQueJefe(fama, !!regente, enPersona),
     `Su plan: ${j.plan}`,
     j.enemigo ? `Su enemigo: ${j.enemigo}` : "",
     (() => {
@@ -340,17 +342,18 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const dif = d.dificultad ?? "media";
   // ¿Un jefe fuera de su zona? Pequeña probabilidad, mayor en regiones peligrosas, con la amenaza en marcha o en dificultad alta.
   const bonusReg = bonusDe(region);
-  const prob = Math.max(0, 5 + (bonusReg?.bonus.jefe ?? 0) + ((partida.trama?.reloj ?? 0) >= 4 ? 4 : 0) + { facil: -4, media: 0, dificil: 2, mortal: 6 }[dif]);
+  const fama = famaDelGrupo(partida); // null sin `reglas_fama` o sin fama: todo igual que antes
+  const prob = Math.max(0, 5 + (bonusReg?.bonus.jefe ?? 0) + bonusJefePorFama(fama) + ((partida.trama?.reloj ?? 0) >= 4 ? 4 : 0) + { facil: -4, media: 0, dificil: 2, mortal: 6 }[dif]);
   const hayJefeReciente = (partida.encuentros ?? []).slice(-8).some((x) => x.familia === "jefe");
   if (!d.sin_jefe && (d.tipo === undefined || d.tipo === "combate" || d.jefe !== undefined)) {
     const forzado = d.jefe !== undefined;
     const dado = tirar("1d100").total;
     if (forzado || (!hayJefeReciente && dado <= prob)) {
-      const r = encuentroDeJefe(partida, d, region, nivel, forzado ? "forzado: el origen de la misión" : `salió con ${dado} ≤ ${prob} %`);
+      const r = encuentroDeJefe(partida, d, region, nivel, forzado ? "forzado: el origen de la misión" : `salió con ${dado} ≤ ${prob} %`, fama);
       if (r) return r;
     }
   }
-  const techo = topePeligro(nivel) + (dif === "mortal" ? 1 : dif === "facil" ? -1 : 0);
+  const techo = topeConFama(topePeligro(nivel), fama) + (dif === "mortal" ? 1 : dif === "facil" ? -1 : 0);
   const h = partida.encuentros ?? [];
   const prohibidas = new Set<string>(d.excluir ?? []);
   const ultimas2 = h.slice(-2);
@@ -363,6 +366,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     if (bonusReg) w *= bonusReg.bonus.familias[t.familia] ?? 1; // el bonus especial de la región
     w *= pesoEstacion(partida, region, t.estaciones); // la estación (solo con calendario)
     w *= pesoInf[t.familia] ?? 1; // la política de los regentes empuja a sus familias
+    w *= pesoPorFama(t.id, fama); // la fama atrae perseguidores (solo con `reglas_fama`)
     if (t.peligro > techo) w *= 1e-9; // tope firme de peligro por nivel (solo la dificultad «mortal» lo sube un punto: la emboscada excepcional); solo sale si no queda otra cosa
     if (t.peligro < techo - 2) w *= 0.6;
     // Memoria: cada vez que esta familia salió entre los últimos encuentros, pesa menos.
@@ -382,7 +386,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   }
   const [min, max] = elegido.soloUnoHastaNivel && nivel < elegido.soloUnoHastaNivel ? [1, 1] : elegido.cuantos; // dureza medida solo de uno en uno a niveles bajos
   const mult = { facil: 0.6, media: 1, dificil: 1.5, mortal: 2 }[dif];
-  const n = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult : 1)));
+  const n = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult * cantidadPorFama(fama) : 1)));
   partida.encuentros ??= [];
   partida.encuentros.push({ familia: elegido.familia, nombre: elegido.nombre, paso: partida.secuencia?.total ?? 0 });
   if (partida.encuentros.length > MAX_HISTORIAL) partida.encuentros.splice(0, partida.encuentros.length - MAX_HISTORIAL);
@@ -398,6 +402,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     `Cómo se evita o se resuelve sin pelear: ${elegido.salida}`,
     `Cómo usarlo: ${uso}`,
     elegido.botin ? `Botín al acabar: generar_botin {${elegido.botin}}.` : "",
+    porQueVienen(elegido.id, fama),
     bonusReg ? `Bonus de la región (${bonusReg.clave}): ${bonusReg.bonus.nota}.` : "",
     `Mételo en la historia (por qué están aquí ahora, cómo toca a un arco o a un PNJ), no lo sueltes sin más. Familia: ${elegido.familia}${prohibidas.size ? ` (se evitaron: ${[...prohibidas].join(", ")} por repetición)` : ""}.`,
   ].filter(Boolean).join("\n");

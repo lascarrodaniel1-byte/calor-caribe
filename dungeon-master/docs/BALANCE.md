@@ -1173,3 +1173,9 @@ PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,
 **Honestidad:** en solitario y con DM activo el Juez queda en 15-18 % a nivel 9, **por debajo del 25-45 %**; sin Réplica llega al 22 % y sin Dictar ni De rodillas al 33 %. Se deja así porque el simulador pone al Juez sin séquito ni arma de grupo (en mesa nunca está solo: regente con inquisidores y acólitos), y porque el dueño pidió no hacerlo imposible; el nivel 13 sigue por encima del 80 %. Si la mesa lo ve imposible: quitar la Réplica (22 %) o bajar la frecuencia de legendarias. **Pendiente de confirmar por el dueño.**
 
 **Condiciones sin automatizar** (decisión del dueño): «sentenciado», «expuesto» y «aplastado» son texto libre que lleva el DM; no hay código que las expire.
+
+## 38. La fama atrae perseguidores (decisión del dueño; cifras a afinar)
+
+**Qué cambia** (solo partidas nuevas, interruptor `reglas_fama`; `docs/FAMA.md`): con el personaje más famoso del grupo, `sortearEncuentro` multiplica el peso de cazarrecompensas, Inquisición, bandoleros, saqueadores y desertores (×1,3 / ×1,7 / ×2,2 / ×3 de «conocido» a «legendaria», repartido por tono gloria/infamia), sube +1 el tope de peligro desde «renombrado» (máx. 5), ×1,25 / ×1,5 la cantidad (plantillas de más de uno) y +3 / +6 / +9 % la probabilidad de un jefe fuera de su zona. El texto dice al DM por qué vienen y, con infamia alta, sugiere un cartel nuevo.
+
+**Medida:** sin simulador; `tests/motor/t-fama.ts` barre la tirada d1000 con dados fijos (más perseguidores a mayor fama, infamia → cazarrecompensas e Inquisición, gloria → bandidos). Sin el interruptor el sorteo es idéntico al de antes con la misma semilla. Prompt fijo sin cambios (59.187).
