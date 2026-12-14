@@ -1132,3 +1132,44 @@ PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,
 
 **Límite honesto:** el simulador es de combate físico (sin hechizos, sin salvaciones, sin sed, sin sigilo, sin daño elemental), así que los costes de la pesada solo se estiman a mano (`docs/ARMADURAS.md`). `PLANTILLAS` queda actualizada y `--placas` permite repetir la medida del Caballero.
 
+## 37. Jefes parlantes, tanda 1: acciones nuevas y balance del Juez (decisión del dueño; cifras a confirmar)
+
+**Acciones nuevas** (todas como datos en `src/bestiario.ts`; el motor las resuelve con `habilidad_criatura`):
+
+| Jefe | Acción | Efecto |
+|---|---|---|
+| Juez | Dictar sentencia (leg.) | SAB CD 17, «sentenciado» 1 min (texto libre del DM) |
+| Juez | De rodillas (leg.) | FUE CD 18, 2d8 contundente (mitad), «aplastado» (texto libre) |
+| Juez | Paso del juez (leg.) | 9 m sin provocar |
+| Juez | Mirada que expone | CAR CD 18, 6d8 fuego (mitad), «expuesto», recarga 5-6 |
+| Juez | Ceniza gris | CON CD 18, 4d8 fuego (mitad), cegado, recarga 5-6 |
+| Juez | Sentencia firme | Fase II, DES CD 17, 3d8 fuego (mitad), 1/combate |
+| Juez | Réplica de la llama | reacción, +11, 1d8+3, una vez por sentencia |
+| Juez | Confesión | pasa a **recarga 5-6** (antes encadenaba aturdimientos) |
+| Ysolde | Sed de la Corte | CON CD 18, 5d8 necrótico (mitad), recarga 5-6, se cura la mitad |
+| Ysolde | Paso de niebla, Mirada breve (leg.) | movimiento; SAB CD 17 hechizado 1 asalto |
+| Ysolde | Orden de la Reina | Fase II, acción adicional |
+| Madre | Marea, Brazo de la fosa (leg.) | empuje y agarre |
+| Madre | Hambre ajena | CON CD 17, recarga 6, «debilitado (hambre de la Madre)» (no «con hambre»: el sustento lo borra) |
+| Vaskar | Garra, Moverse sin provocar, Aullido corto (leg.) | zarpazo; movimiento; SAB CD 15 asustado |
+| Vaskar | Rastro de sangre | acción adicional, «marcado por el rastro del Lobo» |
+
+**Objetivo:** el Juez a nivel 9 entre el 25 y el 45 % (el dato antiguo era 27 % a nivel 9 y 95 % a nivel 13).
+
+**Medida.** El simulador del repositorio (`tests/balance/simular.ts`) ignora las habilidades, juega siempre en solitario y hoy da al Juez 43 % / 92 % (niveles 9 / 13, n = 300; el 27/95 de §10 es anterior a cambios del motor). Para medir las acciones se usó una copia con política de DM (fuera del repositorio): con probabilidad 0,2 por asalto usa una especial en vez de atacar y gasta una legendaria con probabilidad 0,5 al acabar cada turno de un PJ.
+
+| Variante (política 0,2 / 0,5, n = 300) | Nivel 9 | Nivel 13 |
+|---|---|---|
+| Sin habilidades (motor actual) | 43 % | 92 % |
+| Ficha antigua con DM activo | 30 % | 80 % |
+| Ficha nueva, primera versión | 5 % | 56 % |
+| Sin «derribado» en De rodillas, sin +1d6 en fase II, Réplica una vez | 15-16 % | 75-77 % |
+| Además Dictar CD 17, Sentencia firme 3d8, Réplica 1d8+3 (**valores del código**) | 15-18 % | 80-83 % |
+| Lo anterior sin Réplica | 22 % | 85 % |
+| Sin Dictar ni De rodillas | 33 % | 87 % |
+
+**DPR** (daño medio por uso, mismas corridas): Veredicto ≈ 32, Confesión ≈ 37-40, Ceniza gris ≈ 23-28, Mirada ≈ 20, Réplica ≈ 7, De rodillas ≈ 6,5, Sentencia firme ≈ 30-45, espadonazo ≈ 16-18; el Juez solo con ataques hace ≈ 31 por asalto. El grueso de la dureza no es el daño sino la ventaja que dan «sentenciado» y «derribado» (el motor da ventaja cuerpo a cuerpo al derribado, por eso De rodillas ya no lo deja derribado) y quitar las acciones del Juez (la pausa de la Última audiencia). Ajustes de daño (Réplica, De rodillas, Sentencia firme) apenas mueven la tasa.
+
+**Honestidad:** en solitario y con DM activo el Juez queda en 15-18 % a nivel 9, **por debajo del 25-45 %**; sin Réplica llega al 22 % y sin Dictar ni De rodillas al 33 %. Se deja así porque el simulador pone al Juez sin séquito ni arma de grupo (en mesa nunca está solo: regente con inquisidores y acólitos), y porque el dueño pidió no hacerlo imposible; el nivel 13 sigue por encima del 80 %. Si la mesa lo ve imposible: quitar la Réplica (22 %) o bajar la frecuencia de legendarias. **Pendiente de confirmar por el dueño.**
+
+**Condiciones sin automatizar** (decisión del dueño): «sentenciado», «expuesto» y «aplastado» son texto libre que lleva el DM; no hay código que las expire.
