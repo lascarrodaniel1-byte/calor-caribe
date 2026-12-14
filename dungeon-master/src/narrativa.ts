@@ -2,9 +2,11 @@
 // no repetirse) y el hilo de la trama (objetivo, pistas, como mucho tres hilos
 // abiertos y una amenaza que avanza), para que la historia avance en vez de dar
 // vueltas sobre el mismo punto.
+import type { Criatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 
 import { rangoDe } from "./saber.js";
+import { datosDeFicha, marcarSemillasUsadas, textoTratoPnj, tratoDe } from "./trato.js";
 export interface Pnj {
   nombre: string;
   rol: string;
@@ -27,6 +29,8 @@ export interface Pnj {
   visto?: number;
   /** Lo que ya ha revelado, prometido o dicho de importante (lo más reciente al final). */
   dicho: string[];
+  /** Semillas de frase de su ficha (trato.ts) que ya ha dicho, aunque las parafrasease: no se le vuelven a ofrecer. Solo los jefes parlantes. */
+  usadas?: string[];
   /** Un Cantor de Pira le movió la actitud con el Canto (actitud o arenga): quién y qué día del reloj; solo una vez por día (ver bardo.ts). */
   cantada?: { por: string; dia: number };
 }
@@ -133,6 +137,9 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   partida.pnjs ??= {};
   const clave = Object.keys(partida.pnjs).find((k) => igual(k, d.nombre)) ?? d.nombre;
   const previo = partida.pnjs[clave];
+  // Un jefe parlante del catálogo (trato en su ficha) se registra solo: su rol, su voz y lo que quiere salen de la ficha, y el DM no improvisa una voz genérica.
+  const ficha = !previo ? datosDeFicha(d.nombre) : undefined;
+  if (ficha) d = { ...d, rol: d.rol ?? ficha.rol, voz: d.voz ?? ficha.voz, quiere: d.quiere ?? ficha.quiere };
   if (!previo && !d.voz) throw new Error(`${d.nombre} es nuevo: dale una voz (cómo habla) para que no suene como los demás.`);
   if (!previo && !(d.quiere ?? "").trim()) throw new Error(`${d.nombre} es nuevo: di qué quiere (quiere) y para qué sirve en la historia; un PNJ sin objetivo no se introduce.`);
   const p: Pnj = previo ?? { nombre: d.nombre, rol: "", voz: "", quiere: "", actitud: "", en_escena: true, dicho: [] };
@@ -156,6 +163,8 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
     p.dicho.push(d.dijo.slice(0, 200));
     if (p.dicho.length > MAX_DICHO) p.dicho.splice(0, p.dicho.length - MAX_DICHO);
   }
+  const trato = tratoDe(p.nombre);
+  if (d.dijo && trato) marcarSemillasUsadas(trato.t, p, d.dijo);
   partida.pnjs[clave] = p;
   // Si hay demasiados, se olvida a los que llevan más tiempo fuera de escena.
   const claves = Object.keys(partida.pnjs);
@@ -163,16 +172,23 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
     const fuera = claves.filter((k) => !partida.pnjs![k].en_escena);
     for (const k of fuera.slice(0, claves.length - MAX_PNJS)) delete partida.pnjs[k];
   }
-  return `${previo ? "PNJ actualizado" : "PNJ nuevo"}: ${textoPnj(p)}`;
+  return `${previo ? "PNJ actualizado" : "PNJ nuevo"}${ficha ? " (voz y deseo de su ficha)" : ""}: ${textoPnj(p, false, MAX_DICHO, partida)}`;
 }
 
-export function textoPnj(p: Pnj, corto = false, dichos = MAX_DICHO): string {
+/** ¿Ya lleva el bloque de PNJ del estado (en escena y activo) el detalle de este jefe parlante? Entonces su ficha de escena no repite su voz. */
+export function pnjEnDetalle(partida: Partida, c: Criatura): boolean {
+  const x = Object.values(partida.pnjs ?? {}).find((n) => tratoDe(n.nombre)?.c === c);
+  return !!x && x.en_escena && pnjActivo(partida, x);
+}
+
+export function textoPnj(p: Pnj, corto = false, dichos = MAX_DICHO, partida?: Partida): string {
   if (corto) return `${p.nombre} (${p.rol}${p.estado ? `, ${p.estado}` : ""}${p.actitud ? `, ${p.actitud}` : ""})`;
   return (
     `${p.nombre} — ${p.rol || "?"} (saber: ${rangoDe(p.rol, p.saber)}). Estado: ${p.estado || "vivo"}. Voz: ${p.voz || "?"}. Quiere: ${p.quiere || "?"}. Actitud: ${p.actitud || "?"}.` +
     (p.agenda ? ` Agenda: ${p.agenda}.` : "") +
     (p.arco ? ` Arco: ${p.arco}.` : "") +
-    (p.dicho.length ? ` Ya ha dicho: ${p.dicho.slice(-dichos).map((x) => `«${x}»`).join(" ")}` : "")
+    (p.dicho.length ? ` Ya ha dicho: ${p.dicho.slice(-dichos).map((x) => `«${x}»`).join(" ")}` : "") +
+    (partida ? ((t) => (t ? ` ${t}` : ""))(textoTratoPnj(partida, p)) : "")
   );
 }
 
@@ -443,7 +459,7 @@ export function textoBloquePnj(partida: Partida): string {
   const lineasQuietos = quietos.map((x) => `- ${resumen(x)}${x.quiere ? ` · quiere: ${corto(x.quiere, 70)}` : ""}`);
   return (
     "## PNJ" +
-    (activos.length ? `\nEn escena (habla con SU voz y no repitas lo que ya dijo):\n${activos.map((x) => `- ${textoPnj(x, false, 4)}`).join("\n")}` : "") +
+    (activos.length ? `\nEn escena (habla con SU voz y no repitas lo que ya dijo):\n${activos.map((x) => `- ${textoPnj(x, false, 4, partida)}`).join("\n")}` : "") +
     (quietos.length ? `\nMarcados en escena pero sin aparecer hace ${PNJ_QUIETO}+ turnos (resumen; su voz y lo ya dicho: consultar_reglas {tema: "pnj", nombre}; si vuelven a hablar, llama a pnj y se detalla otra vez):\n${lineasQuietos.join("\n")}` : "") +
     (fuera.length ? `\nFuera de escena (siguen con su vida; si llevan turnos parados, que muevan ficha y su eco llegue a los protagonistas):\n${textoPnjsFuera(fuera)}` : "") +
     (olvidados.length ? `\nSin moverse desde hace tiempo y sin agenda (detalle: consultar_reglas {tema: "pnj", nombre}): ${olvidados.map(resumen).join("; ")}` : "")

@@ -32,7 +32,7 @@ export const GUARIDAS: Record<string, DefGuarida> = {
     acciones: [
       h("Marea de la sentencia", "El agua negra de la catedral sube de golpe.", "fue", 17, { dano: "3d6", tipo_dano: "contundente", mitad_si_exito: true, condicion: "derribado" }),
       h("Campana del juicio", "Una campana hundida retumba y anuncia la condena.", "con", 17, { dano: "4d6", tipo_dano: "trueno", mitad_si_exito: true, condicion: "ensordecido" }),
-      h("Cadenas de luz", "Cadenas de luz blanca caen del techo sobre los culpables.", "des", 18, { condicion: "retenido (cadenas de luz)" }),
+      h("Eco del veredicto", "La catedral repite su sentencia en voz alta, sobre cada culpable. Si nadie está ya sentenciado, uno queda «sentenciado» (ver Dictar sentencia).", "car", 17, { dano: "3d6", tipo_dano: "psíquico", mitad_si_exito: true }),
     ],
     regional: ["Quien duerme cerca sueña con veredictos y se despierta confesando.", "Las alcantarillas bajo Aldenmar rebosan de agua negra.", "Las campanas de la ciudad suenan solas a medianoche."],
   },

@@ -73,6 +73,7 @@ import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentro
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { cortarCabeza } from "./cabezas.js";
+import { avisarFases } from "./trato.js";
 import { alFallarElCanto, devorar, esDelCanto, filtrarObjetivos, silencio } from "./canto.js";
 import { tragadoPor } from "./condiciones.js";
 import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
@@ -1246,6 +1247,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
     if (pres.length) { r.texto += `\n${pres.join("\n")}`; r.aviso += `\n${pres.join("\n")}`; }
     const cab = ob ? cortarCabeza(ob, { resultado: r.resultado, dano: r.dano, apuntar: e.apuntar }) : []; // Falsa hidra: una cabeza cortada es un ataque menos, para siempre
     if (cab.length) { r.texto += `\n${cab.join("\n")}`; r.aviso += `\n${cab.join("\n")}`; }
+    const fase = ob ? avisarFases(ob) : []; // jefe parlante: al cruzar el umbral de una fase por PV, se avisa una sola vez (trato.ts)
+    if (fase.length) { r.texto += `\n${fase.join("\n")}`; r.aviso += `\n${fase.join("\n")}`; }
   }
   const nervio = golpeNervio(partida, e, r);
   if (nervio) { r.texto += `\n${nervio}`; r.aviso += `\n${nervio}`; }
@@ -1716,7 +1719,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (!e.tipo_dano && e.cantidad > 0 && lineaResistencias(j.definicion)) texto += `\n(Sin tipo_dano: lo aplico como daño FINAL. ${j.nombre} tiene defensas por tipo (${lineaResistencias(j.definicion)}): si es de un conjuro, arma o trampa, pasa tipo_dano y magico/material y las aplica el programa.)`;
         const presion = presionDeDano(partida, j, cantidad, e.por); // si lleva a alguien tragado: ¿lo escupe?
         if (presion.length) texto += `\n${presion.join("\n")}`;
-        let aviso = `⚔️  ${j.nombre}: ${estadoTexto(j)}${presion.length ? `\n${presion.join("\n")}` : ""}${avisoEst ? `\n${avisoEst}` : ""}`;
+        const fase = e.cantidad > 0 ? avisarFases(j) : []; // jefe parlante: la fase nueva se avisa una vez (trato.ts)
+        if (fase.length) texto += `\n${fase.join("\n")}`;
+        let aviso = `⚔️  ${j.nombre}: ${estadoTexto(j)}${presion.length ? `\n${presion.join("\n")}` : ""}${avisoEst ? `\n${avisoEst}` : ""}${fase.length ? `\n${fase.join("\n")}` : ""}`;
         if (j.pv <= 0) {
           const devueltos = retirarCaido(partida, j);
           if (devueltos.length) {

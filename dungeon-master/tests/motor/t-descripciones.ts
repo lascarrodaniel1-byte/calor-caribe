@@ -9,7 +9,7 @@ import { bestiarioGrupo } from "../../src/codice.ts";
 import { consultarReglas } from "../../src/prompt-web.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 
-const NOTA = `(descripción en consultar_reglas {tema: "criatura", nombre})`;
+const NOTA = `(descripción, trasfondo, política, botín y trato completo en consultar_reglas {tema: "criatura", nombre})`;
 const mk = () => {
   const p = nuevaPartida(); normalizarPartida(p);
   const E = (n: string, d: object): any => ejecutar(n, d, p);
@@ -39,7 +39,8 @@ const tieneFicha = (b: string, c: typeof ogro) => b.includes(`CA ${c.ca} · PV $
   t(p.combate.ronda === 1 && !b1.includes(ogro.descripcion), "ya descrita antes del combate: en el asalto 1 se omite");
   t(tieneFicha(b1, ogro) && b1.includes("ESTADO:"), "se conservan CA, PV, ataques, habilidades y estado");
   t(b1.includes(NOTA), "aparece la nota de dónde recuperarla");
-  t(b1.length === antes - ogro.descripcion.length - 1 + NOTA.length + 2, "el tamaño baja exactamente la descripción (y su salto de línea) más la nota", `${antes}→${b1.length}`);
+  const quitado = fichaCriatura(ogro).length - fichaCriatura(ogro, false).length; // la descripción y, en la ficha de escena, también el botín (con sus saltos de línea)
+  t(b1.length === antes - quitado + NOTA.length + 2, "el tamaño baja exactamente lo que la ficha de escena omite (descripción y botín) más la nota", `${antes}→${b1.length}`);
   p.combate.ronda = 2;
   t(!bloque(p).includes(ogro.descripcion), "asalto 2: sigue omitida");
 }
@@ -73,10 +74,28 @@ const tieneFicha = (b: string, c: typeof ogro) => b.includes(`CA ${c.ca} · PV $
   t(!bloque(p).includes(ogro.descripcion) && bloque(p).includes(NOTA), "partida antigua en combate: se omite desde el asalto 1 (ya descrita)");
 }
 
+// ---- un jefe con trasfondo, política y trato (Juez): la ficha de ESCENA compacta frente a la de la primera ronda
+{
+  const juez = buscarCriatura("El Juez Sin Ojos")!;
+  const { p, E } = mk(); E("aparecer_criatura", { nombre: "El Juez Sin Ojos" });
+  const entra = bloque(p);
+  t(entra.includes("TRASFONDO") && entra.includes("POLÍTICA") && entra.includes(juez.descripcion) && entra.includes("Botín:"), "sin combate el jefe lleva la ficha completa (trasfondo, política, descripción, botín)");
+  t(!entra.includes("SEMILLAS DE FRASES") && entra.includes("Trato — fase"), "sin combate: del trato solo viaja la línea de escena (el trato completo, en la primera aparición y en consultar_reglas)");
+  const primera = ejecutar("aparecer_criatura", { nombre: "El Juez Sin Ojos", repetir: true }, mk().p);
+  t(String(primera.contenido ?? primera).includes("SEMILLAS DE FRASES") && String(primera.contenido ?? primera).includes("PELDAÑOS"), "al aparecer, el resultado trae el trato completo");
+  E("iniciativa", { participantes: ["A", "B", "El Juez Sin Ojos"] });
+  const en = bloque(p);
+  t(!/TRASFONDO|POLÍTICA|Botín:|PELDAÑOS|SEMILLAS DE FRASES/.test(en) && !en.includes(juez.descripcion), "en combate la ficha de escena omite trasfondo, política, botín y el trato completo");
+  t(tieneFicha(en, juez) && en.includes("SÉQUITO") && /Réplica de la llama/.test(en) && en.includes("Trato — fase «Audiencia»") && en.includes(NOTA), "...pero conserva estadísticas, ataques, rasgos, habilidades, séquito, la línea de trato y la nota");
+  t(en.length < fichaCriatura(juez).length - 3500, "la ficha de escena del Juez es al menos 3.500 caracteres más corta que la completa", `${en.length} vs ${fichaCriatura(juez).length}`);
+}
+
 // ---- consulta explícita completa
 {
   const r = consultarReglas("criatura", "Ogro");
   t(r === fichaCriatura(ogro, true, true) && r.includes(ogro.descripcion), "consultar_reglas criatura: ficha completa con descripción");
+  const rj = consultarReglas("criatura", "Juez");
+  t(rj.includes("TRASFONDO") && rj.includes("POLÍTICA") && rj.includes("PELDAÑOS") && rj.includes("SEMILLAS DE FRASES") && rj.includes("Piezas al saquearla"), "consultar_reglas criatura: el jefe lleva trasfondo, política, trato completo y piezas");
   t(BESTIARIO.every((c) => fichaCriatura(c).includes(c.descripcion)), "fichaCriatura devuelve la descripción por defecto en las 48 criaturas");
 }
 

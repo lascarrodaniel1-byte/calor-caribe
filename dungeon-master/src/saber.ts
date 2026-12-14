@@ -48,9 +48,9 @@ export const TEMAS: TemaSaber[] = [
     id: "juez", nombre: "El Juez Sin Ojos", claves: ["juez sin ojos", "juez", "primer inquisidor"], ambito: /inquisi|llama gris|juez|catedral/,
     delata: /hijo de ka'?i|le arrancó los ojos|se arrancó los ojos|catedral (hundida|sumergida)/i,
     publico: "Es el Primer Inquisidor: lleva la Inquisición de la Llama Gris y casi nadie lo ve; sus sentencias llegan selladas.",
-    rumor: "Dicen que no tiene ojos y que aun así lo ve todo; que no es del todo humano; que juzga a los muertos y a los dioses.",
-    erudito: "Los archivos lo sitúan antes de la Caída: es el primer Inquisidor y se le atribuye una mirada que distingue lo divino de lo maldito.",
-    restringido: "Reside bajo la catedral y gobierna por sentencias selladas; sus enemigos son los magos negros que ofenden a los dioses y teme a un vampiro dentro de la Inquisición.",
+    rumor: "Dicen que no tiene ojos y que aun así lo ve todo; que no es del todo humano; que juzga a los muertos y a los dioses. Dicen también que no se le puede mentir: que sabe lo que llevas encima aunque lo escondas.",
+    erudito: "Los archivos lo sitúan antes de la Caída: es el primer Inquisidor y se le atribuye una mirada que distingue lo divino de lo maldito. Hablan de «conmutaciones de pena»: a veces la Inquisición libra a quien confiesa y repara.",
+    restringido: "Reside bajo la catedral y gobierna por sentencias selladas; sus enemigos son los magos negros que ofenden a los dioses y teme a un vampiro dentro de la Inquisición. Su sentencia es firme, pero él mismo la conmuta por confesión y penitencia; nunca perdona una mentira.",
     secreto: "Hijo de Ka'i, el dios del sol, y de una humana; se arrancó los ojos atrapado cuando fue a socorrer a su padre; guarda en la catedral hundida los recuerdos de Ka'i, entre ellos un rayo de luz solar primigenia.",
   },
   {

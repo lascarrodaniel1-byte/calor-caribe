@@ -2,7 +2,7 @@
 // vista con su información general; los jefes aparecen cuando el grupo los conoce (los encuentra o se descubren). Cada
 // ficha crece con la experiencia: enfrentarse a una criatura enseña cómo ataca, derrotarla enseña sus rasgos y
 // debilidades, y el DM puede dar al grupo más conocimiento de lore (capas de saber.ts) o notas con saber {descubrir}.
-import { BESTIARIO, buscarCriatura, type Criatura, type EstadoJefe } from "./bestiario.js";
+import { BESTIARIO, buscarCriatura, criaturaDelCatalogo as delCatalogo, type Criatura, type EstadoJefe } from "./bestiario.js";
 import type { PnjCombate } from "./combate.js";
 import type { Partida } from "./estado.js";
 import { MUERTO } from "./narrativa.js";
@@ -67,10 +67,6 @@ const registroDe = (p: Partida, nombre: string): RegistroCodice | undefined => p
 
 /** Quién está en escena antes de una herramienta (para ver después quién ha caído): criaturas y combatientes sin ficha. */
 export const criaturasEnEscena = (p: Partida): (EstadoJefe | PnjCombate)[] => [...Object.values(p.jefes), ...Object.values(p.combate?.pnj ?? {})];
-
-const sinArticulo = (t: string) => norm(t).replace(/^(el|la|los|las)\s+/, "");
-/** La criatura del catálogo a la que se refiere un nombre (el mismo, sin artículo, o un alias): «Juez sin ojos» es «El Juez Sin Ojos». */
-const delCatalogo = (nombre: string): Criatura | undefined => { const n = sinArticulo(nombre); return BESTIARIO.find((c) => sinArticulo(c.nombre) === n || c.alias?.some((a) => sinArticulo(a) === n)); };
 
 /** Anota una baja de un ser que no está en el catálogo con su ficha mínima; si es la primera vez, cuenta como visto y derrotado. */
 function anotarBaja(p: Partida, f: FichaCodice): void {

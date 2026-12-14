@@ -22,7 +22,8 @@ import { ALTO, ANCHO, REGIONES, TERRITORIOS, territorioEn, textoMapa } from "./m
 import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
-import { textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
+import { pnjEnDetalle, textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
+import { lineaTratoEscena } from "./trato.js";
 import * as turnos from "./turnos.js";
 import * as ayudaFicha from "./ayuda.js";
 import * as formulario from "./formulario.js";
@@ -104,7 +105,7 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   if (t === "pnj") {
     const l = Object.values(p.pnjs ?? {});
     const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
-    return x ? textoPnj(x) : `No hay ningún PNJ "${nombre}". PNJ: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+    return x ? textoPnj(x, false, undefined, p) : `No hay ningún PNJ "${nombre}". PNJ: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
   if (t === "lugar") {
     const l = Object.values(p.mapa.lugares);
@@ -216,9 +217,10 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
             (j.condiciones?.length ? ` · condiciones: ${j.condiciones.join(", ")}` : "") +
             (j.ceniza ? ` · Ceniza: ${j.ceniza} marca(s) permanente(s)` : "") +
             (mitigacion(p, j) ? ` · RUNAS: ${mitigacion(p, j)!.texto}` : "") +
-            (j.robos.length ? ` · ha robado a: ${j.robos.map((r) => `${r.personaje} (${r.atributo} −${r.cantidad})`).join(", ")}` : ""),
+            (j.robos.length ? ` · ha robado a: ${j.robos.map((r) => `${r.personaje} (${r.atributo} −${r.cantidad})`).join(", ")}` : "") +
+            (() => { const l = lineaTratoEscena(p, j, pnjEnDetalle(p, j.definicion)); return l ? `\n${l}` : ""; })(),
         )
-        .join("\n\n")}${sinDescripcion ? `\n\n(descripción en consultar_reglas {tema: "criatura", nombre})` : ""}`,
+        .join("\n\n")}${sinDescripcion ? `\n\n(descripción, trasfondo, política, botín y trato completo en consultar_reglas {tema: "criatura", nombre})` : ""}`,
     );
   }
   const objetos = Object.values(p.objetos);

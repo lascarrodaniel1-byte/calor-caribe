@@ -1,6 +1,8 @@
 // Bestiario: criaturas de referencia y jefes. Es una BASE: el DM puede crear
 // criaturas y habilidades nuevas con la misma estructura en cualquier momento.
 import { tesoroPorId } from "./tesoro.js";
+import { TRATOS } from "./tratos_datos.js";
+import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { agregarCondicion, efectos, textoEfectos, type CondicionInmune } from "./condiciones.js";
 import { describir, tirar } from "./dados.js";
@@ -68,6 +70,41 @@ export interface Trasfondo {
   };
 }
 
+/** Situaciones de las que un jefe parlante tiene semillas de frases (`Trato.dichos`). */
+export const SITUACIONES = ["apertura", "oferta", "amenaza", "sorpresa", "rendicion", "muerte"] as const;
+export type Situacion = (typeof SITUACIONES)[number];
+/** Una semilla de frase: texto sin más, o con la fase y/o el peldaño en que vale (sin ellos, vale siempre). Son material, no guion: el DM las parafrasea. */
+export type Semilla = string | { t: string; fase?: string; peldano?: string };
+
+/**
+ * Cómo habla y negocia un jefe (solo el DM lo ve: el bestiario del grupo, codice.ts, NUNCA lo lee). Lo escrito aquí sale del lore público (saber.ts);
+ * lo secreto vive solo en `secreto`. `voz`, `quiere` y las semillas no pueden delatar el tema del jefe (lo comprueba t-trato). Ver docs/JEFES.md.
+ */
+export interface Trato {
+  /** Cómo se presenta en la lista de PNJ (PÚBLICO, corto): se copia a `pnj.rol` al registrarlo. */
+  rol: string;
+  /** Quién habla y en qué idiomas (ids de idiomas.ts), o por quién habla si es mudo. */
+  habla: { idiomas: string[]; nota?: string } | { mudo: true; portavoz: string };
+  /** Cómo suena (≤ 350 caracteres): léxico, ritmo, muletillas, lo que nunca diría. Se copia a `pnj.voz` al registrarlo. */
+  voz: string;
+  /** Lo que quiere (≤ 150, PÚBLICO): se copia a `pnj.quiere`. */
+  quiere: string;
+  ofrece: string;
+  noPerdona: string;
+  /** Solo para el DM; nunca va a rasgos ni a la voz. */
+  secreto?: string;
+  /** Actitudes de frío a hostil/quebrado (≥ 3). Se suben y bajan por actos, no por insistencia. */
+  peldanos: { nombre: string; actitud: string; cuando: string }[];
+  /** La voz y el juego cambian con los PV (`hasta` = % de PV; el primero es 100). `peldano` = el que no baja de ahí; `aviso` = lo que cambia al entrar (lo anuncia el programa una vez). */
+  fases: { nombre: string; hasta: number; peldano?: string; voz: string; aviso?: string }[];
+  /** Cómo trata a quien lleva algo (Ceniza, reliquia, clase, raza). */
+  conPJ: { quien: string; trato: string }[];
+  /** Qué dice cuando ocurre algo notable. */
+  reacciones: { cuando: string; dice: string[] }[];
+  /** 4-6 semillas por situación. */
+  dichos: Partial<Record<Situacion, Semilla[]>>;
+}
+
 /** Un regente manda sobre un dominio: no está solo, envía a sus subordinados a cumplir su voluntad y, en persona, va con su séquito. */
 export interface Regente {
   /** Lo que gobierna: «la Inquisición de la Llama Gris», «la Corte Pálida»… */
@@ -104,6 +141,8 @@ export interface Criatura {
   trasfondo?: Trasfondo;
   /** Si gobierna un dominio: sus subordinados, y que puede enviarlos o llevarlos consigo. */
   regente?: Regente;
+  /** Cómo habla y negocia (jefes parlantes; ver `Trato`). Solo lo lee el DM: nunca el bestiario del grupo. */
+  trato?: Trato;
   categoria: "bestia" | "monstruo" | "jefe";
   /** 1 (peligro común) a 5 (mata a un grupo entero si se descuida). */
   peligro: 1 | 2 | 3 | 4 | 5;
@@ -187,6 +226,8 @@ export interface EstadoJefe {
   cabezas?: number;
   /** Tragar: lo que ha recibido este asalto (para decidir si escupe). */
   trago?: { ronda: number; fuera: number; dentro: number; probado: boolean };
+  /** Fases por PV (`trato.fases`) cuya entrada ya se anunció (lo lleva trato.ts). */
+  fasesAvisadas?: string[];
   /** Tipos de daño a los que se ha adaptado (Kuru) y desde qué asalto vale la resistencia. */
   adaptaciones?: { tipo: TipoDano; desde: number }[];
 }
@@ -1381,6 +1422,7 @@ export const BESTIARIO: Criatura[] = [
   // ------------------------------------------------------------ jefes
   {
     nombre: "Vaskar, el Lobo del Eclipse",
+    alias: ["Vaskar", "El Lobo del Eclipse"],
     personalidad: ["temerario"],
     temple: "bestia",
     categoria: "jefe",
@@ -1434,16 +1476,21 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "15 m",
     atributos: "FUE 24 DES 18 CON 22 INT 14 SAB 16 CAR 18",
     ataques: ["Mordisco: +12, 3d10+7 perforante", "Garras (x2): +12, 2d8+7 cortante"],
-    rasgos: ["Regeneración 15 por turno salvo plata o fuego", "3 acciones legendarias por ronda (garra, moverse sin provocar, aullido corto)", "Resistencia legendaria (3/día): puede convertir una salvación fallada en éxito"],
+    rasgos: ["Regeneración 15 por turno salvo plata o fuego", "3 acciones legendarias por ronda (Garra, Moverse sin provocar, Aullido corto)", "Resistencia legendaria (3/día): puede convertir una salvación fallada en éxito"],
     habilidades: [
       { nombre: "Desgarrar la garganta", descripcion: "Contra un objetivo derribado o apresado.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "perforante", muerte_si_falla_por: 0, sangrante: true },
       { nombre: "Aullido del Eclipse", descripcion: "Todos a 36 m. Un Varg que falle por 5 o más se transforma y lucha a su lado durante 1 minuto.", salvacion: "sab", cd: 17, condicion: "asustado 1 minuto", recarga: 5 },
+      { nombre: "Garra", descripcion: "Acción legendaria (1). Un zarpazo: atacar {legendaria: true} con Garras (+12, 2d8+7 cortante)." },
+      { nombre: "Moverse sin provocar", descripcion: "Acción legendaria (1). Se mueve hasta 15 m sin provocar ataques de oportunidad." },
+      { nombre: "Aullido corto", descripcion: "Acción legendaria (1). Un objetivo a 18 m que lo oiga: asustado hasta el fin de su siguiente turno; sin recarga.", salvacion: "sab", cd: 15, condicion: "asustado (hasta el fin de su siguiente turno)" },
+      { nombre: "Rastro de sangre", descripcion: "Acción adicional: marca por olfato a un personaje que haya herido; sus ataques contra él tienen ventaja hasta que lo pierda de vista.", condicion: "marcado por el rastro de sangre del Lobo" },
     ],
     botinItems: [{ id: "piel_lobo_gris", probabilidad: 100 }],
     botin: "Colmillo del Eclipse (reliquia); su piel de lobo gris; el fin de la maldición, quizá",
   },
   {
     nombre: "El Juez Sin Ojos",
+    alias: ["El Juez", "Primer Inquisidor"],
     resistencias: tipos("fuego"),
     blindaje: ["loriga", "yelmo", "brigantina", "grebas"], // malla con yelmo, brigantina y grebas: intermedio entre las placas completas (una espada apenas le hacía daño) y la loriga con yelmo (casi sin defensa a nivel 13)
     personalidad: ["calculador"],
@@ -1488,17 +1535,24 @@ export const BESTIARIO: Criatura[] = [
         agentes: ["Inquisidores de incógnito", "Escribanos y jueces comprados", "Confesores espías", "Capitana Veyra y su patrulla"],
       },
     },
-    rasgos: ["Ciego pero con vista ciega a 36 m: inmune a ilusiones e invisibilidad", "Hijo del sol: resistencia al daño de fuego (su padre es Ka'i, el dios del sol, y empuña la Llama Gris que usa en el Veredicto); no es inmune", "Semidiós: los dioses le dieron la habilidad de ver la naturaleza divina y maldita de cada cosa (reliquias, maldiciones, Ceniza, criaturas sagradas o aberrantes) y de custodiar todo lo divino", "REGENTE: nunca está solo; sus subordinados cumplen sus sentencias lejos de él y, si da la cara, lo rodea su séquito", "Resistencia legendaria (3/día)"],
+    rasgos: ["Ciego pero con vista ciega a 36 m: inmune a ilusiones e invisibilidad", "Hijo del sol: resistencia al daño de fuego (su padre es Ka'i, el dios del sol, y empuña la Llama Gris que usa en el Veredicto); no es inmune", "Semidiós: los dioses le dieron la habilidad de ver la naturaleza divina y maldita de cada cosa (reliquias, maldiciones, Ceniza, criaturas sagradas o aberrantes) y de custodiar todo lo divino", "REGENTE: nunca está solo; sus subordinados cumplen sus sentencias lejos de él y, si da la cara, lo rodea su séquito", "3 acciones legendarias por ronda (Dictar sentencia, De rodillas, Paso del juez)", "Réplica de la llama (reacción, 1 vez por sentencia): la primera vez que el sentenciado lo golpea cuerpo a cuerpo, contraataca con atacar {reaccion: true}: +11, 1d8+3 cortante (sin fuego)", "Resistencia legendaria (3/día)"],
     habilidades: [
       { nombre: "Convocar a los suyos", descripcion: "Una campana de la catedral suena y acuden 1d4+1 inquisidores y acólitos por las puertas en la ronda siguiente (aparecer_criatura o pnj)." },
       { nombre: "Veredicto", descripcion: "Señala a un culpable.", salvacion: "sab", cd: 18, dano: "8d10", tipo_dano: "fuego", mitad_si_exito: true, muerte_si_falla_por: 5, recarga: 5 },
-      { nombre: "Confesión", descripcion: "Todos a 18 m confiesan su peor pecado en voz alta o arden.", salvacion: "car", cd: 17, dano: "4d10", tipo_dano: "psíquico", condicion: "aturdido 1 asalto" },
+      { nombre: "Confesión", descripcion: "Todos a 18 m confiesan su peor pecado en voz alta o arden.", salvacion: "car", cd: 17, dano: "4d10", tipo_dano: "psíquico", condicion: "aturdido 1 asalto", recarga: 5 },
+      { nombre: "Dictar sentencia", descripcion: "Acción legendaria (1). Un reo que vea, a 36 m. Si falla queda «sentenciado» 1 min: el Juez y los suyos tienen ventaja contra él y no puede ocultarse. Un reo a la vez. Termina si confiesa (Persuasión o Religión CD 17) o cae el Juez.", salvacion: "sab", cd: 17, condicion: "sentenciado por el Juez (1 min)" },
+      { nombre: "De rodillas", descripcion: "Acción legendaria (1). Un objetivo a 18 m, clavado contra el suelo.", salvacion: "fue", cd: 18, dano: "2d8", tipo_dano: "contundente", mitad_si_exito: true, condicion: "aplastado contra el suelo (no se mueve hasta su siguiente turno)" },
+      { nombre: "Paso del juez", descripcion: "Acción legendaria (1). Se mueve hasta 9 m sin provocar: su única forma de cerrar distancia." },
+      { nombre: "Mirada que expone", descripcion: "Solo contra quien lleve algo divino o maldito (Ceniza 3+, reliquia, maldición, sangre varg o pálida), a 36 m; si nadie cumple, no la uses. Si falla queda «expuesto» hasta el fin del siguiente turno del Juez: ventaja a los ataques contra él y no puede ocultarse.", salvacion: "car", cd: 18, dano: "6d8", tipo_dano: "fuego", mitad_si_exito: true, condicion: "expuesto (hasta el fin del siguiente turno del Juez)", recarga: 5 },
+      { nombre: "Ceniza gris", descripcion: "Nube de 6 m de radio a 18 m o menos. Si falla queda cegado hasta el fin del siguiente turno del Juez.", salvacion: "con", cd: 18, dano: "4d8", tipo_dano: "fuego", mitad_si_exito: true, condicion: "cegado (hasta el fin del siguiente turno del Juez)", recarga: 5 },
+      { nombre: "Sentencia firme", descripcion: "Fase II, acción adicional, 1/combate: al bajar a 90 PV o menos, una onda de ceniza a 9 m.", salvacion: "des", cd: 17, dano: "3d8", tipo_dano: "fuego", mitad_si_exito: true },
     ],
     botinItems: [{ id: "archivos_inquisicion", probabilidad: 100 }],
     botin: "Espadón de llama gris (encantado); los archivos secretos de la Inquisición; Rayo de luz solar primigenia (reliquia, guardado en la catedral: un rayo del sol de Ka'i; +2 a ataque y daño contra no-muertos y criaturas malditas; ilumina la oscuridad más grande, incluso la mágica, en un radio de 36 m; y acaba con los vampiros que alcanza: quien falla una salvación de CON CD 20 muere, y quien la supera queda a 0 PV y arde. Por eso la regeneración de Ysolde falla «salvo luz solar». Uno por campaña) y los recuerdos de Ka'i que la catedral conserva",
   },
   {
     nombre: "Ysolde, la Reina Pálida",
+    alias: ["Ysolde", "La Reina Pálida"],
     personalidad: ["arrogante"],
     inmunidades: tipos("veneno", "necrótico"),
     vulnerabilidades: [...deMaterial("luz solar", "radiante"), ...deMaterial("luz solar primigenia", "radiante")],
@@ -1544,17 +1598,22 @@ export const BESTIARIO: Criatura[] = [
         agentes: ["Cortesanos pálidos infiltrados", "Nobles endeudados", "Esbirros de la Corte con una invitación", "Fieles del Primus que fingen servirla"],
       },
     },
-    rasgos: ["No-muerta: inmune al veneno y al necrótico (vive de la vida ajena, y la muerte ya no la toca)", "Regeneración 20 salvo luz solar o agua bendecida con sal", "Teme la luz solar: vulnerable al daño radiante de la luz solar y del Rayo de luz solar primigenia (doble daño)", "Forma de niebla al caer a 0 PV: solo muere si se la estaca en su ataúd", "REGENTE: rodeada de su Corte; envía esbirros e invitaciones a su voluntad y, en persona, nunca llega sola", "Resistencia legendaria (3/día)"],
+    rasgos: ["No-muerta: inmune al veneno y al necrótico (vive de la vida ajena, y la muerte ya no la toca)", "Regeneración 20 salvo luz solar o agua bendecida con sal", "Teme la luz solar: vulnerable al daño radiante de la luz solar y del Rayo de luz solar primigenia (doble daño)", "Forma de niebla al caer a 0 PV: solo muere si se la estaca en su ataúd", "REGENTE: rodeada de su Corte; envía esbirros e invitaciones a su voluntad y, en persona, nunca llega sola", "2 acciones legendarias por ronda (Paso de niebla, Mirada breve)", "Etiqueta (reacción): si le dirigen una cortesía formal o una invitación, no ataca ese asalto mientras no la rompan; quien la rompe le da ventaja en su siguiente ataque", "Resistencia legendaria (3/día)"],
     habilidades: [
       { nombre: "Convocar a la Corte", descripcion: "Chasquea los dedos y acuden 1d4 esbirros o caballeros por el pasillo más cercano en la ronda siguiente (aparecer_criatura o pnj)." },
       { nombre: "Mirada de la Reina", descripcion: "Un objetivo que la vea.", salvacion: "sab", cd: 19, condicion: "hechizado: la ve como su más querida aliada 1 hora" },
       { nombre: "Vaciar", descripcion: "Bebe hasta el fondo de un objetivo apresado. Quien muere así se levanta al día siguiente como su siervo.", salvacion: "con", cd: 18, dano: "6d10", tipo_dano: "necrótico", sangrante: true, muerte_si_falla_por: 10 },
+      { nombre: "Sed de la Corte", descripcion: "Todos a 6 m de ella: el castillo bebe de ellos. Ella recupera la mitad del daño causado (danar_criatura con cantidad negativa).", salvacion: "con", cd: 18, dano: "5d8", tipo_dano: "necrótico", mitad_si_exito: true, recarga: 5 },
+      { nombre: "Paso de niebla", descripcion: "Acción legendaria (1). Se mueve hasta 9 m sin provocar, hecha niebla." },
+      { nombre: "Mirada breve", descripcion: "Acción legendaria (1). Un objetivo que la vea, a 18 m: hechizado un asalto (más débil que la Mirada de la Reina; sin recarga).", salvacion: "sab", cd: 17, condicion: "hechizado 1 asalto" },
+      { nombre: "Orden de la Reina", descripcion: "Fase II (≤110 PV), acción adicional: ya no pide, ordena: acuden 1d4 esbirros o caballeros la ronda siguiente, sin gastar su acción." },
     ],
     botinItems: [{ id: "escrituras_marca", probabilidad: 100 }],
     botin: "La corona pálida (maldita); las escrituras de media Marca",
   },
   {
     nombre: "La Madre de los Hambrientos",
+    alias: ["La Madre"],
     inmunidadesCondicion: ["asustado"],
     inmunidades: tipos("veneno", "necrótico"),
     temple: "no-muerto",
@@ -1601,10 +1660,13 @@ export const BESTIARIO: Criatura[] = [
         agentes: ["Devotos del Dios Hambriento infiltrados", "Sepultureros sobornados", "Ghuls que guían a la manada", "Contrabandistas de Hollín"],
       },
     },
-    rasgos: ["Parto de muertos: al inicio de cada ronda nacen 1d4 Hambrientos", "REGENTE: pare y envía a los suyos; sus Hambrientos, ghuls y devotos actúan por ella a distancia y la rodean si se la ataca", "Regeneración 10 al inicio de su turno, salvo que haya recibido más de 10 de fuego o sal en la ronda; el Colmillo de Hierro la anula y permite destruirla","Inmune al veneno y al necrótico, y a la condición asustada"],
+    rasgos: ["Parto de muertos: al inicio de cada ronda nacen 1d4 Hambrientos (2d4 con ≤130 PV: Parto doble)", "REGENTE: pare y envía a los suyos; sus Hambrientos, ghuls y devotos actúan por ella a distancia y la rodean si se la ataca", "Regeneración 10 al inicio de su turno, salvo que haya recibido más de 10 de fuego o sal en la ronda; el Colmillo de Hierro la anula y permite destruirla","2 acciones legendarias por ronda (Marea, Brazo de la fosa)", "Inmune al veneno y al necrótico, y a la condición asustada"],
     habilidades: [
       { nombre: "Abrazo de la fosa", descripcion: "Contra un objetivo apresado al inicio de su turno: lo hunde en la masa. Quien muere así es absorbido: su cuerpo pasa a formar parte de la Madre.", salvacion: "fue", cd: 17, dano: "4d10", tipo_dano: "contundente", muerte_si_falla_por: 5 },
       { nombre: "Vómito de Podre", descripcion: "Cono de 9 m de carne licuada.", salvacion: "con", cd: 16, dano: "8d8", tipo_dano: "necrótico", mitad_si_exito: true, recarga: 5 },
+      { nombre: "Marea", descripcion: "Acción legendaria (1). Hasta 1d4 Hambrientos se mueven y atacan ya, sin gastar su turno (los mueves tú)." },
+      { nombre: "Brazo de la fosa", descripcion: "Acción legendaria (1). Un golpe de sus brazos: atacar {legendaria: true} con Brazos de la fosa (+10, 2d10+6)." },
+      { nombre: "Hambre ajena", descripcion: "Todos a 18 m sienten el hambre de la fosa: desventaja en pruebas de característica; sin daño. Dura hasta el fin de su siguiente turno.", salvacion: "con", cd: 17, condicion: "debilitado (hambre de la Madre)", recarga: 6 },
     ],
     botinItems: [{ id: "costuras_madre", probabilidad: 100 }, { id: "cera_sepulcro", probabilidad: 100 }, { id: "moneda_antigua", probabilidad: 100 }],
     botin:
@@ -1907,23 +1969,59 @@ export const VD: Record<string, string> = {
   "La Madre de los Hambrientos": "16", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
   "Kharoth, Dragón Antiguo del Sol Herido": "24", "Kuru, el Cazador de Leyendas": "15",
 };
-for (const c of BESTIARIO) c.vd = VD[c.nombre];
+for (const c of BESTIARIO) { c.vd = VD[c.nombre]; if (TRATOS[c.nombre]) c.trato = TRATOS[c.nombre]; }
 
 export function buscarCriatura(nombre: string): Criatura | undefined {
   const n = nombre.toLowerCase();
   return BESTIARIO.find((c) => c.nombre.toLowerCase() === n) ?? BESTIARIO.find((c) => c.alias?.some((a) => a.toLowerCase() === n)) ?? BESTIARIO.find((c) => c.nombre.toLowerCase().includes(n));
 }
 
+const sinArticulo = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim().replace(/^(el|la|los|las)\s+/, "");
+/** La criatura del catálogo a la que se refiere un nombre (el mismo, sin artículo ni tildes, o un alias): «Juez sin ojos» es «El Juez Sin Ojos». */
+export const criaturaDelCatalogo = (nombre: string): Criatura | undefined => { const n = sinArticulo(nombre); return BESTIARIO.find((c) => sinArticulo(c.nombre) === n || c.alias?.some((a) => sinArticulo(a) === n)); };
+
 /** ¿Se le muestra aún al DM la descripción literaria de esta criatura en escena? Sin combate, siempre; en combate, solo en el asalto en que entró. */
 export function describirEnEscena(partida: Partida, j: EstadoJefe): boolean {
   return !partida.combate || partida.combate.ronda <= (j.descritaEn ?? 0);
 }
 
-/** Ficha completa; `conDescripcion: false` omite solo la prosa literaria (el estado del DM en combate). */
 /** Las piezas del botín estructurado con su probabilidad: «Piel de lobo de ceniza 70 %, Colmillos de lobo de ceniza 50 %». */
 export const lineaPiezas = (c: Pick<Criatura, "botinItems">): string => (c.botinItems ?? []).map((i) => `${tesoroPorId(i.id)?.nombre ?? i.id} ${i.probabilidad} %`).join(", ");
 
-export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = false): string {
+/** El texto de una semilla (con la fase o el peldaño en que vale, si lo dice). */
+export const textoSemilla = (s: Semilla): string => (typeof s === "string" ? s : s.t);
+const marcaSemilla = (s: Semilla): string => (typeof s === "string" || (!s.fase && !s.peldano) ? "" : ` (${[s.fase, s.peldano].filter(Boolean).join(" / ")})`);
+
+/** Quién habla, en una línea: idiomas (sus nombres) o «MUDO: habla por…». */
+export function textoHabla(t: Trato): string {
+  if ("mudo" in t.habla) return `MUDO: ${t.habla.portavoz}`;
+  return `${t.habla.idiomas.map((i) => IDIOMAS_NOMBRES[i] ?? i).join(" y ")}${t.habla.nota ? ` (${t.habla.nota})` : ""}`;
+}
+
+/** El trato completo de un jefe parlante, para el DM (primera aparición y consultar_reglas); por turno solo viaja la línea de escena (trato.ts). */
+function textoTrato(t: Trato): string {
+  return [
+    `TRATO (solo para ti: no se lo cuentes al grupo ni lo cites; es material, no guion, y no repitas una frase ya dicha; registra al jefe con pnj {nombre} y su voz y lo que quiere se rellenan de aquí): HABLA: ${textoHabla(t)}. VOZ: ${t.voz} QUIERE: ${t.quiere} OFRECE: ${t.ofrece} NO PERDONA: ${t.noPerdona}${t.secreto ? ` SECRETO DEL DM: ${t.secreto}` : ""}`,
+    `PELDAÑOS (de frío a hostil; suben y bajan por actos, no por insistencia): ${t.peldanos.map((x, i) => `${i + 1}. ${x.nombre}: ${x.actitud} (${x.cuando})`).join(" | ")}`,
+    `FASES (por PV; el programa avisa al entrar): ${t.fases.map((f) => `«${f.nombre}»${f.hasta < 100 ? ` ≤${f.hasta} %` : ""}${f.peldano ? ` [peldaño ≥ ${f.peldano}]` : ""}: ${f.voz}${f.aviso ? ` ${f.aviso}` : ""}`).join(" | ")}`,
+    `CON LOS PJ: ${t.conPJ.map((x) => `${x.quien}: ${x.trato}`).join(" | ")}`,
+    `REACCIONES: ${t.reacciones.map((x) => `${x.cuando} → ${x.dice.map((d) => `«${d}»`).join(" ")}`).join(" | ")}`,
+    `SEMILLAS DE FRASES (parafrasea; registra lo que digas con pnj {dijo}): ${SITUACIONES.filter((k) => t.dichos[k]?.length).map((k) => `${k}: ${t.dichos[k]!.map((x) => `«${textoSemilla(x)}»${marcaSemilla(x)}`).join(" ")}`).join(" | ")}`,
+  ].join("\n");
+}
+
+/** El séquito de un regente en una línea (la ficha de escena: nunca va solo; la política y las notas, en consultar_reglas). */
+const sequito = (r: Regente): string => `SÉQUITO (${r.titulo}; nunca va solo): ${r.servidores.map((x) => `${x.nombre} ×${x.cuantos}`).join(", ")}.`;
+
+/**
+ * La ficha de una criatura para el DM. Tres usos:
+ *  - COMPLETA (`conDescripcion`, por defecto): descripción, trasfondo y política. Es la de la primera aparición y la del estado mientras no hay combate o en el asalto en que entra.
+ *  - DE ESCENA (`conDescripcion: false`): lo que se juega cada turno de un combate ya empezado: estadísticas, ataques, rasgos, séquito y habilidades con sus números
+ *    (sin descripción, trasfondo, política ni botín: van en consultar_reglas {tema: "criatura"}). La voz del jefe viaja aparte, resumida (trato.ts).
+ *  - `conPiezas` (consultar_reglas) añade las piezas del botín y, como `conTrato` (primera aparición), el trato completo.
+ */
+export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = false, conTrato = conPiezas): string {
+  const escena = !conDescripcion;
   return [
     `${c.nombre} — ${c.categoria}, peligro ${c.peligro}/5${c.vd ? `, VD ${c.vd}` : ""} (${c.region})`,
     conDescripcion ? c.descripcion : "",
@@ -1932,11 +2030,13 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
     c.rasgos.length ? `Rasgos: ${c.rasgos.join(" | ")}` : "",
     nivelAterrador(c) ? `Terror (lo aplica el programa en atacar): cuenta como rival terrible para los nervios del PJ${nivelAterrador(c) >= 2 ? " y suma «horror» (otra presión)" : ""}; quien no se achanta (arrogante, temerario, fanático, valiente) no lo sufre.${c.habilidades.some((h) => h.presencia) ? " Su presencia es una habilidad: úsala con habilidad_criatura al verla por primera vez." : ""}` : "",
     lineaResistencias(c) ? `Daño por tipo (lo aplica el programa en atacar y en danar_criatura con tipo_dano; no lo restes tú): ${lineaResistencias(c)}.` : "",
-    c.trasfondo
+    !escena && c.trasfondo
       ? `TRASFONDO (secreto del DM; los PNJ solo saben rumores): ${c.trasfondo.origen}${c.trasfondo.enemigos ? ` ENEMIGOS: ${c.trasfondo.enemigos}` : ""}${c.trasfondo.propuesto?.length ? ` PROPUESTO (sin confirmar; úsalo con criterio): ${c.trasfondo.propuesto.join(" · ")}` : ""}${c.trasfondo.pistas?.length ? ` PISTAS para revelarlo poco a poco: ${c.trasfondo.pistas.join(" · ")}.` : ""}${c.trasfondo.abierto?.length ? ` AÚN ABIERTO: ${c.trasfondo.abierto.join(" ")}` : ""}${c.trasfondo.mision ? ` MISIÓN SEMILLA «${c.trasfondo.mision.nombre}» (${c.trasfondo.mision.estado}): INICIO: ${c.trasfondo.mision.inicio} NUDO: ${c.trasfondo.mision.nudo} DESENLACES POSIBLES: ${c.trasfondo.mision.desenlaces.join(" | ")} PNJ: ${c.trasfondo.mision.pnjs.join(" | ")} GANCHOS: ${c.trasfondo.mision.ganchos.join(" | ")}. Para jugarla: trama abrir_arco con su premisa, registra a los PNJ con agenda (pnj) y avanza el arco con avanzar_arco.` : ""}`
       : "",
     c.regente
-      ? `REGENTE (${c.regente.titulo}): ${c.regente.corte} Subordinados: ${c.regente.servidores.map((x) => `${x.nombre} ×${x.cuantos}${x.plantilla ? ` [plantilla «${x.plantilla}»]` : ""} — ${x.nota}`).join(" | ")}. ${c.regente.politica ? ` POLÍTICA (inciden fuera de su dominio para imponerse; sus relaciones con los otros regentes cambian con la conveniencia y la situación): objetivo: ${c.regente.politica.objetivo} Medios: ${c.regente.politica.medios.join(" | ")}. Agentes: ${c.regente.politica.agentes.join(", ")}.` : ""} Puede enviarlos a cumplir su voluntad sin estar presente (llegan como emisarios o como fuerza armada) y, si da la cara, su séquito lo acompaña: no lo pongas nunca solo.`
+      ? escena
+        ? sequito(c.regente)
+        : `REGENTE (${c.regente.titulo}): ${c.regente.corte} Subordinados: ${c.regente.servidores.map((x) => `${x.nombre} ×${x.cuantos}${x.plantilla ? ` [plantilla «${x.plantilla}»]` : ""} — ${x.nota}`).join(" | ")}. ${c.regente.politica ? ` POLÍTICA (inciden fuera de su dominio para imponerse; sus relaciones con los otros regentes cambian con la conveniencia y la situación): objetivo: ${c.regente.politica.objetivo} Medios: ${c.regente.politica.medios.join(" | ")}. Agentes: ${c.regente.politica.agentes.join(", ")}.` : ""} Puede enviarlos a cumplir su voluntad sin estar presente (llegan como emisarios o como fuerza armada) y, si da la cara, su séquito lo acompaña: no lo pongas nunca solo.`
       : "",
     c.habilidades.length
       ? `Habilidades especiales (resuélvelas con habilidad_criatura): ${c.habilidades
@@ -1944,8 +2044,9 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
           .join(" | ")}`
       : "",
     c.presagios ? `Ve el futuro: ${c.presagios} presagios (usa presagio_criatura para verlos, usarlos y renovarlos)` : "",
-    c.botin ? `Botín: ${c.botin}` : "",
+    !escena && c.botin ? `Botín: ${c.botin}` : "",
     conPiezas && c.botinItems?.length ? `Piezas al saquearla (generar_botin {criatura} las tira): ${lineaPiezas(c)}.` : "",
+    conTrato && c.trato ? textoTrato(c.trato) : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -1966,7 +2067,7 @@ export function aparecer(partida: Partida, c: Criatura, alias?: string): string 
   const pv = /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv);
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
   partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
-  return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c)}`;
+  return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c, true, false, true)}`;
 }
 
 /** Ver, usar o renovar los presagios de una criatura que ve el futuro. */
