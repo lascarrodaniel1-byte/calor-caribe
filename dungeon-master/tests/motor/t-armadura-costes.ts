@@ -8,14 +8,15 @@ import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { aplicarDanoAPersonaje, perfilDePersonaje } from "../../src/rasgos.ts";
 import { velocidadDe } from "../../src/velocidad.ts";
 import { localizar } from "../../src/combate.ts";
+import { caEfectiva } from "../../src/manos.ts";
 import { desventajaPorArmadura, desventajaSalvacionDes, factorSedArmadura, vulnerabilidadesPorArmadura, faltaFuerzaArmadura } from "../../src/armadura_clase_base.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 
-function mk(clase: string, inventario: string[], o: { antigua?: boolean; nivel?: number; fue?: number; des?: number } = {}) {
+function mk(clase: string, inventario: string[], o: { antigua?: boolean; nivel?: number; fue?: number; des?: number; extra?: object } = {}) {
   const p = nuevaPartida(); normalizarPartida(p); if (o.antigua) delete p.reglas_armadura;
   const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("tirar_don_arcano", { jugador: "Ana" });
-  E("guardar_personaje", { nombre: "Sil", jugador: "Ana", raza: "Humano del Faro", clase, nivel: o.nivel ?? 1, pv_max: 40, ca: 18, atributos: { fue: o.fue ?? 16, des: o.des ?? 12, con: 14, int: 10, sab: 14, car: 10 }, inventario, don_arcano: false, dote: "Terco" });
+  E("guardar_personaje", { nombre: "Sil", jugador: "Ana", raza: "Humano del Faro", clase, nivel: o.nivel ?? 1, pv_max: 40, ca: 18, atributos: { fue: o.fue ?? 16, des: o.des ?? 12, con: 14, int: 10, sab: 14, car: 10 }, inventario, don_arcano: false, dote: "Terco", ...o.extra });
   return { p, E, B: (): Personaje => p.personajes["Sil"] };
 }
 const CAB = "Caballero Juramentado";
@@ -80,6 +81,20 @@ const prueba = (m: ReturnType<typeof mk>, d: object, fijo = [15, 15]) => { inici
   const me = mk("Mercenario del Cuervo", ["Armadura de placas"], { fue: 10 }); t(vel(me).metros === vel(sinA).metros, "armadura que no cuenta: sin penalización");
   t(!!faltaFuerzaArmadura(flojo.B()) && !faltaFuerzaArmadura(justo.B()), "faltaFuerzaArmadura");
   t(vulnerabilidadesPorArmadura(pl.B()).length === 2 && vulnerabilidadesPorArmadura(ma.B()).length === 1, "vulnerabilidadesPorArmadura: placas 2, mallas 1");
+}
+// ---------------------------------------------------------------- 7. Flagelante: +3 m sin armadura
+{
+  const vel = (m: ReturnType<typeof mk>) => velocidadDe(m.p, localizar(m.p, "Sil"));
+  const base = vel(mk("Mercenario del Cuervo", [])).metros;
+  const n1 = mk("Flagelante", ["Maza"], { nivel: 1 }), n4 = mk("Flagelante", ["Maza"], { nivel: 4 }), n9 = mk("Flagelante", ["Maza", "Hábito de penitente"], { nivel: 9 }), ant = mk("Flagelante", ["Maza"], { nivel: 9, antigua: true });
+  t(vel(n1).metros === base, "Flagelante nivel 1: velocidad normal");
+  t(vel(n4).metros === base + 3 && /Movimiento sin armadura/.test(vel(n4).motivos.join()), "Flagelante nivel 4 (su 2.º nivel de la tabla): +3 m, con su motivo", vel(n4).motivos.join());
+  t(vel(n9).metros === base + 3, "…y con su hábito sigue en +3 m");
+  t(vel(ant).metros === base, "partida antigua: el Flagelante no recibe el +3 m (reglas de antes)");
+  const otra = mk("Berserker de Ceniza", [], { nivel: 9 }); t(vel(otra).metros === base, "otras clases no lo reciben");
+  // CA del Flagelante por nivel (Defensa 10+DES+SAB+1, sin tirada) y cicatrices por tramos
+  const caF = (n: number) => caEfectiva(mk("Flagelante", ["Maza"], { nivel: n, des: 14, extra: { ca: 12 } }).B());
+  t([1, 5, 9, 13].every((n) => caF(n) === 15), "Flagelante: CA 15 (10 + DES 2 + SAB 2 + 1) a cualquier nivel", [1, 5, 9, 13].map(caF).join());
 }
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

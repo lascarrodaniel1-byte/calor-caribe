@@ -43,6 +43,10 @@ Monje guerrero de los devotos de Haema, la diosa de la sangre. Sin armadura (CA 
 - Un solo conjuro activo: no se renueva ni se acumula, y no se gasta el uso. Se disipan al acabar el tiempo, al caer a 0 PV, al terminar el combate y con un descanso.
 - **Alternativa no implementada:** que la hemorragia fuera también autoinfligida como coste. Su Sangre fría ya la anularía, así que no aportaría coste real.
 
+## Armadura y Defensa (reforma de armaduras; solo partidas nuevas)
+
+El Flagelante no lleva armadura del catálogo ni escudo (no cuentan, aunque los apunte). Defensa sin armadura **CA 10 + DES + SAB + 1**, calculada por el motor. **Cicatrices de la penitencia:** protección física natural en todo el cuerpo, 2 (hasta el nivel 8), 3 (9-12), 4 (13+). Sus armaduras especiales (hábito de penitente, vendajes de sangre, cilicio de Haema) suman protección por regiones sin cambiar la Defensa. **+3 m** de velocidad desde el nivel 4. Las partidas antiguas siguen como estaban. Tabla y medidas: `docs/ARMADURAS.md`, `docs/BALANCE.md` §36.
+
 ## Dónde está
 
 `src/runas_haema_base.ts` (tablas y reglas puras), `src/runas_haema.ts` (grabar), `src/flagelante.ts` (cestos, comunión), `src/combate.ts` (Estigma, +ataque), `src/estados.ts` (tick de hemorragia ajena). Detalle para el DM: `consultar_reglas {tema: «clase», nombre: «Flagelante»}`. Pruebas: `tests/motor/t-runas-haema.ts`, `t-cestos.ts`. Simulador: `npx tsx tests/balance/simular.ts --flagelante --n 800 --variantes base,runas,cestos,ambos`.

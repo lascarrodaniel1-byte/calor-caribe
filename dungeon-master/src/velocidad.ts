@@ -1,6 +1,7 @@
+import { nvl } from "./niveles.js";
 // Velocidad de los combatientes: cuánto pueden moverse por asalto en el plano (a la mitad en el agua si no son del agua,
 // el doble si corren, 0 si están agarrados, sometidos o paralizados…). Solo cuenta el movimiento voluntario que mueve el DM con plano.
-import { faltaFuerzaArmadura } from "./armadura_clase_base.js";
+import { faltaFuerzaArmadura, reglasArmaduraNuevas } from "./armadura_clase_base.js";
 import type { Partida } from "./estado.js";
 import { nivelAgotamiento, efectos } from "./condiciones.js";
 import { condsDe, localizar, turnoDe, type Combatiente } from "./combate.js";
@@ -30,6 +31,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; // Pez espada: 15 m a nado (el Tritón base, 12); no se suma al bono del Tiburón (otra subespecie)
     const bt = esSubespecie(c.p, "tiburon") ? bonoVelocidadTiburon(c.p.nivel) : 0;
     const ph = pasoHaema(c.p);
+    if (reglasArmaduraNuevas(c.p) && c.p.clase === "Flagelante" && c.p.nivel >= nvl(2)) { v += 3; if (nada !== undefined) nada += 3; motivos.push("Movimiento sin armadura (Flagelante): +3 m"); } // lo prometía su tabla de progresión; solo en partidas con las reglas de armadura nuevas
     const fa = faltaFuerzaArmadura(c.p);
     if (fa) { v -= 3; if (nada !== undefined) nada -= 3; motivos.push(`${fa.base} pesa demasiado (pide FUE ${fa.minima}): −3 m`); }
     if (ph) { v += ph; if (nada !== undefined) nada += ph; motivos.push(`Paso del penitente: +${String(ph).replace(".", ",")} m`); }

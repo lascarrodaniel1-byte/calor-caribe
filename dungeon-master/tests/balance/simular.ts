@@ -86,16 +86,18 @@ interface Plantilla {
   dadoSec?: string;
 }
 const PLANTILLAS: Record<string, Plantilla> = {
-  "Mercenario del Cuervo": { clase: "Mercenario del Cuervo", serie: { fue: 15, con: 14, des: 13, sab: 12, int: 10, car: 8 }, principal: "fue", ca: 18, inventario: ["Cota de mallas", "Espada larga", "Escudo"], principalArma: "Espada larga", secundaria: "Escudo", dado: "1d8" },
+  "Mercenario del Cuervo": { clase: "Mercenario del Cuervo", serie: { fue: 15, con: 14, des: 13, sab: 12, int: 10, car: 8 }, principal: "fue", ca: 17, inventario: ["Armadura de escamas", "Espada larga", "Escudo"], principalArma: "Espada larga", secundaria: "Escudo", dado: "1d8" },
   "Caballero Juramentado": { clase: "Caballero Juramentado", serie: { fue: 15, car: 14, con: 13, des: 12, sab: 10, int: 8 }, principal: "fue", ca: 18, inventario: ["Armadura de escamas", "Espada larga", "Escudo"], principalArma: "Espada larga", secundaria: "Escudo", dado: "1d8" },
-  "Berserker de Ceniza": { clase: "Berserker de Ceniza", serie: { fue: 15, con: 14, des: 13, sab: 12, int: 10, car: 8 }, principal: "fue", ca: 14, inventario: ["Pieles", "Hacha a dos manos"], principalArma: "Hacha a dos manos", dosManos: true, dado: "1d12" },
+  "Berserker de Ceniza": { clase: "Berserker de Ceniza", serie: { fue: 15, con: 14, des: 13, sab: 12, int: 10, car: 8 }, principal: "fue", ca: 14, inventario: ["Pieles de ceniza", "Hacha a dos manos"], principalArma: "Hacha a dos manos", dosManos: true, dado: "1d12" },
   "Cazador de Brujas": { clase: "Cazador de Brujas", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 15, inventario: ["Cuero tachonado", "Shotel", "Shotel curvo"], principalArma: "Shotel", secundaria: "Shotel curvo", dado: "1d6", dosArmas: true, dadoSec: "1d6" },
   "Degollador": { clase: "Degollador", serie: { des: 15, con: 14, int: 13, sab: 12, fue: 10, car: 8 }, principal: "des", ca: 15, inventario: ["Armadura de cuero", "Daga", "Cuchillo"], principalArma: "Daga", secundaria: "Cuchillo", dado: "1d4", dosArmas: true, dadoSec: "1d4" },
-  "Flagelante": { clase: "Flagelante", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 14, inventario: ["Maza", "Hábito raído"], principalArma: "Maza", dado: "1d6" },
+  "Flagelante": { clase: "Flagelante", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 14, inventario: ["Maza", "Hábito de penitente"], principalArma: "Maza", dado: "1d6" },
   // Cantor de Pira (solo con --bardo): cuero, espada corta y daga (armas muy ligeras), sin Ataque adicional; el CAR es su principal.
   "Cantor de Pira": { clase: "Cantor de Pira", serie: { car: 15, des: 14, con: 13, sab: 12, int: 10, fue: 8 }, principal: "car", ca: 13, inventario: ["Armadura de cuero", "Espada corta", "Daga", "Zanfona"], principalArma: "Espada corta", secundaria: "Daga", dado: "1d6", dosArmas: true, dadoSec: "1d4" },
   "Hechicero": { clase: "Hechicero", serie: { int: 15, con: 14, des: 13, sab: 12, car: 10, fue: 8 }, principal: "des", ca: 12, inventario: ["Bastón", "Daga", "Ropa de viaje"], principalArma: "Bastón", dado: "1d6" },
 };
+// --placas: el Caballero con armadura de placas (CA 20 con escudo; reforma de armaduras, docs/BALANCE.md §36). El simulador no mide sus costes (desventajas, sed, vulnerabilidades).
+if (flag("placas")) Object.assign(PLANTILLAS["Caballero Juramentado"], { ca: 20, inventario: ["Armadura de placas", "Espada larga", "Escudo"] });
 // Composiciones variadas de 4 (se rotan por nº de combate).
 const COMPOSICIONES: string[][] = [
   ["Mercenario del Cuervo", "Caballero Juramentado", "Cazador de Brujas", "Hechicero"],

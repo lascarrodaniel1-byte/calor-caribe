@@ -126,3 +126,7 @@ Datos en `src/resistencia_objeto.ts` (sin dependencias del motor); los aplica `p
 - **Barbero-Cirujano.** Su `detener_hemorragia` suma +2/+3 de Mano firme, Triaje (+2 en combate) y, con éxito, la «sutura de campo» le devuelve al paciente tantos PV como su nivel; cura y kit trabajan sobre PV y hemorragia (sin cirugía ni amputación).
 - **Cenizo.** Brasa interior / Brasa interior (corta) pasan a `usar_recurso {objetivo}`: cauterizan la hemorragia sin daño.
 - **Consumo.** Se retira `REGLAS_HERIDAS` (tema `consultar_reglas «heridas»` jubilado) y la sección del prompt fijo pasa a 3 líneas.
+
+## Vulnerabilidades por la armadura pesada (reforma de armaduras; solo partidas nuevas)
+
+La armadura de mallas o loriga que CUENTA (Caballero Juramentado) hace vulnerable al daño **eléctrico**; la de placas, al **eléctrico y al trueno** (daño doble). Entra en `perfilDePersonaje` como `vulnerable` con su motivo; como siempre, una resistencia al mismo tipo (armadura «de pararrayos» o «del campanario», Anguila) la anula y el daño es normal. Sin vulnerabilidad al fuego. La armadura que no cuenta (otra clase) y las partidas antiguas no la tienen. Detalle en `docs/ARMADURAS.md`.

@@ -1104,3 +1104,31 @@ Comprobación con otra semilla (2, n 400, build «ofensa»: Mano, Estigma, Coraz
 - **Qué cambia.** Pruebas y salvaciones (PJ, PNJ y criaturas, estados por daño, Medicina contra hemorragia): el total se compara con la CD sin automatismos. Se mantienen ataques (20 crítico, 1 falla), salvaciones de muerte, pifia de magia y los fallos automáticos por condición. Efecto en la mesa: un PJ con +12 ya no falla una CD 10 un 5 % de las veces, y un PNJ sin bono ya no acierta una CD 30 un 5 % de las veces; las CD muy altas o muy bajas vuelven a ser imposibles/seguras. La Inspiración bárdica ya puede salvar una prueba o salvación con 1 natural.
 - **Medido.** Mismo barrido del simulador (semilla 7) antes y después: **idéntico** celda a celda (los combates simulados apenas dependen de salvaciones con un natural decisivo; con dados fijados el flujo de tiradas es el mismo). No hay tendencia que medir; `tests/motor/t-naturales.ts` (10 comprobaciones) fija la regla y los ataques siguen cubiertos por `t-avisos-ataque.ts` (crítico y torpeza).
 
+## 36. Reforma de armaduras por clase (decisión del dueño; `docs/ARMADURAS.md`)
+
+**Qué cambia:** solo el Caballero lleva armadura pesada; el Berserker tampoco la media; el Flagelante, ninguna del catálogo ni escudo (Defensa 10 + DES + SAB + 1, cicatrices 2/3/4 y +3 m); armaduras especiales del Berserker y del Flagelante; el Mercenario pasa de cota de mallas y escudo a escamas y escudo. La pesada del Caballero cuesta desventajas, sed, vulnerabilidades y FUE mínima. Todo es por partida (`reglas_armadura`); las partidas antiguas no cambian.
+
+**Medida** (`tests/balance/simular.ts --flagelante --variantes base --n 800 --niveles 1,5,9,13`, semilla 1; «antes» = reglas antiguas con las plantillas de antes; «después» = reglas nuevas con las `PLANTILLAS` retocadas: Mercenario escamas y escudo CA 17, Berserker «Pieles de ceniza», Flagelante «Hábito de penitente»; `--placas` pone al Caballero con placas, CA 20). %PJ caídos (a 0 PV o muertos), niveles 1 / 5 / 9 / 13:
+
+| Clase | Antes | Después | Diferencia (puntos) |
+|---|---|---|---|
+| Berserker de Ceniza | 62,4 / 21,9 / 10,5 / 1,3 | 60,4 / 19,8 / 9,9 / 0,7 | −2,0 / −2,1 / −0,6 / −0,6 |
+| Caballero (escamas) | 64,4 / 29,4 / 13,2 / 7,0 | 63,6 / 28,2 / 12,7 / 6,2 | −0,8 / −1,2 / −0,5 / −0,8 |
+| **Caballero (placas, CA 20)** | — | 56,8 / 23,8 / 11,2 / 5,1 | −7,6 / −5,6 / −2,0 / −1,9 frente a escamas |
+| Cazador de Brujas | 65,1 / 26,9 / 12,9 / 6,9 | 64,0 / 26,9 / 12,5 / 6,0 | −1,1 / 0,0 / −0,4 / −0,9 |
+| Degollador | 70,1 / 39,8 / 19,6 / 10,9 | 67,9 / 36,7 / 17,9 / 8,6 | −2,2 / −3,1 / −1,7 / −2,3 |
+| **Flagelante** | 73,5 / 39,4 / 21,1 / 11,6 | 67,5 / 36,2 / 14,5 / 7,0 | −6,0 / −3,2 / −6,6 / −4,6 |
+| Hechicero | 77,9 / 45,2 / 33,2 / 22,9 | 77,3 / 44,9 / 33,0 / 22,8 | −0,6 / −0,3 / −0,2 / −0,1 |
+| **Mercenario del Cuervo** | 64,6 / 28,7 / 12,5 / 5,8 | 62,9 / 27,6 / 12,0 / 4,3 | −1,7 / −1,1 / −0,5 / −1,5 |
+
+PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,3 / 54,7 / 66,5 / 77,0 → 26,7 / 58,2 / 73,2 / 83,1 y daño 6,5 / 20,7 / 30,7 / 36,7 → 8,1 / 22,6 / 32,7 / 39,1; Berserker PV 35,6 / 75,5 / 88,7 / 97,5 → 37,7 / 78,1 / 89,2 / 98,5; Mercenario PV 33,1 / 66,8 / 85,1 / 91,9 → 34,8 / 68,2 / 85,8 / 94,2; Caballero con placas PV 40,4 / 70,4 / 85,4 / 91,8 (escamas 34,0 / 66,9 / 83,2 / 90,5), daño 8,9 / 21,1 / 24,4 / 26,7 (escamas 7,1 / 19,8 / 23,7 / 26,1).
+
+**Lectura.**
+- *Flagelante:* mejora (más de 3 puntos a niveles 1, 9 y 13), no empeora: las cicatrices y la Defensa calculada compensan lo que perdía; sigue por detrás del Caballero con placas en los niveles 1 y 5 (67,5 / 36,2 frente a 56,8 / 23,8). Objetivo cumplido («±3 o mejor»).
+- *Berserker:* sin pérdida (−2,0 / −2,1, es decir, algo mejor): sus pieles de ceniza reparten protección por regiones; el simulador no usa furia.
+- *Mercenario:* el simulador dice que el kit de escamas y escudo (CA 17 frente a 18) no se nota (mejora 0,5-1,7 puntos, dentro del ruido y del efecto de un grupo con un Flagelante más duro); cumple «no empeora más de ~2». Que mejore no es una ventaja real: todas las clases comparten el mismo combate, así que el ajuste de una arrastra a las demás compañeras.
+- *Caballero:* con placas está 7,6 puntos por debajo de sí mismo con escamas a nivel 1 y deja de notarse hacia el 13 (−1,9). A nivel 1 queda ligeramente por delante del Berserker (56,8 frente a 60,4) y del Cazador (64,0), pero las placas cuestan 1.500 po (a nivel 1 solo con equipo extra del formulario) y el simulador **no mide sus costes**: desventaja en Sigilo y en toda prueba de DES, salvaciones de DES con desventaja, +50 % de sed, vulnerabilidad a eléctrico y trueno y FUE 15. Se da por equilibrado en combate físico; los costes son el contrapeso.
+- Margen de ruido: clases sin cambio de equipo (Cazador, Hechicero) se mueven hasta 1,1 puntos entre ejecuciones porque comparten combates con las que cambian.
+
+**Límite honesto:** el simulador es de combate físico (sin hechizos, sin salvaciones, sin sed, sin sigilo, sin daño elemental), así que los costes de la pesada solo se estiman a mano (`docs/ARMADURAS.md`). `PLANTILLAS` queda actualizada y `--placas` permite repetir la medida del Caballero.
+
