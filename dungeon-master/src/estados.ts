@@ -110,8 +110,7 @@ function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string;
   const ventaja = !!o.motivo;
   const m = c.tipo === "criatura" ? modTexto(c.j.definicion.atributos, atr) : atr === "des" && c.n.des ? mod(c.n.des) : atr === "sab" && c.n.sab ? mod(c.n.sab) : 0;
   const t = tirar(`1d20${signo(m)}`, ventaja ? "ventaja" : "normal");
-  const natural = t.dados[0];
-  const exito = natural === 20 || (natural !== 1 && t.total >= cd);
+  const exito = t.total >= cd;
   return { exito, margen: t.total - cd, texto: `salvación de ${atr.toUpperCase()} ${describir(t)}${ventaja ? ` (ventaja: ${o.motivo})` : ""} vs CD ${cd} → ${exito ? "éxito" : "fallo"}` };
 }
 

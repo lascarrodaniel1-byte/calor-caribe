@@ -131,7 +131,7 @@ export function detenerHemorragia(p: Personaje, d: DatosDetener): { texto: strin
     if (sin) log.push(sin);
     else { t = tirar(`1d20${signo(bono)}`); log.push(`Mano firme, repite: ${describir(t)}`); }
   }
-  if (t.total >= cd || t.dados[0] === 20) {
+  if (t.total >= cd) {
     cortarHemorragia(p);
     log.push(`Hemorragia detenida.${d.barbero ? sutura(p, d.sanador) : ""}`);
     return { texto: log.join("\n"), hecho: true };

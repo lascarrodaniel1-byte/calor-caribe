@@ -61,9 +61,9 @@ export function salvacion(
   const modo = vent && !desv ? "ventaja" : desv && !vent ? "desventaja" : "normal";
   const t = tirar(`1d20${signo(bono)}`, modo);
   const natural = t.dados[0];
-  let exito = natural === 20 || (natural !== 1 && t.total >= cd);
+  let exito = t.total >= cd; // en salvaciones el 20 y el 1 naturales NO son automáticos (como en 5e: solo valen en ataques y en salvaciones de muerte)
   let insp = "";
-  if (!exito && natural !== 1) { const ins = inspiracionAlFallar(p, cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la tirada
+  if (!exito) { const ins = inspiracionAlFallar(p, cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la tirada
   return {
     exito,
     total: t.total,

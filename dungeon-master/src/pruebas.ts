@@ -130,7 +130,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
     // PNJ o criatura: el DM da el bonificador total.
     const bono = d.bono ?? 0;
     const t = tirar(`1d20${signo(bono)}`, modo);
-    const exito = t.dados[0] === 20 || (t.dados[0] !== 1 && t.total >= d.cd);
+    const exito = t.total >= d.cd;
     return { texto: `🎲 ${nombrePrueba} de ${d.quien} (PNJ, bono ${signo(bono)}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modo !== "normal" ? ` (${modo})` : ""} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
   }
   if (pj.pv <= 0 || pj.condiciones.includes("inconsciente") || pj.condiciones.includes("muerto"))
@@ -162,10 +162,9 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const extra = d.bono ?? 0;
   const bono = m + bonoComp + extra + bc.bono;
   const t = tirar(`1d20${signo(bono)}`, modoP);
-  const natural = t.dados[0];
-  let exito = natural === 20 || (natural !== 1 && t.total >= d.cd);
+  let exito = t.total >= d.cd; // sin 20/1 automáticos en pruebas (solo en ataques y salvaciones de muerte)
   let insp = "";
-  if (!exito && natural !== 1) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
+  if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
   return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
 }
@@ -195,4 +194,5 @@ export const REGLAS_PRUEBAS = `## Pruebas y límites (sé estricto con lo que se
 - Cada prueba usa SU característica, y se hace con la herramienta prueba (habilidad, quien, cd, motivo); no uses tirar_dados para pruebas, habilidades o salvaciones de un PJ. Fuerza: Atletismo. Destreza: Acrobacias, Juego de manos, Sigilo. Inteligencia: Arcanos, Historia, Investigación, Naturaleza, Religión. Sabiduría: Medicina, Percepción, Perspicacia, Supervivencia, Trato con animales. Carisma: Engaño, Intimidación, Interpretación, Persuasión. Las pruebas puras de característica (derribar una puerta = FUE) y las salvaciones (tipo salvacion + atributo) también van con prueba.
 - Si un jugador propone otra característica («uso mi inteligencia para convencerle»), díselo claro: «la Inteligencia no influye en Persuasión; es de Carisma» (la herramienta lo comprueba y te lo recuerda), y tira con la correcta. Lo mismo si pide una habilidad que no sirve para lo que quiere (no se fuerza una cerradura con Persuasión).
 - Antes de resolver cualquier acción comprueba que se PUEDE hacer: ¿lo tiene (objeto en el inventario, hechizo conocido, munición)? ¿está al alcance (plano de la escena: distancia real)? ¿lo permite su estado (inconsciente, atado, sin manos, a 0 PV) y su turno? Si no se puede, dilo sin rodeos («no lo tienes», «está a 12 m: fuera de alcance», «estás inconsciente») y ofrece qué sí puede hacer. Nada de dejarlo pasar por simpatía.
+- 20 y 1 naturales: automáticos solo en ataques y salvaciones de muerte, no en pruebas ni salvaciones.
 - No pidas tirada si no hay incertidumbre ni coste (éxito automático) ni si es imposible (se niega y se explica). Antes de cada prueba di la característica, la habilidad y la CD. La competencia solo cuenta si su clase o su trasfondo (ficha) la justifican (competente: true/false lo fijas tú con criterio).`;

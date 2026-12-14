@@ -318,7 +318,7 @@ const ficha = (o: Partial<DatosFicha> = {}): DatosFicha => ({ nombre: "Lira", ju
   t(!/Inspiración/.test(r4) && !!g4.h().inspiracion, "si la tirada ya acierta, el dado se conserva");
   const g5 = mkG(); g5.h().inspiracion = { dado: "d6", por: "Lira" };
   const r5 = sal(g5, 1, 6, 4);
-  t(!/Inspiración/.test(r5) && /FALLO/.test(r5) && !!g5.h().inspiracion, "con 1 natural no hay dado que valga");
+  t(/Inspiración/.test(r5) && /ÉXITO/.test(r5) && !g5.h().inspiracion, "con 1 natural en una salvación ya no es fallo automático: el dado puede salvarla (solo en ataques el 1 sigue fallando)", r5.slice(-150));
   // Pruebas de habilidad
   const g6 = mkG(); g6.h().inspiracion = { dado: "d6", por: "Lira" };
   iniciarRegistroDados([{ caras: 20, valor: 9 }, { caras: 20, valor: 9 }, { caras: 6, valor: 6 }]);
