@@ -11,6 +11,7 @@ import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
 import { CLASES, RAZAS } from "./mundo.js";
+import { textoRunasHaema } from "./runas_haema_base.js";
 import { NIVELES_AUMENTO, NIVEL_MAX, PX_NIVEL, pxActual, pxSiguiente, rangoCompania, RASGOS_NIVEL } from "./progresion.js";
 import { recursosDe } from "./recursos.js";
 import { ENFERMEDADES } from "./enfermedades.js";
@@ -124,6 +125,8 @@ function ayudaClase(p: Personaje): Ayuda {
   const siguiente = Object.entries(porNivel).filter(([n]) => Number(n) > p.nivel).sort((a, b) => Number(a[0]) - Number(b[0]))[0];
   if (siguiente) cuerpo.push(`Lo próximo (nv. ${siguiente[0]}): ${siguiente[1].join("; ")}`);
   const rec = recursosDe(p);
+  const tat = textoRunasHaema(p).trim();
+  if (tat) cuerpo.push(`${tat}. Se tatúan con grabar_runa (1 hora, sin coste, fuera de combate).`);
   if (rec.length) cuerpo.push("Usos limitados: " + rec.map((r) => `${r.def.nombre} (${r.max - r.gastados}/${r.max}, se recupera con descanso ${r.def.recarga})`).join("; ") + ".");
   return { titulo: `${c.nombre} (nivel ${p.nivel})`, cuerpo };
 }

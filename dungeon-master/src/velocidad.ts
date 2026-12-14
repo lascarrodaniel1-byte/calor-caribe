@@ -5,6 +5,7 @@ import { nivelAgotamiento, efectos } from "./condiciones.js";
 import { condsDe, localizar, turnoDe, type Combatiente } from "./combate.js";
 import { esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
 import { RAZAS } from "./mundo.js";
+import { pasoHaema } from "./runas_haema_base.js";
 import { bonoVelocidadTiburon, esSubespecie, NADA_PEZ_ESPADA } from "./subespecies.js";
 
 const BASE = 9; // metros por asalto de un personaje o PNJ sin dato (los personajes, según su raza)
@@ -27,6 +28,8 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     nada = raza?.velocidadNado; // natación base de la raza (Tritón: 12 m); sin dato, nada a su paso (si es del agua)
     if (esSubespecie(c.p, "pez_espada")) nada = NADA_PEZ_ESPADA; // Pez espada: 15 m a nado (el Tritón base, 12); no se suma al bono del Tiburón (otra subespecie)
     const bt = esSubespecie(c.p, "tiburon") ? bonoVelocidadTiburon(c.p.nivel) : 0;
+    const ph = pasoHaema(c.p);
+    if (ph) { v += ph; if (nada !== undefined) nada += ph; motivos.push(`Paso del penitente: +${String(ph).replace(".", ",")} m`); }
     if (bt) { v += bt; if (nada !== undefined) nada += bt; motivos.push(`Tiburón: +${String(bt).replace(".", ",")} m por su nivel (tierra y a nado)`); }
   }
   if (c.tipo === "criatura") {

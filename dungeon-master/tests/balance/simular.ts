@@ -22,6 +22,7 @@
 //     --n-miedo N / --niveles-miedo 1,2,3…   combates por nivel (120 por defecto) y niveles de la tabla de miedo
 //     --bardo        solo la tabla del CANTOR DE PIRA (BALANCE §30): el grupo con Cantor (sustituye al último PJ) con distintas políticas de apoyo frente al mismo grupo sin Cantor, y el Cantor sin apoyo frente a la clase que
 //                    sustituye; mismos dados y encuentros del sorteo real (--n-bardo N · --niveles-bardo 1,3,5,7,9,13 · --apoyo himno,inspiracion,todo · --veterania recluta|curtido|veterano)
+//     --flagelante   solo la tabla del FLAGELANTE (BALANCE §31): runas de Haema y Cestos de sangre por separado y juntos, por clase (--n N · --variantes base,runas,cestos,ambos · --encuentros id,id · --por-encuentro · --flag-build aguante|ofensa|runa:region,… · --ajuste '{"haema":{…},"cestos":{…}}')
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -47,6 +48,7 @@ import { PERSONALIDADES } from "../../src/personalidades.ts";
 import { rumbo } from "../../src/espacio.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
+import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
 import { writeFileSync } from "node:fs";
 
 // ------------------------------------------------------------------ argumentos
@@ -180,6 +182,8 @@ export interface Resultado1 {
   /** Algún PJ sufrió una penalización de nervios (cualquier causa). */ nervios: boolean;
   /** Algún PJ sufrió nervios con una causa de MIEDO (rival terrible, inferioridad, aliado caído, oscuridad, presión extra): «miedo real». */ miedo: boolean;
   /** Qué causas de nervios salieron en el combate (una vez cada una, aunque se repitan). */ causas: string[];
+  /** Por clase de PJ (una por combate): caído al final, fracción de PV que le queda y daño que infligió a las criaturas (solo lo usa --flagelante). */
+  porClase?: Record<string, { caido: boolean; pv: number; dano: number }>;
 }
 /** Activo = vivo, con PV y consciente. (Terco no deja inconsciente a quien salva: ver docs/BALANCE.md.) */
 const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente");
@@ -192,7 +196,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo" } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -216,9 +220,13 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const vivosPJ = () => pjs.filter((n) => vivoPJ(p.personajes[n]));
   const pvDe = (n: string) => (p.personajes[n] ? p.personajes[n].pv : p.jefes[n]?.pv ?? 0);
   const fin = () => !vivosEnem().length || !vivosPJ().length;
+  const danoPJ: Record<string, number> = {};
+  const pvEnemigos = () => nombres.reduce((s2, n) => s2 + Math.max(0, p.jefes[n]?.pv ?? 0), 0);
   const llamar = (nombre: string, datos: object): Resultado => {
     acciones++;
+    const antes = nombre === "atacar" && pjs.includes((datos as { atacante: string }).atacante) ? pvEnemigos() : -1;
     const r = E(nombre, datos);
+    if (antes >= 0) { const q = (datos as { atacante: string }).atacante; danoPJ[q] = (danoPJ[q] ?? 0) + (antes - pvEnemigos()); }
     if (nombre === "atacar" && pjs.includes((datos as { atacante: string }).atacante)) {
       const m = /nervios [−-]\d+ \(([^)]*)\)/.exec(r.contenido);
       if (m) { nervios = true; for (const c of m[1].split(", ")) { causas.add(c); if (!CAUSAS_NO_MIEDO.has(c)) miedo = true; } }
@@ -270,6 +278,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const turnoPJ = (n: string) => {
     const pj = p.personajes[n], t = sc.plantillas[n];
     if (!vivoPJ(pj)) return;
+    if (opciones.cestos && pj.clase === "Flagelante" && !pj.cestos) E("usar_recurso", { quien: n, recurso: "Cestos de sangre" }); // si ya no quedan usos o ya usó la acción adicional, el motor lo rechaza y no pasa nada
     const am = Math.max(mod(pj.atributos.fue), mod(pj.atributos.des)); // el motor ataca con el mayor de FUE o DES
     const dano = `${t.dado}${am >= 0 ? "+" : ""}${am}`;
     const cantoUsado = !!opciones.apoyo && pj.clase === "Cantor de Pira" && apoyoDelCantor(n); // la acción adicional del asalto: o canta o ataca con la segunda arma
@@ -329,6 +338,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     victoria, derrota, empate: !victoria && !derrota, asaltos, pjCaidos: caidos, pjMuertos: muertos, pjTotal: pjs.length,
     pvRestantes: pjs.reduce((s, n) => s + Math.max(0, p.personajes[n].pv), 0), pvTotal: pjs.reduce((s, n) => s + p.personajes[n].pv_max, 0),
     rechazadas, acciones, anomalias, nervios, miedo, causas: [...causas],
+    porClase: Object.fromEntries(pjs.map((n) => [p.personajes[n].clase, { caido: !vivoPJ(p.personajes[n]), pv: Math.max(0, p.personajes[n].pv) / p.personajes[n].pv_max, dano: danoPJ[n] ?? 0 }])),
   };
 }
 
@@ -578,12 +588,60 @@ function comparar() {
   console.log(`(${seg()})`);
 }
 
+
+/** Runas de Haema y Cestos de sangre del Flagelante (BALANCE §31): %PJ caídos, PV restantes y daño infligido por clase, en la tabla principal (7 encuentros por nivel), con runas solas, cestos solos y ambos.
+ *  Mismos dados en todas las variantes (comparación apareada). Builds de runas por casilla (1-4): aguante (Corazón, Estigma del dolor, Mano, Paso) u ofensa (Estigma del dolor, Mano, Corazón, Costra). */
+function tablaFlagelante() {
+  const nf = Number(opt("n", "800"));
+  const BUILDS: Record<string, [string, string][]> = {
+    aguante: [["corazon", "torso"], ["dolor", "cabeza"], ["mano", "brazo derecho"], ["paso", "pierna izquierda"]],
+    ofensa: [["dolor", "cabeza"], ["mano", "brazo derecho"], ["corazon", "torso"], ["costra", "abdomen"]],
+  };
+  const buildNom = opt("flag-build", "aguante");
+  const build: [string, string][] = BUILDS[buildNom] ?? buildNom.split(",").map((x) => x.split(":") as [string, string]);
+  const ajuste = opt("ajuste", "");
+  if (ajuste) { const a = JSON.parse(ajuste) as { haema?: Record<string, unknown>; cestos?: Record<string, unknown> }; Object.assign(TABLA_HAEMA, a.haema ?? {}); Object.assign(TABLA_CESTOS, a.cestos ?? {}); }
+  const variantes = opt("variantes", "base,runas,cestos,ambos").split(",");
+  const soloEnc = opt("encuentros", "") ? opt("encuentros", "").split(",") : undefined, porEnc = flag("por-encuentro");
+  console.log(`\n=== FLAGELANTE: RUNAS DE HAEMA Y CESTOS DE SANGRE (n=${nf} combates por encuentro y nivel, 7 encuentros, semilla ${SEMILLA}, build de runas «${buildNom}») ===`);
+  console.log("Por clase (todas las apariciones en las 5 composiciones): %PJ a 0 PV o muertos · %PV que le quedan · daño infligido por combate\n");
+  const salida: Record<string, unknown> = {};
+  for (const nv of NIVELES) {
+    const acum: Record<string, Record<string, { n: number; caidos: number; pv: number; dano: number }>> = {};
+    for (const v of variantes) {
+      const conRunas = v === "runas" || v === "ambos", conCestos = v === "cestos" || v === "ambos";
+      for (const enc of ENCUENTROS.filter((x) => !soloEnc || soloEnc.includes(x.id))) {
+        for (let i = 0; i < nf; i++) {
+          sembrar(`flag|${enc.id}|n${nv}|${i}`);
+          const sc = montarGrupo({ nivel: nv, indice: i });
+          const r = simularCombate(sc, nombresUnicos(enc.elegir(i)), {
+            cestos: conCestos,
+            alIniciar: conRunas ? (e) => { for (const n of e.pjs) if (e.p.personajes[n].clase === "Flagelante") for (const [runa, region] of build.slice(0, gradoHaema(nv))) { const x = e.E("grabar_runa", { quien: n, runa, region }); if (x.error) anotar(`grabar_runa rechazado: ${x.contenido.slice(0, 70)}`); } } : undefined,
+          });
+          for (const [cl, m] of Object.entries(r.porClase ?? {})) {
+            for (const k of porEnc ? [cl, `${cl} · ${enc.id}`] : [cl]) { const a = ((acum[v] ??= {})[k] ??= { n: 0, caidos: 0, pv: 0, dano: 0 }); a.n++; a.caidos += m.caido ? 1 : 0; a.pv += m.pv; a.dano += m.dano; }
+          }
+        }
+      }
+    }
+    const fila2 = (nombre: string, a: { n: number; caidos: number; pv: number; dano: number }) => `${pad(nombre, 34)} caídos ${pad((100 * a.caidos / a.n).toFixed(1) + "%", 7)} PV ${pad((100 * a.pv / a.n).toFixed(1) + "%", 7)} daño ${pad((a.dano / a.n).toFixed(1), 6)} (n=${a.n})`;
+    console.log(`--- Nivel ${nv} (casillas ${gradoHaema(nv)}) ---`);
+    const ref = acum[variantes[0]] ?? {};
+    for (const cl of Object.keys(ref).sort()) console.log(fila2(`${cl} [${variantes[0]}]`, ref[cl]));
+    for (const v of variantes.slice(1)) for (const k of Object.keys(acum[v] ?? {}).filter((x) => x.startsWith("Flagelante"))) console.log(fila2(`${k} [${v}]`, acum[v][k]));
+    salida[`n${nv}`] = acum;
+    console.log(`(${seg()})`);
+  }
+  resultados.flagelante = salida;
+}
+
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
+if (flag("flagelante")) tablaFlagelante();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();

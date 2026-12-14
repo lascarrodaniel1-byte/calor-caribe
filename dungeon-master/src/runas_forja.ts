@@ -5,13 +5,15 @@ import { gastarUnidad } from "./sustento.js";
 import { avanzarSiHay } from "./espacio.js";
 import { buscarRuna, esObjetoArmadura, HORAS_RUNA, limpiaNombre, MATERIAL_RUNA, runasActivas, runasMax, RUNAS_FORJA, NIVEL_RUNA_1, type RunaGrabada } from "./runas_forja_base.js";
 import { nvl } from "./niveles.js";
+import { grabarRunaHaema } from "./runas_haema.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-export function grabarRuna(partida: Partida, d: { quien: string; objeto?: string; runa?: string; accion?: "grabar" | "quitar" | "ver" }): string {
+export function grabarRuna(partida: Partida, d: { quien: string; objeto?: string; runa?: string; region?: string; accion?: "grabar" | "quitar" | "ver" }): string {
   const n = norm(d.quien);
   const p: Personaje | undefined = Object.values(partida.personajes).find((x) => norm(x.nombre) === n || (x.jugador && norm(x.jugador) === n));
   if (!p) throw new Error(`No hay ningún personaje llamado «${d.quien}».`);
-  if (p.raza !== "Enano de Karak-Dûm") throw new Error(`Solo el Enano de Karak-Dûm graba runas de forja; ${p.nombre} es ${p.raza}.`);
+  if (p.clase === "Flagelante" && !(p.raza === "Enano de Karak-Dûm" && (d.objeto || ["fuego", "frio", "rayo", "piedra"].includes(norm(d.runa ?? ""))))) return grabarRunaHaema(partida, p, d); // runas de Haema (tatuajes): runas_haema.ts
+  if (p.raza !== "Enano de Karak-Dûm") throw new Error(`Solo el Enano de Karak-Dûm graba runas de forja y el Flagelante, runas de Haema; ${p.nombre} es ${p.raza} ${p.clase}.`);
   if (p.nivel < nvl(NIVEL_RUNA_1)) throw new Error(`${p.nombre} aún no sabe grabar runas de forja: llegan en el nivel ${nvl(NIVEL_RUNA_1)} (tiene el ${p.nivel}).`);
   const activas = runasActivas(p);
   const max = runasMax(p.nivel);

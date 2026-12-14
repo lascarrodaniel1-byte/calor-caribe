@@ -1061,6 +1061,29 @@ Cierra lo que §30 dejó pendiente. Diseño completo en `docs/BARDO.md` §3-§4;
 
 **Riesgos y retrocesos.** Si los Secretos resultaran demasiado, bajar el cupo a 1 / 2 / 3 (`secretosMax`); si la actitud se moviera demasiado, la CD +2 en todos los peldaños o un intento por PNJ y descanso largo (`Pnj.cantada`).
 
+## 33. Flagelante: Runas de Haema y Cestos de sangre (propuesta a confirmar)
+
+**Qué entra.** Ocho runas-tatuaje (casillas 1/2/3/4 a los niveles 1/5/9/13, sin coste) y los Cestos de sangre (acción adicional, +ataque/+daño, hemorragia y cura). Tablas finales en `docs/FLAGELANTE.md`. La interpretación de los cestos es propia.
+
+**Medición** (`simular.ts --flagelante --n 800`, semilla 1, build «aguante»: Corazón en torso, Estigma del dolor en cabeza, Mano en brazo, Paso en pierna; % de PJ caídos / PV restantes / daño por combate). «Antes» = base.
+
+| Nivel | Base (antes) | Solo runas | Solo cestos | Ambos (después) | Caballero | Mercenario | Berserker |
+|---|---|---|---|---|---|---|---|
+| 1 | 73,5 / 22,3 / 6,5 | 66,6 / 30,9 / 8,8 | 71,7 / 24,9 / 7,6 | **65,1** / 32,5 / 10,1 | 64,4 | 64,6 | 62,4 |
+| 5 | 39,4 / 54,7 / 20,7 | 34,1 / 59,5 / 28,0 | 37,7 / 56,7 / 25,7 | **31,8** / 62,2 / 33,4 | 29,4 | 28,7 | 21,9 |
+| 9 | 21,1 / 66,5 / 30,7 | 16,2 / 75,0 / 43,5 | 18,8 / 69,6 / 36,7 | **13,6** / 77,7 / 49,5 | 13,2 | 12,5 | 10,5 |
+| 13 | 11,6 / 77,0 / 36,7 | 5,5 / 85,7 / 52,9 | 8,8 / 80,1 / 44,0 | **2,8** / 88,8 / 57,9 | 7,0 | 5,8 | 1,3 |
+
+Comprobación con otra semilla (2, n 400, build «ofensa»: Mano, Estigma, Corazón, Costra): base 72,3 / 39,0 / 21,0 / 11,3 y ambos 69,1 / 34,5 / 13,8 / 2,6 (niveles 1/5/9/13). Resultado: del 1 al 9 el Flagelante queda a ±2-3 puntos de Caballero y Mercenario (antes 9 puntos peor al principio) y en el 13 entre el Caballero y el Berserker, sin pasar de este.
+
+**Limitaciones del simulador.** Los monstruos atacan al PJ con menos PV absolutos: sumar PV (Corazón) puede quitarle ese papel y mover los caídos a saltos (nivel 5, Corazón +5 → +6 bajaba los caídos de 34 % a 26 %); por eso los valores se eligieron sobre mesetas. La Furia del Berserker no se simula, así que su daño simulado (≈ 46) infravalora su pico real: el daño del Flagelante en 9 y 13 (49-58) supera al simulado del Berserker, pero con menos caídos que el Caballero y sin el pico de furia. Los PJ con fichas inventadas; sin hechizos.
+
+**Primer intento descartado** (Estigma 1d4/1d6/1d6/1d8, Mano 1/1/2/2, cestos +1/+1/+2/+2 de ataque y 1/2/2/3 de daño, tope 3/5/7/9): ambos 65,1 / 31,5 / 12,8 / 1,6 y daño 62 en el nivel 13, por debajo del Berserker. Se bajó el escalón del nivel 13.
+
+**Prompt.** `sistemaWeb()` 58.933 → 59.034 caracteres (+101; tope 67.600). Todo el detalle va a `consultar_reglas clase Flagelante`. Sin herramientas nuevas (88).
+
+**Riesgos y retrocesos.** Si el nivel 13 resultara excesivo, bajar la Mano a +1 y el Estigma a 1d4 (`TABLA_HAEMA`); si los cestos sobran en mesa, bajar `usos` a 1/1/2/2 (`TABLA_CESTOS`). Se ajustan con `--ajuste '{"haema":{…},"cestos":{…}}'` en el simulador sin tocar código.
+
 ## Cambio: se retiran las heridas mecánicas y entra la hemorragia (decisión del dueño)
 
 - **Qué cambia.** Los ataques solo quitan PV (sin máximo efectivo ni heridas por crítico, golpe masivo, caída a 0 PV o accidente). Las heridas son notas de lectura. Nace la condición **hemorragia**: −1 PV por asalto hasta `detener_hemorragia`, vendaje o curación mágica (críticos cortantes/perforantes y habilidades sangrantes). Se retira la anemia. Detalle en `docs/DANOS.md`.

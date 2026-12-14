@@ -32,6 +32,7 @@ import { ESTADO_DESCARGA, ESTADO_LLAMA, ESTADOS_RUNA, estadoPorDano, perfilDe as
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
 import { BONO_DISPARO_CERTERO, dadosLlama, esArco, esCegueraDeHumo, RAZA_CENIZO, RAZA_ELFO } from "./razas_buffs.js";
 import { buscarRuna, DADO_RUNA, runaDeArma, SOLO_GRAVE_RUNA, UNA_PRUEBA_RUNA } from "./runas_forja_base.js";
+import { bonoAtaqueCestos, conSangre, estigmaDe } from "./runas_haema_base.js";
 import { VE_EN_OSCURIDAD_MAGICA, ARMA_MORDISCO, CARRERA_EMBESTIDA, DANO_DESCARGA, DANO_MORDISCO, MORDISCO_SUMA_FUE, DANO_EMBESTIDA, esSubespecie, USO_AGUIJON, USO_DESCARGA } from "./subespecies.js";
 import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.js";
 
@@ -466,7 +467,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -1196,6 +1197,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (ev.aplica) embestida = ev.nota; else embestidaNota = d.rasgo === "embestida" && ev.nota ? `Embestida (Pez espada) sin efecto: ${ev.nota}.` : "";
   }
   if (at.tipo === "pj") { const bc = bonoClima(partida, at.p); if (bc.bono) { bono += bc.bono; desglose.push(bc.texto); } } // lluvia (Tritón, con estaciones)
+  if (at.tipo === "pj" && !distancia) { const bcs = bonoAtaqueCestos(at.p); if (bcs) { bono += bcs; desglose.push(`Cestos de sangre ${signo(bcs)}`); } } // Flagelante: los cestos de sangre afilan su golpe cuerpo a cuerpo
   let t = tirar(`1d20${signo(bono)}`, modo);
   let repetido = "";
   if (t.dados[0] === 1 && (of.repiteUno && at.tipo !== "criatura")) {
@@ -1420,6 +1422,21 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       dano += runaFinal; danoVisible += ex.total;
       danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${runaDef.tipo}`;
       lineas.push(`⚒ ${runaDef.nombre} (Enano): +${ex.texto} de ${runaDef.tipo}${resultado === "roce" ? " (la mitad)" : ""} → ${runaFinal}. Un solo dado extra por golpe.`);
+    }
+    // Estigma de Haema (Flagelante, docs/FLAGELANTE.md): un solo dado mágico extra por golpe cuerpo a cuerpo (no se suma a la Descarga ni a la runa de forja); pasa por aplicarDano como daño MÁGICO (sin armadura por regiones; salta la «resistencia al daño no mágico»).
+    const estigma = at.tipo === "pj" && !distancia && descargaFinal === 0 && runaFinal === 0 ? estigmaDe(at.p) : undefined;
+    if (estigma && at.tipo === "pj") {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(estigma.dado) : estigma.dado);
+      let est = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: est, tipo: estigma.tipo, fuente: { ...fuente, magico: true } });
+      if (rd.detalle.length) { est = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += est; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${estigma.tipo}`;
+      lineas.push(`🩸 ${estigma.nombre}: +${ex.texto} de ${estigma.tipo} mágico${resultado === "roce" ? " (la mitad)" : ""} → ${est}. Un solo dado extra por golpe.`);
+      if (estigma.cura && est > 0 && conSangre(ob)) {
+        const cura = Math.max(0, Math.min(Math.max(1, Math.floor(est / 2)), at.p.pv_max - at.p.pv));
+        if (cura > 0) { at.p.pv += cura; lineas.push(`🩸 Estigma de Haema: ${at.nombre} se cura la mitad del daño (${cura} PV; ${at.p.pv}/${at.p.pv_max}).`); }
+      }
     }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.

@@ -1,12 +1,12 @@
 // Estados por tipo de daño (docs/DANOS.md, «Estados por tipo de daño»; BALANCE §18): un golpe elemental que causa daño FINAL > 0 puede dejar un estado
 // (fuego → quemado, eléctrico → paralizado…), con SALVACIÓN contra una CD fija derivada del atacante. Todo el mapa es PROPUESTA A CONFIRMAR.
 // Usa el catálogo de condiciones (condiciones.ts): no inventa efectos que el motor no sepa aplicar.
-import { sangra, sangrar } from "./heridas.js";
+import { esHemorragia, sangra, sangrar } from "./heridas.js";
 import { describir, tirar } from "./dados.js";
 import { condicionInmune, mismaCondicion, reconocer } from "./condiciones.js";
 import { esFisico, ventajaDeEstado, type FuenteDano, type PerfilDano, type TipoDano } from "./danos.js";
 import { aplicarCondicion, condsDe, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
-import { danarConTipo, inmunidadesCondicionDe, perfilDeJefe, perfilDePnj, type EstadoJefe, type Habilidad } from "./bestiario.js";
+import { danar, danarConTipo, inmunidadesCondicionDe, perfilDeJefe, perfilDePnj, type EstadoJefe, type Habilidad } from "./bestiario.js";
 import { aplicarDanoAPersonaje, perfilDePersonaje } from "./rasgos.js";
 import { ventajaRacial } from "./rasgos.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
@@ -403,6 +403,25 @@ export function purgarEstadosHeredados(partida: Partida): string[] {
   return out;
 }
 
+/** Hemorragia de criaturas y PNJ del combate (los cestos de sangre del Flagelante la dejan): −1 PV al abrirse cada asalto; la de una criatura acaba con el combate. Sin PV registrados, solo se avisa. */
+function sangrarEnemigos(partida: Partida): string[] {
+  const out: string[] = [];
+  for (const j of Object.values(partida.jefes)) {
+    if (j.pv <= 0 || !(j.condiciones ?? []).some(esHemorragia)) continue;
+    danar(j, 1);
+    out.push(`🩸 ${j.nombre} sangra: −1 PV (${j.pv}/${j.pv_max}).${j.pv <= 0 ? ` ${j.nombre} cae desangrado.` : ""}`);
+    if (j.pv <= 0) retirarCaido(partida, j);
+  }
+  for (const n of Object.values(partida.combate?.pnj ?? {})) {
+    if (!(n.condiciones ?? []).some(esHemorragia)) continue;
+    if (n.pv === undefined) { out.push(`🩸 ${n.nombre} sangra (lleva tú sus PV): −1 PV.`); continue; }
+    if (n.pv <= 0) continue;
+    n.pv = Math.max(0, n.pv - 1);
+    out.push(`🩸 ${n.nombre} sangra: −1 PV (${n.pv}/${n.pv_max ?? "?"})${n.pv === 0 ? " — CAE." : ""}.`);
+  }
+  return out;
+}
+
 /** Al abrirse cada asalto (tras `siguienteAsalto`): arde quien está quemado y acaban los estados cuyo plazo venció; quien se recupera es inmune a él un asalto. */
 export function pasarAsaltoEstados(partida: Partida): string[] {
   const r = ronda(partida);
@@ -411,6 +430,7 @@ export function pasarAsaltoEstados(partida: Partida): string[] {
   const out: string[] = [];
   // Hemorragia: 1 PV por asalto a cada PJ que sangra (la persona que la sufre sigue en pie; a 0 PV cuenta como golpe en el suelo).
   for (const p of Object.values(partida.personajes)) if (sangra(p) && !p.condiciones.includes("muerto")) { const x = sangrar(p, 1); if (x) out.push(x); }
+  out.push(...sangrarEnemigos(partida));
   if (!reg?.length) return out;
   for (const e of [...reg]) {
     let c: Combatiente;

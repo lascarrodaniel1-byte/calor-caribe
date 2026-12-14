@@ -17,6 +17,7 @@ import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
 import { textoRecursos } from "./recursos.js";
 import { textoRunasForja } from "./runas_forja_base.js";
+import { textoCestos, textoRunasHaema } from "./runas_haema_base.js";
 import { bonoDesTiburon, lineaFicha, razaConSubespecie } from "./subespecies.js";
 import { textoProgresion } from "./progresion.js";
 import { textoMuerte } from "./muerte.js";
@@ -114,6 +115,10 @@ export interface Personaje {
   erudito_arco?: string;
   /** Enano de Karak-Dûm: runas de forja grabadas en sus armas y armaduras (ver runas_forja_base.ts). Opcional. */
   runas_forja?: import("./runas_forja_base.js").RunaGrabada[];
+  /** Flagelante: runas de Haema tatuadas (runas_haema_base.ts), los PV máximos que da su Corazón de Haema (ya incluidos en pv_max) y los Cestos de sangre conjurados. Opcionales. */
+  tatuajes?: import("./runas_haema_base.js").Tatuaje[];
+  pv_runa?: number;
+  cestos?: import("./runas_haema_base.js").EstadoCestos;
   /** Usos gastados de rasgos con usos limitados (ver recursos.ts). */
   gastados?: Record<string, number>;
   /** Hazañas, fama y, si la hay, la Leyenda (ver leyenda.ts). */
@@ -344,6 +349,8 @@ export function fichaTexto(p: Personaje): string {
     textoCazador(p),
     textoDegollador(p),
     textoFlagelante(p),
+    textoRunasHaema(p),
+    textoCestos(p),
     textoArtes(p),
     textoCompetencia(p),
     textoSegador(p),

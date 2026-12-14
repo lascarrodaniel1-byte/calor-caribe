@@ -1,6 +1,7 @@
 // Ambientación de la campaña: Velmora, el Reino del Sol Herido (dark fantasy).
 // Las razas y clases definidas aquí son las únicas que acepta guardar_personaje,
 // y sus rasgos de curación los aplica el motor de heridas (heridas.ts).
+import { resumenCestos } from "./runas_haema_base.js";
 
 export interface RasgosCuracion {
   /** Bonificador a las salvaciones contra infección. */
@@ -234,6 +235,8 @@ export const CLASES: Clase[] = [
       "Sangre fría (pasiva): la hemorragia no le quita PV y tiene ventaja en las salvaciones contra la muerte. La sangre de Haema lo hace inmune a los efectos secundarios de la Sangre de Santo",
       "Sangre ajena (sangre_ajena, acción adicional, niveles 1-4): bebe o se unta la sangre de un enemigo herido para curarse (2d6 + nivel) y detener su hemorragia. Desde el nivel 5 es pasiva: el mero contacto con la sangre de un enemigo al que hiere lo cura, sin untarla",
       "Cadenas (cadenas): ata a un enemigo o lo atrae hasta su alcance (hasta 6 m)",
+      "Runas de Haema (grabar_runa): tatuajes que se hace con aguja y su propia sangre, sin coste ni debilidad (1 hora fuera de combate). 1 casilla desde el nivel 1, 2 desde el 5, 3 desde el 9 y 4 desde el 13; 8 runas: Mano del penitente (+daño), tres Estigmas (un dado mágico extra: dolor psíquico, hierro fuego, Haema necrótico y cura), Corazón de Haema (+PV máximos), Costra del cauterio (protección al fuego), Paso del penitente (+velocidad) y Cadena de Haema (cadenas a 9 m)",
+      `Cestos de sangre (usar_recurso, acción adicional; ${resumenCestos(1)} en el nivel 1, más con el nivel): guanteletes de sangre de Haema; mientras duran, sus golpes cuerpo a cuerpo hieren más, dejan hemorragia y lo curan`,
       "Defensa sin armadura: CA 10 + DES + SAB",
     ],
     equipo: "Maza (1d6 contundente), cadenas (alcance 3 m), 10 kunais (1d4 perforante, arrojadizos), hábito raído, 3 po",

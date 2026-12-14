@@ -12,7 +12,7 @@ import { esSegador, exigirLibre } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
-import { aplicarDolor, cadenas, curacionPasiva, devolverDolor, pasoElusivo, sangreAjena } from "./flagelante.js";
+import { aplicarDolor, cadenas, curacionPasiva, devolverDolor, golpeDeCestos, pasarAsaltoHaema, pasoElusivo, sangreAjena } from "./flagelante.js";
 import {
   aparecer,
   buscarCriatura,
@@ -45,6 +45,7 @@ import { descanso, usarRecurso } from "./recursos.js";
 import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
+import { ajustarPvRuna } from "./runas_haema_base.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { ajustarMagiaCantor, CLASE_CANTOR, errorPericias, errorSecretos, fijarPartidaActiva, PERICIAS_POSIBLES, secretoDe } from "./bardo_base.js";
 import { rasgoConObjetivoCantor } from "./bardo.js";
@@ -504,10 +505,11 @@ const esquemas = {
     objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
   }),
   grabar_runa: z.object({
-    quien: z.string().describe("El Enano de Karak-Dûm que graba"),
-    objeto: z.string().optional().describe("El arma o la armadura de su inventario"),
-    runa: z.enum(["fuego", "frio", "rayo", "piedra"]).optional().describe("fuego, frío, rayo (eléctrico) o piedra (contundente, solo en armas)"),
-    accion: z.enum(["grabar", "quitar", "ver"]).optional().describe("grabar (por defecto), quitar la runa de un objeto o ver las activas"),
+    quien: z.string().describe("El Enano de Karak-Dûm o el Flagelante que graba"),
+    objeto: z.string().optional().describe("Enano: el arma o la armadura de su inventario"),
+    runa: z.string().optional().describe("Enano: fuego, frio, rayo (eléctrico) o piedra (contundente, solo en armas). Flagelante: mano, dolor, hierro, haema, corazon, costra, paso o cadena"),
+    region: z.string().optional().describe("Flagelante: la región del cuerpo donde se tatúa (cabeza, cuello, torso, abdomen, brazo izquierdo/derecho, pierna izquierda/derecha); sin ella, la primera libre válida"),
+    accion: z.enum(["grabar", "quitar", "ver"]).optional().describe("grabar (por defecto), quitar la runa (Enano: de un objeto; Flagelante: de una región o por su nombre) o ver las activas"),
   }),
   descanso: z.object({
     tipo: z.enum(["corto", "largo"]).describe("corto: 1 hora; largo: 8 horas"),
@@ -1078,7 +1080,7 @@ const descripciones: Record<Nombre, string> = {
   usar_recurso:
     "Gasta un uso de un rasgo de clase con usos limitados (Segundo aliento y Acción súbita del Mercenario…) y aplica su efecto; con accion ver lista los usos que quedan.",
   grabar_runa:
-    "Enano de Karak-Dûm (nivel 7+): graba una runa de forja en un arma o en una armadura. Arma: +1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño; armadura: protección leve a un tipo. Gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11).",
+    "Enano de Karak-Dûm (forja, en un arma o armadura) o Flagelante (runa de Haema, en su cuerpo): graba una runa. Enano (nivel 7+): arma, +1d4 de fuego, frío, rayo o piedra por golpe, con su estado por daño; armadura, protección leve a un tipo; gasta 1 hora de reloj y 1 mena de hierro; 1 runa activa (2 desde el nivel 11). Flagelante: tatúa una de las 8 runas de Haema en una región del cuerpo (1/2/3/4 casillas a los niveles 1/5/9/13); solo 1 hora de reloj, sin coste y no en combate.",
   descanso:
     "Descanso corto (1 h) o largo (8 h) del grupo: recuperan los usos de los rasgos de clase y bajan el calor y el aliento. No curan PV.",
   caida:
@@ -1228,6 +1230,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
   // Flagelante herido por un golpe cuerpo a cuerpo: devuelve el dolor.
   const contacto = curacionPasiva(partida, e, r);
   if (contacto) { r.texto += `\n${contacto}`; r.aviso += `\n${contacto}`; }
+  const cestos = golpeDeCestos(partida, e, r);
+  if (cestos) { r.texto += `\n${cestos}`; r.aviso += `\n${cestos}`; }
   const devuelto = devolverDolor(partida, e, r);
   if (devuelto) { r.texto += `\n${devuelto}`; r.aviso += `\n${devuelto}`; }
   if (soplo) {
@@ -1456,8 +1460,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
+        if (p.tatuajes?.length || p.pv_runa) { if (p.pv_runa && previo && p.pv_max !== previo.pv_max) delete p.pv_runa; ajustarPvRuna(p); } // Corazón de Haema: el pv_max nuevo es el base y el tatuaje se suma encima
         p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;
         consumirDon?.();
@@ -2101,7 +2106,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...danoDeTragados(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

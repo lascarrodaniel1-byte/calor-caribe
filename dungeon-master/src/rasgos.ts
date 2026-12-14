@@ -10,6 +10,7 @@ import { modoMiedoDe } from "./personalidades.js";
 import { esCantor } from "./bardo_base.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
+import { costraHaema } from "./runas_haema_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -49,6 +50,8 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   }
   if (p.unguento) { const tg = p.unguento.tipo as TipoDano; if (!reduce.some((r) => r.tipo === tg)) reduce.push({ tipo: tg, motivo: `Ungüento de ${p.unguento.por} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === tg)) ventajaEstado.push({ tipo: tg, motivo: `Ungüento de ${p.unguento.por}` }); }
   for (const x of proteccionesRunas(p)) { if (!reduce.some((r) => r.tipo === x.tipo)) reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === x.tipo)) ventajaEstado.push({ tipo: x.tipo, motivo: x.fuente }); } // Runa de forja del Enano: protección leve, como una prenda de material
+  const costra = costraHaema(p); // Costra del cauterio (Flagelante): protección leve al fuego; no suma a una resistencia completa ni a otra leve del mismo tipo
+  if (costra && !reduce.some((r) => r.tipo === "fuego")) { reduce.push({ tipo: "fuego", motivo: `Costra del cauterio (leve, −${costra})`, puntos: costra }); if (!ventajaEstado.some((r) => r.tipo === "fuego")) ventajaEstado.push({ tipo: "fuego", motivo: "Costra del cauterio" }); }
   return { resiste, ...(reduce.length ? { reduce, ventajaEstado } : {}) };
 }
 /** Aplica a un personaje un daño ya completo (tras bonificadores, armadura y ventaja) por su tipo: ver `aplicarDano`. */
@@ -103,6 +106,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (temerarioActivo(p)) l.push("Ataque temerario (ventaja en sus ataques cuerpo a cuerpo de FUE y los ataques contra él también la tienen; atacar con temerario:false lo evita) y Sentido del peligro (ventaja en salvaciones de DES)");
   if (presaMarcada(p)) l.push("Presa marcada (+1d8 una vez por turno contra una criatura ya herida)");
   if (desviaProyectiles(p)) l.push("Desviar proyectiles (reacción automática: reduce 1d10 + DES + nivel el daño de un proyectil)");
+  if (p.clase === "Flagelante") l.push(`Runas de Haema (grabar_runa {quien, runa, region}: 8 tatuajes, 1/2/3/4 casillas a los niveles 1/5/9/13, 1 hora y sin coste; el motor suma la Mano, el dado mágico del Estigma —con su cura de Haema—, los PV del Corazón, la Costra y el Paso) y Cestos de sangre (usar_recurso, acción adicional, usos por descanso corto: +ataque y +daño cuerpo a cuerpo, hemorragia al que hieren y cura al portador; el motor lo aplica solo)`);
   if (p.clase === "Barbero-Cirujano") l.push("Cuidados de estado, Ungüento y Frío de quirófano ralentizador (usar_recurso con objetivo; el motor valida, aplica y gasta el uso por descanso corto), Cauterio y quemaduras (ventaja y +2 en sus salvaciones contra quemado y envenenado; su Brasa cauterizadora apaga el fuego del objetivo)");
   if (p.clase === "Cantor de Pira") l.push("Inspiración (usar_recurso con objetivo: el motor valida voz, oído, alcance y un dado por aliado, y gasta el uso; el dado dura hasta el descanso), Himno de pira (usar_recurso {recurso: «Canto», opcion: «himno»}: una presión de miedo menos y ventaja contra el miedo a los aliados que oyen), Oído entrenado (ventaja contra voces y cantos), Pericia y Aprendiz de mucho (prueba los aplica y lo dice en el desglose), actitud y arenga (Canto con objetivo: el motor tira la prueba y mueve la actitud del PNJ), Secretos mágicos desde el 7 (lista cerrada; lanzar)");
   if (p.raza === "Humano del Faro") l.push("Obstinación (ventaja en salvaciones contra el miedo)");

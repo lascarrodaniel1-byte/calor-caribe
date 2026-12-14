@@ -9,6 +9,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { CLASES } from "./mundo.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 import { CON_ATAQUE_ADICIONAL } from "./rasgos.js";
+import { ajustarPvRuna, resumenCestos } from "./runas_haema_base.js";
 import { ATRIBUTOS, mod, valor, type Atributo } from "./reglas.js";
 
 /** PX necesarios para llegar a cada nivel (índice = nivel − 1). */
@@ -58,9 +59,11 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
   },
   Flagelante: {
     2: ["Devolver el dolor: reacción; cuando un enemigo a su alcance le hace daño, le devuelve (nivel de dolor)d4 de daño, una vez por asalto", "Movimiento sin armadura: +3 m"],
-    3: ["Contacto con la sangre: curación pasiva; ya no necesita untarla, el mero contacto con la sangre de un enemigo al que hiere cuerpo a cuerpo lo cura (1d6 PV, cierra hemorragias y baja un nivel su herida más grave, una vez por asalto)", "Desviar proyectiles: reacción para reducir 1d10 + DES + nivel el daño de un proyectil"],
+    3: ["Contacto con la sangre: curación pasiva; ya no necesita untarla, el mero contacto con la sangre de un enemigo al que hiere cuerpo a cuerpo lo cura (1d6 PV, cierra hemorragias y baja un nivel su herida más grave, una vez por asalto)", "Desviar proyectiles: reacción para reducir 1d10 + DES + nivel el daño de un proyectil", `Runas de Haema: 2.ª casilla de tatuaje (grabar_runa). Cestos de sangre: ${resumenCestos(2)}`],
     4: ["Caída lenta: reduce el daño de caída en 5 × nivel"],
     5: ["Paso elusivo (paso_elusivo, reacción): se aparta del ataque con una tirada de Acrobacias; con el dolor al máximo (nivel 4) es una esquiva automática que no falla nunca", "Golpe aturdidor (1 uso por descanso corto): CON CD 8 + competencia + SAB o queda aturdido hasta el final de su próximo turno"],
+    7: [`Runas de Haema: 3.ª casilla de tatuaje. Cestos de sangre: ${resumenCestos(3)}`],
+    11: [`Runas de Haema: 4.ª casilla de tatuaje. Cestos de sangre: ${resumenCestos(4)}`],
   },
   Segador: {
     2: ["Invocaciones de Neter (invocacion): elige dos (Ojos del dios muerto, Presencia sepulcral, Voz de los muertos, Piel de hueso)", "Sellar almas (sellar_alma): tras herir a un vivo con la guadaña, sella su habilidad firma; sostiene hasta la mitad de su nivel almas", "Descarga con dos usos por descanso corto"],
@@ -316,6 +319,8 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   if (p.pv > 0) p.pv = Math.min(p.pv + ganado, p.pv_max); // subir de nivel no cura a quien está a 0 PV ni pasa del máximo efectivo (heridas abiertas)
   if (p.px === undefined || p.px < PX_NIVEL[nuevo - 1]) p.px = PX_NIVEL[nuevo - 1];
   const rasgos = [...(RASGOS_NIVEL[p.clase]?.[nuevo] ?? [])];
+  const pvRuna = ajustarPvRuna(p); // Corazón de Haema: su bono crece con la casilla (2 → 5 → 7 → 9 PV máximos)
+  if (pvRuna) rasgos.push(`Corazón de Haema: ${pvRuna > 0 ? "+" : ""}${pvRuna} PV máximos más (${p.pv}/${p.pv_max})`);
   if (p.clase === "Mercenario del Cuervo") {
     const antes = rangoCompania(nuevo - 1), ahora = rangoCompania(nuevo);
     if (antes.rango !== ahora.rango) rasgos.push(`ASCENSO en la Compañía del Cuervo Negro: ${ahora.rango} (${ahora.grado}). ${ahora.ventaja}`);
