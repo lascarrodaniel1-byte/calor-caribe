@@ -38,6 +38,8 @@ export interface EntradaTesoro {
   exclusiva?: boolean;
   /** Objeto único con historia: sale una sola vez por partida y se registra con su [O#]. */
   unico?: boolean;
+  /** Material de las armaduras especiales de clase (reforma de armaduras): solo sale en partidas nuevas, para no cambiar el botín de las antiguas. */
+  reforma?: boolean;
 }
 
 type Extra = Partial<Omit<EntradaTesoro, "id" | "nombre" | "categoria" | "valor_po" | "peligroMin">>;
@@ -293,6 +295,9 @@ export const TESORO: EntradaTesoro[] = [
   e("grilletes_esclavista", "Grilletes de esclavista", "herramienta", 6, 1, { regiones: ["Califato"], exclusiva: true, cant: [2, 5], uso: "Un herrero los compra por el hierro; con su llave, liberan a un cautivo", sabor: "Hierro tosco con el sello de un mercader" }),
   e("llave_grilletes", "Llave de grilletes", "llave_sello", 5, 1, { regiones: ["Califato"], exclusiva: true, uso: "Abre los grilletes de una caravana de cautivos: quien la lleve manda en ellos", sabor: "Una llave de hierro con una cuerda de cuero" }),
   e("pieles_skandia", "Pieles de lobo del hielo", "material", 10, 1, { regiones: ["Skandia"], exclusiva: true, cant: [1, 3], uso: "Un peletero las paga; abrigan", sabor: "Piel clara y espesa, aún con la escarcha" }),
+  e("cuero_ceniza", "Cuero curtido con ceniza", "material", 12, 2, { regiones: ["Skandia"], cant: [1, 3], uso: "Un peletero lo paga; con él se cosen las pieles de ceniza de los berserkers", sabor: "Gris oscuro, con olor a brasa vieja", reforma: true }),
+  e("trofeo_caza_skandia", "Trofeo de caza de Skandia", "trofeo", 18, 2, { regiones: ["Skandia"], uso: "Cráneo y colmillos de una pieza grande: un curtidor hace con él una capucha de trofeo", sabor: "Un cráneo de oso pulido y con muescas de clan", reforma: true }),
+  e("vendas_penitente", "Vendas de penitente", "material", 10, 1, { regiones: ["Agujas"], cant: [2, 5], uso: "Un monasterio las paga; con ellas se hacen los vendajes de sangre de los flagelantes", sabor: "Lino gris endurecido por la sangre seca", reforma: true }),
   e("hierro_frio_skandia", "Lingote de hierro frío de Skandia", "material", 25, 2, { material: "hierro frío", regiones: ["Skandia"], exclusiva: true, uso: "Hierro forjado sin fuego a la manera de las islas: sirve de material «hierro frío» (duendes y fatas)", sabor: "Gris azulado, con la marca de un herrero de clan" }),
   e("colmillo_morsa", "Colmillo de morsa tallado", "gema_arte", 30, 2, { regiones: ["Skandia"], exclusiva: true, sabor: "Con runas de clan y un barco grabado" }),
   e("ambar_norte", "Ámbar del norte", "gema_arte", 35, 2, { regiones: ["Skandia"], exclusiva: true, sabor: "Dorado y con una mosca de hace siglos dentro" }),

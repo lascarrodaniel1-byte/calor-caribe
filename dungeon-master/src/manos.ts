@@ -9,7 +9,8 @@
 import { nvl } from "./niveles.js";
 import { tiene } from "./dotes_base.js";
 import type { Partida, Personaje } from "./estado.js";
-import { armaduraDe, reconocerArma } from "./armadura.js";
+import { reconocerArma } from "./armadura.js";
+import { ajusteCaPorArmadura, llevaArmaduraQueCuenta } from "./armadura_clase_base.js";
 import { mod, valor } from "./reglas.js";
 import { bonoDesTiburon } from "./subespecies.js";
 
@@ -94,13 +95,14 @@ function enInventario(p: Personaje, nombre: string): string | undefined {
 
 /** CA real: la de la ficha (que cuenta el escudo si lo lleva) menos 2 si el escudo no está en una mano, más 1 con el estilo Defensa. */
 export function caEfectiva(p: Personaje): number {
-  let ca = p.ca;
+  let ca = p.ca, escudoRestado = false;
   if (p.manos) {
     const tieneEscudo = p.inventario.some((x) => esEscudo(x));
     const empunado = esEscudo(p.manos.secundaria) && !p.manos.dosManos;
-    if (tieneEscudo && !empunado) ca -= 2;
+    if (tieneEscudo && !empunado) { ca -= 2; escudoRestado = true; }
   }
-  if (p.estilo === "defensa" && armaduraDe(p).piezas.length) ca += 1;
+  ca = ajusteCaPorArmadura(p, ca, escudoRestado); // reforma de armaduras (solo partidas nuevas): la armadura que no cuenta no da CA; Defensa sin armadura del Berserker y el Flagelante
+  if (p.estilo === "defensa" && llevaArmaduraQueCuenta(p)) ca += 1;
   if (p.pielHueso) ca += 2; // invocación del Segador
   { const b = bonoDesTiburon(p); if (b > 0) ca += mod(valor(p, "des")) - mod(valor(p, "des") - b); } // Tiburón: el +1 DES derivado puede subir el modificador y, con él, la CA de la ficha (armadura pesada: no modelada, el DM la ajusta)
   if (tiene(p, "esgrimista") && p.manos?.principal && propiedades(p.manos.principal)?.sutil && !p.manos.secundaria) ca += 1; // Esgrimista

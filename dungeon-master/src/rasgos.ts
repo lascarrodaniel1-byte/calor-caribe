@@ -4,6 +4,7 @@ import type { Personaje } from "./estado.js";
 import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type ResultadoDano, type TipoDano } from "./danos.js";
 import { juramentoActivo } from "./juramento_base.js";
 import { PUNTOS_LEVE, resistenciasDeEquipo } from "./resistencia_objeto.js";
+import { inventarioQueCuenta } from "./armadura_clase_base.js";
 import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "./subespecies.js";
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { modoMiedoDe } from "./personalidades.js";
@@ -44,7 +45,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.condiciones?.some((x) => /^sumergido/i.test(x))) resiste.push({ tipo: "fuego", motivo: "Sumergido: el agua amortigua el fuego" });
   // Equipo: encantamiento (completa; no suma a una racial, Furia, Luz o sumergido del mismo tipo: aplicarDano toma una sola mitad) y material rudimentario (leve)
   const reduce: (ReglaDano & { puntos: number })[] = [], ventajaEstado: ReglaDano[] = [];
-  for (const x of resistenciasDeEquipo(p.inventario)) {
+  for (const x of resistenciasDeEquipo(inventarioQueCuenta(p))) { // la armadura o el escudo que no cuentan para su clase no dan resistencia
     if (x.nivel === "completa") resiste.push({ tipo: x.tipo, motivo: `${x.fuente}: resistencia a ${x.tipo}` });
     else { reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); ventajaEstado.push({ tipo: x.tipo, motivo: `${x.fuente}` }); }
   }

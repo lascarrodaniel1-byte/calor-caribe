@@ -17,7 +17,7 @@ const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.string
 const dados = (caras: number, ...v: number[]) => v.map((valor) => ({ caras, valor }));
 
 function mk(inventario: string[], clase = "Berserker de Ceniza", extra: object = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("tirar_don_arcano", { jugador: "Ana" });
   E("guardar_personaje", { nombre: "Brun", jugador: "Ana", raza: "Humano del Faro", clase, nivel: 5, pv_max: 60, ca: 12, atributos: { fue: 16, des: 12, con: 14, int: 10, sab: 10, car: 10 }, inventario, don_arcano: false, dote: "Terco", ...extra });
   return { p, E, B: () => p.personajes["Brun"] };

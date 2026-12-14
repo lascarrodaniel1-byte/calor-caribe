@@ -18,7 +18,7 @@ const d = (caras: number, ...v: number[]) => v.map((valor) => ({ caras, valor })
 const R = <T>(f: () => T, dados: { caras: number; valor: number }[]): T => { iniciarRegistroDados(dados); try { return f(); } finally { liberarDados(); } };
 
 function mk(raza = "Humano del Faro", inventario: string[] = [], clase = "Mercenario del Cuervo") {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, x: object): any => ejecutar(n, x, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, x: object): any => ejecutar(n, x, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Ana", raza, clase, nivel: 6, pv_max: 90, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 10, sab: 14, car: 10 }, inventario: ["Espada larga", ...inventario] });
   return { p, E, A: () => p.personajes.Aldo as any };
 }

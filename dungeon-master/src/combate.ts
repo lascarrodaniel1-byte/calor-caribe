@@ -10,7 +10,8 @@ import { tiene } from "./dotes_base.js";
 import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { armaduraDe, proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
+import { proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
+import { armaduraPuesta } from "./armadura_clase_base.js";
 import { iniciarHemorragia } from "./heridas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
@@ -1316,7 +1317,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const hueco = d.apuntar === "hueco";
     const ubicacion: Ubicacion =
       d.apuntar && d.apuntar !== "hueco" ? d.apuntar : hueco ? (["cuello", "torso", "abdomen", "cabeza"] as const)[tirar("1d4").total - 1] : tirarUbicacion();
-    const piezas = ob.tipo === "pj" ? armaduraDe(ob.p).piezas : ob.tipo === "criatura" ? (ob.j.definicion.blindaje ?? []) : (ob.n.armadura ?? []);
+    const piezas = ob.tipo === "pj" ? armaduraPuesta(ob.p).piezas : ob.tipo === "criatura" ? (ob.j.definicion.blindaje ?? []) : (ob.n.armadura ?? []);
     let reduccion = 0;
     if (tipo) {
       const region = regionDe(ubicacion);

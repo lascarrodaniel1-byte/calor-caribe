@@ -14,7 +14,7 @@ let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? r?.error ?? JSON.stringify(r));
 
 function mk(inventario: string[], clase = "Degollador", extra: object = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("tirar_don_arcano", { jugador: "Ana" });
   E("guardar_personaje", { nombre: "Sil", jugador: "Ana", raza: "Humano del Faro", clase, nivel: 3, pv_max: 30, ca: 12, atributos: { fue: 10, des: 16, con: 12, int: 12, sab: 10, car: 10 }, inventario, don_arcano: false, dote: "Terco", ...extra });
   return { p, E, B: () => p.personajes["Sil"] };

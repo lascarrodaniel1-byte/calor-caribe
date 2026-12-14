@@ -36,6 +36,8 @@ export interface Clase {
   salvaciones: string;
   rasgos: string[];
   equipo: string;
+  /** Equipo inicial de las partidas NUEVAS (reforma de armaduras, docs/ARMADURAS.md); si falta, el de siempre. Las partidas antiguas siguen con `equipo`. */
+  equipoNuevo?: string;
   /** Bonificador de atributo que da la clase al crear el personaje (el Cantor de Pira: +1 CAR; ver bardo_base.ts). */
   bonoAtributo?: Partial<Record<"fue" | "des" | "con" | "int" | "sab" | "car", number>>;
 }
@@ -147,12 +149,13 @@ export const CLASES: Clase[] = [
     rasgos: [
       "Estilo de combate (oficio de la Compañía): +1 a todo ataque con armas",
       "Segundo aliento (1 por descanso corto o largo): acción adicional; recupera 1d10 + nivel PV (no detiene hemorragias)",
-      "Competencia con todas las armas, armaduras y escudos",
+      "Competencia con todas las armas, escudos y armaduras ligeras y medias (reforma de armaduras: la pesada es solo del Caballero Juramentado y en el Mercenario no cuenta)",
       "Rango en la Compañía: empieza de Polluelo (recluta) y asciende al subir de nivel: Cuervo (nv. 3), Garra (5), Corax (8), Ala Mayor (11: puede concursar por el puesto de mariscal, Hugin o Munin); cada rango trae ventajas y mando",
       "Pluma del Cuervo Negro: pertenece a la Compañía del Cuervo Negro y la lleva en el sombrero o el hombro. En cualquier cuartel, campamento o puesto de la Compañía (su cuartel general está en Aldenmar) tiene cama, comida y rumores de contratos; los demás mercenarios y desertores lo tratan como a uno de los suyos (ventaja en Persuasión e Intimidación con ellos)",
       "Código del Cuervo: la Compañía no pregunta por la raza ni por el pasado, y cobra a quien rompe un contrato o alza la mano contra otro cuervo; a cambio, de vez en cuando la Compañía reclama un servicio",
     ],
     equipo: "Cota de mallas, espada larga, escudo, ballesta ligera y 20 virotes, petate, 10 po",
+    equipoNuevo: "Armadura de escamas, espada larga, escudo, ballesta ligera y 20 virotes, petate, 10 po",
   },
   {
     nombre: "Berserker de Ceniza",
@@ -163,7 +166,7 @@ export const CLASES: Clase[] = [
     rasgos: [
       "Furia del fuego viejo (acción adicional; 2 usos por descanso largo, 3 desde el nivel 5, 4 desde el 8): es un vestigio de la conexión con Æsir, el dios más antiguo. Cobra su precio: mientras dura, INT y CAR a la mitad y +2 al modificador de FUE (se suma al bono base). Dura 1 minuto: el pelo se vuelve del color de la ceniza, +2 al daño cuerpo a cuerpo, resistencia al daño contundente, cortante y perforante. Al terminar, salvación de CON CD 10 o una herida moderada sin tratar se agrava",
       "Trance (niveles 1-4): en furia entra en trance y no distingue aliados de enemigos; su golpe cae sobre quien tenga a su alcance. Desde el nivel 5 la furia se aclara. En el nivel 7 la furia contiene su hemorragia mientras dura (se reabre al terminar)",
-      "Defensa sin armadura: CA 10 + DES + CON. Furia y armadura (propuesta a confirmar): con una armadura de CA base mayor de 14 (Cota de mallas, Armadura de placas) no puede entrar en furia; el escudo no cuenta",
+      "Defensa sin armadura: CA 10 + DES + CON (con escudo). Armadura: solo pieles y cuero, y sus pieles especiales (Pieles de ceniza, Capucha de trofeo de caza, Calzas de cuero ceniciento); la media y la pesada no cuentan para él y no le quitan la furia. (Partidas anteriores a la reforma de armaduras: con una armadura de CA base mayor de 14 no entra en furia; el escudo no cuenta)",
       "Elegido de Æsir: los Berserkers de Ceniza se eligen desde niños mediante un rito de elección y se les enseña a sobrevivir y a luchar. Se reconocen por la mecha gris que les nace en el pelo; con la furia, el pelo entero se vuelve cenizo",
       "Origen: Skandia, las Islas del norte (un archipiélago helado de inviernos larguísimos, atacado a veces por wyrms y dragones): de allí viene la tradición berserker. En Velmora llegaron como mercenarios, exiliados o náufragos del hielo (los detalles, propuesta a confirmar)",
       "Marcas de Ceniza (confirmado): herir a un compañero en trance deja marcas de Ceniza de verdad (las de la Ceniza del mundo: 3 visibles, 6 los no-muertos lo sienten suyo, 10 algo le habla) en la piel de la víctima y del propio Berserker",
@@ -171,6 +174,7 @@ export const CLASES: Clase[] = [
       "Fortaleza de Berserker (propuesto, pendiente de confirmar): lo que los hace especiales es su fiereza y su fortaleza física, y poco más. Gana +1 PV máximo por cada nivel y tiene ventaja en las salvaciones de CON",
     ],
     equipo: "Hacha a dos manos, 2 hachas de mano, pieles, 4 jabalinas, 5 po",
+    equipoNuevo: "Hacha a dos manos, 2 hachas de mano, Pieles de ceniza, 4 jabalinas, 5 po",
   },
   {
     nombre: "Caballero Juramentado",
@@ -184,6 +188,7 @@ export const CLASES: Clase[] = [
       "Imposición de manos: reserva de PV de nivel × (3 + 2 × votos). Curar PV es libre y no deja Ceniza; la imposición de manos detiene también una hemorragia",
       "Luz contra la Podre (nivel 7): su luz purga la Podre de lo que toca (ambientación: sin efecto en las reglas)",
       "Ceniza menor: gracias al juramento, su magia deja una marca de Ceniza de cada cuatro usos",
+      "Armadura pesada (reforma de armaduras): es el único que lleva Cota de mallas, Armadura de placas, loriga y piezas de placas; con ellas paga sus costes (desventaja en Sigilo y en pruebas de DES, más sed, vulnerabilidad al rayo y, con placas, al trueno, y FUE mínima)",
     ],
     equipo: "Armadura de escamas, espada larga, escudo, símbolo de Ka'i (un sol de hierro), 5 jabalinas, 8 po",
   },
@@ -237,9 +242,10 @@ export const CLASES: Clase[] = [
       "Cadenas (cadenas): ata a un enemigo o lo atrae hasta su alcance (hasta 6 m)",
       "Runas de Haema (grabar_runa): tatuajes que se hace con aguja y su propia sangre, sin coste ni debilidad (1 hora fuera de combate). 1 casilla desde el nivel 1, 2 desde el 5, 3 desde el 9 y 4 desde el 13; 8 runas: Mano del penitente (+daño), tres Estigmas (un dado mágico extra: dolor psíquico, hierro fuego, Haema necrótico y cura), Corazón de Haema (+PV máximos), Costra del cauterio (protección al fuego), Paso del penitente (+velocidad) y Cadena de Haema (cadenas a 9 m)",
       `Cestos de sangre (usar_recurso, acción adicional; ${resumenCestos(1)} en el nivel 1, más con el nivel): guanteletes de sangre de Haema; mientras duran, sus golpes cuerpo a cuerpo hieren más, dejan hemorragia y lo curan`,
-      "Defensa sin armadura: CA 10 + DES + SAB",
+      "Defensa sin armadura: CA 10 + DES + SAB + 1 (sin tirada); no lleva armadura ni escudo del catálogo (solo su armadura especial: Hábito de penitente, Vendajes de sangre, Cilicio de Haema). Cicatrices de la penitencia: protección física natural en todo el cuerpo (2 hasta el nivel 8, 3 del 9 al 12, 4 desde el 13) y +3 m de velocidad sin armadura desde el nivel 4. (Partidas anteriores a la reforma de armaduras: CA 10 + DES + SAB, solo texto)",
     ],
     equipo: "Maza (1d6 contundente), cadenas (alcance 3 m), 10 kunais (1d4 perforante, arrojadizos), hábito raído, 3 po",
+    equipoNuevo: "Maza (1d6 contundente), cadenas (alcance 3 m), 10 kunais (1d4 perforante, arrojadizos), Hábito de penitente, 3 po",
   },
   {
     nombre: "Segador",

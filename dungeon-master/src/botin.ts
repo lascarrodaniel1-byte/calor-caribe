@@ -160,7 +160,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
         hecho = true;
         continue;
       }
-      const cand = TESORO.filter((x) => x.categoria === cat && x.peligroMin <= peligro && !vistos.has(x.id) && (!x.unico || !yaHay(partida, x.nombre))
+      const cand = TESORO.filter((x) => x.categoria === cat && x.peligroMin <= peligro && !vistos.has(x.id) && (!x.reforma || !!partida.reglas_armadura) && (!x.unico || !yaHay(partida, x.nombre))
         && (!x.criaturas || (c && x.criaturas.includes(c.nombre)))
         && (!x.exclusiva || x.regiones?.some((r) => lugar.includes(norm(r)))))
         .map((x) => {

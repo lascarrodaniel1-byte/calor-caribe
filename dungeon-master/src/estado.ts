@@ -28,7 +28,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { EstadoRegentes } from "./regentes.js";
 import type { EstadoJefe } from "./bestiario.js";
 import type { EstadoBehelit } from "./behelit.js";
-import { armaduraDe, textoArmadura } from "./armadura.js";
+import { textoArmadura } from "./armadura.js";
+import { VERSION_REGLAS_ARMADURA, armaduraPuesta, avisoArmaduraNoCuenta, inventarioQueCuenta, nombresQueNoCuentan } from "./armadura_clase_base.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
@@ -87,6 +88,8 @@ export interface Personaje {
   personalidad?: string[];
   /** Piezas de armadura puestas (ver PIEZAS en armadura.ts); si falta, se deduce del inventario. */
   armadura?: string[];
+  /** Versión de las reglas de armadura por clase (reforma de armaduras, docs/ARMADURAS.md): la copia el personaje de `Partida.reglas_armadura` al crearse. Sin ella (partidas empezadas antes), todo sigue como era. */
+  reglas_armadura?: number;
   pv: number;
   pv_max: number;
   ca: number;
@@ -175,6 +178,8 @@ export interface Personaje {
 
 export interface Partida {
   creada: string;
+  /** Interruptor de la reforma de armaduras (docs/ARMADURAS.md): solo las partidas NUEVAS lo traen (`nuevaPartida`); una partida guardada sin él sigue con las reglas antiguas y `normalizarPartida` NUNCA lo activa. */
+  reglas_armadura?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -241,7 +246,7 @@ export interface Partida {
 }
 
 export function nuevaPartida(): Partida {
-  return { creada: new Date().toISOString(), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa: mapaVacio() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa: mapaVacio() };
 }
 
 /**
@@ -300,6 +305,7 @@ export function normalizarPartida(partida: Partida): Partida {
     j.robos ??= [];
   }
   Object.values(partida.personajes).forEach(normalizar);
+  if (partida.reglas_armadura) for (const pj of Object.values(partida.personajes)) pj.reglas_armadura ??= partida.reglas_armadura; // solo si la partida ya las trae: una partida antigua no las recibe nunca
   return partida;
 }
 
@@ -311,6 +317,7 @@ export function fichaCorta(p: Personaje): string {
   const heridas = p.heridas.map((h) => `${h.id} ${h.texto}`).join("; ");
   return (
     `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""} — ${p.raza} ${p.clase} nv. ${p.nivel} · PV ${p.pv}/${p.pv_max} · CA ${caTexto(p)}` +
+    (nombresQueNoCuentan(p).length ? ` · 🚫 no cuenta: ${nombresQueNoCuentan(p).join(", ")}` : "") +
     (p.condiciones.length ? ` · ${p.condiciones.join(", ")}` : "") +
     (heridas ? ` · Heridas: ${heridas}` : "") +
     (p.secuelas.length ? ` · ${p.secuelas.length} secuela(s)` : "")
@@ -339,9 +346,9 @@ export function fichaTexto(p: Personaje): string {
         })
         .join(" "),
     `  Inventario: ${p.inventario.join(", ") || "—"}`,
-    textoResistenciasEquipo(p.inventario) ? `  Resiste por equipo: ${textoResistenciasEquipo(p.inventario)}` : "",
+    textoResistenciasEquipo(inventarioQueCuenta(p)) ? `  Resiste por equipo: ${textoResistenciasEquipo(inventarioQueCuenta(p))}` : "",
     (() => {
-      const a = armaduraDe(p);
+      const a = armaduraPuesta(p);
       return `  Armadura: ${a.piezas.length ? textoArmadura(a.piezas) : "ninguna"}${a.deducida && a.piezas.length ? " (deducida del inventario)" : ""}`;
     })(),
     textoMuerte(p) ? `  ${textoMuerte(p)}` : "",
@@ -363,6 +370,7 @@ export function fichaTexto(p: Personaje): string {
     textoBarbero(p),
     textoCantor(p),
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
+    (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),
     (() => { const b = armaduraBloqueaFurtivo(p); return b ? `  ${avisoFichaFurtivo(b)}` : ""; })(),
     p.condiciones.length ? `  Condiciones: ${p.condiciones.join(", ")}${textoEfectos(p.condiciones) ? ` → ${textoEfectos(p.condiciones)}` : ""}` : "",

@@ -52,6 +52,18 @@ export const PIEZAS: Record<string, Pieza> = {
   escamas_naturales: { nombre: "escamas", regiones: TODO, metal: true, prot: { corte: 4, punta: 3, contundente: 1 } },
   piedra: { nombre: "cuerpo de piedra", regiones: TODO, metal: false, prot: { corte: 5, punta: 4, contundente: 1 } },
   hueso: { nombre: "cuerpo de hueso", regiones: TODO, metal: false, prot: { corte: 2, punta: 4, contundente: -2 } },
+  // Armaduras especiales de clase (reforma de armaduras, docs/ARMADURAS.md): pieles y ropa de penitente. Sin metal, sin desventaja de Sigilo; solo cuentan para su clase
+  // (para las demás son ropa) y solo en partidas con `reglas_armadura`. Protección modesta (ninguna se acerca a la coraza 8/6/3).
+  pieles_ceniza: { nombre: "pieles curtidas con ceniza", regiones: ["torso", "abdomen", "brazos"], metal: false, prot: { corte: 3, punta: 2, contundente: 3 } },
+  capucha_trofeo: { nombre: "capucha de trofeo de caza", regiones: ["cabeza", "cuello"], metal: false, prot: { corte: 3, punta: 3, contundente: 2 } },
+  calzas_ceniza: { nombre: "calzas de cuero ceniciento", regiones: ["piernas"], metal: false, prot: { corte: 3, punta: 2, contundente: 3 } },
+  habito_penitente: { nombre: "hábito de penitente", regiones: ["torso", "abdomen", "brazos", "piernas"], metal: false, prot: { corte: 2, punta: 2, contundente: 2 } },
+  vendajes_sangre: { nombre: "vendajes de sangre", regiones: ["torso", "abdomen", "brazos"], metal: false, prot: { corte: 3, punta: 3, contundente: 3 } },
+  cilicio_haema: { nombre: "cilicio de Haema", regiones: ["torso", "abdomen"], metal: false, prot: { corte: 5, punta: 4, contundente: 2 } },
+  // Cicatrices de la penitencia (Flagelante): protección física natural por región, 2 / 3 / 4 según el nivel; las añade armaduraPuesta, no se llevan.
+  cicatrices: { nombre: "cicatrices de la penitencia", regiones: TODO, metal: false, prot: { corte: 2, punta: 2, contundente: 2 } },
+  cicatrices_2: { nombre: "cicatrices de la penitencia", regiones: TODO, metal: false, prot: { corte: 3, punta: 3, contundente: 3 } },
+  cicatrices_3: { nombre: "cicatrices de la penitencia", regiones: TODO, metal: false, prot: { corte: 4, punta: 4, contundente: 4 } },
 };
 export const NOMBRES_PIEZAS = Object.keys(PIEZAS) as [string, ...string[]];
 
@@ -99,11 +111,21 @@ export function reconocerArma(texto?: string): Arma | undefined {
   return texto ? ARMAS.find((a) => a.patron.test(texto)) : undefined;
 }
 
-/** Piezas que lleva un PJ: las de su ficha o, si no tiene, las deducidas de su inventario. */
-export function armaduraDe(p: Personaje): { piezas: string[]; deducida: boolean } {
-  if (p.armadura) return { piezas: p.armadura, deducida: false };
-  const inv = p.inventario.join(" | ").toLowerCase();
+/** Armaduras especiales de clase por su nombre en el inventario (solo partidas con las reglas nuevas): pieza → patrón. */
+export const PATRON_ESPECIAL: Record<string, RegExp> = {
+  pieles_ceniza: /pieles (curtidas )?(con|de) ceniza/i,
+  capucha_trofeo: /capucha de trofeo/i,
+  calzas_ceniza: /calzas de cuero ceniciento/i,
+  habito_penitente: /h[aá]bito de penitente/i,
+  vendajes_sangre: /vendajes de sangre/i,
+  cilicio_haema: /cilicio de haema/i,
+};
+
+/** Piezas que se deducen de un texto de inventario (en minúsculas por dentro; con `nuevas`, también las armaduras especiales de clase). */
+export function deducirPiezas(texto: string, nuevas = false): string[] {
+  let inv = texto.toLowerCase();
   const piezas: string[] = [];
+  if (nuevas) for (const [k, re] of Object.entries(PATRON_ESPECIAL)) if (re.test(inv)) { piezas.push(k); inv = inv.replace(new RegExp(re.source, "gi"), " "); } // el nombre de la pieza especial no dispara las genéricas («pieles»)
   if (/placas completas|armadura de placas|arnés/.test(inv)) piezas.push("placas_completas", "gambeson");
   else {
     if (/coraza|peto/.test(inv)) piezas.push("coraza");
@@ -121,7 +143,13 @@ export function armaduraDe(p: Personaje): { piezas: string[]; deducida: boolean 
     if (/brazales/.test(inv)) piezas.push("brazales");
     if (/grebas/.test(inv)) piezas.push("grebas");
   }
-  return { piezas: [...new Set(piezas)], deducida: true };
+  return [...new Set(piezas)];
+}
+
+/** Piezas que lleva un PJ: las de su ficha o, si no tiene, las deducidas de su inventario. (Lo que CUENTA para su clase lo decide `armaduraPuesta`, armadura_clase_base.ts.) */
+export function armaduraDe(p: Personaje): { piezas: string[]; deducida: boolean } {
+  if (p.armadura) return { piezas: p.armadura, deducida: false };
+  return { piezas: deducirPiezas(p.inventario.join(" | "), (p.reglas_armadura ?? 0) >= 1), deducida: true };
 }
 
 export function regionDe(u: Ubicacion): Region {

@@ -21,7 +21,7 @@ const lanza = (f: () => any): string => { try { const r = f(); return r?.error ?
 const N1 = 1, N5 = nvl(3), N9 = nvl(7), N13 = nvl(11);
 const ATRS = { fue: 12, des: 16, con: 14, int: 10, sab: 14, car: 8 };
 function mk(o: { nivel?: number; combate?: boolean; criatura?: string; pv?: number; clase?: string; raza?: string; inv?: string[] } = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Vel", jugador: "Ana", raza: o.raza ?? "Humano del Faro", clase: o.clase ?? "Flagelante", nivel: o.nivel ?? N5, pv_max: o.pv ?? 40, ca: 14, atributos: ATRS, inventario: o.inv ?? ["Maza", "Cadenas", "Kunai (10)"] });
   E("aparecer_criatura", { nombre: o.criatura ?? "Lobo de Ceniza" });
   const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;

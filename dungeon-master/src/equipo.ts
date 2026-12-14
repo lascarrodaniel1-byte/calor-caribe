@@ -7,6 +7,7 @@ import { CATALIZADORES } from "./magia.js";
 import { VIALES, type NombreVial } from "./viales.js";
 import { precioEquipo } from "./tesoro.js";
 import { ENCANTAMIENTOS_RESISTENTES, MATERIALES_RESISTENTES, PUNTOS_LEVE } from "./resistencia_objeto.js";
+import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 
 export const CALIDADES_OBJETO = ["defectuoso", "normal", "de calidad", "encantado", "maldito", "reliquia", "legendario"] as const;
 export type CalidadObjeto = (typeof CALIDADES_OBJETO)[number];
@@ -56,18 +57,23 @@ export const BASES: Base[] = [
   { nombre: "Ballesta ligera", clase: "arma", detalle: "1d8 perforante, 24/96 m", precio: 25 },
   { nombre: "Ballesta pesada", clase: "arma", detalle: "1d10 perforante, 30/120 m, pesada", precio: 50 },
   { nombre: "Arco largo", clase: "arma", detalle: "1d8 perforante, 45/180 m", precio: 50 },
-  { nombre: "Armadura de cuero", clase: "armadura", detalle: "CA 11 + DES", precio: 10 },
-  { nombre: "Cuero tachonado", clase: "armadura", detalle: "CA 12 + DES", precio: 45 },
-  { nombre: "Armadura de escamas", clase: "armadura", detalle: "CA 14 + DES (máx. 2), desventaja en Sigilo", precio: 50 },
-  { nombre: "Cota de mallas", clase: "armadura", detalle: "CA 16, FUE 13, desventaja en Sigilo", precio: 75 },
-  { nombre: "Coraza", clase: "armadura", detalle: "CA 14 + DES (máx. 2)", precio: 400 },
-  { nombre: "Armadura de placas", clase: "armadura", detalle: "CA 18, FUE 15, desventaja en Sigilo", precio: 1500 },
-  { nombre: "Escudo", clase: "armadura", detalle: "+2 CA", precio: 10 },
+  ...ARMADURAS_CATALOGO,
   { nombre: "Anillo", clase: "accesorio", detalle: "anillo de hierro ennegrecido", precio: 5 },
   { nombre: "Amuleto", clase: "accesorio", detalle: "amuleto con un hueso tallado", precio: 5 },
   { nombre: "Capa", clase: "accesorio", detalle: "capa de lana gris", precio: 2 },
   { nombre: "Yelmo", clase: "accesorio", detalle: "yelmo abollado", precio: 10 },
   { nombre: "Guanteletes", clase: "accesorio", detalle: "guanteletes de cuero y acero", precio: 8 },
+];
+
+/** Armadura especial de clase (reforma de armaduras, docs/ARMADURAS.md): solo cuenta para su clase; para las demás es ropa sin efecto. No lleva desventaja de Sigilo ni suma CA: protege por región (PIEZAS de armadura.ts). */
+export interface BaseEspecial extends Base { para: string; pieza: string; rareza: "común" | "poco común" | "rara" }
+export const ARMADURAS_ESPECIALES: BaseEspecial[] = [
+  { nombre: "Pieles de ceniza", clase: "armadura", para: "Berserker de Ceniza", pieza: "pieles_ceniza", rareza: "común", precio: 45, detalle: "pieles curtidas con ceniza (torso, abdomen y brazos 3/2/3); armadura especial del Berserker: no anula su Defensa sin armadura, sin desventaja de Sigilo" },
+  { nombre: "Capucha de trofeo de caza", clase: "armadura", para: "Berserker de Ceniza", pieza: "capucha_trofeo", rareza: "poco común", precio: 70, detalle: "cráneo y piel de una pieza grande (cabeza y cuello 3/3/2); armadura especial del Berserker, sin desventaja de Sigilo" },
+  { nombre: "Calzas de cuero ceniciento", clase: "armadura", para: "Berserker de Ceniza", pieza: "calzas_ceniza", rareza: "común", precio: 35, detalle: "cuero curtido con ceniza (piernas 3/2/3); armadura especial del Berserker, sin desventaja de Sigilo" },
+  { nombre: "Hábito de penitente", clase: "armadura", para: "Flagelante", pieza: "habito_penitente", rareza: "común", precio: 20, detalle: "hábito ritual de lana basta (cuerpo salvo la cabeza 2/2/2); armadura especial del Flagelante, sin desventaja de Sigilo" },
+  { nombre: "Vendajes de sangre", clase: "armadura", para: "Flagelante", pieza: "vendajes_sangre", rareza: "poco común", precio: 60, detalle: "vendas y sudario de penitente empapados de sangre ritual (torso, abdomen y brazos 3/3/3); armadura especial del Flagelante, sin desventaja de Sigilo" },
+  { nombre: "Cilicio de Haema", clase: "armadura", para: "Flagelante", pieza: "cilicio_haema", rareza: "rara", precio: 150, detalle: "cilicio de cuerda y púas que se lleva sobre la piel (torso y abdomen 5/4/2); armadura especial del Flagelante, sin desventaja de Sigilo" },
 ];
 
 const ENCANTAMIENTOS: Record<Clase, [string, string][]> = {
@@ -211,7 +217,9 @@ export function generarUno(partida: Partida, origen: Origen, clase?: Clase, cali
     }
     calidad = "reliquia"; // ya se encontraron todas
   }
-  const candidatos = BASES.filter((b) => (clase ? b.clase === clase : calidad !== "normal" && calidad !== "defectuoso" && calidad !== "de calidad" ? true : b.clase !== "accesorio"));
+  // Reforma de armaduras: solo las partidas nuevas ven las armaduras especiales de clase en el botín y las tiendas (las antiguas, el mismo reparto de siempre); la rara, solo en hallazgos y jefes.
+  const especiales: Base[] = partida.reglas_armadura ? ARMADURAS_ESPECIALES.filter((b) => b.rareza !== "rara" || origen === "hallazgo" || origen === "jefe") : [];
+  const candidatos = [...BASES, ...especiales].filter((b) => (clase ? b.clase === clase : calidad !== "normal" && calidad !== "defectuoso" && calidad !== "de calidad" ? true : b.clase !== "accesorio"));
   const base = elegir(candidatos);
   const id = nuevoId(partida);
   let nombre = base.nombre;

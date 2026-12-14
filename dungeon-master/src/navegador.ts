@@ -32,6 +32,8 @@ import * as encuentros from "./encuentros.js";
 import * as regentes from "./regentes.js";
 import { mitigacion, textoRunas } from "./cazador.js";
 import { estadoDelAsalto } from "./combate.js";
+import { REGLAS_ARMADURA_CLASE, reglasArmaduraNuevas } from "./armadura_clase_base.js";
+import { REGLAS_FURIA_ARMADURA } from "./furia_base.js";
 import { bloqueSituacion, catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
 import { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa } from "./fases.js";
@@ -109,6 +111,15 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
     if (x) return `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}`;
     return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+  }
+  // Reforma de armaduras (solo partidas nuevas): las reglas de armadura por clase viajan con equipo y con las clases a las que afectan; el prompt fijo no las lleva.
+  if (reglasArmaduraNuevas(p)) {
+    if (t === "equipo") return `${consultarReglas("equipo")}\n\n${REGLAS_ARMADURA_CLASE}`;
+    if (t === "clase") {
+      const quien = ["mercenario", "berserker", "flagelante", "caballero"].find((c) => n.includes(c) || (n.length >= 3 && c.includes(n)));
+      if (quien === "mercenario") return REGLAS_ARMADURA_CLASE;
+      if (quien) return `${consultarReglas("clase", String(nombre)).replace(REGLAS_FURIA_ARMADURA, "")}\n${REGLAS_ARMADURA_CLASE}`;
+    }
   }
   return null;
 }

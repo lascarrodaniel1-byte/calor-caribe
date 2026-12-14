@@ -5,7 +5,7 @@ import { reconocerArma, PIEZAS } from "./armadura.js";
 import { CATALOGO, reconocer, REGLA_AGOTAMIENTO } from "./condiciones.js";
 import { buscarDote, DOTES } from "./dotes.js";
 import { rotuloDote } from "./dotes_base.js";
-import { BASES } from "./equipo.js";
+import { ARMADURAS_ESPECIALES, BASES } from "./equipo.js";
 import { fichaTexto, type Partida, type Personaje } from "./estado.js";
 import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
@@ -94,7 +94,7 @@ function ayudaObjeto(partida: Partida, p: Personaje, nombre: string): Ayuda {
     if (reg.identificado) cuerpo.push(`Identificado: ${reg.verdad}`);
     else cuerpo.push("Aún no lo has identificado: puede esconder algo más.");
   }
-  const base = BASES.find((b) => norm(nombre).includes(norm(b.nombre)) || norm(b.nombre).includes(norm(nombre)));
+  const base = [...BASES, ...ARMADURAS_ESPECIALES].find((b) => norm(nombre).includes(norm(b.nombre)) || norm(b.nombre).includes(norm(nombre)));
   if (base) cuerpo.push(`${base.nombre}: ${base.detalle}.`);
   const arma = reconocerArma(nombre);
   if (arma) cuerpo.push(`Arma (${arma.tipo}): ${arma.penetracion > 0 ? `penetra ${arma.penetracion} de armadura` : arma.penetracion < 0 ? "ligera contra el metal" : "no atraviesa más armadura que otras"}${"brutal" in arma && (arma as { brutal?: number }).brutal ? `, brutal (+${(arma as { brutal?: number }).brutal} contra heridas)` : ""}.`);

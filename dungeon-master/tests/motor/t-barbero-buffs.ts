@@ -21,7 +21,7 @@ const lanza = (f: () => any): string => { try { const r = f(); return r?.error ?
 const BAR = "Barbero-Cirujano";
 const ATRS = { fue: 10, des: 14, con: 12, int: 10, sab: 16, car: 10 }; // mejor atributo SAB +3; competencia +2 (nivel 3) → CD 13
 function mk(o: { nivel?: number; combate?: boolean } = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Vesa", jugador: "Ana", raza: "Humano del Faro", clase: BAR, nivel: o.nivel ?? nvl(2), pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Herramientas de cirujano"], dote: "Terco" });
   E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Espada larga"], dote: "Terco" });
   E("aparecer_criatura", { nombre: "Lobo de Ceniza" });

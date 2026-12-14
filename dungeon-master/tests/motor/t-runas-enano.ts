@@ -18,7 +18,7 @@ const lanza = (f: () => any): string => { try { const r = f(); return r?.error ?
 const ENA = "Enano de Karak-Dûm";
 const ATRS = { fue: 16, des: 12, con: 14, int: 10, sab: 12, car: 9 }; // competencia +2 (nivel 7: +3) → CD de la runa 8 + comp + CON(+2)
 function mk(o: { nivel?: number; inv?: string[]; combate?: boolean } = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Durin", jugador: "Ana", raza: ENA, clase: "Mercenario del Cuervo", nivel: o.nivel ?? nvl(5), pv_max: 60, ca: 14, atributos: ATRS, inventario: o.inv ?? ["Hacha de guerra", "Espada larga", "Cota de mallas", "Mena de hierro (3)"] });
   E("aparecer_criatura", { nombre: "Lobo de Ceniza" });
   const j = Object.values(p.jefes)[0] as any; j.pv = j.pv_max = 500;

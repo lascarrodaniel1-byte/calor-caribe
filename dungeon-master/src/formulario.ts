@@ -9,6 +9,7 @@ import { RAZA_DRACONIANO, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./dr
 import { CLASE_CANTOR, INSTRUMENTOS, NOMBRE_PERICIA, PERICIAS_POSIBLES } from "./bardo_base.js";
 import { avisoFormularioFuria } from "./furia_base.js";
 import { avisoFormularioFurtivo } from "./degollador_base.js";
+import { avisoFormularioArmaduraClase } from "./armadura_clase_base.js";
 import { buscarSubespecie, DATOS_SUBESPECIES, RAZA_CON_SUBESPECIE } from "./subespecies.js";
 
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
@@ -62,6 +63,16 @@ const NOTA_ARMADURA_CLASE: Record<string, string> = {
   Degollador: "Armadura: solo hace ataque furtivo con armadura ligera (cuero o cuero tachonado); con media o pesada, no.",
 };
 
+/** Lo mismo con la reforma de armaduras (partidas nuevas, docs/ARMADURAS.md): qué armadura cuenta en cada clase. */
+const NOTA_ARMADURA_NUEVA: Record<string, string> = {
+  "Caballero Juramentado": "Armadura: es el único que lleva armadura pesada (cota de mallas, placas), con sus costes: desventaja en Sigilo y en pruebas de DES, más sed y vulnerabilidad al rayo.",
+  "Mercenario del Cuervo": "Armadura: ligera y media y escudos; la pesada no cuenta (solo el Caballero la lleva).",
+  "Berserker de Ceniza": "Armadura: solo pieles y cuero (y sus pieles especiales); la media y la pesada no cuentan. Defensa sin armadura: CA 10 + DES + CON, con escudo.",
+  Degollador: "Armadura: solo hace ataque furtivo con armadura ligera (cuero o cuero tachonado); con media, no; la pesada no cuenta.",
+  Flagelante: "Armadura: ninguna ni escudo; su hábito, vendajes y cilicio sí cuentan. CA 10 + DES + SAB + 1 y cicatrices que protegen en todo el cuerpo.",
+};
+const NOTA_ARMADURA_GENERAL = "Armadura: ligera y media y escudos; la pesada no cuenta (solo el Caballero la lleva).";
+
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
   [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
@@ -70,7 +81,7 @@ const NOTA_CLASE: Record<string, string> = {
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
   razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion, rasgos: r.rasgos })),
-  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
+  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: NOTA_ARMADURA_NUEVA[c.nombre] ?? NOTA_ARMADURA_GENERAL, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
   /** Solo el Cantor de Pira: instrumento inicial (uno) y habilidades con Pericia (dos, entre las de oficio; por defecto Persuasión y Engaño). */
@@ -179,11 +190,17 @@ export function validarFicha(f: DatosFicha): string[] {
 /** Aviso corto del formulario: el equipo inicial de la clase más el extra, ¿bloquean la furia de un Berserker (armadura de CA > 14)? "" si no. */
 export const avisoFuriaFormulario = (clase: string, extra: string): string => avisoFormularioFuria(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
-/** Aviso de armadura del formulario: furia (Berserker, CA > 14) o ataque furtivo (Degollador, solo armadura ligera); "" si no hay. */
-export const avisoArmaduraFormulario = (clase: string, extra: string): string => avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
+/** Equipo inicial de la clase: el de las partidas nuevas (reforma de armaduras) o el de siempre. */
+export const equipoInicialDe = (clase: string, nuevas = false): string => { const c = CLASES.find((x) => x.nombre === clase); return (nuevas ? c?.equipoNuevo : undefined) ?? c?.equipo ?? ""; };
+
+/** Aviso de armadura del formulario. Reglas antiguas: furia (Berserker, CA > 14) o ataque furtivo (Degollador, solo ligera). Partidas nuevas (`nuevas`): la armadura que su clase no puede llevar no cuenta, o el furtivo del Degollador con armadura media. "" si no hay. */
+export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = false): string =>
+  nuevas
+    ? avisoFormularioArmaduraClase(clase, equipoInicialDe(clase, true), extra) || avisoFormularioFurtivo(clase, equipoInicialDe(clase, true), extra, true)
+    : avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
-export function textoFicha(f: DatosFicha): string {
+export function textoFicha(f: DatosFicha, nuevas = false): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
   const fin = finales(f);
   const r = RAZAS.find((x) => x.nombre === f.raza);
@@ -199,13 +216,13 @@ export function textoFicha(f: DatosFicha): string {
     `PV: ${pvIniciales(f)} (dado de golpe máximo + mod. CON)`,
     f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
-    `Equipo: el inicial de la clase (${c?.equipo})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
+    `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,
     f.raza === RAZA_DRACONIANO ? `Draconiano de Hollín: no recibe el don arcano MÁGICO (si su tirada fue 20, queda sin don; el físico sí vale) y tiene desventaja en las salvaciones contra magia. guardar_personaje lo aplica solo.` : "",
     subsp ? `Subespecie: ${subsp.nombre} (guárdala con guardar_personaje {subespecie: «${subsp.id}»}; no cambia los atributos, que ya llevan el bono racial). Aspecto: ${subsp.aspecto}` : "",
     f.raza === "Humano del Faro" ? `Dote gratis del Humano del Faro: «${f.dote}»${f.opcion_dote ? ` (opción ${f.opcion_dote})` : ""} (pásala a guardar_personaje como dote${f.opcion_dote ? " y opcion_dote" : ""}).` : "",
     f.estilo ? `Estilo marcial: ${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo} (guárdalo con arte_marcial {accion: aprender, quien: «${f.nombre.trim()}», arte: «${ESTILOS.find((x) => x.id === f.estilo)?.nombre ?? f.estilo}», via: «clase»} justo después de guardar_personaje)` : "",
-    avisoArmaduraFormulario(f.clase, f.extra),
+    avisoArmaduraFormulario(f.clase, f.extra, nuevas),
     f.clase === "Cazador de Brujas" ? "Mascota: si el jugador nombró un halcón o un ratón (en el trasfondo o en el equipo extra), ese; si no, elige tú según su trasfondo, y guárdala con mascota {accion: elegir} justo después de guardar la ficha." : "",
     f.clase === "Caballero Juramentado" ? "Juramento: elige tú, sin preguntar, 1 a 3 votos de Ka'i (Verdad, Amparo, Lealtad, Luz, Descanso, Merced) acordes a su trasfondo y guárdalos con juramento {accion: jurar} justo después de guardar la ficha." : "",
   ]

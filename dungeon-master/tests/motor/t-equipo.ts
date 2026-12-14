@@ -1,7 +1,7 @@
 // Equipo y botín (src/equipo.ts): generarBotin sin excepciones en todos los orígenes, legendarias (con 1 libre ya no se tira un 1d1),
 // calidad/clase válidas y distribución básica. Los dados están fijados cuando el resultado depende de ellos.
 import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
-import { generarBotin, generarUno, LEGENDARIAS, ORIGENES, CALIDADES_OBJETO, BASES } from "../../src/equipo.ts";
+import { generarBotin, generarUno, LEGENDARIAS, ORIGENES, CALIDADES_OBJETO, BASES, ARMADURAS_ESPECIALES } from "../../src/equipo.ts";
 import { perfilDePersonaje } from "../../src/rasgos.ts";
 import { iniciarRegistroDados, liberarDados, tirar } from "../../src/dados.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
@@ -73,7 +73,7 @@ for (const origen of ORIGENES) {
 for (const clase of ["arma", "armadura", "accesorio"] as const) {
   const p = nueva(); const r = generarBotin(p, { origen: "hallazgo", cantidad: 8, clase, calidad: "normal", incluir_viales: false });
   const nombres = Object.values<any>(p.objetos).map((o) => o.nombre).filter((n) => !n.startsWith("Huevo de piedra")); // el Behelit (3 por mil) es otro objeto: sin él la prueba fallaba ~1 de cada 14 veces
-  t(nombres.length === 8 && nombres.every((n) => BASES.some((b) => b.clase === clase && n.startsWith(b.nombre))), `clase «${clase}» respetada`, r.dm.slice(0, 60));
+  t(nombres.length === 8 && nombres.every((n) => [...BASES, ...ARMADURAS_ESPECIALES].some((b) => b.clase === clase && n.startsWith(b.nombre))), `clase «${clase}» respetada`, r.dm.slice(0, 60));
 }
 // Calidad pedida respetada (no legendaria; el Behelit raro es otro objeto, siempre reliquia)
 for (const c of ["defectuoso", "normal", "de calidad", "encantado", "maldito", "reliquia"] as const) {

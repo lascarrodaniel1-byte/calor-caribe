@@ -16,7 +16,7 @@ const lanza = (f: () => any): string => { try { const r = f(); return r?.error ?
 const ELFO = "Elfo Marchito";
 const ATRS = { fue: 12, des: 16, con: 12, int: 14, sab: 12, car: 10 };
 function mk(o: { combate?: boolean; inv?: string[] } = {}) {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_armadura; /* reglas de armadura ANTIGUAS: partida empezada antes de la reforma (la reforma: t-armadura-*.ts) */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Elwen", jugador: "Ana", raza: ELFO, clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: o.inv ?? ["Arco largo", "Espada corta", "Flechas (20)"] });
   E("guardar_personaje", { don_arcano: false, nombre: "Hugo", jugador: "Hugo", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 40, ca: 13, atributos: ATRS, inventario: ["Arco largo"], dote: "Terco" });
   E("aparecer_criatura", { nombre: "Lobo de Ceniza" });

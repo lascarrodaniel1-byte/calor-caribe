@@ -3,7 +3,7 @@
 // El número lo manda el CATÁLOGO de equipo.ts (detalle «CA n»), no el nombre del objeto: un «Cota de mallas ignífuga» o «Armadura de placas de buena factura» se evalúa por su base.
 // Escudo: no cuenta. Armadura sin base en el catálogo y sin nombre reconocible (loriga, brigantina…): no bloquea.
 import { BASES } from "./equipo.js";
-import { armaduraDe } from "./armadura.js";
+import { armaduraPuesta, baseDePieza, reglasArmaduraNuevas } from "./armadura_clase_base.js";
 import type { Personaje } from "./estado.js";
 
 export const CA_MAX_FURIA = 14;
@@ -28,11 +28,12 @@ export function caBaseDeCatalogo(nombre: string): number | undefined {
 
 export interface ArmaduraFuria { nombre: string; ca: number }
 
-/** La armadura de mayor CA base que lleva (por piezas de la ficha o deducida del inventario); null si no lleva ninguna reconocible. */
-export function armaduraMasPesada(p: Pick<Personaje, "inventario" | "armadura">): ArmaduraFuria | null {
+/** La armadura de mayor CA base que lleva (por piezas de la ficha o deducida del inventario); null si no lleva ninguna reconocible. Con las reglas nuevas (reforma de armaduras) solo mira lo que CUENTA para su clase, y loriga y brigantina ya tienen base. */
+export function armaduraMasPesada(p: Pick<Personaje, "inventario" | "armadura"> & { clase?: string; nivel?: number; reglas_armadura?: number }): ArmaduraFuria | null {
   let mejor: ArmaduraFuria | null = null;
-  for (const k of armaduraDe(p as Personaje).piezas) {
-    const nombre = BASE_DE_PIEZA[k];
+  const nuevas = reglasArmaduraNuevas(p);
+  for (const k of armaduraPuesta({ clase: "", nivel: 1, ...p } as Personaje).piezas) {
+    const nombre = nuevas ? baseDePieza(k, true) : BASE_DE_PIEZA[k];
     const ca = nombre ? caBaseDeCatalogo(nombre) : undefined;
     if (nombre && ca !== undefined && (!mejor || ca > mejor.ca)) mejor = { nombre, ca };
   }
@@ -40,7 +41,7 @@ export function armaduraMasPesada(p: Pick<Personaje, "inventario" | "armadura">)
 }
 
 /** ¿Lleva una armadura que le impide la furia? (solo el Berserker de Ceniza; CA base > CA_MAX_FURIA). Devuelve cuál, o null. */
-export function armaduraBloqueaFuria(p: Pick<Personaje, "clase" | "inventario" | "armadura">): ArmaduraFuria | null {
+export function armaduraBloqueaFuria(p: Pick<Personaje, "clase" | "inventario" | "armadura"> & { nivel?: number; reglas_armadura?: number }): ArmaduraFuria | null {
   if (p.clase !== CLASE_FURIA) return null;
   const a = armaduraMasPesada(p);
   return a && a.ca > CA_MAX_FURIA ? a : null;

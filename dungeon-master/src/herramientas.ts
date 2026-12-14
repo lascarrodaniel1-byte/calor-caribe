@@ -1463,6 +1463,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
           for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
+        { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         if (p.tatuajes?.length || p.pv_runa) { if (p.pv_runa && previo && p.pv_max !== previo.pv_max) delete p.pv_runa; ajustarPvRuna(p); } // Corazón de Haema: el pv_max nuevo es el base y el tatuaje se suma encima
         p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;
