@@ -148,6 +148,64 @@ export function ajusteCaPorArmadura(p: Personaje, ca: number, escudoYaRestado: b
   return r;
 }
 
+// ---------------------------------------------------------------- costes de la armadura pesada (solo Caballero; se aplican a lo que CUENTA)
+export interface ArmaduraDeCuerpo { pieza: string; base: string; ca: number; item?: string; silenciosa: boolean }
+/** Armaduras de cuerpo del catálogo que cuentan: su base, su CA y, si se encuentra, el objeto del inventario (para «silenciosa»). */
+export function armadurasDeCuerpo(p: ParaArmadura): ArmaduraDeCuerpo[] {
+  const nuevas = reglasArmaduraNuevas(p);
+  const d = mod(valor(p as Personaje, "des"));
+  return armaduraPuesta(p).piezas.flatMap((k) => {
+    const base = baseDePieza(k, nuevas);
+    if (!base) return [];
+    const item = p.inventario.find((x) => deducirPiezas(x, nuevas).includes(k));
+    return [{ pieza: k, base, ca: caDeBase(base, d), item, silenciosa: !!item && /silenciosa/i.test(item) }];
+  });
+}
+const aplica = (p: ParaArmadura) => reglasArmaduraNuevas(p);
+const conPiezas = (p: ParaArmadura, ks: Set<string>) => armadurasDeCuerpo(p).filter((a) => ks.has(a.pieza));
+
+/** Desventaja en una prueba por la armadura que lleva, o null. `hab`: clave de la habilidad (sigilo, acrobacias, juego_de_manos…); `atributo`: el de la prueba. */
+export function desventajaPorArmadura(p: ParaArmadura, hab: string | undefined, atributo: string | undefined): string | null {
+  if (!aplica(p)) return null;
+  const cuerpos = armadurasDeCuerpo(p);
+  if (hab === "sigilo") { const a = cuerpos.find((x) => /desventaja en Sigilo/i.test(detalleDe(x.base)) && !x.silenciosa); if (a) return `${a.base}: desventaja en Sigilo`; }
+  const placas = cuerpos.find((x) => x.pieza === "placas_completas");
+  if (placas && atributo === "des") return "Armadura de placas: desventaja en las pruebas de DES";
+  const mallas = cuerpos.find((x) => x.pieza === "cota_malla" || x.pieza === "loriga");
+  if (mallas && (hab === "acrobacias" || hab === "juego_de_manos")) return `${mallas.base}: desventaja en Acrobacias y Juego de manos`;
+  return null;
+}
+/** Desventaja en las salvaciones de DES (solo la armadura de placas). */
+export const desventajaSalvacionDes = (p: ParaArmadura): string | null => (aplica(p) && conPiezas(p, new Set(["placas_completas"])).length ? "Armadura de placas: desventaja en las salvaciones de DES" : null);
+/** Multiplicador de sed por la armadura (mallas y loriga ×1,25; placas ×1,5). */
+export const FACTOR_SED_MALLAS = 1.25, FACTOR_SED_PLACAS = 1.5;
+export function factorSedArmadura(p: ParaArmadura): number {
+  if (!aplica(p)) return 1;
+  const c = armadurasDeCuerpo(p);
+  return c.some((x) => x.pieza === "placas_completas") ? FACTOR_SED_PLACAS : c.some((x) => x.pieza === "cota_malla" || x.pieza === "loriga") ? FACTOR_SED_MALLAS : 1;
+}
+/** Vulnerabilidades por el metal: mallas y loriga, al daño eléctrico; placas, al eléctrico y al de trueno. */
+export function vulnerabilidadesPorArmadura(p: ParaArmadura): { tipo: "eléctrico" | "trueno"; motivo: string }[] {
+  if (!aplica(p)) return [];
+  const c = armadurasDeCuerpo(p);
+  const out: { tipo: "eléctrico" | "trueno"; motivo: string }[] = [];
+  const placas = c.some((x) => x.pieza === "placas_completas"), mallas = c.some((x) => x.pieza === "cota_malla" || x.pieza === "loriga");
+  if (placas || mallas) out.push({ tipo: "eléctrico", motivo: `${placas ? "Armadura de placas" : "Cota de mallas"}: el metal conduce el rayo` });
+  if (placas) out.push({ tipo: "trueno", motivo: "Armadura de placas: suena como una campana ante el trueno" });
+  return out;
+}
+/** FUE mínima de la armadura de cuerpo pesada que lleva y no alcanza (la del catálogo: 13 mallas y loriga, 15 placas); null si cumple o no aplica. */
+export function faltaFuerzaArmadura(p: Personaje): { base: string; minima: number } | null {
+  if (!aplica(p)) return null;
+  const fue = valor(p, "fue");
+  for (const a of armadurasDeCuerpo(p)) {
+    const m = /FUE (\d+)/.exec(detalleDe(a.base));
+    if (m && fue < Number(m[1])) return { base: a.base, minima: Number(m[1]) };
+  }
+  return null;
+}
+
+
 // ---------------------------------------------------------------- avisos y reglas
 /** Nombres de lo que lleva pero no cuenta (armaduras y escudo); vacío con las reglas antiguas o si todo cuenta. */
 export function nombresQueNoCuentan(p: ParaArmadura): string[] {

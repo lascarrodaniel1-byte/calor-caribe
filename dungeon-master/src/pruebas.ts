@@ -11,6 +11,7 @@ import { distanciaPlano } from "./espacio.js";
 import { bonoClima } from "./clima.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
 import { estaEnAgua, estaSumergido } from "./agua.js";
+import { desventajaPorArmadura } from "./armadura_clase_base.js";
 import { ventajaPrueba, type ContextoPrueba } from "./subespecies.js";
 import { ventajaPruebaDraconiana } from "./draconiano.js";
 import { ventajaPruebaRacial } from "./razas_buffs.js";
@@ -143,7 +144,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
     return { texto: `🎲 ${pj.nombre}: ${s.texto}${bcS.bono ? ` [${bcS.texto}]` : ""} — ${d.motivo} (${s.exito ? "ÉXITO" : "FALLO"}, ${s.margen >= 0 ? "+" : ""}${s.margen})`, exito: s.exito };
   }
   const efP = efectos(pj.condiciones);
-  const hayD = !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)); // huesos que crujen (Segador, Deuda 5+)
+  const hayD = !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)) || !!desventajaPorArmadura(pj, hab, attr); // huesos que crujen (Segador, Deuda 5+)
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
   const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
@@ -166,7 +167,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

@@ -150,6 +150,10 @@ El **Draconiano de Hollín** es «bien» con el calor y con el frío (la mitad d
 
 Todos los demás (Humano del Faro, Elfo Marchito, Mercenario del Cuervo, Degollador, Segador, Hechicero, Barbero-Cirujano) son neutrales. El Caballero Juramentado «mal con el calor» se aplica solo por la clase (no se comprueba el blindaje de la ficha).
 
+## Sed de la armadura pesada (reforma de armaduras, solo partidas nuevas)
+
+Aparte del clima, y **haya o no calendario**: el Caballero Juramentado con **cota de mallas o loriga** que CUENTA acumula sed un **25 % más deprisa** (llega a «con sed» a las 9,6 h en vez de a las 12) y con **armadura de placas**, un **50 % más** (a las 8 h). Beber lo reinicia como siempre. La armadura que no cuenta (la lleva otra clase) no cambia nada, ni las partidas empezadas antes de la reforma (sin `reglas_armadura`). Detalle en `docs/ARMADURAS.md`.
+
 ## Tritones y la lluvia (CONFIRMADA)
 
 «Bendición de la lluvia»: con llovizna, lluvia o tormenta (la niebla no cuenta) y **al aire libre** (no en posada, fortaleza, mazmorra, cueva ni templo; sin dato del lugar se asume exterior), el Tritón no acumula sed (ni el extra por calor ni el ×2 de estar en tierra; la que ya tenía no se la quita: para eso, beber), la piel reseca se renueva (cuenta como mojado) y sale la condición «piel reseca» si la tenía, y gana **+1** (**+2** en tormenta) a ataques, pruebas de habilidad y salvaciones de la herramienta `prueba`, con «lluvia +1» en el desglose. Solo con calendario activo. El aviso «🌧 La lluvia sacia al Tritón» sale una vez al empezar la lluvia.

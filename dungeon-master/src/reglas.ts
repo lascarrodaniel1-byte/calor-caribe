@@ -9,6 +9,7 @@ import { efectos } from "./condiciones.js";
 import { desventajaRacial, modoMiedoPersonaje, sentidoDelPeligro, ventajaRacial } from "./rasgos.js";
 import { tieneArte } from "./estilos_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
+import { desventajaSalvacionDes } from "./armadura_clase_base.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 
@@ -53,7 +54,7 @@ export function salvacion(
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };
   const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0);
   const miedo = modoMiedoPersonaje(p, opciones.contra); // el carácter ante el miedo: sereno, fanático, valiente, sin terror (ventaja) o cobarde (desventaja)
-  const debil = desventajaRacial(p, opciones.contra) ?? miedo.desventaja;
+  const debil = desventajaRacial(p, opciones.contra) ?? miedo.desventaja ?? (a === "des" ? desventajaSalvacionDes(p) : null) ?? undefined; // la armadura de placas (Caballero, reglas nuevas)
   const desv = !!opciones.desventaja || !!debil || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)
   // La fortaleza del Berserker (CON) y la esquiva del Degollador (DES): ventaja en esas salvaciones.
   const racial = ventajaRacial(p, opciones.contra) ?? miedo.ventaja;

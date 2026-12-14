@@ -3,6 +3,7 @@
 import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import type { Partida, Personaje } from "./estado.js";
 import { salvacion, marcarMuerto, mod, valor } from "./reglas.js";
+import { factorSedArmadura } from "./armadura_clase_base.js";
 import { textoReloj } from "./espacio.js";
 import { alAireLibre, condicionesDe, diaDePartida, factorHambreDe, factorSedDe, factorViajeGrupo, lluviaAbierta, regionActual } from "./clima.js";
 
@@ -37,6 +38,13 @@ function acumularClima(partida: Partida, p: Personaje, s: Sustento, ahora: numbe
     else if (!cubierto) s.extraSed = (s.extraSed ?? 0) + seg * (factorSedDe(c, p) - 1);
     s.extraHambre = (s.extraHambre ?? 0) + seg * (factorHambreDe(c, p) - 1);
   }
+}
+/** Sed extra por llevar armadura pesada (mallas ×1,25; placas ×1,5; solo el Caballero y solo en partidas con las reglas nuevas). Corre con el reloj, haya o no calendario. */
+function acumularArmadura(p: Personaje, s: Sustento, ahora: number): void {
+  const ini = s.vistoArmadura; s.vistoArmadura = ahora;
+  if (ini === undefined || ahora <= ini) return;
+  const f = factorSedArmadura(p);
+  if (f > 1) s.extraSed = (s.extraSed ?? 0) + (ahora - ini) * (f - 1);
 }
 const ES_PIEL = /^piel reseca/i;
 /** Un Tritón en tierra acumula sed extra y, tras un día sin mojarse, se le reseca la piel. */
@@ -83,6 +91,8 @@ export interface Sustento {
   extraSed?: number;
   extraHambre?: number;
   vistoClima?: number;
+  /** Última revisión de la sed extra por la armadura pesada. */
+  vistoArmadura?: number;
   /** Tritón: ¿está sacándole la sed la lluvia (para no repetir el aviso)? */
   lluvia?: boolean;
   /** Tritón: última vez que el reloj se revisó y última vez que se mojó del todo. */
@@ -129,6 +139,7 @@ export function revisarSustento(partida: Partida): string[] {
   for (const p of vivos(partida)) {
     const s = estado(partida, p);
     acumularClima(partida, p, s, ahora);
+    acumularArmadura(p, s, ahora);
     const piel = secarTriton(partida, p, s, ahora);
     const sinComer = Math.floor(segSinComer(s, ahora) / DIA);
     const sinBeber = Math.floor(segSinBeber(p, s, ahora) / DIA);

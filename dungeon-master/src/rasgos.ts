@@ -1,5 +1,6 @@
 // Rasgos que el MOTOR aplica solo (sin que el DM tenga que acordarse). Los umbrales de nivel pasan por nvl() (niveles.ts).
 // Lo que no está aquí lo aplica el DM con su herramienta o lo narra; ver docs/AUDITORIA_RASGOS.md.
+import { vulnerabilidadesPorArmadura } from "./armadura_clase_base.js";
 import type { Personaje } from "./estado.js";
 import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type ResultadoDano, type TipoDano } from "./danos.js";
 import { juramentoActivo } from "./juramento_base.js";
@@ -53,7 +54,8 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   for (const x of proteccionesRunas(p)) { if (!reduce.some((r) => r.tipo === x.tipo)) reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === x.tipo)) ventajaEstado.push({ tipo: x.tipo, motivo: x.fuente }); } // Runa de forja del Enano: protección leve, como una prenda de material
   const costra = costraHaema(p); // Costra del cauterio (Flagelante): protección leve al fuego; no suma a una resistencia completa ni a otra leve del mismo tipo
   if (costra && !reduce.some((r) => r.tipo === "fuego")) { reduce.push({ tipo: "fuego", motivo: `Costra del cauterio (leve, −${costra})`, puntos: costra }); if (!ventajaEstado.some((r) => r.tipo === "fuego")) ventajaEstado.push({ tipo: "fuego", motivo: "Costra del cauterio" }); }
-  return { resiste, ...(reduce.length ? { reduce, ventajaEstado } : {}) };
+  const vulnerable: ReglaDano[] = vulnerabilidadesPorArmadura(p); // el metal de mallas, loriga y placas (Caballero, reglas nuevas); una resistencia al mismo tipo la anula
+  return { resiste, ...(vulnerable.length ? { vulnerable } : {}), ...(reduce.length ? { reduce, ventajaEstado } : {}) };
 }
 /** Aplica a un personaje un daño ya completo (tras bonificadores, armadura y ventaja) por su tipo: ver `aplicarDano`. */
 export const aplicarDanoAPersonaje = (p: Personaje, cantidad: number, tipo?: TipoDano, o: { fuente?: FuenteDano; mitadSalvacion?: boolean; sinTipoEsFisico?: boolean } = {}): ResultadoDano =>
