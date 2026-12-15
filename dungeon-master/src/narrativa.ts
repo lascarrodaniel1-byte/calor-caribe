@@ -33,6 +33,10 @@ export interface Pnj {
   usadas?: string[];
   /** Un Cantor de Pira le movió la actitud con el Canto (actitud o arenga): quién y qué día del reloj; solo una vez por día (ver bardo.ts). */
   cantada?: { por: string; dia: number };
+  /** Ficha de combate en texto (los datos de `iniciativa {pnj}`: bono de ataque, CA, PV, veteranía…): solo la ven el DM y sus consultas, nunca los jugadores. */
+  ficha?: string;
+  /** Historias o temas que cuenta si se le pregunta (semillas de conversación). Solo el DM las ve. */
+  semillas?: string[];
 }
 
 export type FaseArco = "inicio" | "nudo" | "desenlace";
@@ -187,6 +191,8 @@ export function textoPnj(p: Pnj, corto = false, dichos = MAX_DICHO, partida?: Pa
     `${p.nombre} — ${p.rol || "?"} (saber: ${rangoDe(p.rol, p.saber)}). Estado: ${p.estado || "vivo"}. Voz: ${p.voz || "?"}. Quiere: ${p.quiere || "?"}. Actitud: ${p.actitud || "?"}.` +
     (p.agenda ? ` Agenda: ${p.agenda}.` : "") +
     (p.arco ? ` Arco: ${p.arco}.` : "") +
+    (p.ficha ? ` Ficha de combate (para iniciativa {pnj}): ${p.ficha}` : "") +
+    (p.semillas?.length ? ` Si se le pregunta, puede contar: ${p.semillas.map((x) => `«${x}»`).join(" ")}` : "") +
     (p.dicho.length ? ` Ya ha dicho: ${p.dicho.slice(-dichos).map((x) => `«${x}»`).join(" ")}` : "") +
     (partida ? ((t) => (t ? ` ${t}` : ""))(textoTratoPnj(partida, p)) : "")
   );

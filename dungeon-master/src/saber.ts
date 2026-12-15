@@ -118,6 +118,10 @@ export const TEMAS: TemaSaber[] = [
     erudito: "Las caravanas llevan la sal al Puerto de las Salinas y de ahí por mar a Velmora; la Inquisición y la Llama Gris dependen de ella para el rito de sal y fuego.",
   },
   {
+    id: "llamabrillante", nombre: "La Casa Llamabrillante", claves: ["casa llamabrillante", "llamabrillante", "varok llamabrillante", "varok"],
+    publico: "Casa noble de Aldenmar: la línea dinástica de Varok. Tiene su mansión en la ciudad, en los barrios altos, y da cobijo a aventureros retirados.",
+  },
+  {
     id: "skandia", nombre: "Skandia, las islas del norte", claves: ["skandia", "islas del norte", "skandio", "skandios"],
     publico: "Skandia es un archipiélago helado al noroeste: inviernos larguísimos y casi sin verano. De allí vienen los Berserkers.",
     rumor: "Cuentan que a veces un wyrm o un dragón baja sobre sus poblados y que sus clanes se juran por la sangre y el hacha.",

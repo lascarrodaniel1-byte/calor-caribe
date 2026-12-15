@@ -145,7 +145,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
   t(C.factorViajeGrupo(ca, [ceniz]).factor === 1, "un Cenizo (inmune al calor) no se frena con la tormenta de arena");
   // textos del estado y panel
   const q = nuevaPartida(); normalizarPartida(q); q.calendario = { inicio: C.INICIO_DEFECTO, anomalias: [] }; q.reloj = { segundos: 11 * 3600 } as any;
-  asegurarLugar(q.mapa, { nombre: "Puerto de Skandia" }); q.mapa.posicion = Object.keys(q.mapa.lugares)[0];
+  q.mapa.posicion = asegurarLugar(q.mapa, { nombre: "Puerto de Skandia" }).lugar.id;
   t(C.regionActual(q) === SKA && /el Largo Invierno/.test(C.textoEstacion(q)) && /día 26\/260/.test(C.textoEstacion(q)), "el estado del DM muestra «el Largo Invierno», día 26/260", C.textoEstacion(q).split("\n")[1] ?? "");
   t(C.textoPanel(q)!.texto.startsWith("❄️ Invierno"), "panel: «❄️ Invierno · …»", C.textoPanel(q)!.texto);
   t(/\(Skandia\) \[días por estación: 30\/30\/40\/260\]/.test(C.textoTablaRegiones()) && /Califato zhalsemenida/.test(C.textoTablaRegiones()) && /260 días de 360/.test(C.REGLAS_CLIMA), "la tabla de regiones y las reglas del clima lo recogen");
@@ -280,7 +280,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
   t(JSON.stringify(fixture.calendario ?? null) === antes, "el calendario de la partida no cambia (sin calendario no hay clima nuevo)");
   const sin = nuevaPartida(); normalizarPartida(sin);
   t(C.textoEstacion(sin) === "" && C.climaDe(sin, SKA, 3) === null && C.estacionDe(sin, SKA) === null, "sin calendario todo es neutro también en las zonas nuevas");
-  t(mapaVacio().v === 4 && Object.keys(nuevaPartida().mapa.lugares).length === 0, "una partida nueva no guarda ningún lugar de las zonas nuevas (son datos de código)");
+  t(mapaVacio().v === 4 && Object.values(nuevaPartida().mapa.lugares).every((l) => l.region === "Aldenmar"), "una partida nueva no guarda ningún lugar de las zonas nuevas (son datos de código)");
   t(JSON.stringify(Object.keys(nuevaPartida())).length > 0 && !("zonas" in nuevaPartida()) && !JSON.stringify(nuevaPartida()).includes("Califato"), "el estado guardado no incluye nada nuevo");
 }
 
