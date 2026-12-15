@@ -31,7 +31,7 @@ import type { EstadoBehelit } from "./behelit.js";
 import { textoArmadura } from "./armadura.js";
 import { VERSION_REGLAS_ARMADURA, armaduraPuesta, avisoArmaduraNoCuenta, inventarioQueCuenta, nombresQueNoCuentan } from "./armadura_clase_base.js";
 import { VERSION_REGLAS_FAMA } from "./notoriedad.js";
-import { VERSION_REGLAS_CAIDA } from "./regentes.js";
+import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
@@ -186,6 +186,8 @@ export interface Partida {
   reglas_fama?: number;
   /** Interruptor de «la caída de un regente» (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, `regente accion=caida` da error y todo sigue como era. */
   reglas_caida?: number;
+  /** Interruptor del cuarto regente, el Califa Khosrau I (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, los regentes siguen siendo tres y el Califa no sale como jefe ni en `regente estado`. */
+  reglas_califa?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -252,7 +254,7 @@ export interface Partida {
 }
 
 export function nuevaPartida(): Partida {
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa: mapaVacio() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa: mapaVacio() };
 }
 
 /**

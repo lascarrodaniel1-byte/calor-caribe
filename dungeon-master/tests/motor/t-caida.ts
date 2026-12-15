@@ -14,6 +14,7 @@ const falla = (f: () => unknown): string => { try { f(); return ""; } catch (e) 
 /** Partida sintética con influencia del Juez en Aldenmar y la Marca; `interruptor: false` simula una partida empezada antes. */
 function mundo(interruptor = true): Partida {
   const p = nuevaPartida(); normalizarPartida(p);
+  delete p.reglas_califa; // aquí hablamos de los tres regentes de siempre (el Califa tiene su propia suite, t-califa)
   if (!interruptor) delete p.reglas_caida;
   p.regentes = { influencia: { "Juez Sin Ojos": { Aldenmar: 3, "La Marca Hueca": 2 }, Ysolde: { Aldenmar: 1 } }, espias: {}, relaciones: {}, jugadas: [], sinJugada: 0 };
   return p;

@@ -1185,3 +1185,22 @@ PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,
 **Qué cambia** (solo partidas nuevas, interruptor `reglas_caida`; `docs/REGENTES.md`): `regente accion=caida` marca a un regente como caído sin regreso. Deja de mover ficha, de salir como jefe fuera de zona y de aparecer «de su parte» en sus familias de enemigos. Su influencia por región baja 1 punto cada 6 turnos (`TURNOS_POR_PUNTO`) hasta 0, y `pesoPorInfluencia` lo refleja (cada punto pesa +0,3 sobre su familia: de 3/5 a 0 el peso de la Inquisición pasa de 1,9 a 1 en unos 18 turnos). Un regente vivo que juega en una región con influencia residual del caído gana +1 extra y le resta 1 (ocupar el vacío).
 
 **Medida:** sin simulador; `tests/motor/t-caida.ts` comprueba el desmoronamiento por turnos, el peso decreciente y que el caído no sale como jefe. Sin el interruptor todo es idéntico a antes. Prompt fijo sin cambios (59.187): el detalle va en el retorno de la herramienta.
+
+## 40. El cuarto regente: el Califa Khosrau I (decisión del dueño; cifras = propuesta a confirmar)
+
+**Qué cambia** (solo partidas nuevas, interruptor `reglas_califa`; `docs/REGENTES.md`): `REGENTES` pasa de tres a cuatro con él (alias «califa», «khosrau»…), con tres relaciones nuevas en `BASE` (Juez +1 tregua por la sal, Madre −2 rivalidad, Ysolde 0 neutral), influencia 5 en el Califato, política por la sal, caída, y sale como jefe/emisario fuera de zona (`jefesFuera`; el emisario sigue las reglas de los regentes: ≤ 8 % en persona desde nivel 7, ≤ 75 % emisario, el resto indicios). Sin el interruptor todo es idéntico a antes.
+
+**Ficha** (peligro 5, VD 15; Ysolde 16, Madre 16, Juez 14): CA 18, 230 PV, 9 m; alfanje ×2 (+10, 2d8+5 cortante), Remolino de acero (DES CD 17, 5d8 cortante, mitad, recarga 5-6), Látigo del oficio (DES CD 17, apresado, recarga 5-6), Invocar golem elemental (recarga 5-6; entra a la mitad de sus PV; fuego/agua/aire con «Elemental de …», tierra con «Golem de piedra»), Atar a un djinn (1/combate, entra a la mitad de sus PV) y Ordenar al djinn (acción adicional), Segundo golem (fase II, ≤ 115 PV), 2 legendarias (Tajo del califa = un ataque, Orden muda = el golem o el djinn actúa) y Réplica del alfanje (reacción, 1d8+5). Sin Ceniza, robo ni muerte instantánea.
+
+**Medida.** El simulador del repositorio (`tests/balance/simular.ts --criatura …`, n = 300) ignora habilidades e invocaciones y da, solo con el ataque de la ficha, victoria del grupo de 4 de **100 % / 100 %** a niveles 9 / 13 para Khosrau (Ysolde 100 / 100, Madre 99 / 100, Juez 44 / 92: el Juez es el único con dos ataques fuertes). Para medir el menú se usó una copia con política de DM fuera del repositorio (como §37: 0,2 por asalto una especial en vez de atacar; legendaria con probabilidad 0,5 tras cada turno de un PJ, hasta el máximo; n = 300; el golem y el djinn presentes desde el asalto 1, a la mitad de PV, lo que es una cota alta porque en mesa gastan la acción de Khosrau en llegar):
+
+| Variante (política 0,2 / 0,5, n = 300; victoria del grupo de 4) | Nivel 9 | Nivel 13 |
+|---|---|---|
+| El Juez Sin Ojos (calibración de la copia; §37 daba 15-18 / 80-83) | 19 % | 68 % |
+| Khosrau solo (alfanje, Remolino, Látigo, Tajo) | 97 % | 100 % |
+| Khosrau + 1 Elemental de fuego a mitad de PV | 21 % | 97 % |
+| Khosrau + Elemental de fuego + Djinn, ambos a mitad de PV | 4 % | 83 % |
+
+**Lectura (sin afinar de más).** Solo, el Califa es el más flojo de los regentes (su daño propio ronda 28 por asalto, menos que el Juez); su amenaza está en las invocaciones, igual que en su lore: con un golem queda a la altura del Juez (21 % a nivel 9) y con golem y djinn es mortal a nivel 9 (4 %) y duro pero ganable a nivel 13 (83 %). No queda absurdo: ni invencible ni un jefe de relleno, y en persona es lo que se pide a un regente («mortal para este grupo; planifica un trato o una huida»). Es difícil que llegue a la vez con todo el séquito y con 230 PV: el DM decide cuántas invocaciones sueltan, y la recarga 5-6 y «un golem y un djinn a la vez» las acotan. **Pendiente de confirmar por el dueño.** Si la mesa lo ve demasiado letal a nivel 9: que el djinn no entre hasta la fase II o que Atar a un djinn sea 1/combate sin recarga y sin Ordenar.
+
+**Condiciones sin automatizar:** ninguna nueva (todas son del catálogo: «apresado»). Prompt fijo sin cambios (59.187): el Califa va en datos y retornos bajo demanda. Pruebas: `tests/motor/t-califa.ts`.

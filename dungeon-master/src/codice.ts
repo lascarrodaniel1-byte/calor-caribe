@@ -6,6 +6,7 @@ import { BESTIARIO, buscarCriatura, criaturaDelCatalogo as delCatalogo, type Cri
 import type { PnjCombate } from "./combate.js";
 import type { Partida } from "./estado.js";
 import { MUERTO } from "./narrativa.js";
+import { reglasCalifaNuevas } from "./regentes.js";
 import { buscarTema, TEMAS, type Capa, type TemaSaber } from "./saber.js";
 
 export interface RegistroCodice {
@@ -175,7 +176,7 @@ function visible(p: Partida, c: Criatura): boolean {
 export function bestiarioGrupo(p: Partida): { entradas: EntradaCodice[]; ocultos: number } {
   const entradas: EntradaCodice[] = [];
   let ocultos = 0;
-  for (const c of BESTIARIO) { if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; }
+  for (const c of BESTIARIO) { if (c.soloConCalifa && !reglasCalifaNuevas(p)) continue; if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; } // el cuarto regente no existe sin `reglas_califa`
   // Los seres que no están en el catálogo y han caído (criaturas ad hoc, PNJ de la trama, combatientes sin ficha).
   for (const r of Object.values(p.codice ?? {})) if (r.ficha && !delCatalogo(r.ficha.nombre)) entradas.push(entradaDe(p, r.ficha));
   entradas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));

@@ -13,6 +13,14 @@ export const reglasCaidaNuevas = (x?: { reglas_caida?: number }): boolean => (x?
 /** Cada cuántos turnos pierde un punto de influencia (por región) un regente caído. */
 export const TURNOS_POR_PUNTO = 6;
 
+/** Interruptor por partida del CUARTO REGENTE, el Califa Khosrau I (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, los regentes siguen siendo tres y nada del Califa existe en la política ni en los encuentros de jefe. */
+export const VERSION_REGLAS_CALIFA = 1;
+export const reglasCalifaNuevas = (x?: { reglas_califa?: number }): boolean => (x?.reglas_califa ?? 0) >= 1;
+/** Id del cuarto regente (coincide con el nombre con que el bestiario lo encuentra). */
+export const CALIFA_ID = "Khosrau I";
+/** Su base: el Califato zhalsemenida (influencia 5 desde el principio, solo con `reglas_califa`). */
+const CALIFATO_REGION = "Califato zhalsemenida";
+
 export interface Jugada {
   regente: string;
   tipo: TipoJugada;
@@ -46,13 +54,17 @@ const REGENTES: { id: string; bestiario: string; alias: string[] }[] = [
   { id: "Ysolde", bestiario: "Ysolde", alias: ["ysolde", "reina pálida", "reina palida"] },
   { id: "Madre de los Hambrientos", bestiario: "Madre de los Hambrientos", alias: ["madre", "madre de los hambrientos"] },
 ];
+const REGENTE_CALIFA = { id: CALIFA_ID, bestiario: CALIFA_ID, alias: ["califa", "el califa", "khosrau", "califa khosrau", "alma inmortal", "el alma inmortal"] };
+/** Los regentes de esta partida: tres, y el Califa como cuarto solo con `reglas_califa`. */
+const regentesDe = (x?: { reglas_califa?: number }) => (reglasCalifaNuevas(x) ? [...REGENTES, REGENTE_CALIFA] : REGENTES);
 
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
-export function resolverRegente(nombre: string): string {
+export function resolverRegente(nombre: string, partida?: { reglas_califa?: number }): string {
   const n = sinTildes(nombre);
-  const r = REGENTES.find((x) => sinTildes(x.id) === n || x.alias.some((a) => sinTildes(a) === n) || sinTildes(x.id).includes(n) || n.includes(sinTildes(x.id)));
-  if (!r) throw new Error(`"${nombre}" no es un regente. Regentes: ${REGENTES.map((x) => x.id).join(", ")}.`);
+  const lista = regentesDe(partida);
+  const r = lista.find((x) => sinTildes(x.id) === n || x.alias.some((a) => sinTildes(a) === n) || sinTildes(x.id).includes(n) || n.includes(sinTildes(x.id)));
+  if (!r) throw new Error(`"${nombre}" no es un regente. Regentes: ${lista.map((x) => x.id).join(", ")}.`);
   return r.id;
 }
 
@@ -80,6 +92,23 @@ const BASE: Record<string, { valor: number; motivo: string; cambia: string[] }> 
   },
 };
 
+// El Califa Khosrau I (solo con `reglas_califa`): no es enemigo de ninguno; usa a los demás comercialmente por la sal.
+BASE[clave(CALIFA_ID, "Juez Sin Ojos")] = {
+  valor: 1,
+  motivo: "tregua por necesidad mutua: el Califa vende la sal y la Llama Gris no puede hacer el rito de sal y fuego sin ella; el Juez sabe que la sal depende de su relación con el Califa",
+  cambia: ["se enfría a recelo si la Llama Gris incauta, quema o deja de pagar un cargamento de sal, o persigue a mercaderes y súbditos del Califa en Aldenmar", "colaboración si el Califa asegura el suministro de sal en una crisis (una oleada de muertos, una peste) y el Juez responde con licencias y paso franco", "se rompe del todo solo si la Inquisición amenaza la sal misma (las salinas, las caravanas, el puerto)"],
+};
+BASE[clave(CALIFA_ID, "Madre de los Hambrientos")] = {
+  valor: -2,
+  motivo: "la Madre odia el imperio del Califa por lo que representa; él no le hace la guerra ni la persigue (solo le vende sal a quien quiere comprarla): la rivalidad es de ella, no de él",
+  cambia: ["la rivalidad se vuelve guerra abierta si la marea de la Madre llega a las salinas, a una caravana de sal o a una ciudad del Califato (lo único que él no tolera: perder la sal)", "se enfría a recelo mientras la Madre esté ocupada con el Juez o con Ysolde", "el Califa solo la tiene en cuenta como un problema ajeno que sus clientes (el Juez) resuelven con su sal"],
+};
+BASE[clave(CALIFA_ID, "Ysolde")] = {
+  valor: 0,
+  motivo: "indiferencia mutua: Ysolde no tiene nada contra el Califa, pero respeta las habilidades de los cazadores de brujas del oficio original (que el Califa conoce y emplea) y no los provoca",
+  cambia: ["recelo si Ysolde persigue o corrompe a cazadores de brujas, o ataca una caravana de sal", "tregua si a ella le interesa un trato comercial o un paso seguro por los puertos del Califato", "el Califa solo se ocupa de ella si amenaza la sal o a sus mercaderes"],
+};
+
 export function afinidad(partida: Partida, a: string, b: string): { valor: number; etiqueta: string; razones: string[]; fijada: boolean } {
   const base = BASE[clave(a, b)];
   const estado = partida.regentes;
@@ -91,9 +120,9 @@ export function afinidad(partida: Partida, a: string, b: string): { valor: numbe
     const ia = estado.influencia[a] ?? {}, ib = estado.influencia[b] ?? {};
     const disputadas = Object.keys(ia).filter((r) => (ia[r] ?? 0) >= 3 && (ib[r] ?? 0) >= 3);
     if (disputadas.length) { valor -= 1; razones.push(`se disputan ${disputadas.join(", ")} (los dos con influencia ≥ 3)`); }
-    const hostiles = estado.jugadas.slice(-8).filter((j: Jugada) => (j.regente === a && j.objetivo && resolverSuave(j.objetivo) === b && (j.tipo === "sabotaje" || j.tipo === "traicion" || j.tipo === "chantaje")) || (j.regente === b && j.objetivo && resolverSuave(j.objetivo) === a && (j.tipo === "sabotaje" || j.tipo === "traicion" || j.tipo === "chantaje")));
+    const hostiles = estado.jugadas.slice(-8).filter((j: Jugada) => (j.regente === a && j.objetivo && resolverSuave(j.objetivo, partida) === b && (j.tipo === "sabotaje" || j.tipo === "traicion" || j.tipo === "chantaje")) || (j.regente === b && j.objetivo && resolverSuave(j.objetivo, partida) === a && (j.tipo === "sabotaje" || j.tipo === "traicion" || j.tipo === "chantaje")));
     if (hostiles.length) { valor -= Math.min(2, hostiles.length); razones.push(`${hostiles.length} jugada(s) hostil(es) reciente(s) entre ellos`); }
-    const amistosas = estado.jugadas.slice(-8).filter((j: Jugada) => j.tipo === "alianza" && ((j.regente === a && j.objetivo && resolverSuave(j.objetivo) === b) || (j.regente === b && j.objetivo && resolverSuave(j.objetivo) === a)));
+    const amistosas = estado.jugadas.slice(-8).filter((j: Jugada) => j.tipo === "alianza" && ((j.regente === a && j.objetivo && resolverSuave(j.objetivo, partida) === b) || (j.regente === b && j.objetivo && resolverSuave(j.objetivo, partida) === a)));
     if (amistosas.length) { valor += 1; razones.push("alianza o acuerdo reciente entre ellos"); }
   }
   if ((partida.trama?.reloj ?? 0) >= 4) { valor += 1; razones.push("una amenaza grande (reloj ≥ 4) los empuja a dejar la guerra para después"); }
@@ -103,11 +132,13 @@ export function afinidad(partida: Partida, a: string, b: string): { valor: numbe
   return { valor, etiqueta: etiqueta(valor), razones, fijada: !!fijada };
 }
 
-function resolverSuave(n: string): string | null {
-  try { return resolverRegente(n); } catch { return null; }
+function resolverSuave(n: string, partida?: { reglas_califa?: number }): string | null {
+  try { return resolverRegente(n, partida); } catch { return null; }
 }
 
 const vacio = (): EstadoRegentes => ({ influencia: {}, espias: {}, relaciones: {}, jugadas: [], sinJugada: 0 });
+/** Con `reglas_califa`, su base (el Califato) cuenta como influencia 5 desde el principio; sin él, no toca nada. */
+const sembrarCalifa = (partida: Partida, e: EstadoRegentes): void => { if (reglasCalifaNuevas(partida)) (e.influencia[CALIFA_ID] ??= { [CALIFATO_REGION]: 5 }); };
 
 export interface DatosRegente {
   accion: "jugada" | "relacion" | "estado" | "caida";
@@ -130,8 +161,8 @@ export const regenteCaido = (partida: Partida, id: string): boolean => !!partida
 const FAMILIAS: Record<string, string[]> = { "Juez Sin Ojos": ["inquisicion"], Ysolde: ["corte_palida"], "Madre de los Hambrientos": ["no-muertos", "culto"] };
 
 /** Texto para el DM cuando un encuentro es de una familia cuyo regente ha caído (vacío si no). */
-export function notaSinAmo(partida: Partida, familia: string): string {
-  const id = Object.keys(partida.regentes?.caidos ?? {}).find((r) => FAMILIAS[r]?.includes(familia));
+export function notaSinAmo(partida: Partida, familia: string, encuentro?: string): string {
+  const id = Object.keys(partida.regentes?.caidos ?? {}).find((r) => FAMILIAS[r]?.includes(familia) || (r === CALIFA_ID && !!encuentro && ENCUENTROS_DEL_CALIFA.includes(encuentro)));
   if (!id) return "";
   return `Su amo ha caído (${id}): no vienen de su parte. Son desertores, fanáticos sin amo o tropa sin mando que obedece por costumbre o por miedo; pueden huir, pedir órdenes o rendirse.`;
 }
@@ -141,7 +172,11 @@ const ECO: Record<string, string> = {
   "Juez Sin Ojos": "carteles de la Llama Gris arrancados o quemados, inquisidores que ya no saben a quién rendir cuentas, tribunales que se disputan las sentencias, hogueras sin orden de encenderlas y delatores que dejan de delatar",
   Ysolde: "heraldos pálidos sin corte, nobles de la Corte Pálida que se miran de reojo, la jauría de muertos de la Marca sin correa y banderas negras bajadas de las torres",
   "Madre de los Hambrientos": "devotos que huyen o se devoran entre sí, fosas que ya no se alimentan según un plan, un hambre sin dirección que vaga por los caminos y ghuls sin voz que los guíe",
+  [CALIFA_ID]: "aduanas que cobran por su cuenta o no cobran, caravanas de sal sin escolta ni sello, cazadores de brujas y esclavistas sin quien les pague ni les ponga límite, golems quietos en las puertas y djinns que ya no obedecen a nadie",
 };
+
+/** Encuentros del Califato que son «de su parte» (por id de la tabla): sin él, vienen sin amo (solo con `reglas_califa` y su caída). */
+const ENCUENTROS_DEL_CALIFA = ["cazadores_brujas_califato", "esclavistas_caravana"];
 
 function reaccion(valor: number, otro: string, caido: string): string {
   if (valor >= 2) return `${otro}: perdió un ${valor >= 3 ? "aliado" : "socio"} (alianza rota). Teme quedarse solo y puede buscar venganza contra quien lo mató, o tomar su parte antes de que lo haga un rival.`;
@@ -156,10 +191,10 @@ function caida(partida: Partida, e: EstadoRegentes, d: DatosRegente): string {
   if (!reglasCaidaNuevas(partida)) throw new Error("Esta partida usa las reglas antiguas: la caída de un regente no está disponible (solo en partidas nuevas).");
   if (!d.regente) throw new Error("Di qué regente ha caído (regente).");
   if (!d.motivo) throw new Error("Una caída necesita su motivo: cómo cayó (muerto, derrocado, destruido…).");
-  const id = resolverRegente(d.regente);
+  const id = resolverRegente(d.regente, partida);
   if (e.caidos?.[id]) throw new Error(`${id} ya ha caído y no vuelve.`);
   // Reacciones: se calculan antes de archivar las relaciones.
-  const vivos = REGENTES.map((r) => r.id).filter((r) => r !== id && !e.caidos?.[r]);
+  const vivos = regentesDe(partida).map((r) => r.id).filter((r) => r !== id && !e.caidos?.[r]);
   const reacciones = vivos.map((v) => reaccion(afinidad(partida, id, v).valor, v, id));
   // Relaciones fijadas con el caído: archivadas.
   e.archivadas ??= {};
@@ -176,9 +211,10 @@ function caida(partida: Partida, e: EstadoRegentes, d: DatosRegente): string {
     `ECO (NOTA INTERNA PARA TI, no se la leas a los jugadores; narra sin mecánica y sin nombrar al regente si es secreto) en ${regiones.length ? regiones.join(", ") : "su dominio"}: ${ECO[id]}. Que cambie lo que ven y oyen, no una explicación.`,
     `Reacción de los otros regentes (nota interna, a tu criterio):\n${reacciones.map((x) => `- ${x}`).join("\n") || "- (no queda ningún otro regente en pie)"}`,
     `Ocupar su vacío: haz que un regente vivo juegue (regente accion=jugada) en esas regiones; lo hará con +1 extra de influencia allí mientras al caído le quede algo, y se lo quita. No es automático.`,
+    id === CALIFA_ID ? `Su título es «el alma inmortal»: la naturaleza de su inmortalidad está por definir. Marca la caída solo cuando la historia la dé por definitiva; hasta entonces, sus golems, djinns y cazadores pueden seguir sin él (o con un hueco que se nota).` : "",
     `Sucesor: el regente no regresa, pero un lugarteniente disputado PUEDE ocupar su puesto como figura nueva, con ficha propia (nuevo PNJ, no el caído), solo a tu criterio y cuando la historia lo pida.`,
     `Sugerencia (no aplicada): anota una hazana de magnitud 5 al grupo. Tono gloria si quienes lo sabrán eran sus víctimas o enemigos; infamia si lo sabrán sus fieles, su facción o quienes lo necesitaban.`,
-  ].join("\n");
+  ].filter(Boolean).join("\n");
 }
 
 /** Pistas que una jugada deja en el mundo, para que el DM las siembre sin contarla entera. */
@@ -195,12 +231,13 @@ const PISTAS: Record<TipoJugada, string[]> = {
 
 export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
   const e = (partida.regentes ??= vacio());
+  sembrarCalifa(partida, e);
   if (d.accion === "estado") return textoRegentes(partida, true);
   if (d.accion === "caida") return caida(partida, e, d);
   if (d.accion === "relacion") {
     if (!d.regente || !d.con) throw new Error("Para fijar una relación di los dos regentes (regente y con).");
     if (d.valor === undefined) throw new Error("Di el valor de la relación: -3 guerra, -2 rivalidad, -1 recelo, 0 neutral, 1 tregua, 2 colaboración, 3 alianza.");
-    const a = resolverRegente(d.regente), b = resolverRegente(d.con);
+    const a = resolverRegente(d.regente, partida), b = resolverRegente(d.con, partida);
     if (a === b) throw new Error("Un regente no tiene relación consigo mismo.");
     for (const x of [a, b]) if (e.caidos?.[x]) throw new Error(`${x} ha caído: sus relaciones están archivadas y no se fijan.`);
     if (!d.motivo) throw new Error("Una relación cambia por una razón (motivo): la conveniencia o el hecho que la mueve.");
@@ -209,14 +246,14 @@ export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
   }
   // jugada
   if (!d.regente || !d.tipo || !d.region || !d.detalle) throw new Error("Una jugada necesita regente, tipo, region y detalle (qué hacen en concreto).");
-  const id = resolverRegente(d.regente);
+  const id = resolverRegente(d.regente, partida);
   if (e.caidos?.[id]) throw new Error(`${id} ha caído (${e.caidos[id].motivo}): ya no mueve ficha. Haz jugar a un regente vivo (quizá para ocupar su vacío).`);
   const region = buscarRegion(d.region);
   if (!region) throw new Error(`Región desconocida "${d.region}". Regiones: ${REGIONES.map((r) => r.nombre).join(", ")}.`);
-  const reg = buscarCriatura(REGENTES.find((x) => x.id === id)!.bestiario)?.regente;
+  const reg = buscarCriatura(regentesDe(partida).find((x) => x.id === id)!.bestiario)?.regente;
   const habitual = reg?.politica?.medios.some((m) => sinTildes(m).includes(sinTildes(d.tipo!).replace(/_/g, " ").split(" ")[0]));
   const inf = ((e.influencia[id] ??= {})[region.nombre] ?? 0);
-  const objetivoRegente0 = d.objetivo ? resolverSuave(d.objetivo) : null;
+  const objetivoRegente0 = d.objetivo ? resolverSuave(d.objetivo, partida) : null;
   const objetivoRegente = objetivoRegente0 && e.caidos?.[objetivoRegente0] ? null : objetivoRegente0; // contra un caído no hay relación que mover
   const log: string[] = [];
   let nueva = inf;
@@ -297,19 +334,21 @@ export function contarTurno(partida: Partida): void {
 /** Lo que ve el DM: influencia por región, relaciones vigentes y qué las empuja a cambiar. */
 export function textoRegentes(partida: Partida, completo = false): string {
   const e = partida.regentes;
-  const ids = REGENTES.map((r) => r.id);
-  const pares: [string, string][] = [[ids[0], ids[1]], [ids[0], ids[2]], [ids[1], ids[2]]];
+  const ids = regentesDe(partida).map((r) => r.id);
+  const pares: [string, string][] = ids.flatMap((a, i) => ids.slice(i + 1).map((b): [string, string] => [a, b]));
   const caidos = e?.caidos ?? {};
   const rel = pares.filter(([a, b]) => !caidos[a] && !caidos[b]).map(([a, b]) => {
     const f = afinidad(partida, a, b);
     return `- ${a} ↔ ${b}: ${f.etiqueta.toUpperCase()} (${f.valor >= 0 ? "+" : ""}${f.valor})${completo || f.razones.length > 1 ? ` — ${f.razones.join("; ")}` : ""}${completo ? `. Puede cambiar: ${BASE[clave(a, b)].cambia.join(" · ")}` : ""}`;
   });
-  const infl = e
+  const inf = (id: string): Record<string, number> => e?.influencia[id] ?? (id === CALIFA_ID ? { [CALIFATO_REGION]: 5 } : {});
+  const infl = e || ids.includes(CALIFA_ID)
     ? ids
         .filter((id) => !caidos[id])
         .map((id) => {
-          const regs = Object.entries(e.influencia[id] ?? {}).filter(([, v]) => v > 0).map(([r, v]) => `${r} ${v}/5`);
-          const esp = (e.espias[id] ?? []).length ? ` · espías en ${e.espias[id].join(", ")}` : "";
+          const regs = Object.entries(inf(id)).filter(([, v]) => v > 0).map(([r, v]) => `${r} ${v}/5${id === CALIFA_ID && r === CALIFATO_REGION ? " (su base)" : ""}`);
+          const espias = e?.espias[id] ?? [];
+          const esp = espias.length ? ` · espías en ${espias.join(", ")}` : "";
           return regs.length || esp ? `- ${id}: ${regs.join(", ") || "sin influencia fuera de su dominio"}${esp}` : "";
         })
         .filter(Boolean)

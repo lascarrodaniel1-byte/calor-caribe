@@ -17,7 +17,7 @@ let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(
 
 const PARLANTES = BESTIARIO.filter((c) => c.trato);
 const nombres = PARLANTES.map((c) => c.nombre);
-t(JSON.stringify(nombres) === JSON.stringify(["Vaskar, el Lobo del Eclipse", "El Juez Sin Ojos", "Ysolde, la Reina Pálida", "La Madre de los Hambrientos"]), "tanda 1: Vaskar, el Juez, Ysolde y la Madre tienen trato (y solo ellos)", nombres.join(" | "));
+t(JSON.stringify(nombres) === JSON.stringify(["Vaskar, el Lobo del Eclipse", "El Juez Sin Ojos", "Ysolde, la Reina Pálida", "La Madre de los Hambrientos", "Khosrau I, el Alma Inmortal"]), "tanda 1 (Vaskar, el Juez, Ysolde y la Madre) y el cuarto regente (Khosrau I, solo con reglas_califa) tienen trato (y solo ellos)", nombres.join(" | "));
 
 // ---- 1. la plantilla: lo que exige docs/JEFES.md a cada ficha
 for (const c of PARLANTES) {

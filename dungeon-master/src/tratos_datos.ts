@@ -1,7 +1,7 @@
 // Los tratos de los jefes parlantes (Criatura.trato; plantilla y reglas en docs/JEFES.md). Es un archivo de DATOS: la lógica (fases, peldaños,
 // semillas sin usar) está en trato.ts y el formato de la ficha, en bestiario.ts. Añadir un jefe nuevo es añadir una entrada aquí, con su nombre
 // exacto del bestiario; no hace falta tocar nada más. Todo sale del lore PÚBLICO (saber.ts); lo secreto solo puede ir en `secreto`.
-// Tanda 1: Juez, Ysolde, la Madre y Vaskar. Tanda 2 (pendiente): Kharoth, Ilvara, Vaerth, Hugin, Munin. Tanda 3: Lich, Djinn y demás.
+// Tanda 1: Juez, Ysolde, la Madre y Vaskar. Cuarto regente (reglas_califa): Khosrau I. Tanda 2 (pendiente): Kharoth, Ilvara, Vaerth, Hugin, Munin. Tanda 3: Lich, Djinn y demás.
 import type { Trato } from "./bestiario.js";
 
 export const TRATOS: Record<string, Trato> = {
@@ -279,6 +279,75 @@ export const TRATOS: Record<string, Trato> = {
         { t: "Ya me iba a descansar… qué ironía.", fase: "Acorralado" },
         { t: "La luna… ya no me mira…", fase: "Acorralado" },
         { t: "Lobo fui. Lobo me voy.", fase: "Acorralado" },
+      ],
+    },
+  },
+  "Khosrau I, el Alma Inmortal": {
+    rol: "soberano del imperio zhalsemenida",
+    habla: { idiomas: ["comun"], nota: "en Común, con una cortesía de corte que no necesita alzar la voz; con los suyos, en su propia lengua (no hace falta fijarla)" },
+    voz: "Monarca sereno y cortés: frases largas y medidas, hospitalidad antes que negocio, «amigo mío» y «permitidme» sin una gota de prisa. Habla de la sal, del agua y de los caminos como quien lo posee todo y no necesita presumirlo. Nunca amenaza: constata. Nunca grita; cuando algo le molesta, se vuelve más amable. Da las órdenes como favores.",
+    quiere: "Que la sal siga siendo suya y que todos, amigos o no, sigan comprándola; tratos antes que guerras.",
+    ofrece: "Hospitalidad en su capital, sal con precinto y rebaja de tasas, un salvoconducto de las aduanas del Califato, un cazador de brujas como rastreador a sueldo o un favor de su corte; a cambio, un trato, un servicio o una deuda.",
+    noPerdona: "El contrabando de sal sin tasar y los sellos falsos, dañar las salinas o las caravanas, la grosería ante su corte, romper un trato de sal y dar la espalda a su hospitalidad.",
+    secreto: "PROPUESTA a confirmar: «el alma inmortal» es su título público; la naturaleza de su inmortalidad es un secreto por definir. No inventes nada: si se lo preguntan, sonríe, agradece la curiosidad y cambia de tema con cortesía.",
+    peldanos: [
+      { nombre: "Audiencia", actitud: "anfitrión sereno: hospitalidad, preguntas corteses, deja hablar", cuando: "sube con tacto, regalos o un trato de sal; baja con prisa o con grosería" },
+      { nombre: "Tasación", actitud: "los mide como mercancía y socios: propone un trato de sal, siempre con precio", cuando: "sube si ceden o negocian; baja si lo contradicen en público" },
+      { nombre: "Orden", actitud: "ya manda: ordena a sus cazadores, su golem o su djinn como quien pide un té", cuando: "fase II, o una ofensa a su corte o a sus salinas" },
+      { nombre: "Acero", actitud: "desenvaina sin alzar la voz: cortesía helada y una sola frase por asalto", cuando: "una afrenta grave o la caída de su golem y su djinn" },
+    ],
+    fases: [
+      { nombre: "Audiencia", hasta: 100, peldano: "Audiencia", voz: "Monarca sereno y anfitrión; invoca antes que desenvainar." },
+      { nombre: "Espada y elementos", hasta: 50, peldano: "Orden", voz: "Cortés y frío: ya no pide, constata, y el acero habla.", aviso: "Segundo golem (acción adicional, 1/combate): puede tener dos golems a la vez; pasa de mandar a rematar él mismo con el alfanje." },
+    ],
+    conPJ: [
+      { quien: "Cazador de Brujas", trato: "colega con distancia: conoce sus secretos del oficio original y se lo hace notar con una sonrisa; los trata como parientes lejanos" },
+      { quien: "sal o Frascos de sal del Califato", trato: "los aprecia como a sus clientes: ofrece un trato mejor" },
+      { quien: "djinn o lámpara", trato: "se interesa mucho: «un siervo así es un buen amigo»; pregunta quién lo ató" },
+      { quien: "liberador de cautivos", trato: "no pierde la cortesía, pero cuenta el coste: «todo lo que sale de mis caravanas se paga»" },
+      { quien: "Caballero Juramentado o inquisidor", trato: "cortesía de socio: sabe que su sal sostiene el rito de sal y fuego de Velmora" },
+    ],
+    reacciones: [
+      { cuando: "un golpe notable (crítico o el mayor del combate)", dice: ["Un buen golpe. Anotadlo, amigos míos: es raro.", "Vaya. La sal también escuece al que la vende."] },
+      { cuando: "matan a su golem", dice: ["Es solo arena y palabra. Otro vendrá."] },
+      { cuando: "liberan a su djinn", dice: ["Qué generoso. Lo recordaré cuando os convenga."] },
+      { cuando: "le ofrecen un trato de sal", dice: ["Hablemos entonces de precio."] },
+      { cuando: "le ofenden ante su corte", dice: ["Qué pena. Lo habríamos arreglado con té."] },
+    ],
+    dichos: {
+      apertura: [
+        "Sed bienvenidos, amigos míos. Un viaje así pide agua y conversación; tengo de ambas.",
+        "Permitidme presentarme: soy el califa. Pasad, que el sol no es buen consejero.",
+        "Es raro que alguien llegue tan lejos sin una razón. Contádmela con calma: tengo tiempo, y vosotros también.",
+        "Mi casa es vuestra casa mientras la sal no falte en la mesa. Y no falta.",
+      ],
+      oferta: [
+        "Os ofrezco algo sencillo: sal con precinto a buen precio y mi salvoconducto para que ninguna aduana os moleste.",
+        "Un favor de mi corte vale más que mil monedas. Pedídmelo y hablaremos del precio.",
+        "Un cazador de brujas a sueldo es un amigo que rastrea. ¿Os interesa uno?",
+        "Todos los reinos necesitan sal, y todos los reinos terminan siendo amigos míos.",
+      ],
+      amenaza: [
+        "No levantaré la voz, amigo mío. No hace falta: la sal ya os rodea.",
+        "Qué pena. Habría preferido arreglarlo con té.",
+        { t: "Basta de cortesías. Que hable el acero.", fase: "Espada y elementos" },
+        "Mis golems no entienden de cortesía. Yo sí, y estoy casi a punto de olvidarla.",
+      ],
+      sorpresa: [
+        "Vaya. Hacía mucho que nadie me sorprendía. Os lo agradezco, de verdad.",
+        "Un buen golpe. Anotadlo, es raro.",
+        "Interesante. Pocos llegan tan lejos con tan poca sal.",
+      ],
+      rendicion: [
+        "Sensato. La sal premia a quienes no la malgastan.",
+        "Bien. Mi hospitalidad os espera; mi enfado, no.",
+        "Un trato es un trato. Escribamos las condiciones, y que ninguno de los dos las olvide.",
+        { t: "Aceptado. Que se retire el acero; se acabó la prisa.", fase: "Espada y elementos" },
+      ],
+      muerte: [
+        { t: "Qué descortés… haberos hecho esperar… tanto.", fase: "Espada y elementos" },
+        { t: "Cuidad la sal… amigos… cuidad la sal…", fase: "Espada y elementos" },
+        { t: "Una cortesía final… cerrad la puerta al salir.", fase: "Espada y elementos" },
       ],
     },
   },

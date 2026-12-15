@@ -28,7 +28,7 @@ const CLAVES: Record<string, RegExp> = {
   mena_viva: /mena viva/, planos_fortaleza: /planos/, diario_kuru: /diario/, sello_mariscal: /sello de mariscal/, cuaderno_hugin: /cuaderno/, libro_cuentas_compania: /libro de cuentas/,
   diente_gusano: /dientes de gusano/, placa_silice: /placas de silice/, glandula_acido: /glandula de acido/,
   colmillo_falsa_hidra: /colmillos de falsa hidra/, piel_pantano: /piel de pantano/, hiel_cabeza: /hiel de cabeza/,
-  talla: /./,
+  talla: /./, salvoconducto_aduana: /salvoconducto/, sal_califato: /frascos de sal/,
 };
 // Palabras del texto que obligan a tener una pieza con esa palabra en su nombre
 const NOMBRES = ["escama", "colmillo", "garra", "pluma", "perla", "huevo", "hiel", "piel", "semilla", "hierro", "ojo"];
@@ -37,9 +37,9 @@ const NOMBRES = ["escama", "colmillo", "garra", "pluma", "perla", "huevo", "hiel
 const PALABRA_DE_RELIQUIA: Record<string, string[]> = { "Vaskar, el Lobo del Eclipse": ["colmillo"], "La Madre de los Hambrientos": ["piel"], "El Que Golpea Bajo la Piedra": ["colmillo"], "Kuru, el Cazador de Leyendas": ["colmillo"] };
 const SOLO_RELIQUIAS = ["Ilvara, la Tejedora de Mañanas", "Vaerth, el Sin Rostro"];
 
-t(BESTIARIO.length === 48, "48 criaturas en el bestiario", String(BESTIARIO.length));
-t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 48 tienen botinItems");
-t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 48 conservan el texto de botín (las 10 sin él lo ganan)");
+t(BESTIARIO.length === 49, "49 criaturas en el bestiario", String(BESTIARIO.length));
+t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 49 tienen botinItems");
+t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 49 conservan el texto de botín (las 10 sin él lo ganan)");
 t(BESTIARIO.filter((c) => !SOLO_RELIQUIAS.includes(c.nombre)).every((c) => (c.botinItems ?? []).length >= 1), "todas tienen al menos una pieza, salvo los dos jefes de solo reliquias", SOLO_RELIQUIAS.map((n) => BESTIARIO.find((c) => c.nombre === n)?.botinItems?.length).join());
 t(SOLO_RELIQUIAS.every((n) => BESTIARIO.find((c) => c.nombre === n)!.botinItems!.length === 0), "Ilvara y Vaerth: lista vacía a propósito (reliquias con crear_objeto)");
 for (const c of BESTIARIO) {

@@ -139,6 +139,8 @@ export interface Criatura {
   alias?: string[];
   /** Su historia: origen, enemistades, pistas para revelarla. Solo la conoce el DM. */
   trasfondo?: Trasfondo;
+  /** Solo existe en partidas con `reglas_califa` (el cuarto regente): sin ese interruptor el bestiario del grupo (códice) no lo cuenta ni lo lista. */
+  soloConCalifa?: boolean;
   /** Si gobierna un dominio: sus subordinados, y que puede enviarlos o llevarlos consigo. */
   regente?: Regente;
   /** Cómo habla y negocia (jefes parlantes; ver `Trato`). Solo lo lee el DM: nunca el bestiario del grupo. */
@@ -1673,6 +1675,75 @@ export const BESTIARIO: Criatura[] = [
       "Corazón de la Fosa (reliquia maldita): órgano negro que late al ritmo de los muertos; una vez al día, quien lo porte ordena a un grupo de Hambrientos que no ataque durante 1 minuto (CON CD 15 o contrae la Podre, cada vez). | Costuras de la Madre: tendón vivo que cierra una herida grave (+4 a tratar_herida), pero deja una marca de Podre en la piel. | Cera de sepulcro (3 frascos): cubierto con ella, un no-muerto no te huele durante 1 hora. | Al morir, los Hambrientos de la zona se desploman en cuestión de horas, y la fosa deja ver lo que se tragó: armas, oro y reliquias de un siglo.",
   },
   {
+    nombre: "Khosrau I, el Alma Inmortal",
+    alias: ["Califa", "Khosrau", "Khosrau I", "El Califa", "Califa Khosrau", "El Alma Inmortal"],
+    soloConCalifa: true,
+    personalidad: ["calculador"],
+    categoria: "jefe",
+    peligro: 5,
+    region: "La capital amurallada del Califato zhalsemenida (Zhal): su corte, sus aduanas y sus salinas",
+    descripcion: "Khosrau I, «el alma inmortal», califa del Califato zhalsemenida y cabeza pública de su imperio. Sereno y cortés como un monarca que nunca ha tenido que alzar la voz, invoca golems de los elementos, ata djinns a su voluntad y, cuando hace falta, desenvaina.",
+    trasfondo: {
+      origen:
+        "Khosrau I es el califa del Califato zhalsemenida y la cabeza pública de su imperio: su corte manda en las salinas, las aduanas y los monopolios de sal, y avala la esclavitud (que casi nadie nombra en voz alta). Es un INVOCADOR: se vale de golems elementales y controla djinns, y además es hábil con la espada, así que pelea con acero y con invocaciones a la vez. Conoce todos los secretos de los cazadores de brujas «del oficio original» y puede usar sus técnicas como herramientas si hace falta. Como los otros regentes, DELEGA: casi nunca da la cara fuera del Califato; actúa por emisarios con sello, cazadores de brujas, esclavistas, djinns atados y golems. No es enemigo de ningún regente: los usa comercialmente por la sal (el Juez sabe que la sal depende de su relación con él; la Madre de los Hambrientos detesta su imperio por lo que representa, aunque él no le hace la guerra; Ysolde es indiferente pero respeta las habilidades de los cazadores de brujas). Su título, «el alma inmortal», es público; la naturaleza de su inmortalidad es un secreto que aún no está definido (ver PROPUESTO).",
+      propuesto: [
+        "(PROPUESTA a confirmar) El título «el alma inmortal» lo conoce todo el Califato; qué lo hace inmortal no lo sabe nadie fuera de su círculo, y puede que ni dentro. Hasta que el dueño lo defina, no le des inmunidades, resurrecciones ni un origen: solo el título.",
+        "(PROPUESTA a confirmar) El nombre público vigente del califa en el resto del lore es Ṣalāḥ ad-Dīn (zonas.ts, saber.ts, encuentros del Califato): no está decidido si es un nombre dinástico, un título o un califa anterior.",
+        "(PROPUESTA a confirmar) Los gusanos de arena de las Dunas de huesos son «agentes» suyos solo en el sentido de que su guardia de caravanas los esquiva y los azuza contra quien cruza sin permiso: no los controla como a los djinns.",
+      ],
+      abierto: [
+        "La naturaleza de su inmortalidad («el alma inmortal»): por definir.",
+        "Si Ṣalāḥ ad-Dīn (nombre ya usado para el califa) es otro nombre de Khosrau I, un título o un califa anterior.",
+      ],
+      pistas: [
+        "Los zhalsemenidas dicen «el alma inmortal» al nombrar al califa, y bajan la voz al hacerlo",
+        "Un salvoconducto con el sello del califa que abre cualquier aduana",
+        "Un djinn con grilletes de bronce que no se atreve a nombrar a su amo",
+        "Un cazador de brujas que reconoce que el califa conoce hasta sus secretos mejor guardados",
+      ],
+    },
+    ca: 18,
+    pv: "230",
+    velocidad: "9 m",
+    atributos: "FUE 16 DES 16 CON 18 INT 22 SAB 18 CAR 22",
+    ataques: ["Alfanje damasquinado (x2): +10, 2d8+5 cortante"],
+    regente: {
+      titulo: "califa del Califato zhalsemenida",
+      corte: "Reina desde la capital amurallada sobre una corte que vive de la sal y de las aduanas, y avala la esclavitud. Delega: casi nunca sale del Califato; manda por emisarios con sello, cazadores de brujas, esclavistas y djinns atados, y trata a los otros regentes como clientes de la sal, no como enemigos.",
+      servidores: [
+        { nombre: "Cazadores de brujas del oficio original", cuantos: "2-3", nota: "rastreadores con shotels ribeteados de plata, látigo y sal; ataque +5, CA 14, 24 PV; él conoce todos sus secretos y puede usar sus técnicas (encuentro «Cazadores de brujas del oficio original»)" },
+        { nombre: "Esclavistas de caravana", cuantos: "4-6", nota: "mercaderes de personas con guardias a camello; ataque +4, CA 13, 16 PV; rinden cuentas a su corte (encuentro «Caravana de esclavistas»)" },
+        { nombre: "Djinn atado", plantilla: "Djinn", cuantos: "1", nota: "un djinn atado a una lámpara o a un anillo que él posee: cumple sus órdenes al pie de la letra y odia su atadura" },
+        { nombre: "Golem de piedra", plantilla: "Golem de piedra", cuantos: "1", nota: "su golem de tierra; los hay de fuego, agua y aire (plantillas «Elemental de fuego», «Elemental de agua», «Elemental de aire»): varía el elemento" },
+        { nombre: "Gusano de arena", plantilla: "Gusano de arena", cuantos: "1", nota: "solo dentro del Califato: una bestia de las dunas que su guardia de caravanas esquiva o azuza contra quien cruza sin permiso" },
+      ],
+      politica: {
+        objetivo: "Que la sal siga siendo suya: mantener el monopolio, vender a todos los regentes (a ninguno como enemigo) y que Velmora, las Ciénagas y los puertos dependan del Califato.",
+        medios: [
+          "comprar voluntades: licencias de sal, rebajas de tasas y créditos a mercaderes, jueces y capitanes que le deben el precio",
+          "espiar: factores de sal en los puertos, cazadores de brujas que viajan con el oficio y tratantes que lo ven todo",
+          "emisario: embajadas de mercaderes con el sello del Califa, cargamentos de sal escoltados y cazadores de brujas enviados con un encargo",
+          "alianza: tratos de sal con regentes y puertos: suministro a cambio de paso y silencio (con ninguno es enemigo)",
+          "chantaje: la sal como palanca: encarecer o retener un envío a quien se le pone en contra",
+        ],
+        agentes: ["Factores de sal con sello del Califa", "Cazadores de brujas del oficio original a sueldo", "Capitanes de aduana comprados", "Esclavistas que rinden cuentas a su corte", "Djinns atados"],
+      },
+    },
+    rasgos: ["REGENTE: casi nunca sale del Califato; sus emisarios, cazadores de brujas, esclavistas y djinns atados cumplen su voluntad y, si da la cara, lo rodea su guardia", "Invocador y espadachín: golems elementales (fuego, agua, tierra y aire) y djinns atados a su voluntad, y un alfanje que maneja con maestría; solo mantiene un golem y un djinn a la vez", "Maestro del oficio original: conoce las técnicas de los cazadores de brujas del Califato (látigo, sal y plata) y las usa como herramientas si hace falta", "2 acciones legendarias por ronda (Tajo del califa, Orden muda)", "Réplica del alfanje (reacción, 1 vez por asalto): la primera vez en el asalto que un atacante a 1,5 m le falla un ataque cuerpo a cuerpo, contraataca con atacar {reaccion: true}: +10, 1d8+5 cortante", "Resistencia legendaria (3/día)"],
+    habilidades: [
+      { nombre: "Invocar golem elemental", descripcion: "Acción. Hace brotar un golem a 6 m de él; elige el elemento y varíalo (no el mismo dos veces seguidas): fuego → «Elemental de fuego», agua → «Elemental de agua», aire → «Elemental de aire», tierra → «Golem de piedra» (aparecer_criatura con esa plantilla; entra ya a la mitad de sus PV y actúa en su iniciativa). Solo un golem a la vez: invocar otro disuelve el anterior, y se disuelve si Khosrau cae. Obedece sus órdenes mudas.", recarga: 5 },
+      { nombre: "Atar a un djinn", descripcion: "Acción, 1 vez por combate. Llama a un djinn atado a una lámpara o a un anillo suyo (aparecer_criatura con plantilla «Djinn»; entra ya a la mitad de sus PV y solo hay uno a la vez): cumple sus órdenes al pie de la letra hasta que el djinn o Khosrau caen, y lo odia en silencio. Si Khosrau cae, el djinn queda libre y no sigue la pelea por él." },
+      { nombre: "Ordenar al djinn", descripcion: "Acción adicional, solo con un djinn atado en escena. El djinn usa ya «Deseo torcido» o «Tormenta de arena» (habilidad_criatura con la criatura «Djinn») contra quien Khosrau señale, sin gastar su turno. Sin djinn atado, no se puede usar." },
+      { nombre: "Remolino de acero", descripcion: "Acción. Una danza de cortes en torno a él: todos a 3 m.", salvacion: "des", cd: 17, dano: "5d8", tipo_dano: "cortante", mitad_si_exito: true, recarga: 5 },
+      { nombre: "Látigo del oficio", descripcion: "Acción adicional. Una técnica de los cazadores de brujas: un látigo con sal que enreda a un objetivo a 6 m. Quien falla queda apresado hasta que se libere (Atletismo o Acrobacias CD 17).", salvacion: "des", cd: 17, condicion: "apresado", recarga: 5 },
+      { nombre: "Segundo golem", descripcion: "Fase II (≤115 PV), acción adicional, 1/combate: invoca un segundo golem sin disolver el primero (otro elemento, entra a la mitad de sus PV); desde entonces puede tener dos a la vez." },
+      { nombre: "Tajo del califa", descripcion: "Acción legendaria (1). Un tajo: atacar {legendaria: true} con el Alfanje damasquinado (+10, 2d8+5)." },
+      { nombre: "Orden muda", descripcion: "Acción legendaria (1). Su golem o su djinn atado se mueve y ataca ya, sin gastar su turno (lo mueves tú)." },
+    ],
+    botinItems: [{ id: "salvoconducto_aduana", probabilidad: 100 }, { id: "sal_califato", probabilidad: 100 }, { id: "vaso_djinn", probabilidad: 50 }],
+    botin: "Un salvoconducto sellado de las aduanas del Califato (abre el paso de las caravanas), frascos de sal del monopolio y, si se atrapa a uno de sus djinns, el vaso o la lámpara que lo ata",
+  },
+  {
     nombre: "El Que Golpea Bajo la Piedra",
     artes: ["piedra"],
     categoria: "jefe",
@@ -1966,7 +2037,7 @@ export const VD: Record<string, string> = {
   "Gigante de hueso": "10", "Dragón joven de ceniza": "11", "Apóstol": "12", Wendigo: "9", "Golem de piedra": "10", "Elemental de tierra": "9",
   Djinn: "6", Hidra: "10", Leshen: "9", Moira: "9", Lich: "16", Bakunawa: "18", "Gusano de arena": "10", "Falsa hidra": "5",
   "Hugin, el Pensamiento": "12", "Munin, la Memoria": "11", "Vaskar, el Lobo del Eclipse": "15", "El Juez Sin Ojos": "14", "Ysolde, la Reina Pálida": "16",
-  "La Madre de los Hambrientos": "16", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
+  "La Madre de los Hambrientos": "16", "Khosrau I, el Alma Inmortal": "15", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
   "Kharoth, Dragón Antiguo del Sol Herido": "24", "Kuru, el Cazador de Leyendas": "15",
 };
 for (const c of BESTIARIO) { c.vd = VD[c.nombre]; if (TRATOS[c.nombre]) c.trato = TRATOS[c.nombre]; }

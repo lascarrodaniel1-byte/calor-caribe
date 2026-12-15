@@ -5,7 +5,7 @@ import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
-import { pesoPorInfluencia, regenteCaido, notaSinAmo } from "./regentes.js";
+import { pesoPorInfluencia, regenteCaido, notaSinAmo, reglasCalifaNuevas, CALIFA_ID } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
 import { enZhal, esAlzado } from "./zonas.js";
 
@@ -205,6 +205,16 @@ export const JEFES_FUERA: JefeFuera[] = [
   { bestiario: "Madre de los Hambrientos", corto: "La Madre de los Hambrientos", zona: ["Ciénagas"], minNivel: 5, plan: "Parir una nueva marea: sus Hambrientos buscan carne y llevan un olor hacia algo que ella desea.", razones: ["Sus crías se desbordan por un camino nuevo porque algo se ha roto en la fosa", "Un culto la está moviendo (o alimentando) hacia otra fosa"], senales: "Manadas de Hambrientos que llegan juntos y de una sola dirección, olor a carne licuada, fosas que se hunden" },
 ];
 
+/** El cuarto regente (solo con `reglas_califa`): casi nunca da la cara fuera del Califato; actúa por emisarios y servidores. */
+const JEFE_CALIFA: JefeFuera = {
+  bestiario: CALIFA_ID, corto: "El Califa", zona: ["Califato"], minNivel: 5,
+  plan: "Vender sal a todos y que todos dependan de ella: conservar el monopolio del Califato, comprar voluntades con licencias y tasas, y mantener contentos a los regentes de Velmora (no es enemigo de ninguno); cuando alguien amenaza la sal, sus cazadores de brujas, sus djinns atados y sus golems se ocupan.",
+  razones: ["Una caravana o un cargamento de sal del Califato se ha cruzado con el grupo (retenido, robado o escoltado por sus agentes)", "Sus cazadores de brujas del oficio original siguen un rastro que toca a alguien del grupo", "Un emisario con sello del Califa viene a tratar la sal con un PNJ importante (o con el grupo, si lleva algo que le interesa)", "Un djinn atado a su voluntad ha sido enviado a recoger una deuda"],
+  senales: "Un sello del Califato en un cargamento o un salvoconducto, un factor de sal demasiado bien informado, cazadores de brujas con shotels ribeteados de plata, un djinn con grilletes de bronce o un golem de arena quieto a la puerta de un almacén",
+};
+/** Los jefes que pueden salir fuera de su zona en esta partida: el Califa solo con `reglas_califa`. */
+export const jefesFuera = (partida: { reglas_califa?: number }): JefeFuera[] => (reglasCalifaNuevas(partida) ? [...JEFES_FUERA, JEFE_CALIFA] : JEFES_FUERA);
+
 export interface RegistroEncuentro {
   familia: string;
   nombre: string;
@@ -282,8 +292,9 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   const h = partida.encuentros ?? [];
   const recientes = new Set(h.slice(-10).filter((x) => x.familia === "jefe").map((x) => x.nombre));
   const quiere = (d.jefe ?? "azar").toLowerCase();
-  let candidatos = JEFES_FUERA.filter((j) => !recientes.has(j.corto));
-  if (quiere !== "azar") candidatos = JEFES_FUERA.filter((j) => j.corto.toLowerCase().includes(quiere) || j.bestiario.toLowerCase().includes(quiere));
+  const jefes = jefesFuera(partida);
+  let candidatos = jefes.filter((j) => !recientes.has(j.corto));
+  if (quiere !== "azar") candidatos = jefes.filter((j) => j.corto.toLowerCase().includes(quiere) || j.bestiario.toLowerCase().includes(quiere));
   else candidatos = candidatos.filter((j) => !j.zona.some((z) => region.toLowerCase().includes(z.toLowerCase()))); // fuera de su zona
   candidatos = candidatos.filter((j) => !regenteCaido(partida, j.bestiario)); // un regente caído no vuelve (solo con `reglas_caida`)
   if (enZhal(region)) candidatos = candidatos.filter((j) => { const c = buscarCriatura(j.bestiario); return !(c && esAlzado(c)); }); // en Zhal no salen jefes de muertos alzados (la Madre de los Hambrientos)
@@ -294,7 +305,7 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   // Los regentes delegan: casi nunca dan la cara y casi siempre actúan a través de sus subordinados.
   const enPersona = nivel >= Math.max(j.minNivel, NIVEL_JEFE_EN_PERSONA) && tirada <= (regente ? 8 : 15);
   const emisario = !enPersona && tirada <= (regente ? 75 : nivel >= j.minNivel ? 55 : 45);
-  const servidores = regente ? (enZhal(region) ? regente.servidores.filter((x) => { const c = x.plantilla ? buscarCriatura(x.plantilla) : undefined; return !(c && esAlzado(c)); }) : regente.servidores) : [];
+  const servidores = regente ? regente.servidores.filter((x) => { const c = x.plantilla ? buscarCriatura(x.plantilla) : undefined; return !(c && ((enZhal(region) && esAlzado(c)) || (!enZhal(region) && /^Solo en Zhal/.test(c.region)))); }) : []; // en Zhal no hay alzados; lo que vive «solo en Zhal» (el gusano de arena) no sale de él
   const servidor = regente ? servidores[tirar(`1d${Math.max(2, servidores.length)}`).total - 1] ?? servidores[0] ?? regente.servidores[0] : null;
   const usoServidor = servidor ? `${servidor.nombre} (${servidor.cuantos})${servidor.plantilla ? `, plantilla «${servidor.plantilla}»` : ""}: ${servidor.nota}` : "";
   const modo = enPersona ? "EN PERSONA" : emisario ? "EMISARIO" : "INDICIOS";
@@ -404,7 +415,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     `Cómo usarlo: ${uso}`,
     elegido.botin ? `Botín al acabar: generar_botin {${elegido.botin}}.` : "",
     porQueVienen(elegido.id, fama),
-    notaSinAmo(partida, elegido.familia),
+    notaSinAmo(partida, elegido.familia, elegido.id),
     bonusReg ? `Bonus de la región (${bonusReg.clave}): ${bonusReg.bonus.nota}.` : "",
     `Mételo en la historia (por qué están aquí ahora, cómo toca a un arco o a un PNJ), no lo sueltes sin más. Familia: ${elegido.familia}${prohibidas.size ? ` (se evitaron: ${[...prohibidas].join(", ")} por repetición)` : ""}.`,
   ].filter(Boolean).join("\n");
