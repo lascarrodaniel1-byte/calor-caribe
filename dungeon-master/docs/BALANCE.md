@@ -1179,3 +1179,9 @@ PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,
 **Qué cambia** (solo partidas nuevas, interruptor `reglas_fama`; `docs/FAMA.md`): con el personaje más famoso del grupo, `sortearEncuentro` multiplica el peso de cazarrecompensas, Inquisición, bandoleros, saqueadores y desertores (×1,3 / ×1,7 / ×2,2 / ×3 de «conocido» a «legendaria», repartido por tono gloria/infamia), sube +1 el tope de peligro desde «renombrado» (máx. 5), ×1,25 / ×1,5 la cantidad (plantillas de más de uno) y +3 / +6 / +9 % la probabilidad de un jefe fuera de su zona. El texto dice al DM por qué vienen y, con infamia alta, sugiere un cartel nuevo.
 
 **Medida:** sin simulador; `tests/motor/t-fama.ts` barre la tirada d1000 con dados fijos (más perseguidores a mayor fama, infamia → cazarrecompensas e Inquisición, gloria → bandidos). Sin el interruptor el sorteo es idéntico al de antes con la misma semilla. Prompt fijo sin cambios (59.187).
+
+## 39. La caída de un regente (decisión del dueño; cifras a afinar)
+
+**Qué cambia** (solo partidas nuevas, interruptor `reglas_caida`; `docs/REGENTES.md`): `regente accion=caida` marca a un regente como caído sin regreso. Deja de mover ficha, de salir como jefe fuera de zona y de aparecer «de su parte» en sus familias de enemigos. Su influencia por región baja 1 punto cada 6 turnos (`TURNOS_POR_PUNTO`) hasta 0, y `pesoPorInfluencia` lo refleja (cada punto pesa +0,3 sobre su familia: de 3/5 a 0 el peso de la Inquisición pasa de 1,9 a 1 en unos 18 turnos). Un regente vivo que juega en una región con influencia residual del caído gana +1 extra y le resta 1 (ocupar el vacío).
+
+**Medida:** sin simulador; `tests/motor/t-caida.ts` comprueba el desmoronamiento por turnos, el peso decreciente y que el caído no sale como jefe. Sin el interruptor todo es idéntico a antes. Prompt fijo sin cambios (59.187): el detalle va en el retorno de la herramienta.

@@ -278,7 +278,7 @@ const esquemas = {
     motivo: z.string().max(200).optional().describe("Solo para un muerto alzado (Hambriento…) en Zhal, donde los muertos no se alzan: el motivo narrativo que lo justifica"),
   }),
   regente: z.object({
-    accion: z.enum(["jugada", "relacion", "estado"]).describe("jugada: un regente mueve su política; relacion: fijas cómo están dos regentes; estado: consultas"),
+    accion: z.enum(["jugada", "relacion", "estado", "caida"]).describe("jugada: un regente mueve su política; relacion: fijas cómo están dos regentes; estado: consultas; caida: un regente ha muerto (regente, motivo, quien opcional)"),
     regente: z.string().optional().describe("El Juez Sin Ojos, Ysolde o La Madre de los Hambrientos"),
     tipo: z.enum(TIPOS_JUGADA).optional(),
     region: z.string().optional().describe("Dónde incide (región del mapa)"),
@@ -287,6 +287,7 @@ const esquemas = {
     con: z.string().optional().describe("Para relacion: el otro regente"),
     valor: z.number().int().min(-3).max(3).optional().describe("Para relacion: -3 guerra … +3 alianza"),
     motivo: z.string().optional(),
+    quien: z.string().optional().describe("Para caida: quién lo derribó"),
   }),
   accion_combate: z.object({
     quien: z.string(),

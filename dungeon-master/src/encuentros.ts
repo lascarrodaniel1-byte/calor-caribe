@@ -5,7 +5,7 @@ import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
-import { pesoPorInfluencia } from "./regentes.js";
+import { pesoPorInfluencia, regenteCaido, notaSinAmo } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
 import { enZhal, esAlzado } from "./zonas.js";
 
@@ -285,6 +285,7 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
   let candidatos = JEFES_FUERA.filter((j) => !recientes.has(j.corto));
   if (quiere !== "azar") candidatos = JEFES_FUERA.filter((j) => j.corto.toLowerCase().includes(quiere) || j.bestiario.toLowerCase().includes(quiere));
   else candidatos = candidatos.filter((j) => !j.zona.some((z) => region.toLowerCase().includes(z.toLowerCase()))); // fuera de su zona
+  candidatos = candidatos.filter((j) => !regenteCaido(partida, j.bestiario)); // un regente caído no vuelve (solo con `reglas_caida`)
   if (enZhal(region)) candidatos = candidatos.filter((j) => { const c = buscarCriatura(j.bestiario); return !(c && esAlzado(c)); }); // en Zhal no salen jefes de muertos alzados (la Madre de los Hambrientos)
   if (!candidatos.length) return null;
   const j = candidatos[tirar(`1d${candidatos.length < 2 ? 2 : candidatos.length}`).total - 1] ?? candidatos[0];
@@ -403,6 +404,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     `Cómo usarlo: ${uso}`,
     elegido.botin ? `Botín al acabar: generar_botin {${elegido.botin}}.` : "",
     porQueVienen(elegido.id, fama),
+    notaSinAmo(partida, elegido.familia),
     bonusReg ? `Bonus de la región (${bonusReg.clave}): ${bonusReg.bonus.nota}.` : "",
     `Mételo en la historia (por qué están aquí ahora, cómo toca a un arco o a un PNJ), no lo sueltes sin más. Familia: ${elegido.familia}${prohibidas.size ? ` (se evitaron: ${[...prohibidas].join(", ")} por repetición)` : ""}.`,
   ].filter(Boolean).join("\n");

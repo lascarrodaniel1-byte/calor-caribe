@@ -5,7 +5,13 @@
 // las jugadas que hacen, para que el DM las lleve a la historia como ecos y no se queden en el aire.
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
-import { buscarRegion, REGIONES } from "./mapa.js";
+import { buscarRegion, REGIONES, TERRITORIOS } from "./mapa.js";
+
+/** Interruptor por partida de «la caída de un regente» (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, nada de esto existe y la partida se comporta como antes. */
+export const VERSION_REGLAS_CAIDA = 1;
+export const reglasCaidaNuevas = (x?: { reglas_caida?: number }): boolean => (x?.reglas_caida ?? 0) >= 1;
+/** Cada cuántos turnos pierde un punto de influencia (por región) un regente caído. */
+export const TURNOS_POR_PUNTO = 6;
 
 export interface Jugada {
   regente: string;
@@ -26,6 +32,10 @@ export interface EstadoRegentes {
   jugadas: Jugada[];
   /** Turnos desde la última jugada política. */
   sinJugada: number;
+  /** Regentes caídos (solo partidas con `reglas_caida`): no mueven ficha ni vuelven; su influencia se desmorona 1 punto por región cada TURNOS_POR_PUNTO turnos. */
+  caidos?: Record<string, { paso: number; dia?: number; motivo: string; quien?: string; turnos: number }>;
+  /** Relaciones fijadas que tenía un regente caído: ya no están vigentes. */
+  archivadas?: Record<string, { valor: number; motivo: string; paso: number }>;
 }
 
 export const TIPOS_JUGADA = ["comprar_voluntades", "espiar", "sabotaje", "chantaje", "propaganda", "emisario", "alianza", "traicion"] as const;
@@ -100,7 +110,7 @@ function resolverSuave(n: string): string | null {
 const vacio = (): EstadoRegentes => ({ influencia: {}, espias: {}, relaciones: {}, jugadas: [], sinJugada: 0 });
 
 export interface DatosRegente {
-  accion: "jugada" | "relacion" | "estado";
+  accion: "jugada" | "relacion" | "estado" | "caida";
   regente?: string;
   tipo?: TipoJugada;
   region?: string;
@@ -109,6 +119,66 @@ export interface DatosRegente {
   con?: string;
   valor?: number;
   motivo?: string;
+  /** Para caida: quién o qué lo derribó. */
+  quien?: string;
+}
+
+/** ¿Ha caído este regente (id o nombre del bestiario)? Siempre false sin `reglas_caida`. */
+export const regenteCaido = (partida: Partida, id: string): boolean => !!partida.regentes?.caidos?.[id];
+
+/** Familias de enemigos que responden a cada regente (como en pesoPorInfluencia). */
+const FAMILIAS: Record<string, string[]> = { "Juez Sin Ojos": ["inquisicion"], Ysolde: ["corte_palida"], "Madre de los Hambrientos": ["no-muertos", "culto"] };
+
+/** Texto para el DM cuando un encuentro es de una familia cuyo regente ha caído (vacío si no). */
+export function notaSinAmo(partida: Partida, familia: string): string {
+  const id = Object.keys(partida.regentes?.caidos ?? {}).find((r) => FAMILIAS[r]?.includes(familia));
+  if (!id) return "";
+  return `Su amo ha caído (${id}): no vienen de su parte. Son desertores, fanáticos sin amo o tropa sin mando que obedece por costumbre o por miedo; pueden huir, pedir órdenes o rendirse.`;
+}
+
+/** Eco de una caída en su dominio y en sus regiones (INTERNO: para narrarlo sin mecánica, sin nombrar a regentes secretos). */
+const ECO: Record<string, string> = {
+  "Juez Sin Ojos": "carteles de la Llama Gris arrancados o quemados, inquisidores que ya no saben a quién rendir cuentas, tribunales que se disputan las sentencias, hogueras sin orden de encenderlas y delatores que dejan de delatar",
+  Ysolde: "heraldos pálidos sin corte, nobles de la Corte Pálida que se miran de reojo, la jauría de muertos de la Marca sin correa y banderas negras bajadas de las torres",
+  "Madre de los Hambrientos": "devotos que huyen o se devoran entre sí, fosas que ya no se alimentan según un plan, un hambre sin dirección que vaga por los caminos y ghuls sin voz que los guíe",
+};
+
+function reaccion(valor: number, otro: string, caido: string): string {
+  if (valor >= 2) return `${otro}: perdió un ${valor >= 3 ? "aliado" : "socio"} (alianza rota). Teme quedarse solo y puede buscar venganza contra quien lo mató, o tomar su parte antes de que lo haga un rival.`;
+  if (valor >= 1) return `${otro}: tregua rota. Ve el hueco con prudencia: puede mover ficha para ocupar lo que ${caido} deja o negociar con los que quedan sin amo.`;
+  if (valor <= -1) return `${otro}: oportunidad. Su rival ya no estorba; querrá ocupar su vacío (jugadas en sus regiones) antes de que otro lo haga, y quizá haga saber que cayó (o callarlo).`;
+  return `${otro}: neutral. Espera y observa; actúa solo si el vacío le conviene o amenaza algo suyo.`;
+}
+
+const diaActual = (p: Partida): number | undefined => (p.reloj ? Math.floor(p.reloj.segundos / 86400) + 1 : undefined);
+
+function caida(partida: Partida, e: EstadoRegentes, d: DatosRegente): string {
+  if (!reglasCaidaNuevas(partida)) throw new Error("Esta partida usa las reglas antiguas: la caída de un regente no está disponible (solo en partidas nuevas).");
+  if (!d.regente) throw new Error("Di qué regente ha caído (regente).");
+  if (!d.motivo) throw new Error("Una caída necesita su motivo: cómo cayó (muerto, derrocado, destruido…).");
+  const id = resolverRegente(d.regente);
+  if (e.caidos?.[id]) throw new Error(`${id} ya ha caído y no vuelve.`);
+  // Reacciones: se calculan antes de archivar las relaciones.
+  const vivos = REGENTES.map((r) => r.id).filter((r) => r !== id && !e.caidos?.[r]);
+  const reacciones = vivos.map((v) => reaccion(afinidad(partida, id, v).valor, v, id));
+  // Relaciones fijadas con el caído: archivadas.
+  e.archivadas ??= {};
+  for (const k of Object.keys(e.relaciones)) if (k.split("|").includes(id)) { e.archivadas[k] = e.relaciones[k]; delete e.relaciones[k]; }
+  const dia = diaActual(partida);
+  (e.caidos ??= {})[id] = { paso: partida.secuencia?.total ?? 0, ...(dia !== undefined ? { dia } : {}), motivo: d.motivo.slice(0, 200), ...(d.quien ? { quien: d.quien.slice(0, 80) } : {}), turnos: 0 };
+  const infl = Object.entries(e.influencia[id] ?? {}).filter(([, v]) => v > 0);
+  const territorio = TERRITORIOS.find((t) => t.regente === id);
+  const regiones = [...new Set([...(territorio ? [territorio.region] : []), ...infl.map(([r]) => r)])];
+  const sede = territorio ? ` (su dominio: ${territorio.nombre}, sede en ${territorio.sede})` : "";
+  return [
+    `${id} ha CAÍDO${d.quien ? ` a manos de ${d.quien}` : ""}: ${d.motivo}. No vuelve nunca.${sede}`,
+    `Efectos: ya no mueve ficha (sin avisos ni jugadas), no sale como jefe ni emisario fuera de zona y sus servidores ya no vienen de su parte. Sus relaciones quedan archivadas. Su influencia NO se borra de golpe: baja 1 punto por región cada ${TURNOS_POR_PUNTO} turnos hasta 0${infl.length ? ` (hoy: ${infl.map(([r, v]) => `${r} ${v}/5`).join(", ")})` : ""}.`,
+    `ECO (NOTA INTERNA PARA TI, no se la leas a los jugadores; narra sin mecánica y sin nombrar al regente si es secreto) en ${regiones.length ? regiones.join(", ") : "su dominio"}: ${ECO[id]}. Que cambie lo que ven y oyen, no una explicación.`,
+    `Reacción de los otros regentes (nota interna, a tu criterio):\n${reacciones.map((x) => `- ${x}`).join("\n") || "- (no queda ningún otro regente en pie)"}`,
+    `Ocupar su vacío: haz que un regente vivo juegue (regente accion=jugada) en esas regiones; lo hará con +1 extra de influencia allí mientras al caído le quede algo, y se lo quita. No es automático.`,
+    `Sucesor: el regente no regresa, pero un lugarteniente disputado PUEDE ocupar su puesto como figura nueva, con ficha propia (nuevo PNJ, no el caído), solo a tu criterio y cuando la historia lo pida.`,
+    `Sugerencia (no aplicada): anota una hazana de magnitud 5 al grupo. Tono gloria si quienes lo sabrán eran sus víctimas o enemigos; infamia si lo sabrán sus fieles, su facción o quienes lo necesitaban.`,
+  ].join("\n");
 }
 
 /** Pistas que una jugada deja en el mundo, para que el DM las siembre sin contarla entera. */
@@ -126,11 +196,13 @@ const PISTAS: Record<TipoJugada, string[]> = {
 export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
   const e = (partida.regentes ??= vacio());
   if (d.accion === "estado") return textoRegentes(partida, true);
+  if (d.accion === "caida") return caida(partida, e, d);
   if (d.accion === "relacion") {
     if (!d.regente || !d.con) throw new Error("Para fijar una relación di los dos regentes (regente y con).");
     if (d.valor === undefined) throw new Error("Di el valor de la relación: -3 guerra, -2 rivalidad, -1 recelo, 0 neutral, 1 tregua, 2 colaboración, 3 alianza.");
     const a = resolverRegente(d.regente), b = resolverRegente(d.con);
     if (a === b) throw new Error("Un regente no tiene relación consigo mismo.");
+    for (const x of [a, b]) if (e.caidos?.[x]) throw new Error(`${x} ha caído: sus relaciones están archivadas y no se fijan.`);
     if (!d.motivo) throw new Error("Una relación cambia por una razón (motivo): la conveniencia o el hecho que la mueve.");
     e.relaciones[clave(a, b)] = { valor: d.valor, motivo: d.motivo, paso: partida.secuencia?.total ?? 0 };
     return `${a} y ${b}: ${etiqueta(d.valor)} (${d.motivo}).`;
@@ -138,12 +210,14 @@ export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
   // jugada
   if (!d.regente || !d.tipo || !d.region || !d.detalle) throw new Error("Una jugada necesita regente, tipo, region y detalle (qué hacen en concreto).");
   const id = resolverRegente(d.regente);
+  if (e.caidos?.[id]) throw new Error(`${id} ha caído (${e.caidos[id].motivo}): ya no mueve ficha. Haz jugar a un regente vivo (quizá para ocupar su vacío).`);
   const region = buscarRegion(d.region);
   if (!region) throw new Error(`Región desconocida "${d.region}". Regiones: ${REGIONES.map((r) => r.nombre).join(", ")}.`);
   const reg = buscarCriatura(REGENTES.find((x) => x.id === id)!.bestiario)?.regente;
   const habitual = reg?.politica?.medios.some((m) => sinTildes(m).includes(sinTildes(d.tipo!).replace(/_/g, " ").split(" ")[0]));
   const inf = ((e.influencia[id] ??= {})[region.nombre] ?? 0);
-  const objetivoRegente = d.objetivo ? resolverSuave(d.objetivo) : null;
+  const objetivoRegente0 = d.objetivo ? resolverSuave(d.objetivo) : null;
+  const objetivoRegente = objetivoRegente0 && e.caidos?.[objetivoRegente0] ? null : objetivoRegente0; // contra un caído no hay relación que mover
   const log: string[] = [];
   let nueva = inf;
   switch (d.tipo) {
@@ -172,6 +246,18 @@ export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
     case "emisario":
       break;
   }
+  // Ocupar el vacío de un caído: sube un punto más donde a él le queda influencia, y se la quita (solo con jugadas que suben influencia).
+  if (nueva > inf) {
+    for (const c of Object.keys(e.caidos ?? {})) {
+      const rc = e.influencia[c]?.[region.nombre] ?? 0;
+      if (rc > 0) {
+        e.influencia[c][region.nombre] = rc - 1;
+        nueva = Math.min(5, nueva + 1);
+        log.push(`${id} ocupa el vacío de ${c} en ${region.nombre} (su influencia residual baja a ${rc - 1}).`);
+        break;
+      }
+    }
+  }
   e.influencia[id][region.nombre] = nueva;
   if (nueva !== inf) log.push(`La influencia de ${id} en ${region.nombre} sube a ${nueva}/5${nueva >= 5 ? ": manda en la sombra" : ""}.`);
   // Efecto en las relaciones con otro regente.
@@ -198,7 +284,14 @@ export function actualizarRegentes(partida: Partida, d: DatosRegente): string {
 }
 
 export function contarTurno(partida: Partida): void {
-  if (partida.regentes) partida.regentes.sinJugada = (partida.regentes.sinJugada ?? 0) + 1;
+  const e = partida.regentes;
+  if (!e) return;
+  e.sinJugada = (e.sinJugada ?? 0) + 1;
+  // El desmoronamiento de los caídos: 1 punto por región cada TURNOS_POR_PUNTO turnos hasta 0.
+  for (const [id, c] of Object.entries(e.caidos ?? {})) {
+    c.turnos = (c.turnos ?? 0) + 1;
+    if (c.turnos % TURNOS_POR_PUNTO === 0) for (const r of Object.keys(e.influencia[id] ?? {})) e.influencia[id][r] = Math.max(0, e.influencia[id][r] - 1);
+  }
 }
 
 /** Lo que ve el DM: influencia por región, relaciones vigentes y qué las empuja a cambiar. */
@@ -206,12 +299,14 @@ export function textoRegentes(partida: Partida, completo = false): string {
   const e = partida.regentes;
   const ids = REGENTES.map((r) => r.id);
   const pares: [string, string][] = [[ids[0], ids[1]], [ids[0], ids[2]], [ids[1], ids[2]]];
-  const rel = pares.map(([a, b]) => {
+  const caidos = e?.caidos ?? {};
+  const rel = pares.filter(([a, b]) => !caidos[a] && !caidos[b]).map(([a, b]) => {
     const f = afinidad(partida, a, b);
     return `- ${a} ↔ ${b}: ${f.etiqueta.toUpperCase()} (${f.valor >= 0 ? "+" : ""}${f.valor})${completo || f.razones.length > 1 ? ` — ${f.razones.join("; ")}` : ""}${completo ? `. Puede cambiar: ${BASE[clave(a, b)].cambia.join(" · ")}` : ""}`;
   });
   const infl = e
     ? ids
+        .filter((id) => !caidos[id])
         .map((id) => {
           const regs = Object.entries(e.influencia[id] ?? {}).filter(([, v]) => v > 0).map(([r, v]) => `${r} ${v}/5`);
           const esp = (e.espias[id] ?? []).length ? ` · espías en ${e.espias[id].join(", ")}` : "";
@@ -220,14 +315,31 @@ export function textoRegentes(partida: Partida, completo = false): string {
         .filter(Boolean)
     : [];
   const ultimas = e?.jugadas.slice(-3).map((j) => `${j.regente}: ${j.tipo.replace(/_/g, " ")} en ${j.region}${j.objetivo ? ` (${j.objetivo})` : ""} — ${j.detalle}`) ?? [];
-  const aviso = !e || e.sinJugada >= 10 ? `⚠ ${e ? `Llevan ${e.sinJugada} turnos sin mover ficha en la política` : "Todavía no han movido ficha"}: haz que un regente haga una jugada fuera de su dominio (herramienta regente) y deja que su eco llegue a los protagonistas.` : "";
+  const hayVivos = ids.some((id) => !caidos[id]);
+  const aviso = !hayVivos ? "" : !e || e.sinJugada >= 10 ? `⚠ ${e ? `Llevan ${e.sinJugada} turnos sin mover ficha en la política` : "Todavía no han movido ficha"}: haz que un regente haga una jugada fuera de su dominio (herramienta regente) y deja que su eco llegue a los protagonistas.` : "";
   return [
     "## Regentes: política en segundo plano (insisten en imponerse; sus relaciones cambian con la conveniencia)",
     ...rel,
     ...(infl.length ? ["Influencia fuera de su dominio:", ...infl] : []),
     ...(ultimas.length ? ["Últimas jugadas:", ...ultimas.map((x) => `- ${x}`)] : []),
+    ...textoCaidos(e),
     aviso,
   ].filter(Boolean).join("\\n");
+}
+
+/** Los regentes caídos: cuándo y cómo, su influencia residual y lo que queda archivado. Vacío sin caídos. */
+function textoCaidos(e: EstadoRegentes | undefined): string[] {
+  const entradas = Object.entries(e?.caidos ?? {});
+  if (!e || !entradas.length) return [];
+  return [
+    "Regentes CAÍDOS (no vuelven; ya no mueven ficha; sus relaciones están archivadas):",
+    ...entradas.map(([id, c]) => {
+      const res = Object.entries(e.influencia[id] ?? {}).filter(([, v]) => v > 0).map(([r, v]) => `${r} ${v}/5`);
+      const arch = Object.keys(e.archivadas ?? {}).filter((k) => k.split("|").includes(id)).length;
+      return `- ${id}: caído ${c.dia !== undefined ? `el día ${c.dia}` : "(sin reloj)"}: ${c.motivo}${c.quien ? ` (a manos de ${c.quien})` : ""}. Influencia residual: ${res.length ? `${res.join(", ")} (baja 1 por región cada ${TURNOS_POR_PUNTO} turnos)` : "ninguna"}${arch ? `; ${arch} relación(es) archivada(s)` : ""}.`;
+    }),
+    "Un lugarteniente disputado puede ocupar el puesto como figura nueva con ficha propia, solo a tu criterio.",
+  ];
 }
 
 /** Multiplicador de peso para las familias de enemigos según la influencia de cada regente en la región. */
