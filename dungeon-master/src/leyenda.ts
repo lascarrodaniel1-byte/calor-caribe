@@ -93,7 +93,7 @@ export function registrarHazana(partida: Partida, d: DatosHazana): string {
     const antes = nivelDeFama({ ...p, leyenda: { ...l, hazanas: l.hazanas.slice(0, -1) } } as Personaje);
     lineas.push(`${p.nombre}: +${d.magnitud} de ${d.tono}. Fama: ${nivelDeFama(p)}${antes !== nivelDeFama(p) ? ` (antes: ${antes}) — que se note en cómo lo trata la gente` : ""}.${puedeSerLeyenda(p).puede ? " ⬆ Ya cumple para ser leyenda: decide si ocurre ahora (coronar_leyenda)." : ""}`);
   }
-  return `Hazaña de magnitud ${d.magnitud} (${d.tono}): ${d.descripcion}\n${lineas.join("\n")}`;
+  return `Hazaña de magnitud ${d.magnitud} (${d.tono}): ${d.descripcion}\n${lineas.join("\n")}\n(Criterios de tono y magnitud: consultar_reglas {tema: "fama"}.)`;
 }
 
 export interface DatosCoronar {
@@ -131,6 +131,14 @@ export function coronarLeyenda(partida: Partida, d: DatosCoronar): string {
     `Ahora el mundo lo sabe: los pueblos hablan de ${p.nombre}, y ${d.tono === "gloria" ? "unos lo admiran y otros quieren medirse con él o ella" : d.tono === "infamia" ? "unos lo temen y otros ponen precio a su cabeza" : "unos lo adoran y otros lo maldicen"}. Haz que su fama llegue a la historia (retadores, admiradores, cazadores de leyendas como Kuru, regentes que lo cortejan o lo quieren muerto).`,
   ].join("\n");
 }
+
+/** Guía de ejemplos de gloria e infamia para el DM (bajo demanda: consultar_reglas {tema: "fama"}; no va en el prompt fijo). */
+export const GUIA_FAMA = `## Qué da gloria y qué infamia (hazana)
+- El tono depende de ANTE QUIÉN se sabrá. Matar a un inquisidor de la Llama Gris es infamia ante la Inquisición y gloria menor ante el pueblo que la sufre: anota el tono dominante según quién lo sabrá y cuenta la otra cara en la descripción.
+- Gloria: salvar un pueblo, vencer al jefe o monstruo que aterraba una región, liberar cautivos (de la Llama Gris, de los Hambrientos), romper una maldición, defender a inocentes.
+- Infamia: masacrar civiles, traicionar a un aliado o romper un juramento, saquear un templo, vender a alguien a la Inquisición, hundir una ciudad, entregar vivos a la Corte Pálida.
+- Sin testigos ni nadie que pueda enterarse, no hay fama: solo hazañas que el mundo pueda conocer. No anotes lo cotidiano. Una hazaña por hecho, no por cada golpe.
+- Magnitud tacaña según alcance: 1 un pueblo; 2 una región; 3 el reino; 4 épica; 5 cambia el reino.`;
 
 export const REGLAS_LEYENDA = `## Fama y Leyenda (el nivel extra, para cualquier raza o clase)
 - Cuando alguien hace algo notable, anótalo con hazana (descripción concreta, magnitud 1-5 y tono: gloria o infamia). Magnitud 1: lo cuenta el pueblo; 2: toda la región; 3: el reino entero lo comenta; 4: ÉPICA —derrotar a un jefe o a un ejército, salvar o hundir una ciudad—; 5: cambia el reino —matar a un regente, romper una maldición del mundo, un acto que se cantará siglos—. Sé muy tacaño: casi nunca pasa de 3. La fama se nota: la gente reconoce, admira o teme según el nivel de fama que ves en la ficha.

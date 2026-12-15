@@ -5,7 +5,7 @@ import { ejecutar } from "../../src/herramientas.ts";
 import { TABLA, topePeligro, sortearEncuentro, REGLAS_ENCUENTROS } from "../../src/encuentros.ts";
 import { VERSION_REGLAS_FAMA, reglasFamaNuevas, famaDelGrupo, pesoPorFama, topeConFama, AFINIDAD_FAMA, MULT_PERSECUCION, type FamaGrupo } from "../../src/notoriedad.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
-import { sistemaWeb } from "../../src/prompt-web.ts";
+import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
 
 let ok = 0, mal = 0;
 const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
@@ -143,5 +143,12 @@ const cuentaPers = (xs: string[], ids = PERSEGUIDORES) => xs.filter((s) => ids.h
 // ---- 10. el prompt fijo no crece: la regla vive solo en el texto del encuentro (bajo demanda)
 { t(sistemaWeb().length === 59187, "el prompt fijo sigue en 59.187 caracteres (≤ 67.600)", String(sistemaWeb().length));
   t(!/fama/i.test(REGLAS_ENCUENTROS), "REGLAS_ENCUENTROS no cambia: el motivo («por qué vienen») solo sale en el texto del encuentro"); }
+
+// ---- 11. la guía de gloria e infamia vive bajo demanda (consultar_reglas fama), no en el prompt fijo
+{ const g = consultarReglas("fama");
+  t(/ANTE QUIÉN/.test(g) && /Gloria:/.test(g) && /Infamia:/.test(g) && /sin testigos|Sin testigos/i.test(g) && g.length >= 600 && g.length <= 1000, "consultar_reglas {tema: fama} sirve la guía de gloria e infamia (600-1000 car.)", String(g.length));
+  t(!sistemaWeb().includes("Qué da gloria y qué infamia"), "la guía no está en el prompt fijo");
+  const p = grupo([3]); const r = ejecutar("hazana", { quienes: ["P0"], descripcion: "Libera a los cautivos de la Llama Gris en Aldenmar.", magnitud: 2, tono: "gloria" }, p).contenido;
+  t(/consultar_reglas \{tema: "fama"\}/.test(r), "hazana remite a la guía en su texto de retorno"); }
 
 console.log(`${ok} ok, ${mal} fallas`);

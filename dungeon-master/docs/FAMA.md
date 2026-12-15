@@ -25,6 +25,16 @@ Cada plantilla de persecución tiene una afinidad con la gloria y con la infamia
 
 El encuentro añade «Por qué vienen» (nota interna: fama, nivel, tono y motivo) para que el DM lo teja en la narrativa SIN cifras ni niveles ante los jugadores. Con infamia ≥ 12 sugiere abrir un cartel nuevo contra el personaje (`buscados {accion: cartel}`, `docs/BUSCADOS.md`): solo lo menciona, no lo automatiza.
 
+## Qué da gloria y qué infamia
+
+Guía bajo demanda para el DM (`consultar_reglas {tema: "fama"}`, `GUIA_FAMA` en `src/leyenda.ts`; `hazana` la recuerda en su texto de retorno). No va en el prompt fijo.
+
+- El tono depende de ANTE QUIÉN se sabrá: matar a un inquisidor es infamia ante la Llama Gris y gloria menor ante el pueblo que la sufre; se anota el tono dominante y se cuenta la otra cara en la descripción.
+- Gloria: salvar un pueblo, vencer al jefe o monstruo que aterraba una región, liberar cautivos, romper una maldición, defender a inocentes.
+- Infamia: masacrar civiles, traicionar a un aliado o romper un juramento, saquear un templo, vender a alguien a la Inquisición, hundir una ciudad.
+- Sin testigos no hay fama; lo cotidiano no se anota; una hazaña por hecho, no por golpe.
+- Magnitud tacaña: 1 un pueblo, 2 una región, 3 el reino, 4 épica, 5 cambia el reino.
+
 ## No toca
 
 El Plano de la escena, los arcos de trama, los jefes parlantes ni las armaduras. Sin idiomas nuevos. El prompt fijo no crece (la regla vive solo en el texto del encuentro, bajo demanda).
