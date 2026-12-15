@@ -55,6 +55,8 @@ const REGENTES: { id: string; bestiario: string; alias: string[] }[] = [
   { id: "Madre de los Hambrientos", bestiario: "Madre de los Hambrientos", alias: ["madre", "madre de los hambrientos"] },
 ];
 const REGENTE_CALIFA = { id: CALIFA_ID, bestiario: CALIFA_ID, alias: ["califa", "el califa", "khosrau", "califa khosrau", "alma inmortal", "el alma inmortal"] };
+/** Alias extra del Califa, solo con `reglas_califa`: Ṣalāḥ ad-Dīn es su TÍTULO DINÁSTICO (decisión del dueño); Khosrau es su nombre propio. */
+const ALIAS_TITULO_CALIFA = ["salah ad-din", "salah ad din", "salahaddin", "salah al-din"];
 /** Los regentes de esta partida: tres, y el Califa como cuarto solo con `reglas_califa`. */
 const regentesDe = (x?: { reglas_califa?: number }) => (reglasCalifaNuevas(x) ? [...REGENTES, REGENTE_CALIFA] : REGENTES);
 
@@ -63,7 +65,7 @@ const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-�
 export function resolverRegente(nombre: string, partida?: { reglas_califa?: number }): string {
   const n = sinTildes(nombre);
   const lista = regentesDe(partida);
-  const r = lista.find((x) => sinTildes(x.id) === n || x.alias.some((a) => sinTildes(a) === n) || sinTildes(x.id).includes(n) || n.includes(sinTildes(x.id)));
+  const r = lista.find((x) => sinTildes(x.id) === n || x.alias.some((a) => sinTildes(a) === n) || (x.id === CALIFA_ID && ALIAS_TITULO_CALIFA.includes(n)) || sinTildes(x.id).includes(n) || n.includes(sinTildes(x.id)));
   if (!r) throw new Error(`"${nombre}" no es un regente. Regentes: ${lista.map((x) => x.id).join(", ")}.`);
   return r.id;
 }
@@ -349,7 +351,7 @@ export function textoRegentes(partida: Partida, completo = false): string {
           const regs = Object.entries(inf(id)).filter(([, v]) => v > 0).map(([r, v]) => `${r} ${v}/5${id === CALIFA_ID && r === CALIFATO_REGION ? " (su base)" : ""}`);
           const espias = e?.espias[id] ?? [];
           const esp = espias.length ? ` · espías en ${espias.join(", ")}` : "";
-          return regs.length || esp ? `- ${id}: ${regs.join(", ") || "sin influencia fuera de su dominio"}${esp}` : "";
+          return regs.length || esp ? `- ${id}: ${regs.join(", ") || "sin influencia fuera de su dominio"}${esp}${completo && id === CALIFA_ID ? " · el pueblo y los forasteros lo nombran Ṣalāḥ ad-Dīn (título dinástico; Khosrau es su nombre propio)" : ""}` : "";
         })
         .filter(Boolean)
     : [];

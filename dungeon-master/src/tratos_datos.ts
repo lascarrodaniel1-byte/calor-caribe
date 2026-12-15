@@ -283,7 +283,7 @@ export const TRATOS: Record<string, Trato> = {
     },
   },
   "Khosrau I, el Alma Inmortal": {
-    rol: "soberano del imperio zhalsemenida",
+    rol: "soberano del imperio zhalsemenida (Khosrau es su nombre propio; el pueblo y los forasteros lo nombran por su título dinástico, Ṣalāḥ ad-Dīn)",
     habla: { idiomas: ["comun"], nota: "en Común, con una cortesía de corte que no necesita alzar la voz; con los suyos, en su propia lengua (no hace falta fijarla)" },
     voz: "Monarca sereno y cortés: frases largas y medidas, hospitalidad antes que negocio, «amigo mío» y «permitidme» sin una gota de prisa. Habla de la sal, del agua y de los caminos como quien lo posee todo y no necesita presumirlo. Nunca amenaza: constata. Nunca grita; cuando algo le molesta, se vuelve más amable. Da las órdenes como favores.",
     quiere: "Que la sal siga siendo suya y que todos, amigos o no, sigan comprándola; tratos antes que guerras.",

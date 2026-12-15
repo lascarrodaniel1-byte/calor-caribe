@@ -69,6 +69,13 @@ const KH = "Khosrau I";
   const antes = textoRegentes(mundo());
   t(/Khosrau I: Califato zhalsemenida 5\/5/.test(antes), "y se ve en el estado del DM aunque aún no haya movido ficha (sin crear estado)"); }
 
+{ const p = mundo(); const q = mundo();
+  t(["salah ad-din", "Ṣalāḥ ad-Dīn", "Salah ad-Din"].every((a) => resolverRegente(a, p) === CALIFA_ID), "con interruptor «Ṣalāḥ ad-Dīn» es alias de Khosrau (título dinámico)".replace("dinámico", "dinástico"));
+  t(/Ṣalāḥ ad-Dīn \(título dinástico/.test(actualizarRegentes(q, { accion: "estado" })), "regente estado lo recuerda con interruptor");
+  const v = mundo(false);
+  t(/no es un regente/.test(falla(() => resolverRegente("salah ad-din", v))) && /no es un regente/.test(falla(() => resolverRegente("Ṣalāḥ ad-Dīn"))), "sin interruptor «Ṣalāḥ ad-Dīn» sigue sin ser un regente");
+  t(!/Ṣalāḥ/.test(actualizarRegentes(v, { accion: "estado" })), "sin interruptor, el estado no lo menciona"); }
+
 // ---- 4. las tres relaciones nuevas
 { const p = mundo();
   const j = afinidad(p, KH, "Juez Sin Ojos"), m = afinidad(p, KH, "Madre de los Hambrientos"), y = afinidad(p, KH, "Ysolde");
@@ -194,14 +201,14 @@ const KH = "Khosrau I";
   t(/sereno y cortés/i.test(tr.voz) && tr.voz.length <= 350 && tr.quiere.length <= 150, "voz de monarca sereno y cortés, dentro de los límites");
   t(/PROPUESTA a confirmar/.test(tr.secreto ?? "") && /inmortalidad/.test(tr.secreto ?? "") && (tr.secreto ?? "").length < 320, "el secreto del DM es una sola línea prudente marcada como propuesta");
   const { secreto, ...resto } = tr; void secreto;
-  t(!/inmortalidad|esclav|avala|Ṣalāḥ|Salah/i.test(JSON.stringify(resto)), "nada de lo que el DM puede decir en voz alta (todo menos «secreto») revela la inmortalidad ni cuenta lo del DM");
+  t(!/inmortalidad|esclav|avala/i.test(JSON.stringify(resto)), "nada de lo que el DM puede decir en voz alta (todo menos «secreto») revela la inmortalidad ni cuenta lo del DM");
   E("aparecer_criatura", { nombre: KH }); E("danar_criatura", { nombre: KH, cantidad: 9999 });
   const g = JSON.stringify(bestiarioGrupo(p));
   t(g.includes("Khosrau I, el Alma Inmortal") && !g.includes(tr.voz.slice(0, 40)) && !g.includes(tr.quiere) && !/avala|inmortalidad|por definir|PROPUESTA/.test(g), "derrotado, el bestiario del grupo no enseña su trato, su política ni sus propuestas");
   const antes = JSON.stringify(bestiarioGrupo(p));
   descubrirCodice(p, { tema: KH, capa: "secreto" });
   const despues = JSON.stringify(bestiarioGrupo(p));
-  t(despues.includes("La verdad") && !antes.includes("La verdad") && !/PROPUESTA|Ṣalāḥ/.test(despues), "solo si el DM da la verdad, sale la capa secreta, y aun así sin las propuestas a confirmar");
+  t(despues.includes("La verdad") && !antes.includes("La verdad") && !/PROPUESTA/.test(despues), "solo si el DM da la verdad, sale la capa secreta, y aun así sin las propuestas a confirmar");
   const oculto = mundo(); const og = bestiarioGrupo(oculto);
   t(!og.entradas.some((e) => /Khosrau/.test(e.nombre)) && og.ocultos >= 1, "mientras no lo conozcan, el Califa no aparece en el bestiario del grupo (como los demás jefes)");
   t(!sistemaWeb().includes("Khosrau") && !sistemaWeb().includes("alfanje"), "el prompt fijo no lleva su ficha"); }
