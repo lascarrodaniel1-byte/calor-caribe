@@ -93,10 +93,10 @@ export const desventajaRacial = (p: Personaje, contra?: string): string | null =
 
 /** Lo que de su subespecie NO aplica el motor y debe narrar o decidir el DM (va en la ficha, no entre los rasgos automáticos). */
 export const subespecieParaElDM = (p: Personaje): string[] => paraElDM(p);
-/** Lo que de su raza NO aplica el motor y debe narrar o decidir el DM (hoy, solo el Draconiano de Hollín). */
+/** Lo que de su raza NO aplica el motor y debe narrar o decidir el DM (el Draconiano de Hollín, el Cenizo, etc.; el aviso de visión en la oscuridad lo añade `avisoVisionOscuridad`, degollador_base.ts, en la ficha del DM). */
 export const razaParaElDM = (p: Personaje): string[] =>
   esDraconiano(p) ? DM_DRACONIANO
-  : p.raza === "Cenizo" ? ["Ojos de brasa: visión en la oscuridad de 18 m y el humo o la ceniza no limitan su vista; el motor no modela el humo como condición, así que lo describes tú (y rechaza aplicar una ceguera «por humo» o «por ceniza» a un Cenizo)", "Corazón de brasa: ya no sufre «quemado» de ninguna fuente; el fuego sigue dañándolo a la mitad"]
+  : p.raza === "Cenizo" ? ["Ojos de brasa: el humo o la ceniza no limitan su vista; el motor no modela el humo como condición, así que lo describes tú (y rechaza aplicar una ceguera «por humo» o «por ceniza» a un Cenizo)", "Corazón de brasa: ya no sufre «quemado» de ninguna fuente; el fuego sigue dañándolo a la mitad"]
   : p.raza === "Enano de Karak-Dûm" ? ["Runas de forja: si hay forja o kit a mano para grabar lo decides tú; el motor cobra 1 hora de reloj y 1 mena de hierro"]
   : p.raza === "Elfo Marchito" ? ["Memoria larguísima: qué recuerda del pasado de un tema lo narras tú a partir de la capa erudito; el motor da la ventaja por el motivo de la prueba y gasta el uso por arco"]
   : [];

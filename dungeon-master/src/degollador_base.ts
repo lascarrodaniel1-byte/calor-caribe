@@ -5,6 +5,7 @@ import { armaduraMasPesada, type ArmaduraFuria } from "./furia_base.js";
 import { VERSION_REGLAS_ARMADURA } from "./armadura_clase_base.js";
 
 import { nvl } from "./niveles.js";
+import { esSubespecie, VISION_PEZ_LINTERNA } from "./subespecies.js";
 export const esDegollador = (p: Personaje) => p.clase === "Degollador";
 // Ataque furtivo y armadura (README 119; PROPUESTA A CONFIRMAR, mismo patrón que la Furia del Berserker): el Degollador solo hace ataque furtivo con armadura LIGERA
 // (Armadura de cuero CA 11, Cuero tachonado CA 12). Escamas y Coraza (CA 14) son medias; Cota de mallas (16) y Placas (18), pesadas. Se decide por la CA base del catálogo
@@ -42,10 +43,22 @@ export const furtivoDados = (nivel: number) => (nivel >= nvl(5) ? 3 : nivel >= n
 export const ojosEnLaEspalda = (p: Personaje) => esDegollador(p) && p.nivel >= nvl(8);
 /** Nivel 6: Ojos de gato. */
 export const ojosDeGato = (p: Personaje) => esDegollador(p) && p.nivel >= nvl(4);
-/** Metros a los que ve en la oscuridad: los de su raza, y con Ojos de gato 18 m (el doble si ya veía en la oscuridad). */
+/** Metros base de la visión en la oscuridad (raza con «Visión en la oscuridad»; también lo que da Ojos de gato a quien no la tenía). */
+export const VISION_BASE = 18;
+/** ¿Su raza tiene «Visión en la oscuridad»? */
+const razaVeEnOscuridad = (p: Personaje): boolean => !!raza(p.raza)?.rasgos.some((r) => /visi[oó]n en la oscuridad/i.test(r));
+/** Metros a los que ve en la oscuridad (0 = no ve). Raza: 18 m (36 m el Tritón Pez linterna, por su subespecie). Ojos de gato (Degollador): 18 m, o el doble si ya veía en la oscuridad por raza.
+ *  Si se suman varias fuentes (Tritón Pez linterna Degollador) NO se acumulan: se toma el MÁXIMO (36 m, no 72). */
 export function visionEnOscuridad(p: Personaje): number {
-  const base = raza(p.raza)?.rasgos.some((r) => /visi[oó]n en la oscuridad/i.test(r)) ? 18 : 0;
-  return ojosDeGato(p) ? (base ? base * 2 : 18) : base;
+  const base = razaVeEnOscuridad(p) ? VISION_BASE : 0;
+  const deSub = base && esSubespecie(p, "pez_linterna") ? VISION_PEZ_LINTERNA : base;
+  const deGato = ojosDeGato(p) ? (base ? base * 2 : VISION_BASE) : 0;
+  return Math.max(deSub, deGato);
+}
+/** Aviso fijo de la ficha para el DM: lo que significa ver en la oscuridad (el motor solo lo usa en los nervios de combate). Vacío si no ve. */
+export function avisoVisionOscuridad(p: Personaje): string[] {
+  const m = visionEnOscuridad(p);
+  return m > 0 ? [`Ve en la oscuridad a ${m} m${p.raza === "Tritón de las Mareas" ? ", también en aguas turbias" : ""} (cuenta como luz a esa distancia: sin desventaja de vista por noche ni por oscuridad no mágica; la oscuridad MÁGICA sí la sufre salvo Pez linterna)`] : [];
 }
 /** Nivel 5: sus accesos no fallan hasta esta dificultad. */
 export const CD_ACCESO_SEGURO = 15;

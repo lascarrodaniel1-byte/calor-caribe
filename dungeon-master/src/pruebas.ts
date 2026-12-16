@@ -15,6 +15,7 @@ import { desventajaPorArmadura } from "./armadura_clase_base.js";
 import { ventajaPrueba, type ContextoPrueba } from "./subespecies.js";
 import { ventajaPruebaDraconiana } from "./draconiano.js";
 import { ventajaPruebaRacial } from "./razas_buffs.js";
+import { visionEnOscuridad } from "./degollador_base.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
   atletismo: { nombre: "Atletismo", atributo: "fue" },
@@ -167,7 +168,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})`, exito, margen: t.total - d.cd };
+  const notaVision = /oscurid|a oscuras|sin luz|noche|nocturn/.test(motivoT) && visionEnOscuridad(pj) > 0 ? ` 👁 Nota: ${pj.nombre} ve en la oscuridad a ${visionEnOscuridad(pj)} m (no cambia la tirada; la oscuridad MÁGICA sí la sufre salvo Pez linterna).` : "";
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

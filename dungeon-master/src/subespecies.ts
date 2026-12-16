@@ -8,6 +8,8 @@ import { nvl } from "./niveles.js";
 export const RAZA_CON_SUBESPECIE = "Tritón de las Mareas";
 /** Metros por asalto que nada el Pez espada (el Tritón base nada 12 m: `velocidadNado` en mundo.ts) (velocidad.ts). */
 export const NADA_PEZ_ESPADA = 15;
+/** Metros de visión en la oscuridad del Pez linterna (el resto de visión en la oscuridad es de 18 m: `visionEnOscuridad`, degollador_base.ts). */
+export const VISION_PEZ_LINTERNA = 36;
 /** Alcance del Destello del Pez linterna y metros de carrera de la Embestida del Pez espada. */
 export const ALCANCE_DESTELLO = 9;
 export const CARRERA_EMBESTIDA = 6;
