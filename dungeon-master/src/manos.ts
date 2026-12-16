@@ -13,6 +13,7 @@ import { reconocerArma } from "./armadura.js";
 import { ajusteCaPorArmadura, llevaArmaduraQueCuenta } from "./armadura_clase_base.js";
 import { mod, valor } from "./reglas.js";
 import { bonoDesTiburon } from "./subespecies.js";
+import { SIN_ARMAS } from "./estilos.js";
 
 export const ESTILOS = ["arqueria", "defensa", "duelo", "dos_manos", "proteccion", "dos_armas"] as const;
 export type Estilo = (typeof ESTILOS)[number];
@@ -258,10 +259,15 @@ export function ajustarAtaque(partida: Partida, d: { atacante: string; arma?: st
     arma = m.secundaria;
   } else if (!arma && m?.principal) arma = m.principal;
   const props = propiedades(arma);
-  if (m && d.arma && !d.mano_secundaria && !d.a_distancia && !/estaca/i.test(d.arma) && !/^(mordisco( vamp[ií]rico)?|llama sagrada|aguij[oó]n( de cola)?|cabezazo|(golpe de )?cola)$/i.test(d.arma.trim())) { // los ataques de raza no se empuñan
+  // Golpe sin armas (puño, puñetazo, patada…): no se empuña, no consume ni cambia lo que lleva en las manos.
+  const sinArmas = !!d.arma && !d.mano_secundaria && SIN_ARMAS.test(d.arma.trim());
+  if (sinArmas && m?.dosManos && p.clase === "Flagelante") throw new Error(`${p.nombre} empuña ${m.principal ?? "un arma"} a dos manos y no tiene mano libre para el puñetazo de Haemajitsu: suelta o cambia el arma (empuñar con una sola mano) o ataca con ${m.principal ?? "el arma"}.`);
+  if (m && d.arma && !sinArmas && !d.mano_secundaria && !d.a_distancia && !/estaca/i.test(d.arma) && !/^(mordisco( vamp[ií]rico)?|llama sagrada|aguij[oó]n( de cola)?|cabezazo|(golpe de )?cola)$/i.test(d.arma.trim())) { // los ataques de raza no se empuñan
     const en = contiene(d.arma, m.principal) || contiene(d.arma, m.secundaria);
-    if (!en) throw new Error(`${p.nombre} no empuña «${d.arma}»: lleva ${m.dosManos ? `${m.principal} a dos manos` : `${m.principal ?? "nada"} y ${m.secundaria ?? "nada"}`}. Usa empuñar antes.`);
+    const pareceSinArmas = /pu[ñn]|golpe|patad|codaz|rodill|cabez|pelea|pugil|marcial|sin arma|desarm|mano|haema/i.test(d.arma);
+    if (!en) throw new Error(`${p.nombre} no empuña «${d.arma}»: lleva ${m.dosManos ? `${m.principal} a dos manos` : `${m.principal ?? "nada"} y ${m.secundaria ?? "nada"}`}. Usa empuñar antes.${pareceSinArmas ? ` Si es un golpe sin armas, declara atacar con arma: "puño" (también «puñetazo», «patada», «codazo»…): no hace falta empuñar nada.` : ""}`);
   }
+  if (sinArmas && p.clase !== "Flagelante") notas.push("Golpe sin armas: 1 + mod. de FUE de daño contundente (pasa dano; no usa lo que lleva en las manos).");
   const dosManosAhora = !!m?.dosManos || !!props?.dosManos;
   // 2. Segundo ataque con la otra mano.
   if (d.mano_secundaria) {

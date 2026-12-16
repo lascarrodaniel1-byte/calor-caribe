@@ -107,12 +107,15 @@ export { artesDe, dadoHaemajitsu, tieneArte, maestria, NOMBRE_MAESTRIA, arteDeCo
 export const cupoDeArtes = (p: Personaje, segundoMaestro: boolean) => 1 + (segundoMaestro && (valor(p, "int") >= 14 || valor(p, "sab") >= 14) ? 1 : 0);
 
 // ------------------------------------------------------------------ Haemajitsu: golpes sin armas del Flagelante
-const SIN_ARMAS = /^(pu[ñn]os?|sin armas?|desarmad[oa]|golpes?|pu[ñn]etazos?|patadas?|codazos?|rodillazos?|haemajitsu|pu[ñn]o de haema)$/i;
+export const SIN_ARMAS = /^(pu[ñn]os?|sin armas?|desarmad[oa]|golpes?|pu[ñn]etazos?|patadas?|codazos?|rodillazos?|haemajitsu|pu[ñn]o de haema)$/i;
 
 /** Antes de atacar: el golpe sin armas de un Flagelante es siempre un golpe de Haemajitsu (maza: contundente y brutal). */
 export function haemajitsu(partida: Partida, e: DatosAtaque): { e: DatosAtaque; nota?: string } {
   const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante));
   if (!p || p.clase !== "Flagelante" || e.a_distancia) return { e };
+  // Decisión: si declara EXPLÍCITAMENTE un ataque sin armas (arma «puño», «puñetazo», «puño de Haema»…) es Haemajitsu aunque lleve algo en la
+  // mano principal (el puño es la otra mano o un golpe aparte; no cambia lo que empuña). A dos manos se rechaza antes, en ajustarAtaque.
+  // Sin arma y sin daño solo vale con la mano principal vacía (si no, se entiende que ataca con lo que empuña).
   const sinArma = !e.arma && !e.dano && !p.manos?.principal;
   if (!sinArma && !(e.arma && SIN_ARMAS.test(e.arma.trim()))) return { e };
   const attr = e.atributo ?? (valor(p, "des") > valor(p, "fue") ? "des" : "fue");
