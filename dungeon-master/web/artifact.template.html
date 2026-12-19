@@ -3534,9 +3534,12 @@
       });
     };
     const actualizar = () => {
+      const razasNuevas = !!(partida && partida.reglas_razas); // reglas de raza nuevas (Tritón +2 CON, +1 FUE, −1 CAR): solo las partidas nuevas
+      Array.from($("pj-raza").options).forEach((o) => { const r = DF.razas.find((x) => x.nombre === o.value); if (r) o.textContent = `${r.nombre} (${razasNuevas ? r.bonosNuevos : r.bonos})`; });
       const raza = DF.razas.find((r) => r.nombre === $("pj-raza").value);
       const clase = DF.clases.find((c) => c.nombre === $("pj-clase").value);
-      $("pj-raza-ayuda").textContent = raza ? raza.descripcion + (raza.rasgos && raza.rasgos.length ? "\n\nRasgos: " + raza.rasgos.join(" · ") : "") : "";
+      const rasgosRaza = raza && (razasNuevas ? raza.rasgosNuevos : raza.rasgos);
+      $("pj-raza-ayuda").textContent = raza ? raza.descripcion + (rasgosRaza && rasgosRaza.length ? "\n\nRasgos: " + rasgosRaza.join(" · ") : "") : "";
       $("pj-raza-ayuda").style.whiteSpace = "pre-line";
       const esTriton = $("pj-raza").value === DF.subespecies.raza;
       $("pj-subespecie").parentElement.hidden = !esTriton;
@@ -3585,7 +3588,7 @@
       let con = 0;
       ATR.forEach((a) => {
         const base = Number($("pj-a-" + a).value);
-        const bono = (raza ? raza.valores[a] : 0) + (clase && clase.valores ? clase.valores[a] : 0); // bono racial + bono de clase (+1 CAR del Cantor de Pira)
+        const bono = (raza ? (razasNuevas ? raza.valoresNuevos : raza.valores)[a] : 0) + (clase && clase.valores ? clase.valores[a] : 0); // bono racial + bono de clase (+1 CAR del Cantor de Pira)
         const fin = $("pj-f-" + a);
         if (!base) { fin.textContent = bono ? `(bono ${bono > 0 ? "+" : ""}${bono})` : ""; return; }
         fin.textContent = `${base}${bono ? ` ${bono > 0 ? "+" : "−"} ${Math.abs(bono)}` : ""} = ${base + bono} (${fmod(base + bono)})`;
@@ -3654,7 +3657,7 @@
     if (errores.length) { caja.textContent = errores.join(" "); caja.hidden = false; return; }
     caja.hidden = true;
     $("velo-personaje").hidden = true;
-    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura)));
+    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura), !!(partida && partida.reglas_razas)));
   };
 
   // ------------------------------------------------------------ arranque

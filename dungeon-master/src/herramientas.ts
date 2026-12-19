@@ -12,6 +12,7 @@ import { esSegador, exigirLibre } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
+import { mordiscoSangrante } from "./varg.js";
 import { aplicarDolor, cadenas, curacionPasiva, devolverDolor, golpeDeCestos, pasarAsaltoHaema, pasoElusivo, sangreAjena } from "./flagelante.js";
 import {
   aparecer,
@@ -1235,6 +1236,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
   if (contacto) { r.texto += `\n${contacto}`; r.aviso += `\n${contacto}`; }
   const cestos = golpeDeCestos(partida, e, r);
   if (cestos) { r.texto += `\n${cestos}`; r.aviso += `\n${cestos}`; }
+  const sangrante = mordiscoSangrante(partida, e, r); // Varg con `reglas_razas`: el Mordisco que hiere puede abrir una hemorragia
+  if (sangrante) { r.texto += `\n${sangrante}`; r.aviso += `\n${sangrante}`; }
   const devuelto = devolverDolor(partida, e, r);
   if (devuelto) { r.texto += `\n${devuelto}`; r.aviso += `\n${devuelto}`; }
   if (soplo) {
@@ -1468,6 +1471,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
+        { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
         if (p.tatuajes?.length || p.pv_runa) { if (p.pv_runa && previo && p.pv_max !== previo.pv_max) delete p.pv_runa; ajustarPvRuna(p); } // Corazón de Haema: el pv_max nuevo es el base y el tatuaje se suma encima
         p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;

@@ -1208,3 +1208,43 @@ PV que les quedan (%) y daño por combate, antes → después: Flagelante PV 22,
 ## 41. Esquiva asombrosa del Degollador (rasgo ya anunciado, ahora aplicado)
 
 A partir del nivel real 7 el Degollador reduce a la mitad el primer impacto que ve cada asalto (reacción). Efecto esperado: ≈ −50 % del daño de ese impacto por asalto, es decir, el mayor golpe individual de un jefe pierde la mitad; la supervivencia del Degollador de nivel 7+ sube, sobre todo contra criaturas de pocos ataques grandes (poco efecto contra enjambres). No se ha medido con el simulador; sin interruptor, aplica a todas las partidas.
+
+## 42. Varg mejorado y Tritón +2 CON, +1 FUE, −1 CAR (`reglas_razas`; propuesta a confirmar; solo partidas nuevas)
+
+Petición del dueño: darle algo más al Varg («lamer heridas», resistencia a la magia de hielo, rastreo; el plan con mordisco con hemorragia y Furia de la luna que escala fue aceptado) y bajar el Tritón («+2 FUE y +2 CON es mucho para solo −1 CAR»). Detalle de reglas en `docs/RAZAS.md`. **Solo partidas nuevas** (`reglas_razas`); prompt fijo sin cambios (59.187). Atributos del Tritón: **+2 CON, +1 FUE, −1 CAR es una propuesta a confirmar** (el dueño no eligió el reparto).
+
+**Cómo se midió.** `tests/balance/razas.ts` (motor real, 300 combates por celda, mismos dados antes y ahora): 4 asaltos contra un Ogro (CA 11, Garrote +6 2d8+4) que pega al Varg; Hugo (Humano, espada larga) ayuda. Varg: FUE 16, CON 14, CA 14, PV 12 + 7 por nivel; desde el nivel 4, dos golpes por acción de Atacar; usa la Furia de la luna en el asalto 1 y Lamer heridas (solo ahora) una vez cuando baja de la mitad de los PV. El simulador general (`simular.ts`) no modela razas, y las cifras de abajo salen de este script aparte; el simulador general no cambia. No se mide el frío (el Ogro no lo usa): por cuentas simples, la resistencia vale la mitad de todo daño de frío, útil en el invierno y contra criaturas de hielo y magia de frío, nula contra el resto. Rastreo y Rastro fresco no son de combate.
+
+### Varg con las reglas nuevas: combate de 4 asaltos contra un Ogro (300 repeticiones por celda; motor real; el Ogro pega al Varg; Hugo ayuda)
+
+| Variante | Nivel | Daño del Varg al Ogro (antes → ahora) | Δ | Daño total del grupo al Ogro (antes → ahora) | PV finales del Varg (antes → ahora) | Varg en pie (antes → ahora) | Ogro sangrando | Lamer heridas (PV medios) |
+|---|---|---|---|---|---|---|---|---|
+| Espada + Furia | 1 | 13.9 → 14.8 | +0.8 | 24.2 → 25.5 | 0.3 → 0.4 | 5 % → 6 % | 0 % | 1.7 |
+| Mordisco + Furia | 1 | 11.7 → 12.9 | +1.2 | 22.5 → 24.6 | 0.1 → 0.6 | 3 % → 7 % | 57 % | 1.9 |
+| Espada + Furia | 5 | 63.9 → 66.8 | +2.9 | 112.2 → 116.9 | 8.9 → 12.4 | 62 % → 80 % | 0 % | 5.3 |
+| Mordisco + Furia | 5 | 56.4 → 58.1 | +1.7 | 104.8 → 111.6 | 7.9 → 11.7 | 56 % → 79 % | 100 % | 5.8 |
+| Espada + Furia | 9 | 67.5 → 74.9 | +7.5 | 120.3 → 127.8 | 31.8 → 34.3 | 99 % → 99 % | 0 % | 2.6 |
+| Mordisco + Furia | 9 | 59.7 → 67.3 | +7.6 | 112.5 → 123.3 | 31.8 → 35.4 | 98 % → 99 % | 99 % | 3.0 |
+| Espada + Furia | 13 | 71.9 → 87.8 | +15.9 | 128.0 → 143.8 | 59.3 → 59.9 | 100 % → 100 % | 0 % | 0.5 |
+| Mordisco + Furia | 13 | 62.8 → 78.6 | +15.8 | 119.3 → 137.8 | 59.9 → 59.9 | 100 % → 100 % | 100 % | 0.6 |
+
+### Tritón con +2 CON, +1 FUE, −1 CAR frente a +2 CON, +2 FUE, −1 CAR: 4 asaltos contra un Ogro (300 repeticiones; espada larga; FUE final de la base 14 → 16/15 y de la base 13 → 15/14)
+
+| Nivel | FUE antes → ahora | Daño al Ogro antes | Daño ahora | Δ |
+|---|---|---|---|---|
+| 1 | 16 → 15 (+3 → +2) | 21.8 | 17.2 | -4.6 |
+| 1 | 15 → 14 (+2 → +2) | 17.7 | 17.7 | +0.0 |
+| 5 | 16 → 15 (+3 → +2) | 51.0 | 41.6 | -9.4 |
+| 5 | 15 → 14 (+2 → +2) | 40.9 | 40.9 | +0.0 |
+| 9 | 16 → 15 (+3 → +2) | 52.9 | 45.3 | -7.6 |
+| 9 | 15 → 14 (+2 → +2) | 45.1 | 45.1 | +0.0 |
+| 13 | 16 → 15 (+3 → +2) | 55.4 | 47.4 | -8.0 |
+| 13 | 15 → 14 (+2 → +2) | 46.9 | 46.9 | +0.0 |
+
+**Lectura.**
+- **Furia de la luna que escala** es lo que más pesa y sale **tarde**: +1 por golpe desde el nivel 9 (≈ +7,5 de daño del Varg por combate de 4 asaltos, ≈ +11 %) y +2 desde el 13 (≈ +16, ≈ +22 %). Antes del nivel 9 no hay diferencia (las diferencias de los niveles 1 y 5 son ruido de dados: el bono sigue en +2); el segundo uso desde el nivel 5 no se nota en un combate de 4 asaltos (con el primero basta) y vale en jornadas con varios combates.
+- **Mordisco con hemorragia:** el Ogro (CON +3, CD 13) falla la salvación el 57 % de las veces en el nivel 1 y casi siempre después, pero la hemorragia es solo −1 PV por asalto: ≈ +2 a +7 de daño total del grupo por combate. Pesa poco contra jefes; es útil contra criaturas con pocos PV y para frenar a las que regeneran poco. El Mordisco sigue rindiendo menos que la espada (1d6 frente a 1d8: ≈ −5 a −9 de daño del Varg por combate en los niveles 5 a 13) y la hemorragia compensa solo una parte, así que no desequilibra; la elección espada o Mordisco sigue siendo una decisión.
+- **Lamer heridas** cura de media 1d8 + CON + nivel/2: ≈ 8,5 PV en el nivel 5, ≈ 10,5 en el 9 y ≈ 12,5 en el 13 (como referencia, el Segundo aliento del Mercenario cura 1d10 + nivel: 10,5, 14,5 y 18,5). Sube la supervivencia del Varg frente al Ogro en el nivel 5 de ≈ 62 % a ≈ 80 % y cierra su hemorragia; no es excesivo ni irrelevante, así que **no se afina más**.
+- **Tritón:** −1 FUE no cambia nada si el valor es impar (el modificador es el mismo) y quita 1 de daño y 1 de acierto si es par. Por combate de 4 asaltos, el Tritón par pierde ≈ 4,6 (nivel 1) a ≈ 9,4 de daño (nivel 5), ≈ −18 %; promediando pares e impares, ≈ −2,3 a −4,7 (≈ −9 %). Los PV y la CA (CON) no cambian. Total de atributos: +3 → +2.
+
+Pruebas: `tests/motor/t-razas.ts`.

@@ -8,13 +8,15 @@ import { descansar as descansarMagia } from "./magia.js";
 import { efectos } from "./condiciones.js";
 import { recuperarAgotamiento } from "./sustento.js";
 import { dadosDelLargo, gastarDados, recuperarDados } from "./dadosgolpe.js";
-import { sangra } from "./heridas.js";
 import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
 import { ALCANCE_PULSO, NIVEL_PULSO, objetivosPulso, subespecieDe, USO_AGUIJON, USO_DESCARGA, USO_DESTELLO, USO_PULSO, usosPulso } from "./subespecies.js";
 import { USO_ALIENTO } from "./draconiano.js";
 import { USO_BRASA_CORTA } from "./razas_buffs.js";
+import { bonoFuriaLuna, curaLamerFija, DADO_LAMER, NOMBRE_FURIA_LUNA, NOMBRE_LAMER, RAZA_VARG, reglasRazasNuevas, usosFuriaLuna } from "./razas_reglas.js";
+import { cortarHemorragia, sangra } from "./heridas.js";
+import { mod, valor } from "./reglas.js";
 
 export interface DefRecurso {
   nombre: string;
@@ -68,6 +70,25 @@ export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
 
 /** Aliento de ácido del Draconiano: 1 por descanso corto, desde el nivel 1 (BALANCE §24). Lo resuelve `usar_recurso` con `objetivos` (estados.ts: alientoDeAcido). */
 const ALIENTO_ACIDO: DefRecurso = { nombre: USO_ALIENTO, desde: 1, max: () => 1, recarga: "corto", efecto: (p) => `${p.nombre} toma aire y expulsa ácido. Di a quiénes alcanza con usar_recurso {recurso: «${USO_ALIENTO}», objetivos: [...]}.` };
+/** Rasgos del Varg con las reglas nuevas (`reglas_razas`): la Furia de la luna escala (+2/+3/+4; 2 usos desde el nivel 5) y Lamer heridas (acción adicional, 1 por descanso corto). Sustituyen a los de siempre. */
+const RECURSOS_VARG_NUEVO: DefRecurso[] = [
+  {
+    nombre: NOMBRE_FURIA_LUNA, desde: 1, max: (p) => usosFuriaLuna(p), recarga: "largo",
+    efecto: (p) => { p.luna = 10; return `${p.nombre} aúlla a la luna: +${bonoFuriaLuna(p)} al daño de sus ataques cuerpo a cuerpo durante 1 minuto (10 asaltos). El programa lo aplica solo.`; },
+  },
+  {
+    nombre: NOMBRE_LAMER, desde: 1, max: () => 1, recarga: "corto", adicional: true,
+    efecto: (p) => {
+      const sangraba = sangra(p);
+      if (p.pv >= p.pv_max && !sangraba) throw new Error(`${p.nombre} no tiene heridas que lamer (todos sus PV y sin hemorragia): no se gasta el uso.`);
+      const t = tirar(DADO_LAMER), fija = curaLamerFija(p, mod(valor(p, "con")));
+      const cura = Math.max(1, t.total + fija), antes = p.pv;
+      p.pv = Math.min(p.pv_max, p.pv + cura);
+      const cerrada = sangraba && cortarHemorragia(p);
+      return `🐺 ${p.nombre} lame sus heridas: ${DADO_LAMER} [${t.total}] ${fija >= 0 ? "+" : "−"} ${Math.abs(fija)} (CON y mitad del nivel) → recupera ${p.pv - antes} PV (${p.pv}/${p.pv_max})${cerrada ? " y su hemorragia se cierra" : ""}. Es una acción adicional (1 por descanso corto).`;
+    },
+  },
+];
 /** Rasgos raciales con usos limitados. */
 export const RECURSOS_RAZA: Record<string, DefRecurso[]> = {
   Varg: [{
@@ -108,7 +129,7 @@ const ALIENTO_LEYENDA: DefRecurso = {
 };
 
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
-  return [...(RECURSOS_CLASE[p.clase] ?? []), ...(RECURSOS_RAZA[p.raza] ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
+  return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
     .filter((d) => p.nivel >= nvl(d.desde))
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.nombre] ?? 0) }));
 }

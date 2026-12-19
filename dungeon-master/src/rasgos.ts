@@ -1,5 +1,6 @@
 // Rasgos que el MOTOR aplica solo (sin que el DM tenga que acordarse). Los umbrales de nivel pasan por nvl() (niveles.ts).
 // Lo que no está aquí lo aplica el DM con su herramienta o lo narra; ver docs/AUDITORIA_RASGOS.md.
+import { MOTIVO_PELAJE, RAZA_VARG, reglasRazasNuevas, RASGOS_VARG_NUEVOS } from "./razas_reglas.js";
 import { vulnerabilidadesPorArmadura } from "./armadura_clase_base.js";
 import type { Personaje } from "./estado.js";
 import { aplicarDano, type FuenteDano, type PerfilDano, type ReglaDano, type ResultadoDano, type TipoDano } from "./danos.js";
@@ -38,6 +39,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.raza === "Enano de Karak-Dûm") resiste.push({ tipo: "veneno", motivo: "Resistencia enana al veneno" });
   if (p.raza === "Tritón de las Mareas") resiste.push({ tipo: "frío", motivo: "Resistencia al frío del Tritón" });
   if (p.raza === "Cenizo") resiste.push({ tipo: "fuego", motivo: "Resistencia al fuego del Cenizo" });
+  if (p.raza === RAZA_VARG && reglasRazasNuevas(p)) resiste.push({ tipo: "frío", motivo: MOTIVO_PELAJE }); // Pelaje de invierno (solo con `reglas_razas`): todo el daño de frío, mágico o no
   if (p.raza === "Elfo Marchito") resiste.push({ tipo: "necrótico", motivo: "Savia marchita: resistencia al daño necrótico del Elfo Marchito" });
   if (esDraconiano(p)) resiste.push({ tipo: "ácido", motivo: "Escamas de hollín: resistencia al ácido del Draconiano" });
   if (esSubespecie(p, "anguila")) resiste.push({ tipo: "eléctrico", motivo: "Resistencia eléctrica de la Anguila" });
@@ -118,7 +120,8 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (p.raza === "Tritón de las Mareas") l.push("Anfibio (agua sumergir: no se ahoga ni gasta aire y nada de verdad, sin desventaja al luchar), Resistencia al frío (mitad de daño; en modificar_personaje pasa tipo_dano: \"frío\") y Piel que pide agua (en tierra la sed corre al doble y tras un día sin mojarse sale «piel reseca»: lo lleva el reloj, no lo repitas)");
   l.push(...autoSubespecie(p));
   if (p.raza === "Cenizo") l.push("Resistencia al fuego (mitad de daño; en modificar_personaje pasa tipo_dano: \"fuego\")", "Corazón de brasa (INMUNE al estado «quemado»: el motor no lo aplica y lo avisa)", "Brasa interior ampliada (1 por descanso corto además de 1 por descanso largo; la gasta tratar_herida cauterizar, en una herida propia o de un aliado, sin daño adicional)", `Chispa divina: Llama sagrada (atacar con arma «Llama sagrada»: ${dadosLlama(p.nivel)}d8 radiante, +1 dado en los niveles ${nvl(5)}, ${nvl(9)} y ${nvl(13)}; con la salvación de DES fallada por 5 o más o crítico deja «quemado»; no deja «cegado»)`);
-  if (p.raza === "Varg") l.push("Mordisco (atacar con arma «Mordisco»: 1d6 + FUE sin pasar dano), Olfato de lobo (ventaja en Percepción si el motivo habla de olfato/rastro) y Furia de la luna (usar_recurso: +2 al daño cuerpo a cuerpo 10 asaltos)");
+  if (p.raza === "Varg" && reglasRazasNuevas(p)) l.push(...RASGOS_VARG_NUEVOS);
+  else if (p.raza === "Varg") l.push("Mordisco (atacar con arma «Mordisco»: 1d6 + FUE sin pasar dano), Olfato de lobo (ventaja en Percepción si el motivo habla de olfato/rastro) y Furia de la luna (usar_recurso: +2 al daño cuerpo a cuerpo 10 asaltos)");
   if (p.raza === "Nacido Pálido") l.push("Mordisco vampírico (atacar con arma «Mordisco vampírico»: 1d4 + CON y se cura lo que hiere; 1 por descanso corto) y Andar de araña (usar_recurso)");
   if (esDraconiano(p)) l.push(...AUTO_DRACONIANO);
   if (p.raza === "Humano del Faro" && p.habilidad_extra) l.push(`Competencia extra en ${p.habilidad_extra}`);

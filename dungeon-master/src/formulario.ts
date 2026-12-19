@@ -4,6 +4,7 @@ import { buscarDote, DOTES } from "./dotes.js";
 import { PERSONALIDADES, VETERANIAS } from "./combate.js";
 import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
 import { CLASES, RAZAS } from "./mundo.js";
+import { atributosDeRaza, rasgosDeRaza } from "./razas_reglas.js";
 import { ESTILOS } from "./estilos.js";
 import { RAZA_DRACONIANO, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { CLASE_CANTOR, INSTRUMENTOS, NOMBRE_PERICIA, PERICIAS_POSIBLES } from "./bardo_base.js";
@@ -80,7 +81,7 @@ const NOTA_CLASE: Record<string, string> = {
 
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
-  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), descripcion: r.descripcion, rasgos: r.rasgos })),
+  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, true), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, true)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, true) })),
   clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: NOTA_ARMADURA_NUEVA[c.nombre] ?? NOTA_ARMADURA_GENERAL, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
@@ -132,16 +133,17 @@ export interface DatosFicha {
   pericias?: string[];
 }
 
-export function finales(f: DatosFicha): Record<Atributo, number> {
+/** Atributos finales. `nuevas` = partida con `reglas_razas` (el Tritón con +2 CON, +1 FUE, −1 CAR); sin él, el bono de siempre. */
+export function finales(f: DatosFicha, nuevas = false): Record<Atributo, number> {
   const r = RAZAS.find((x) => x.nombre === f.raza);
-  const b = r ? bonosDeRaza(r.atributos) : bonosDeRaza("");
+  const b = r ? bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, nuevas)) : bonosDeRaza("");
   const c = bonosDeClase(f.clase);
   return Object.fromEntries(ATRIBUTOS.map((a) => [a, Math.max(1, f.base[a] + b[a] + c[a])])) as Record<Atributo, number>;
 }
 
-export function pvIniciales(f: DatosFicha): number {
+export function pvIniciales(f: DatosFicha, nuevas = false): number {
   const c = CLASES.find((x) => x.nombre === f.clase);
-  return Math.max(1, (c?.dadoGolpe ?? 8) + mod(finales(f).con));
+  return Math.max(1, (c?.dadoGolpe ?? 8) + mod(finales(f, nuevas).con));
 }
 
 /** Errores del formulario (vacío = se puede enviar). */
@@ -200,9 +202,9 @@ export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = f
     : avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
-export function textoFicha(f: DatosFicha, nuevas = false): string {
+export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas = false): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
-  const fin = finales(f);
+  const fin = finales(f, razasNuevas);
   const r = RAZAS.find((x) => x.nombre === f.raza);
   const subsp = f.raza === RAZA_CON_SUBESPECIE ? buscarSubespecie(f.subespecie) : undefined;
   const attrs = ATRIBUTOS.map((a) => `${a.toUpperCase()} ${fin[a]} (${firma(mod(fin[a]))})`).join(", ");
@@ -210,10 +212,10 @@ export function textoFicha(f: DatosFicha, nuevas = false): string {
     `FICHA DE PERSONAJE (formulario completo de ${f.jugador}). Guárdala YA con guardar_personaje, con jugador «${f.jugador}», sin pedir ningún dato más ni confirmar nada: usa exactamente estos valores.`,
     `Nombre: ${f.nombre.trim()}`,
     `Género: ${f.genero.trim()} (guárdalo con guardar_personaje {genero: «${f.genero.trim()}»}; en la narración úsalo para el trato: ${pronombresDe(f.genero.trim())})`,
-    `Raza: ${f.raza}${subsp ? ` (subespecie ${subsp.nombre})` : ""} (${r?.atributos ?? ""}) · Clase: ${f.clase} (d${c?.dadoGolpe}) · Nivel 1 · Veteranía: ${f.veterania}`,
+    `Raza: ${f.raza}${subsp ? ` (subespecie ${subsp.nombre})` : ""} (${r ? atributosDeRaza(r.nombre, r.atributos, razasNuevas) : ""}) · Clase: ${f.clase} (d${c?.dadoGolpe}) · Nivel 1 · Veteranía: ${f.veterania}`,
     `Personalidad: ${f.personalidad.join(" y ")}`,
     `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial${f.clase === CLASE_CANTOR ? " y el +1 CAR del Cantor" : ""} ya sumado): ${attrs}`,
-    `PV: ${pvIniciales(f)} (dado de golpe máximo + mod. CON)`,
+    `PV: ${pvIniciales(f, razasNuevas)} (dado de golpe máximo + mod. CON)`,
     f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,

@@ -110,7 +110,7 @@ console.log(`${ok} ok, ${mal} fallas`);
   t(/Tritón de las Mareas \(\+2 CON, \+2 FUE, −1 CAR\)/.test(sistemaWeb()) || /\+2 CON, \+2 FUE, −1 CAR/.test(sistemaWeb()), "el prompt del DM lleva el bono nuevo");
   t(/Humanos del Faro/.test(r.descripcion) && /Elfos Marchitos/.test(r.descripcion) && /desprecio/.test(r.descripcion) && /más fuertes/.test(r.descripcion) && /caracolas/.test(r.descripcion) && /sirenas/.test(r.descripcion) && /ahogados/.test(r.descripcion), "la descripción lleva el trasfondo y conserva lo anterior");
   // partida antigua: un Tritón con los atributos de antes no se recalcula al cargar
-  const P = nuevaPartida(); normalizarPartida(P);
+  const P = nuevaPartida(); normalizarPartida(P); delete P.reglas_razas; // partida empezada antes de las reglas de raza nuevas
   ejecutar("guardar_personaje", { don_arcano: false, nombre: "Viejo", jugador: "V", raza: "Tritón de las Mareas", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 20, ca: 12, atributos: { fue: 15, des: 12, con: 15, int: 10, sab: 10, car: 12 }, inventario: ["Espada larga"] }, P);
   const ay = ayuda(P, "Viejo", "raza", "Tritón de las Mareas"); t(/\+2 CON, \+2 FUE, −1 CAR/.test(ay.cuerpo.join(" ")) && /desprecio/.test(ay.cuerpo.join(" ")), "la ayuda de razas muestra bono y trasfondo");
   const copia = JSON.parse(JSON.stringify(P)); normalizarPartida(copia);

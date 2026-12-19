@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, reglasRazasNuevas } from "./razas_reglas.js";
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
 import { esCantor, inspiracionAlFallar, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
@@ -148,7 +149,9 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const hayD = !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)) || !!desventajaPorArmadura(pj, hab, attr); // huesos que crujen (Segador, Deuda 5+)
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
-  const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)); // Olfato de lobo
+  const razasNuevas = pj.raza === RAZA_VARG && reglasRazasNuevas(pj);
+  const rastreoVarg = razasNuevas && rastreaPorSupervivencia(hab, motivoT); // rastreo del Varg (reglas nuevas): ventaja en Supervivencia al seguir un rastro
+  const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)) || rastreoVarg; // Olfato de lobo
   const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones), contextoObjetivo(partida, pj, d.objetivo)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
   const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
   const ventajaDote = ventajaRaza || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
@@ -168,8 +171,9 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
+  const notaRastro = razasNuevas && exito && esRastreo(hab, motivoT) ? ` 🐺 ${NOTA_RASTRO_FRESCO}` : ""; // Rastro fresco: pista concreta sin tirada extra si pasó hace menos de un día
   const notaVision = /oscurid|a oscuras|sin luz|noche|nocturn/.test(motivoT) && visionEnOscuridad(pj) > 0 ? ` 👁 Nota: ${pj.nombre} ve en la oscuridad a ${visionEnOscuridad(pj)} m (no cambia la tirada; la oscuridad MÁGICA sí la sufre salvo Pez linterna).` : "";
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

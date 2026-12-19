@@ -98,7 +98,7 @@ export const perfilDe = (partida: Partida, c: Combatiente): PerfilDano => (c.tip
 const vivo = (c: Combatiente): boolean => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : c.n.pv === undefined || c.n.pv > 0);
 
 /** Salvación del estado. `motivo`: por qué hay ventaja (resiste el tipo…); `contra`: contra qué es (miedo, veneno, hechizo…) para las ventajas raciales. El texto dice siempre de dónde viene la ventaja. */
-function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string; contra?: string } = {}): { exito: boolean; margen: number; texto: string } {
+export function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string; contra?: string } = {}): { exito: boolean; margen: number; texto: string } {
   if (c.tipo === "pj") {
     const racial = ventajaRacial(c.p, o.contra);
     const cauterio = c.p.clase === "Barbero-Cirujano" && /quemad|envenenad/i.test(o.contra ?? ""); // Cauterio y quemaduras (BALANCE §25.4): ventaja y +2 contra quemado y envenenado

@@ -13,6 +13,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
 import { armaduraPuesta } from "./armadura_clase_base.js";
 import { iniciarHemorragia } from "./heridas.js";
+import { bonoFuriaLuna } from "./razas_reglas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
@@ -1271,7 +1272,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   let danoTirado = ""; // la tirada de daño tal como la ve la mesa en el aviso («1d8[6]+3 = 9 perforante»)
   if (d.dano && (resultado === "impacto" || resultado === "critico" || resultado === "roce")) {
     // En furia, +2 al daño cuerpo a cuerpo (y otros +2 con la Furia de la luna del Varg).
-    const lunaMas = at.tipo === "pj" && (at.p.luna ?? 0) > 0 && !distancia ? 2 : 0;
+    const lunaMas = at.tipo === "pj" && (at.p.luna ?? 0) > 0 && !distancia ? bonoFuriaLuna(at.p) : 0; // +2 (con `reglas_razas`: +3 desde el nivel 9, +4 desde el 13)
     const furiaMas = (at.tipo === "pj" && at.p.furia?.activa && !distancia ? 2 : 0) + lunaMas;
     // Castigo divino: dados de daño radiante (más contra no-muertos y malditos); gasta 5 PV de la reserva al impactar.
     let castigoStr = "";
@@ -1297,7 +1298,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;
     let radFinal = rad ? (resultado === "roce" ? Math.floor(rad.total / 2) : rad.total) : 0;
     if (furiaMas - lunaMas) lineas.push("🔥 Furia: +2 al daño cuerpo a cuerpo.");
-    if (lunaMas) lineas.push("🌕 Furia de la luna: +2 al daño cuerpo a cuerpo.");
+    if (lunaMas) lineas.push(`🌕 Furia de la luna: +${lunaMas} al daño cuerpo a cuerpo.`);
     let bruto = resultado === "roce" ? Math.floor(r.total / 2) : r.total;
     // Tipo de daño y arma (hace falta ya aquí: el agua frena menos las armas de punta).
     const lineaAtaque = at.tipo === "criatura" ? (d.arma && at.j.definicion.ataques.find((a) => a.toLowerCase().includes(d.arma!.toLowerCase()))) || at.j.definicion.ataques[0] || "" : "";

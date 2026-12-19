@@ -2,6 +2,7 @@
 // gasta el uso de la cuenta del jugador: lo esencial va siempre, y el resto
 // (bestiario, behelits, tablas, esquemas completos) se consulta bajo demanda
 // con la acción consultar_reglas.
+import { REGLAS_TRITON, REGLAS_VARG } from "./razas_reglas.js";
 import { buscarCriatura, fichaCriatura, textoBestiario } from "./bestiario.js";
 import { REGLAS_BEHELIT } from "./behelit.js";
 import { REGLAS_COMBATE } from "./combate.js";
@@ -258,7 +259,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "ambientacion":
       return AMBIENTACION;
     case "razas_clases":
-      return `${textoRazasYClases()}\n\n${textoSubespecies()}`;
+      return `${textoRazasYClases()}\n\n${textoSubespecies()}\n\n${REGLAS_VARG}\n\n${REGLAS_TRITON}`;
     case "combate":
       return REGLAS_COMBATE;
     case "viales":

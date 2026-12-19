@@ -32,6 +32,7 @@ import { textoArmadura } from "./armadura.js";
 import { VERSION_REGLAS_ARMADURA, armaduraPuesta, avisoArmaduraNoCuenta, inventarioQueCuenta, nombresQueNoCuentan } from "./armadura_clase_base.js";
 import { VERSION_REGLAS_FAMA } from "./notoriedad.js";
 import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
+import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
@@ -93,6 +94,8 @@ export interface Personaje {
   armadura?: string[];
   /** Versión de las reglas de armadura por clase (reforma de armaduras, docs/ARMADURAS.md): la copia el personaje de `Partida.reglas_armadura` al crearse. Sin ella (partidas empezadas antes), todo sigue como era. */
   reglas_armadura?: number;
+  /** Versión de las reglas de raza nuevas: la copia el personaje de `Partida.reglas_razas` al crearse. Sin ella, su raza es la de siempre. */
+  reglas_razas?: number;
   pv: number;
   pv_max: number;
   ca: number;
@@ -189,6 +192,8 @@ export interface Partida {
   reglas_caida?: number;
   /** Interruptor del cuarto regente, el Califa Khosrau I (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, los regentes siguen siendo tres y el Califa no sale como jefe ni en `regente estado`. */
   reglas_califa?: number;
+  /** Interruptor de las reglas de raza nuevas (Varg mejorado y atributos del Tritón; docs/RAZAS.md): solo `nuevaPartida` lo escribe; sin él, las dos razas son las de siempre. */
+  reglas_razas?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -257,7 +262,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -317,6 +322,7 @@ export function normalizarPartida(partida: Partida): Partida {
   }
   Object.values(partida.personajes).forEach(normalizar);
   if (partida.reglas_armadura) for (const pj of Object.values(partida.personajes)) pj.reglas_armadura ??= partida.reglas_armadura; // solo si la partida ya las trae: una partida antigua no las recibe nunca
+  if (partida.reglas_razas) for (const pj of Object.values(partida.personajes)) pj.reglas_razas ??= partida.reglas_razas; // igual: solo si la partida ya las trae
   return partida;
 }
 

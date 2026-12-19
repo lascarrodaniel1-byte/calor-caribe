@@ -1,0 +1,32 @@
+# Razas: reglas nuevas del Varg y atributos del Tritón (`reglas_razas`)
+
+**Propuesta a confirmar** (petición del dueño; las cifras exactas del Varg y la lectura de los atributos del Tritón son del motor). **Solo partidas nuevas.**
+
+## El interruptor
+
+`reglas_razas` (versión 1) vive en `Partida` y en `Personaje`, exactamente como `reglas_armadura`, `reglas_fama`, `reglas_caida` y `reglas_califa`:
+
+- Solo `nuevaPartida()` lo escribe (`src/razas_reglas.ts`, `VERSION_REGLAS_RAZAS`).
+- Un personaje lo hereda de **su** partida al crearse (`guardar_personaje`); volver a guardar su ficha conserva lo que tenía. `normalizarPartida` solo lo copia a los personajes si la partida ya lo trae: **una partida empezada antes nunca lo recibe**.
+- Sin él, el Varg y el Tritón son idénticos a los de siempre (`src/mundo.ts` no cambia: el texto de la raza que ve el prompt fijo y `consultar_reglas` es el de siempre). Los atributos finales de un personaje se calculan **una vez**, al crearlo, y se guardan sumados (el formulario los calcula y el DM los pasa a `guardar_personaje`); **nada se recalcula al cargar**, así que ningún personaje ya creado cambia.
+- El formulario de la página (`DATOS_FORMULARIO`, `finales`, `textoFicha`, la ayuda de la raza) lleva las dos versiones y elige por `partida.reglas_razas`.
+
+## Varg (con `reglas_razas`; no pierde nada de lo que tenía)
+
+Atributos (+2 FUE, +1 CON) y velocidad (12 m) no cambian.
+
+| Rasgo | Con las reglas nuevas | Antes |
+|---|---|---|
+| **Mordisco** | 1d6 + FUE perforante. Si impacta y hiere, el objetivo con sangre hace **salvación de CON contra 8 + competencia + mod. FUE**; si falla, queda con el estado **«hemorragia»** de siempre (−1 PV por asalto hasta detenerla). El motor tira y aplica (`src/varg.ts`, tras `atacar`). No sangran los no-muertos, constructos y criaturas sin sangre (la misma regla de los Cestos de sangre); si ya sangra, no se repite. | 1d6 + FUE, sin más |
+| **Furia de la luna** | +2 al daño cuerpo a cuerpo; **+3 desde el nivel real 9; +4 desde el 13** (niveles reales fijos, sin `nvl()`). 1 minuto. **2 usos por descanso largo desde el nivel real 5** (1 antes). | +2, 1 uso |
+| **Lamer heridas** (nuevo) | `usar_recurso {recurso: «Lamer heridas»}`. **Acción adicional**, 1 uso por descanso corto, no incapacitado. Se cura **1d8 + mod. CON + la mitad de su nivel (abajo)** y **cierra su propia hemorragia**. Si ya tiene todos los PV y no sangra, da error y no gasta el uso. | — |
+| **Pelaje de invierno** (nuevo) | Resistencia a **todo** el daño de frío, mágico o no (el mismo mecanismo que la resistencia racial del Tritón: `perfilDePersonaje`). | — |
+| **Rastreo** (nuevo) | Ventaja en **Supervivencia** al seguir un rastro (el motivo habla de rastro, huellas, pista, seguir, olor…) y, como siempre, en Percepción por olfato. **Rastro fresco:** si la prueba de rastreo (Supervivencia o Percepción por olfato) sale bien, el retorno lleva una nota para el DM: si lo que sigue pasó hace menos de un día, da al jugador una **pista concreta sin otra tirada** (hace cuánto, cuántos eran, si sangraba). Sin cambios en el Plano de la escena. | Ventaja solo en Percepción por olfato |
+
+Dónde vive: datos y funciones puras en `src/razas_reglas.ts`; recursos en `src/recursos.ts` (`RECURSOS_VARG_NUEVO` sustituye a los de siempre); resistencias en `src/rasgos.ts`; bono de la Furia en `src/combate.ts`; ventajas y nota en `src/pruebas.ts`; Mordisco en `src/varg.ts` y `src/herramientas.ts`. Las reglas se consultan bajo demanda en `consultar_reglas {tema: «razas_clases»}`; **no** van en el prompt fijo (59.187 caracteres).
+
+## Tritón de las Mareas (con `reglas_razas`)
+
+**+2 CON, +1 FUE, −1 CAR** (total +2; antes +2 CON, +2 FUE, −1 CAR, total +3). **Propuesta a confirmar:** el dueño sintió que «+2 de FUE y CON es mucho para solo −1 de CAR» y no respondió explícitamente cómo repartirlo; esta lectura (quitar 1 de FUE, conservar +2 CON) es del motor. Alternativas a decidir: bajar la CON a +1 (más débil en PV) o dejar +1 FUE y +1 CON.
+
+No cambian las subespecies, la sed, la piel ni el bonus de lluvia. Los Tritones ya creados conservan sus atributos.
