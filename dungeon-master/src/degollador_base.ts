@@ -41,6 +41,8 @@ export const totalDardos = (d: Dardos) => d.sanos + d.impregnados.reduce((s, x) 
 export const furtivoDados = (nivel: number) => (nivel >= nvl(5) ? 3 : nivel >= nvl(3) ? 2 : 1);
 /** Nivel 10: Ojos en la espalda. */
 export const ojosEnLaEspalda = (p: Personaje) => esDegollador(p) && p.nivel >= nvl(8);
+/** Nivel 7: Esquiva asombrosa (reacción automática: mitad de daño de un ataque que ve; la aplica `atacar`). */
+export const esquivaAsombrosa = (p: Personaje) => esDegollador(p) && p.nivel >= nvl(5);
 /** Nivel 6: Ojos de gato. */
 export const ojosDeGato = (p: Personaje) => esDegollador(p) && p.nivel >= nvl(4);
 /** Metros base de la visión en la oscuridad (raza con «Visión en la oscuridad»; también lo que da Ojos de gato a quien no la tenía). */

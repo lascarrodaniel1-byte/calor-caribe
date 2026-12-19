@@ -64,7 +64,8 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 | | Ataque adicional (excepción al desplazamiento) | 4 | **AUTO** |
 | | Urumi | 7 | DM |
 | Degollador | Acción astuta, Ataque furtivo, Filo del asesino, Entrar y salir | 4–5 | HERRAMIENTA / **AUTO** en el ataque |
-| | Ojos de gato, Ojos en la espalda, Esquiva asombrosa | 6–10 | **AUTO** |
+| | Ojos de gato, Ojos en la espalda | 6–10 | **AUTO** |
+| | Esquiva asombrosa (nivel real nvl(5) = 7: reacción, mitad de daño —hacia abajo— de un ataque que impacta y que ve; no con cegado/incapacitado ni atacante invisible) | 7 | **AUTO** real (`atacar`, usa su reacción; sin reservarla, como Fluir) |
 | Flagelante | Devolver el dolor, Contacto con la sangre | 4–5 | **AUTO** |
 | | Desviar proyectiles (reduce 1d10 + DES + nivel el daño de un proyectil) | 5 | **AUTO** (usa su reacción) |
 | | Caída lenta, Movimiento sin armadura | 4–6 | DM |

@@ -17,7 +17,7 @@ import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
-import { esDegollador, ojosEnLaEspalda } from "./degollador_base.js";
+import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, pasoElusivoActivo } from "./flagelante_base.js";
 import { selloDe } from "./segador_base.js";
@@ -1373,6 +1373,14 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       dano = Math.max(0, dano - Math.max(1, fl.total));
       tOb.reaccion = true;
       lineas.push(`🩸 Fluir (Haemajitsu): la sangre de ${ob.nombre} acude al punto del golpe y endurece la zona ${describir(fl)} (${antes} → ${dano}). Gasta su reacción.`);
+    }
+    // Degollador, Esquiva asombrosa (nivel real nvl(5)): reacción automática que reduce a la mitad (hacia abajo) el daño de un ataque que impacta y que ve
+    // (no cegado ni incapacitado, atacante no invisible). No hay mecanismo de «reservar la reacción»: es automática y gasta la reacción, una vez por asalto, como Fluir.
+    if (dano > 0 && combate && !tOb.reaccion && ob.tipo === "pj" && ob.p.pv > 0 && esquivaAsombrosa(ob.p) && !efOb.incapacitado && efOb.ids.indexOf("cegado") < 0 && efAt.ids.indexOf("invisible") < 0 && !sorprendido(ob.nombre)) {
+      const antes = dano;
+      dano = Math.floor(dano / 2);
+      tOb.reaccion = true;
+      lineas.push(`🗡 Esquiva asombrosa: ${ob.nombre} ve el golpe y gira con él: el daño pasa de ${antes} a ${dano}. Gasta su reacción.`);
     }
     // Contracorriente (Kuru): reacción que desvía cualquier ataque (proyectil, arma o golpe) y, si lo anula, contraataca.
     const remolino = arteDeCombatiente(ob, "contracorriente") && maestriaDe(ob) === 3; // Remolino: desvía y contraataca a cada rival una vez por asalto
