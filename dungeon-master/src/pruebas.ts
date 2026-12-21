@@ -5,6 +5,7 @@ import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, regl
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
 import { esCantor, inspiracionAlFallar, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
+import { COMPETENCIAS_FIJAS, competenciasArtificiero, lenteDeVigia, periciasArtificiero, ventajaArtificiero } from "./artificiero_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, reconocer } from "./condiciones.js";
@@ -55,10 +56,11 @@ export const COMPETENCIAS_CLASE: Record<string, string[]> = {
   Hechicero: ["arcanos", "historia", "investigacion", "perspicacia", "religion"],
   "Barbero-Cirujano": ["medicina", "percepcion", "perspicacia", "investigacion", "supervivencia"],
   "Cantor de Pira": [...PERICIAS_POSIBLES],
+  Artificiero: [...COMPETENCIAS_FIJAS], // más 2-3 a su elección (competencias_art; artificiero_base.ts)
 };
 
 /** ¿Tiene Pericia (competencia doble) en esta habilidad? El Barbero-Cirujano en Medicina; el Cantor de Pira, en las que eligió. */
-export const tienePericia = (p: Personaje, hab?: string): boolean => !!hab && ((p.clase === "Barbero-Cirujano" && hab === "medicina") || periciasDe(p).includes(hab));
+export const tienePericia = (p: Personaje, hab?: string): boolean => !!hab && ((p.clase === "Barbero-Cirujano" && hab === "medicina") || periciasDe(p).includes(hab) || periciasArtificiero(p).includes(hab));
 
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
@@ -154,11 +156,12 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ventajaRaza = (hab === "percepcion" && pj.raza === "Varg" && /olor|olfat|huel|rastro|husme/.test(motivoT)) || rastreoVarg; // Olfato de lobo
   const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones), contextoObjetivo(partida, pj, d.objetivo)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
   const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
-  const ventajaDote = ventajaRaza || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
+  const ventajaArt = ventajaArtificiero(pj, hab, motivoT) ?? (lenteDeVigia(pj, hab, motivoT) ? "Lente de vigía (infusión)" : null); // oficio de ingeniero de reliquias y lente infundida
+  const ventajaDote = ventajaRaza || !!ventajaArt || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);
-  const deClase = hab ? (COMPETENCIAS_CLASE[pj.clase] ?? []).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
+  const deClase = hab ? (COMPETENCIAS_CLASE[pj.clase] ?? []).includes(hab) || competenciasArtificiero(pj).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
   const competente = d.competente ?? deClase;
   const pericia = tienePericia(pj, hab);
   const aprendiz = !!hab && !competente && esCantor(pj); // Aprendiz de mucho (Cantor de Pira): la mitad de la competencia en las pruebas de habilidad sin competencia
@@ -173,7 +176,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
   const notaRastro = razasNuevas && exito && esRastreo(hab, motivoT) ? ` 🐺 ${NOTA_RASTRO_FRESCO}` : ""; // Rastro fresco: pista concreta sin tirada extra si pasó hace menos de un día
   const notaVision = /oscurid|a oscuras|sin luz|noche|nocturn/.test(motivoT) && visionEnOscuridad(pj) > 0 ? ` 👁 Nota: ${pj.nombre} ve en la oscuridad a ${visionEnOscuridad(pj)} m (no cambia la tirada; la oscuridad MÁGICA sí la sufre salvo Pez linterna).` : "";
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP || ventajaArt) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP ?? ventajaArt}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

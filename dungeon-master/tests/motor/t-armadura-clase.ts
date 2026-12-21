@@ -230,5 +230,5 @@ function golpe(m: ReturnType<typeof mk>, region: string, arma = "espada") {
   const o = generarUno(nueva, "compra", "armadura", "normal"); void o;
 }
 // ---------------------------------------------------------------- 8. prompt fijo
-{ const n = sistemaWeb().length; t(n <= 67600 && n <= 59187 + 150, `el prompt fijo no crece más de 150 caracteres (59.187 → ${n}; tope 67.600)`, String(n)); }
+{ const n = sistemaWeb().length; t(n <= 67600 && n <= 59346 + 150, `el prompt fijo no crece más de 150 caracteres (59.346 → ${n}; tope 67.600)`, String(n)); }
 console.log(`${ok} ok, ${mal} fallas`);

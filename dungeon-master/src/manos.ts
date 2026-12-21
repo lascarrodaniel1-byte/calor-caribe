@@ -12,6 +12,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { reconocerArma } from "./armadura.js";
 import { ajusteCaPorArmadura, llevaArmaduraQueCuenta } from "./armadura_clase_base.js";
 import { mod, valor } from "./reglas.js";
+import { bonoCaPulsos, caFusion, fusionActiva } from "./artificiero_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 import { SIN_ARMAS } from "./estilos.js";
 
@@ -103,6 +104,8 @@ export function caEfectiva(p: Personaje): number {
     if (tieneEscudo && !empunado) { ca -= 2; escudoRestado = true; }
   }
   ca = ajusteCaPorArmadura(p, ca, escudoRestado); // reforma de armaduras (solo partidas nuevas): la armadura que no cuenta no da CA; Defensa sin armadura del Berserker y el Flagelante
+  if (fusionActiva(p)) ca = caFusion(p) + (p.inventario.some((x) => esEscudo(x)) && (!p.manos || (esEscudo(p.manos.secundaria) && !p.manos.dosManos)) ? 2 : 0); // Artificiero fusionado con su autómata: su cuerpo hace de armadura (CA 12 + DES máx. 2 + nivel) y no cuenta otra de cuerpo
+  ca += bonoCaPulsos(p); // Escudo de pulsos (infusión del Artificiero): +1
   if (p.estilo === "defensa" && llevaArmaduraQueCuenta(p)) ca += 1;
   if (p.pielHueso) ca += 2; // invocación del Segador
   { const b = bonoDesTiburon(p); if (b > 0) ca += mod(valor(p, "des")) - mod(valor(p, "des") - b); } // Tiburón: el +1 DES derivado puede subir el modificador y, con él, la CA de la ficha (armadura pesada: no modelada, el DM la ajusta)

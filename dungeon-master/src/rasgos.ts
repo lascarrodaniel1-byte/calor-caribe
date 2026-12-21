@@ -11,13 +11,14 @@ import { autoSubespecie, esSubespecie, paraElDM, ventajaContraOscuridad } from "
 import { AUTO_DRACONIANO, DM_DRACONIANO, desventajaContraMagia, esDraconiano, ventajaContraDerribo } from "./draconiano.js";
 import { modoMiedoDe } from "./personalidades.js";
 import { esCantor } from "./bardo_base.js";
+import { esArtificiero, resistenciasResonancia } from "./artificiero_base.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { costraHaema } from "./runas_haema_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
-export const CON_ATAQUE_ADICIONAL = new Set(["Mercenario del Cuervo", "Berserker de Ceniza", "Caballero Juramentado", "Cazador de Brujas", "Flagelante", "Segador", "Barbero-Cirujano"]);
+export const CON_ATAQUE_ADICIONAL = new Set(["Mercenario del Cuervo", "Berserker de Ceniza", "Caballero Juramentado", "Cazador de Brujas", "Flagelante", "Segador", "Barbero-Cirujano", "Artificiero"]);
 
 /** Ataques de la acción de Atacar: 2 con Ataque adicional (la Acción súbita los repite en un segundo turno de acción). */
 export const ataquesPorAccion = (p: Personaje): number => (CON_ATAQUE_ADICIONAL.has(p.clase) && p.nivel >= NIVEL_ATAQUE_ADICIONAL ? 2 : 1);
@@ -46,6 +47,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.furia?.activa) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: "Furia: resiste el daño físico" });
   if (juramentoActivo(p) && p.nivel >= nvl(3) && p.juramento!.votos.includes("luz")) resiste.push({ tipo: "necrótico", motivo: "Voto de Luz: resiste el daño necrótico" });
   if (p.condiciones?.some((x) => /^sumergido/i.test(x))) resiste.push({ tipo: "fuego", motivo: "Sumergido: el agua amortigua el fuego" });
+  for (const x of resistenciasResonancia(p)) if (!resiste.some((r) => r.tipo === x.tipo)) resiste.push({ tipo: x.tipo as TipoDano, motivo: x.motivo }); // Coraza de resonancia (Artificiero): resistencia completa al tipo infundido
   // Equipo: encantamiento (completa; no suma a una racial, Furia, Luz o sumergido del mismo tipo: aplicarDano toma una sola mitad) y material rudimentario (leve)
   const reduce: (ReglaDano & { puntos: number })[] = [], ventajaEstado: ReglaDano[] = [];
   for (const x of resistenciasDeEquipo(inventarioQueCuenta(p))) { // la armadura o el escudo que no cuentan para su clase no dan resistencia
@@ -113,6 +115,7 @@ export function rasgosAutomaticos(p: Personaje): string[] {
   if (desviaProyectiles(p)) l.push("Desviar proyectiles (reacción automática: reduce 1d10 + DES + nivel el daño de un proyectil)");
   if (p.clase === "Flagelante") l.push(`Runas de Haema (grabar_runa {quien, runa, region}: 8 tatuajes, 1/2/3/4 casillas a los niveles 1/5/9/13, 1 hora y sin coste; el motor suma la Mano, el dado mágico del Estigma —con su cura de Haema—, los PV del Corazón, la Costra y el Paso) y Cestos de sangre (usar_recurso, acción adicional, usos por descanso corto: +ataque y +daño cuerpo a cuerpo, hemorragia al que hieren y cura al portador; el motor lo aplica solo)`);
   if (p.clase === "Barbero-Cirujano") l.push("Cuidados de estado, Ungüento y Frío de quirófano ralentizador (usar_recurso con objetivo; el motor valida, aplica y gasta el uso por descanso corto), Cauterio y quemaduras (ventaja y +2 en sus salvaciones contra quemado y envenenado; su Brasa cauterizadora apaga el fuego del objetivo)");
+  if (esArtificiero(p)) l.push("Infusiones (artificiero {accion: infundir}: el motor aplica solo el ataque y el daño del Arma de ceniza, el +1d4 de fuego del Filo de brasa, el +1 CA del Escudo de pulsos, la resistencia de la Coraza, los +3 m de las Botas y la ventaja de la Lente), Fusión con el autómata (armadura: CA 12 + DES máx. 2; el daño va primero a sus PV), artefactos y Reparar (usar_recurso con objetivo; el motor valida, tira y gasta el uso) y ventaja por el motivo al reparar, desactivar, descifrar reliquias y forjar");
   if (p.clase === "Cantor de Pira") l.push("Inspiración (usar_recurso con objetivo: el motor valida voz, oído, alcance y un dado por aliado, y gasta el uso; el dado dura hasta el descanso), Himno de pira (usar_recurso {recurso: «Canto», opcion: «himno»}: una presión de miedo menos y ventaja contra el miedo a los aliados que oyen), Oído entrenado (ventaja contra voces y cantos), Pericia y Aprendiz de mucho (prueba los aplica y lo dice en el desglose), actitud y arenga (Canto con objetivo: el motor tira la prueba y mueve la actitud del PNJ), Secretos mágicos desde el 7 (lista cerrada; lanzar)");
   if (p.raza === "Humano del Faro") l.push("Obstinación (ventaja en salvaciones contra el miedo)");
   if (p.raza === "Elfo Marchito") l.push("Ventaja en salvaciones contra ser hechizado", "Memoria larguísima (ventaja en Historia y en pruebas de saber o de recordar el pasado, por el motivo; y una vez por arco saber {accion: memoria, tema, quien} da la capa erudito sin tirada)", "Savia marchita (resistencia al daño necrótico: mitad; en modificar_personaje pasa tipo_dano: «necrótico»)", "Disparo certero (+1 a los ataques a distancia con arco y ventaja en el primer ataque a distancia de cada combate; atacar {a_distancia: true, arma: «Arco…»})");

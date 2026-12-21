@@ -65,6 +65,6 @@ for (const arma of ["puño", "puño de Haema", "puñetazo"]) {
     t(!/no empuña/.test(r3), `el ataque de raza «${a}» no pide empuñar`);
   }
 }
-t(sistemaWeb().length === 59187, "el prompt fijo sigue en 59.187 caracteres", String(sistemaWeb().length));
+t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres", String(sistemaWeb().length));
 console.log(`\n${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

@@ -24,6 +24,7 @@ import { REGLAS_FLAGELANTE } from "./flagelante_base.js";
 import { REGLAS_ARTES } from "./estilos.js";
 import { REGLAS_SEGADOR } from "./segador_base.js";
 import { CLASE_CANTOR, REGLAS_CANTOR, REGLAS_CANTOR_STUB } from "./bardo_base.js";
+import { CLASE_ARTIFICIERO, REGLAS_ARTIFICIERO, REGLAS_ARTIFICIERO_DETALLE, REGLAS_ARTIFICIERO_STUB } from "./artificiero_base.js";
 import { REGLAS_BARBERO, REGLAS_BARBERO_RONDA } from "./barbero_base.js";
 import { REGLAS_CESTOS, REGLAS_RUNAS_HAEMA } from "./runas_haema_base.js";
 import { REGLAS_CAZADOR } from "./cazador.js";
@@ -144,6 +145,7 @@ export const ACCIONES_DE_CLASE: Record<string, string[]> = {
   Degollador: ["estudiar_presa", "dardos", "forzar_acceso"],
   "Cazador de Brujas": ["papeles", "mascota", "rastro_magico"],
   "Caballero Juramentado": ["juramento", "romper_juramento", "imposicion_manos"],
+  [CLASE_ARTIFICIERO]: ["artificiero"],
 };
 
 /** Una línea del catálogo: nombre, campos (con `?` los opcionales) y la primera frase de la descripción. */
@@ -187,6 +189,7 @@ const REGLAS_DE_CLASE: Record<string, string> = {
   Segador: REGLAS_SEGADOR,
   "Barbero-Cirujano": REGLAS_BARBERO,
   [CLASE_CANTOR]: REGLAS_CANTOR,
+  [CLASE_ARTIFICIERO]: REGLAS_ARTIFICIERO,
 };
 
 /** Una línea que sustituye a REGLAS_ARTES cuando en la mesa nadie usa estilos. */
@@ -233,7 +236,7 @@ export function bloqueSituacion(p: Partida): string {
  */
 export function sistemaWeb(clases?: string[], mesa?: ContextoMesa): string {
   const presentes = clases ? new Set(clases) : undefined;
-  const clase = (c: string) => (!presentes || presentes.has(c) ? (!presentes && c === CLASE_CANTOR ? REGLAS_CANTOR_STUB : REGLAS_DE_CLASE[c]) : ""); // sin mesa conocida, el Cantor va como una línea (su regla completa, por consultar_reglas)
+  const clase = (c: string) => (!presentes || presentes.has(c) ? (!presentes && c === CLASE_CANTOR ? REGLAS_CANTOR_STUB : !presentes && c === CLASE_ARTIFICIERO ? REGLAS_ARTIFICIERO_STUB : REGLAS_DE_CLASE[c]) : ""); // sin mesa conocida, el Cantor va como una línea (su regla completa, por consultar_reglas)
   const ausentes = presentes ? Object.keys(REGLAS_DE_CLASE).filter((c) => !presentes.has(c)) : [];
   const artes = !presentes || presentes.has("Flagelante") || mesa?.artes ? REGLAS_ARTES : LINEA_ARTES;
   const situaciones = OPTIMIZACION_USO.reglasPorSituacion ? mesa?.situaciones ?? [] : undefined; // sin dato: ninguna situación en juego; con el interruptor apagado, todas las reglas (como antes)
@@ -241,7 +244,7 @@ export function sistemaWeb(clases?: string[], mesa?: ContextoMesa): string {
   const sinSituacion = situaciones ? SITUACIONES.filter((x) => !situaciones.includes(x)) : [];
   return [
     BASE, INTERPRETACION, REGLAS_ESPACIO_TIEMPO, REGLAS_PRUEBAS, REGLAS_ENCUENTROS, REGLAS_CONDICIONES, REGLAS_ACCIONES, REGLAS_MUERTE, REGLAS_PROGRESION, REGLAS_MANIOBRAS, artes, REGLAS_RECURSOS,
-    clase("Berserker de Ceniza"), clase("Caballero Juramentado"), clase("Cazador de Brujas"), clase("Degollador"), clase("Flagelante"), clase("Segador"), clase("Barbero-Cirujano"), clase(CLASE_CANTOR),
+    clase("Berserker de Ceniza"), clase("Caballero Juramentado"), clase("Cazador de Brujas"), clase("Degollador"), clase("Flagelante"), clase("Segador"), clase("Barbero-Cirujano"), clase(CLASE_CANTOR), clase(CLASE_ARTIFICIERO),
     REGLAS_HECHICERO, REGLAS_MANOS, REGLAS_SUSTENTO, sit("trampas"), REGLAS_IDIOMAS, sit("guarida"), sit("enfermedades"), REGLAS_DOTES, sit("montura"), sit("agua"), sit("naves"), REGLAS_LEYENDA, REGLAS_REGENTES, presentes ? REGLAS_NARRATIVA_BASE : REGLAS_NARRATIVA, MUNDO, razasYClasesCortas(), COMBATE, HERIDAS, RESTO,
     sinSituacion.length ? lineaSituaciones(sinSituacion) : "",
     ausentes.length ? `## Reglas de clases que ahora no están en la mesa\nNo se cargan para ahorrar espacio (${ausentes.join(", ")}). Si un personaje u otro caso las necesita, léelas con consultar_reglas {tema: "clase", nombre: "<clase>"}.` : "",
@@ -305,7 +308,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return REGLAS_NARRATIVA;
     case "clase": {
       const c = Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase() === String(nombre ?? "").toLowerCase().trim()) ?? (nombre ? Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase().includes(String(nombre).toLowerCase().trim())) : undefined);
-      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") + (c === "Flagelante" ? `\n${REGLAS_RUNAS_HAEMA}\n${REGLAS_CESTOS}` : "") + (c === "Degollador" ? `\n${REGLAS_FURTIVO_ARMADURA}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
+      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") + (c === "Flagelante" ? `\n${REGLAS_RUNAS_HAEMA}\n${REGLAS_CESTOS}` : "") + (c === CLASE_ARTIFICIERO ? `\n${REGLAS_ARTIFICIERO_DETALLE}` : "") + (c === "Degollador" ? `\n${REGLAS_FURTIVO_ARMADURA}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
     }
     case "criatura": {
       const c = nombre ? buscarCriatura(nombre) : undefined;

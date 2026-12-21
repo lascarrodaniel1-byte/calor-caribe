@@ -1250,3 +1250,26 @@ Petición del dueño: darle algo más al Varg («lamer heridas», resistencia a 
 **Enano de Karak-Dûm, +2 FUE, +1 SAB (decisión del usuario; `reglas_razas` 2, solo partidas nuevas).** Antes +2 CON, +1 FUE. El total no cambia (+3): se mueve 1 de FUE arriba (+2 en vez de +1: ≈ +1 de acierto y de daño con FUE par), se quita la CON (−1 PV por nivel con CON impar de base, menos aguante) y se gana 1 de SAB (Percepción y salvaciones de SAB; el Enano ya tiene «Ojo de minero»). Es un cambio de perfil, no de potencia total; no se midió aparte porque es el mismo cálculo que el del Tritón. Las partidas de versión 1 no lo ven cambiar.
 
 Pruebas: `tests/motor/t-razas.ts`.
+
+## 43. Artificiero, ingeniero de reliquias (clase nueva; propuesta a confirmar; solo partidas nuevas)
+
+Petición del dueño: una clase «Artificiero» de magia media con infusiones, concepto «ingeniero de reliquias», que se **funde con su autómata para llevarlo de armadura** y con **competencias en campos específicos**. Reglas completas en `docs/ARTIFICIERO.md`. Todos los números son propuesta a confirmar y viven en `AJUSTE` (`src/artificiero_base.ts`) y en las funciones de nivel de ese archivo.
+
+**Qué entra.** d8, INT, Ataque adicional en el nivel 4 (como las demás clases marciales); infusiones (cupo 2/3/4/5 en los niveles 1/4/7/11; seis planos); autómata de ceniza (PV 5 + 4/nivel, golpe 1d6/1d8/1d10 + INT con la acción adicional); **fusión** (CA 12 + DES máx. 2 + 1 en el nivel real 5 + 1 en el 9; armadura media; el daño va primero al autómata; sin +3 m); Granada, Ancla, Pulso, Torreta y Reparar con usos por descanso; 2-4 hechizos de apoyo de una lista cerrada; competencias fijas (Arcanos, Historia, Investigación, Juego de manos) más 2-3 a elegir, y Pericia en los niveles reales 5 y 9 (ventajas por motivo, `tests/motor/t-artificiero.ts`).
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --artificiero --n-art 600` (semilla 1, motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; el Artificiero sustituye al último PJ de la composición y todas las columnas usan los mismos dados y encuentros). Artificiero con martillo de guerra y escudo, cuero tachonado (CA 15), INT principal. Tres políticas: **solo** (pelea con el martillo, sin infusiones ni autómata), **completo** (antes del combate infunde Arma de ceniza y Escudo de pulsos, autómata atacando cada asalto con la acción adicional, Granada de ceniza en los asaltos 1-2 si hay 2 o más enemigos) y **fusión** (se funde en el asalto 1; el autómata no ataca). Celda: victorias % (Δ puntos frente a «sin Artificiero») · PV restantes % (Δ).
+
+| Nivel | sin Artificiero | solo | completo | fusión |
+|---|---|---|---|---|
+| 1 | 83 % · 57 % | 81 % (−2,2) · 55 % (−2,1) | 93 % (+9,7) · 68 % (+10,9) | 90 % (+7,2) · 66 % (+8,4) |
+| 5 | 94 % · 84 % | 94 % (0,0) · 84 % (+0,2) | 96 % (+1,2) · 86 % (+2,1) | 98 % (+3,8) · 89 % (+4,6) |
+| 9 | 98 % · 92 % | 99 % (+0,3) · 92 % (−0,5) | 99 % (+1,2) · 94 % (+1,0) | 99 % (+1,2) · 94 % (+1,6) |
+| 13 | 100 % · 96 % | 100 % (0,0) · 96 % (−0,2) | 100 % (−0,2) · 97 % (+0,7) | 100 % (0,0) · 97 % (+1,5) |
+
+Ruido de una celda con n = 600: ±4,0 puntos. Una segunda semilla (3, n = 800, niveles 1 y 5) da lo mismo: completo +9,0 y +0,6; fusión +6,0 y +2,0.
+
+**Lectura.** Dentro del ±10 pedido en todos los niveles, pero el nivel 1 con la política completa queda en el borde (+9,7 y +9,0): el sustituido es casi siempre una clase marcial, y con dos infusiones, autómata y dos Granadas el Artificiero rinde de más en un combate corto. Sin preparación («solo») pierde 2 puntos, que es lo esperable de una clase de apoyo con arma mediocre. No toqué nada: las pruebas de ajuste con `--ajuste-art` (Granada de 1 dado en el nivel 1: +7,9; autómata con 3 PV base: +7,9 y fusión +5,1) muestran que la palanca es el conjunto y no una sola cifra. Si el dueño quiere más margen, lo más limpio es dejar el cupo del nivel 1 en 1 infusión (la segunda llegaría en el nivel 4). **La fusión da menos que el autómata atacando en el nivel 1, lo mismo en el 9 y más en el 5**: el autómata absorbe golpes que el Artificiero no recibe; su valor real (resistir una emboscada) no sale en un simulador sin sorpresas.
+
+**No medido por el simulador** (no lanza hechizos ni usa Ancla, Pulso, Torreta ni Reparar): la magia de apoyo, Ancla/Pulso contra metálicos, la Torreta y las infusiones de Botas, Lente y Coraza. El simulador marca como «combate sin final» algunos choques contra la Falsa hidra por sus ataques múltiples, igual que antes.
+
+**Prompt fijo.** 59.187 → 59.346 (+159): un resumen corto (`REGLAS_ARTIFICIERO_STUB` en el prompt sin mesa conocida; `REGLAS_ARTIFICIERO` solo cuando hay Artificiero en la mesa); el detalle va en `consultar_reglas {tema: "clase", nombre: "Artificiero"}`. Herramientas: 88 → 89 (`artificiero`).

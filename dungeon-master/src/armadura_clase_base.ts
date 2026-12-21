@@ -11,6 +11,7 @@ import { PIEZAS, armaduraDe, deducirPiezas } from "./armadura.js";
 import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 import type { Personaje } from "./estado.js";
 import { nvl } from "./niveles.js";
+import { fusionActiva } from "./artificiero_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 
 // Atributo efectivo y su modificador, sin importar reglas.ts (que arrastra media docena de módulos y cierra un ciclo): robado y Tiburón, sin la furia (el Berserker no lleva pesada).
@@ -77,6 +78,10 @@ type ParaArmadura = Pick<Personaje, "clase" | "inventario" | "armadura"> & { niv
 /** Lo que lleva puesto y CUENTA para su clase (CA, regiones, resistencias). Sin `reglas_armadura` devuelve exactamente lo de `armaduraDe`. */
 export function armaduraPuesta(p: ParaArmadura): ArmaduraPuesta {
   const a = armaduraDe(p as Personaje);
+  if (fusionActiva(p as Personaje)) { // Artificiero fusionado con su autómata: su cuerpo hace de armadura MEDIA (escamas: costes y protección) y ninguna otra armadura de cuerpo cuenta; el escudo, sí
+    const otras = a.piezas.filter((k) => ["ligera", "media", "pesada"].includes(categoriaDePieza(k)));
+    return { piezas: ["escamas", ...a.piezas.filter((k) => !otras.includes(k))], descartadas: otras.map((k) => ({ pieza: k, nombre: PIEZAS[k]?.nombre ?? k, motivo: "está fusionado con su autómata: su cuerpo hace de armadura" })), escudoDescartado: false, deducida: a.deducida };
+  }
   if (!reglasArmaduraNuevas(p)) return { piezas: a.piezas, descartadas: [], escudoDescartado: false, deducida: a.deducida };
   const piezas: string[] = [], descartadas: DescartePieza[] = [];
   for (const k of a.piezas) {

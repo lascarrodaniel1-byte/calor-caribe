@@ -141,7 +141,7 @@ const cuentaPers = (xs: string[], ids = PERSEGUIDORES) => xs.filter((s) => ids.h
 }
 
 // ---- 10. el prompt fijo no crece: la regla vive solo en el texto del encuentro (bajo demanda)
-{ t(sistemaWeb().length === 59187, "el prompt fijo sigue en 59.187 caracteres (≤ 67.600)", String(sistemaWeb().length));
+{ t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres (≤ 67.600)", String(sistemaWeb().length));
   t(!/fama/i.test(REGLAS_ENCUENTROS), "REGLAS_ENCUENTROS no cambia: el motivo («por qué vienen») solo sale en el texto del encuentro"); }
 
 // ---- 11. la guía de gloria e infamia vive bajo demanda (consultar_reglas fama), no en el prompt fijo

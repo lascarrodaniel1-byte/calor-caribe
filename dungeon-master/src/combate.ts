@@ -21,6 +21,7 @@ import { autoManos, caEfectiva, propiedades } from "./manos.js";
 import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, pasoElusivoActivo } from "./flagelante_base.js";
+import { absorberFusion, armaInfundidaMagica, DADO_FILO_BRASA, filoDeBrasa } from "./artificiero_base.js";
 import { selloDe } from "./segador_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { pxCriatura, registrarBaja } from "./progresion.js";
@@ -132,6 +133,7 @@ export const ESTILO_CLASE: Record<string, { iniciativa: number; cuerpo: number; 
   Hechicero: { iniciativa: 0, cuerpo: -2, distancia: -2, torpeza: 1, nota: "no es un guerrero: −2 con armas y una torpeza más (sus hechizos van con lanzar_hechizo)" },
   "Barbero-Cirujano": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
   "Cantor de Pira": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
+  Artificiero: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
 };
 const SIN_ESTILO = { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" };
 
@@ -1337,7 +1339,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     dano = Math.max(0, bruto - reduccion);
     // Fuente del daño (para las resistencias «no mágicas» y de material de las criaturas): el DM puede pasarla; si no, se deduce del arma.
-    const fuente: FuenteDano = { magico: d.magico ?? (at.tipo === "pj" && armaEsMagica(partida, at.p.inventario, d.arma ?? at.p.manos?.principal ?? delInventario)), material: d.material };
+    const fuente: FuenteDano = { magico: d.magico ?? ((at.tipo === "pj" && armaEsMagica(partida, at.p.inventario, d.arma ?? at.p.manos?.principal ?? delInventario)) || (at.tipo === "pj" && armaInfundidaMagica(at.p, d.arma ?? at.p.manos?.principal ?? delInventario))), material: d.material };
     danoVisible = (resultado === "roce" ? bruto : r.total) + (rad ? rad.total : 0);
     danoTirado = `${r.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")}${tipoCanon ? ` ${tipoCanon}` : ""}${resultado === "roce" ? ` (mitad: ${bruto})` : ""}${rad ? ` + ${rad.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante` : ""}`;
     if (ob.tipo === "pj" && dano > 0) { // resistencias del PJ (Furia, raciales, voto de Luz) en una sola mitad, tras la armadura; sin tipo se supone físico
@@ -1448,6 +1450,17 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         if (cura > 0) { at.p.pv += cura; lineas.push(`🩸 Estigma de Haema: ${at.nombre} se cura la mitad del daño (${cura} PV; ${at.p.pv}/${at.p.pv_max}).`); }
       }
     }
+    // Filo de brasa (infusión del Artificiero): +1d4 de fuego mágico por golpe cuerpo a cuerpo o a distancia con el arma infundida (un solo dado extra por golpe).
+    const armaBrasa = at.tipo === "pj" && descargaFinal === 0 && runaFinal === 0 && !estigma && filoDeBrasa(at.p, d.arma ?? at.p.manos?.principal ?? delInventario);
+    if (armaBrasa && at.tipo === "pj") {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(DADO_FILO_BRASA) : DADO_FILO_BRASA);
+      let br = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: br, tipo: "fuego", fuente: { ...fuente, magico: true } });
+      if (rd.detalle.length) { br = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += br; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} fuego`;
+      lineas.push(`🔥 Filo de brasa (infusión): +${ex.texto} de fuego${resultado === "roce" ? " (la mitad)" : ""} → ${br}. Un solo dado extra por golpe.`);
+    }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.
     if (dano > 0) {
@@ -1475,6 +1488,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const p = ob.p;
       const estabaEnSuelo = p.pv <= 0;
       const pvAntes = p.pv;
+      { const absF = absorberFusion(p, dano); if (absF.texto) lineas.push(absF.texto); dano = absF.resto; } // Artificiero fusionado: el autómata recibe el daño primero
       p.pv = Math.max(0, p.pv - dano);
       if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${p.pv_max}.`);
       if (estabaEnSuelo && dano > 0) {

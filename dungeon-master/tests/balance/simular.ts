@@ -23,6 +23,7 @@
 //     --bardo        solo la tabla del CANTOR DE PIRA (BALANCE §30): el grupo con Cantor (sustituye al último PJ) con distintas políticas de apoyo frente al mismo grupo sin Cantor, y el Cantor sin apoyo frente a la clase que
 //                    sustituye; mismos dados y encuentros del sorteo real (--n-bardo N · --niveles-bardo 1,3,5,7,9,13 · --apoyo himno,inspiracion,todo · --veterania recluta|curtido|veterano)
 //     --flagelante   solo la tabla del FLAGELANTE (BALANCE §31): runas de Haema y Cestos de sangre por separado y juntos, por clase (--n N · --variantes base,runas,cestos,ambos · --encuentros id,id · --por-encuentro · --flag-build aguante|ofensa|runa:region,… · --ajuste '{"haema":{…},"cestos":{…}}')
+//     --artificiero  solo la tabla del ARTIFICIERO (BALANCE §43): el grupo con Artificiero (sustituye al último PJ) con tres políticas (solo, completo, fusion) frente al grupo sin él, mismos dados y encuentros (--n-art N · --niveles-art 1,5,9,13 · --politicas solo,completo,fusion · --ajuste-art campo=valor,…)
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -49,6 +50,7 @@ import { rumbo } from "../../src/espacio.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
+import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
 import { writeFileSync } from "node:fs";
 
 // ------------------------------------------------------------------ argumentos
@@ -94,6 +96,8 @@ const PLANTILLAS: Record<string, Plantilla> = {
   "Flagelante": { clase: "Flagelante", serie: { des: 15, sab: 14, con: 13, fue: 12, int: 10, car: 8 }, principal: "des", ca: 14, inventario: ["Maza", "Hábito de penitente"], principalArma: "Maza", dado: "1d6" },
   // Cantor de Pira (solo con --bardo): cuero, espada corta y daga (armas muy ligeras), sin Ataque adicional; el CAR es su principal.
   "Cantor de Pira": { clase: "Cantor de Pira", serie: { car: 15, des: 14, con: 13, sab: 12, int: 10, fue: 8 }, principal: "car", ca: 13, inventario: ["Armadura de cuero", "Espada corta", "Daga", "Zanfona"], principalArma: "Espada corta", secundaria: "Daga", dado: "1d6", dosArmas: true, dadoSec: "1d4" },
+  // Artificiero (solo con --artificiero; BALANCE §43): cuero tachonado, escudo y martillo de guerra; INT principal (autómata, granadas, CD).
+  "Artificiero": { clase: "Artificiero", serie: { int: 15, con: 14, des: 13, sab: 12, fue: 10, car: 8 }, principal: "int", ca: 15, inventario: ["Cuero tachonado", "Escudo", "Martillo de guerra", "Herramientas de ingeniero"], principalArma: "Martillo de guerra", secundaria: "Escudo", dado: "1d8" },
   "Hechicero": { clase: "Hechicero", serie: { int: 15, con: 14, des: 13, sab: 12, car: 10, fue: 8 }, principal: "des", ca: 12, inventario: ["Bastón", "Daga", "Ropa de viaje"], principalArma: "Bastón", dado: "1d6" },
 };
 // --placas: el Caballero con armadura de placas (CA 20 con escudo; reforma de armaduras, docs/BALANCE.md §36). El simulador no mide sus costes (desventajas, sed, vulnerabilidades).
@@ -198,7 +202,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo" } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -208,6 +212,13 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     ataques[d.nombre] = parsearAtaque(d.def);
   }
   opciones.alIniciar?.(sc);
+  if (opciones.artificiero && opciones.artificiero !== "solo") for (const n of pjs) if (p.personajes[n].clase === "Artificiero") {
+    const q = (d: object) => { const r = E("artificiero", { quien: n, ...d }); if (r.error) anotar(`artificiero rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`); return r; };
+    q({ accion: "planos", planos: ["arma_ceniza", "escudo_pulsos", "filo_brasa"] });
+    q({ accion: "infundir", plano: "arma_ceniza", objeto: "Martillo de guerra" });
+    q({ accion: "infundir", plano: "escudo_pulsos", objeto: "Escudo" });
+    q({ accion: "automata_crear" });
+  }
   const ini = E("iniciativa", { participantes: [...pjs, ...nombres] });
   if (ini.error) anotar(`iniciativa rechazada: ${ini.contenido.slice(0, 80)}`);
   posicionar(sc, nombres);
@@ -283,8 +294,19 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     if (opciones.cestos && pj.clase === "Flagelante" && !pj.cestos) E("usar_recurso", { quien: n, recurso: "Cestos de sangre" }); // si ya no quedan usos o ya usó la acción adicional, el motor lo rechaza y no pasa nada
     const am = Math.max(mod(pj.atributos.fue), mod(pj.atributos.des)); // el motor ataca con el mayor de FUE o DES
     const dano = `${t.dado}${am >= 0 ? "+" : ""}${am}`;
+    let granadaUsada = false;
+    if (opciones.artificiero && opciones.artificiero !== "solo" && pj.clase === "Artificiero") {
+      const ronda = p.combate?.ronda ?? 1;
+      if (opciones.artificiero === "fusion" && !pj.automata?.fusionado && pj.automata && ronda === 1) E("artificiero", { quien: n, accion: "fusionar" });
+      const vivos = vivosEnem().filter((x) => dist(n, x) <= 9).sort((a, b) => pvDe(a) - pvDe(b));
+      if (opciones.artificiero === "completo" && ronda <= 2 && vivos.length >= 2) { const r = E("usar_recurso", { quien: n, recurso: "Granada de ceniza", objetivos: vivos.slice(0, 4) }); granadaUsada = !r.error; }
+      if (opciones.artificiero === "completo" && pj.automata && !pj.automata.inutil && !pj.automata.fusionado && vivosEnem().length) {
+        const objAut = acercarse(n, vivosEnem())[0];
+        if (objAut) { const r = llamar("artificiero", { quien: n, accion: "automata_atacar", objetivo: objAut }); if (!r.error) contragolpes(r.contenido); }
+      }
+    }
     const cantoUsado = !!opciones.apoyo && pj.clase === "Cantor de Pira" && apoyoDelCantor(n); // la acción adicional del asalto: o canta o ataca con la segunda arma
-    const veces = ataquesPorAccion(pj);
+    const veces = granadaUsada ? 0 : ataquesPorAccion(pj);
     let ultimo: string | undefined;
     for (let k = 0; k < veces && !fin(); k++) {
       const alcance = acercarse(n, vivosEnem());
@@ -518,6 +540,34 @@ function tablaBardo() {
   console.log(`(${seg()})`);
 }
 
+/** Artificiero (BALANCE §43): el Artificiero sustituye al último PJ. Mismos dados y encuentros del sorteo real en cada columna: sin Artificiero (grupo base), Artificiero «solo» (pelea con el martillo), «completo» (infusiones, autómata y granada) y «fusión» (autómata como armadura). */
+function tablaArtificiero() {
+  const nm = Number(opt("n-art", String(Math.max(N, RAPIDO ? 200 : 600))));
+  const niveles = opt("niveles-art", "1,5,9,13").split(",").map(Number);
+  const politicas = opt("politicas", "solo,completo,fusion").split(",").filter(Boolean) as ("solo" | "completo" | "fusion")[];
+  const veterania = opt("veterania", "curtido");
+  for (const par of opt("ajuste-art", "").split(",").filter(Boolean)) { const [k, v] = par.split("="); (AJUSTE_ART as Record<string, unknown>)[k] = Number.isNaN(Number(v)) ? v : Number(v); } // --ajuste-art granadaBase=1,autoPvBase=4 (prueba de valores sin editar la tabla)
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  const conArt = (i: number) => { const c = [...COMPOSICIONES[i % COMPOSICIONES.length]]; c[3] = "Artificiero"; return c; };
+  console.log(`\n=== ARTIFICIERO (encuentros del sorteo real sin jefes; sustituye al último PJ; mismos dados y encuentros en cada columna; n=${nm}/nivel, veteranía ${veterania}, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (Δ puntos vs «sin Artificiero») · PV restantes% (Δ). Meta: dentro de ±10 puntos de victorias frente a las demás clases.\n");
+  const cols: { id: string; nombre: string; art: boolean; pol?: "solo" | "completo" | "fusion" }[] = [{ id: "base", nombre: "sin Artificiero", art: false }, ...politicas.map((p) => ({ id: p, nombre: `Artificiero: ${p}`, art: true, pol: p }))];
+  console.log(pad("Nivel", 7) + cols.map((c) => pad(c.nombre, 30)).join(""));
+  const salida: Celda[] = [];
+  for (const nv of niveles) {
+    const cs = cols.map((col) => correrCelda(`art|${col.id}|n${nv}`, `${col.nombre} · nivel ${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania, ...(col.art ? { composicion: conArt(i) } : {}) });
+      return simularCombate(sc, nombresUnicos(defs), col.pol ? { artificiero: col.pol } : {});
+    }, `art|n${nv}`));
+    salida.push(...cs);
+    const b = cs[0];
+    console.log(pad(String(nv), 7) + cs.map((c, k) => { const dv = (100 * (c.victorias - b.victorias)) / c.n, dp = 100 * (c.pvFrac - b.pvFrac); return pad(k === 0 ? `${pct(c.victorias / c.n)} · ${pct(c.pvFrac)}` : `${pct(c.victorias / c.n)} (${dv >= 0 ? "+" : ""}${dv.toFixed(1)}) · ${pct(c.pvFrac)} (${dp >= 0 ? "+" : ""}${dp.toFixed(1)})`, 30); }).join(""));
+  }
+  console.log(`(ruido de una celda con n=${nm}: ±${(100 * 1.96 * Math.sqrt(0.25 / nm)).toFixed(1)} puntos)`);
+  resultados.artificiero = salida;
+  console.log(`(${seg()})`);
+}
+
 function tablaDetalle() {
   const nd = Number(opt("n-detalle", RAPIDO ? "6" : "16"));
   console.log(`\n=== DETALLE por criatura (1 criatura sola; n=${nd}/celda) ===`);
@@ -639,11 +689,12 @@ function tablaFlagelante() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
 if (flag("flagelante")) tablaFlagelante();
+if (flag("artificiero")) tablaArtificiero();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();

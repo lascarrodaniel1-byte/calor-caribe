@@ -1,4 +1,5 @@
 import { nvl } from "./niveles.js";
+import { bonoBotas } from "./artificiero_base.js";
 // Velocidad de los combatientes: cuánto pueden moverse por asalto en el plano (a la mitad en el agua si no son del agua,
 // el doble si corren, 0 si están agarrados, sometidos o paralizados…). Solo cuenta el movimiento voluntario que mueve el DM con plano.
 import { faltaFuerzaArmadura, reglasArmaduraNuevas } from "./armadura_clase_base.js";
@@ -35,6 +36,8 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     const fa = faltaFuerzaArmadura(c.p);
     if (fa) { v -= 3; if (nada !== undefined) nada -= 3; motivos.push(`${fa.base} pesa demasiado (pide FUE ${fa.minima}): −3 m`); }
     if (ph) { v += ph; if (nada !== undefined) nada += ph; motivos.push(`Paso del penitente: +${String(ph).replace(".", ",")} m`); }
+    const bi = bonoBotas(c.p);
+    if (bi) { v += bi; if (nada !== undefined) nada += bi; motivos.push(`Botas de impulso (infusión del Artificiero): +${bi} m`); }
     if (bt) { v += bt; if (nada !== undefined) nada += bt; motivos.push(`Tiburón: +${String(bt).replace(".", ",")} m por su nivel (tierra y a nado)`); }
   }
   if (c.tipo === "criatura") {

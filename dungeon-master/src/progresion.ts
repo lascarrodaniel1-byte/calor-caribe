@@ -91,12 +91,23 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     9: ["Inspiración d10 y un uso más; Canto: 4 usos por descanso corto", "Secretos mágicos: 2 más (4 en total)"],
     13: ["Inspiración d12 y un uso más", "Secretos mágicos: 2 más (6 en total)"],
   },
+  Artificiero: {
+    2: ["Infusiones: 3 activas a la vez y 4 planos conocidos"],
+    5: ["Infusiones: 4 activas y 5 planos", "Autómata: Golpe de pistón 1d8", "Granada de ceniza: +1d6 · Ancla magnética: 2 usos", "Magia de apoyo: 3 hechizos", "Competencias de oficio: una tercera a elegir (artificiero {accion: competencias})"],
+    9: ["Infusiones: 5 activas y 6 planos; Arma de ceniza +2", "Autómata: Golpe de pistón 1d10", "Granada de ceniza: +1d6 y 3 usos · Pulso eléctrico y Torreta: 2 usos · Reparar: 4 usos", "Magia de apoyo: 4 hechizos y círculo 3"],
+    13: ["Granada de ceniza: +1d6"],
+  },
 };
 
 /** Rasgos de combate que llegan en un nivel REAL fijo, sin desplazar (excepciones deliberadas de niveles.ts). */
 const ANTICIPADOS: Record<string, { nivel: number; rasgo: string }[]> = {
   "Mercenario del Cuervo": [{ nivel: NIVEL_VETERANO, rasgo: "Veterano de compañía: los críticos con 19-20 en el d20" }],
   "Cazador de Brujas": [{ nivel: NIVEL_PRESA_MARCADA, rasgo: "Presa marcada: una vez por turno, +1d8 de daño a una criatura que ya esté herida" }],
+  // Artificiero: Pericia (doble competencia) en los niveles REALES 5 y 9 (como la fusión: +1 CA en cada uno), sin desplazar.
+  Artificiero: [
+    { nivel: 5, rasgo: "Pericia: competencia doble en una de sus competencias fijas (por defecto Arcanos; elige con artificiero {accion: competencias, pericias}) · Fusión: +1 a la CA" },
+    { nivel: 9, rasgo: "Pericia: competencia doble en una segunda competencia fija (por defecto Investigación) · Fusión: +1 a la CA" },
+  ],
 };
 
 /** Ataque adicional: EXCEPCIÓN deliberada al desplazamiento. Llega en el nivel real NIVEL_ATAQUE_ADICIONAL (4), no en nvl(5) (7). */

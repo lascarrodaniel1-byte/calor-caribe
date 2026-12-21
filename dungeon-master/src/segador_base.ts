@@ -46,6 +46,7 @@ export const FIRMAS: Record<string, string[]> = {
   "Barbero-Cirujano": ["Cirugía"],
   Hechicero: ["Magia"],
   "Cantor de Pira": ["Inspiración", "Canto"],
+  Artificiero: ["Infusiones", "Autómata", "Granada de ceniza"],
 };
 
 export const INVOCACIONES = ["Ojos del dios muerto", "Presencia sepulcral", "Voz de los muertos", "Piel de hueso"] as const;

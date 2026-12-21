@@ -176,8 +176,8 @@ const m = mk();
   const f = { ...FICHA, trasfondo: TRAS };
   const con = textoFicha(f, false, false, true), sin = textoFicha(f);
   t(/Trasfondo y ganchos \(interno tuyo.*guarda el trasfondo con guardar_personaje \{trasfondo\}.*2-3 ganchos/.test(con) && !/ganchos/.test(sin) && DATOS_FORMULARIO !== undefined, "el texto de creación del formulario pide guardar el trasfondo y extraer 2-3 ganchos SOLO con el interruptor");
-  t(!/ganchos|REGLAS_TRASFONDO|Trasfondo y ganchos/i.test(sistemaWeb()) && sistemaWeb().length <= 67600, "el prompt fijo no lleva nada de trasfondo ni ganchos (mide 59.187 sin otros cambios; tope 67.600)", String(sistemaWeb().length));
-  t(herramientas.length === 88, "sigue habiendo 88 herramientas (ninguna nueva)", String(herramientas.length));
+  t(!/ganchos|REGLAS_TRASFONDO|Trasfondo y ganchos/i.test(sistemaWeb()) && sistemaWeb().length <= 67600, "el prompt fijo no lleva nada de trasfondo ni ganchos (mide 59.346 sin otros cambios; tope 67.600)", String(sistemaWeb().length));
+  t(herramientas.length === 89, "sigue habiendo 89 herramientas (solo la del Artificiero es nueva)", String(herramientas.length));
 }
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

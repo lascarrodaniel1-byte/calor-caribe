@@ -36,6 +36,6 @@ const LINEA = /🗡 Esquiva asombrosa: Sil ve el golpe y gira con él: el daño 
 { const { p, E } = mk(7); const r = golpe(E, "0"); t(!/Esquiva asombrosa/.test(r) && !p.combate.turnos?.Sil?.reaccion, "daño 0: no gasta la reacción"); }
 { const { p, E } = mk(7); fijos(1); const r = txt(E("atacar", { atacante: "Hambriento", objetivo: "Sil", arma: "garras", dano: "9" })); liberarDados(); t(!/Esquiva asombrosa/.test(r) && !p.combate.turnos?.Sil?.reaccion, "ataque fallado: no gasta la reacción"); }
 { const { p } = mk(7); p.combate = undefined as any; const E = (n: string, d: object): any => ejecutar(n, d, p); fijos(18); let r = ""; try { r = txt(E("atacar", { atacante: "Hambriento", objetivo: "Sil", arma: "garras", dano: "9" })); } catch (e: any) { r = String(e?.message ?? e); } liberarDados(); t(!/Esquiva asombrosa/.test(r), "fuera de combate: no aplica"); }
-t(sistemaWeb().length === 59187, "el prompt fijo sigue en 59.187 caracteres", String(sistemaWeb().length));
+t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres", String(sistemaWeb().length));
 console.log(`\n${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

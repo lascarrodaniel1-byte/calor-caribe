@@ -77,6 +77,7 @@ const NOTA_ARMADURA_GENERAL = "Armadura: ligera y media y escudos; la pesada no 
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
   [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
+  Artificiero: "Ingeniero de reliquias (INT). Magia media: 2 hechizos de apoyo de su lista corta, infusiones en objetos, un autómata de ceniza (que puede vestir como armadura) y competencias de oficio (Arcanos, Historia, Investigación, Juego de manos y herramientas de ingeniero, más 2 a elegir). Cuero tachonado, escudo, martillo de guerra y ballesta.",
 };
 
 export const DATOS_FORMULARIO = {
@@ -216,6 +217,7 @@ export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean |
     `Personalidad: ${f.personalidad.join(" y ")}`,
     `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial${f.clase === CLASE_CANTOR ? " y el +1 CAR del Cantor" : ""} ya sumado): ${attrs}`,
     `PV: ${pvIniciales(f, razasNuevas)} (dado de golpe máximo + mod. CON)`,
+    f.clase === "Artificiero" ? "Artificiero: tras guardar la ficha, guarda sus 2 hechizos de apoyo (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Artificiero}), elige 2 competencias extra y planos con artificiero {accion: competencias / planos} (mira su trasfondo para decidirlo) y crea su autómata con artificiero {accion: automata_crear}." : null,
     f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,

@@ -9,7 +9,7 @@ const t = (c: boolean, m: string) => { console.log(c ? "ok   " : "FALLA", m); c 
 const linea = (cat: string, n: string) => cat.split("\n").some((l) => l.startsWith(`- ${n}(`));
 const nombres = herramientas.map((h) => h.name);
 const todas = Object.values(ACCIONES_DE_CLASE).flat();
-const PALABRA: Record<string, string> = { Flagelante: "Flagelante", "Barbero-Cirujano": "Barbero", Segador: "Segador", Degollador: "Degollador", "Cazador de Brujas": "Cazador", "Caballero Juramentado": "Caballero" };
+const PALABRA: Record<string, string> = { Flagelante: "Flagelante", "Barbero-Cirujano": "Barbero", Segador: "Segador", Degollador: "Degollador", "Cazador de Brujas": "Cazador", "Caballero Juramentado": "Caballero", Artificiero: "Artificiero" };
 
 const completo = catalogoCompacto();
 t(todas.every((n) => linea(completo, n)), "sin argumento: el catálogo es completo (todas las acciones de clase con su línea)");
