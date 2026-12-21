@@ -1,11 +1,12 @@
-# Razas: reglas nuevas del Varg y atributos del Tritón (`reglas_razas`)
+# Razas: reglas nuevas del Varg, atributos del Tritón y del Enano (`reglas_razas`)
 
 **Propuesta a confirmar** (petición del dueño; las cifras exactas del Varg y la lectura de los atributos del Tritón son del motor). **Solo partidas nuevas.**
 
 ## El interruptor
 
-`reglas_razas` (versión 1) vive en `Partida` y en `Personaje`, exactamente como `reglas_armadura`, `reglas_fama`, `reglas_caida` y `reglas_califa`:
+`reglas_razas` vive en `Partida` y en `Personaje`, exactamente como `reglas_armadura`, `reglas_fama`, `reglas_caida` y `reglas_califa`:
 
+- **Versiones** (`VERSION_REGLAS_RAZAS`, `versionRazas()`): **1** = Varg mejorado y Tritón (+2 CON, +1 FUE, −1 CAR); **2** = además el Enano de Karak-Dûm con +2 FUE, +1 SAB. Cada cambio exige su versión mínima (`ATRIBUTOS_RAZA_NUEVOS[raza].desde`; las comprobaciones del Varg y el Tritón valen con ≥ 1, la del Enano exige ≥ 2). Una partida creada con la versión 1 **no ve cambiar el Enano**, y `normalizarPartida` nunca sube la versión de una partida ya escrita. Se eligió un número de versión en el mismo interruptor (en vez de un campo nuevo) porque el patrón ya existe y el personaje lo hereda tal cual.
 - Solo `nuevaPartida()` lo escribe (`src/razas_reglas.ts`, `VERSION_REGLAS_RAZAS`).
 - Un personaje lo hereda de **su** partida al crearse (`guardar_personaje`); volver a guardar su ficha conserva lo que tenía. `normalizarPartida` solo lo copia a los personajes si la partida ya lo trae: **una partida empezada antes nunca lo recibe**.
 - Sin él, el Varg y el Tritón son idénticos a los de siempre (`src/mundo.ts` no cambia: el texto de la raza que ve el prompt fijo y `consultar_reglas` es el de siempre). Los atributos finales de un personaje se calculan **una vez**, al crearlo, y se guardan sumados (el formulario los calcula y el DM los pasa a `guardar_personaje`); **nada se recalcula al cargar**, así que ningún personaje ya creado cambia.
@@ -30,3 +31,7 @@ Dónde vive: datos y funciones puras en `src/razas_reglas.ts`; recursos en `src/
 **+2 CON, +1 FUE, −1 CAR** (total +2; antes +2 CON, +2 FUE, −1 CAR, total +3). **Propuesta a confirmar:** el dueño sintió que «+2 de FUE y CON es mucho para solo −1 de CAR» y no respondió explícitamente cómo repartirlo; esta lectura (quitar 1 de FUE, conservar +2 CON) es del motor. Alternativas a decidir: bajar la CON a +1 (más débil en PV) o dejar +1 FUE y +1 CON.
 
 No cambian las subespecies, la sed, la piel ni el bonus de lluvia. Los Tritones ya creados conservan sus atributos.
+
+## Enano de Karak-Dûm (con `reglas_razas` 2 o más)
+
+**+2 FUE, +1 SAB** (total +3, como antes; antes +2 CON, +1 FUE). Decisión del usuario («que sean 2 de fuerza y +1 de sabiduría»), no una propuesta a confirmar. Solo partidas nuevas (versión 2): las de versión 1 y las anteriores siguen con +2 CON, +1 FUE, y los Enanos ya creados conservan los atributos que se guardaron sumados. No cambian la velocidad (7,5 m), la visión en la oscuridad, las runas de forja, el ojo de minero, la resistencia al veneno ni las competencias.

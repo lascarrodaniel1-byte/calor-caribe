@@ -11,7 +11,7 @@ import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
 import { CLASES, RAZAS } from "./mundo.js";
-import { atributosDeRaza, rasgosDeRaza, reglasRazasNuevas } from "./razas_reglas.js";
+import { atributosDeRaza, rasgosDeRaza, versionRazas } from "./razas_reglas.js";
 import { textoRunasHaema } from "./runas_haema_base.js";
 import { NIVELES_AUMENTO, NIVEL_MAX, PX_NIVEL, pxActual, pxSiguiente, rangoCompania, RASGOS_NIVEL } from "./progresion.js";
 import { recursosDe } from "./recursos.js";
@@ -182,7 +182,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     case "raza": {
       const r = RAZAS.find((x) => x.nombre === nombre);
       const sub = r && r.nombre === p.raza ? subespecieDe(p) : undefined;
-      return r ? { titulo: sub ? `${r.nombre} (${sub.nombre})` : r.nombre, cuerpo: [r.descripcion, `Atributos: ${atributosDeRaza(r.nombre, r.atributos, reglasRazasNuevas(p))}.`, ...rasgosDeRaza(r.nombre, r.rasgos, reglasRazasNuevas(p)).map((x) => `· ${x}`), ...(sub ? [`Tu subespecie: ${textoSubespecie(sub)}`] : []), r.notaCuracion, textoAdaptacion(ADAPTACION_RAZA[r.nombre])] } : { titulo: nombre, cuerpo: ["Raza sin descripción."] };
+      return r ? { titulo: sub ? `${r.nombre} (${sub.nombre})` : r.nombre, cuerpo: [r.descripcion, `Atributos: ${atributosDeRaza(r.nombre, r.atributos, versionRazas(p))}.`, ...rasgosDeRaza(r.nombre, r.rasgos, versionRazas(p)).map((x) => `· ${x}`), ...(sub ? [`Tu subespecie: ${textoSubespecie(sub)}`] : []), r.notaCuracion, textoAdaptacion(ADAPTACION_RAZA[r.nombre])] } : { titulo: nombre, cuerpo: ["Raza sin descripción."] };
     }
     case "objeto": return ayudaObjeto(partida, p, nombre);
     case "hechizo": {

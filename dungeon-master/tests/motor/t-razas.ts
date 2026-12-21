@@ -44,17 +44,17 @@ const sangra = (m: M) => (m.j.condiciones ?? []).some((c: string) => /^hemorragi
 
 // ---- 1. Interruptor
 { const n = nuevaPartida();
-  t(n.reglas_razas === VERSION_REGLAS_RAZAS && VERSION_REGLAS_RAZAS === 1 && reglasRazasNuevas(n) && !reglasRazasNuevas({}), "nuevaPartida escribe reglas_razas: 1; una partida sin él no lo tiene");
+  t(n.reglas_razas === VERSION_REGLAS_RAZAS && VERSION_REGLAS_RAZAS === 2 && reglasRazasNuevas(n) && !reglasRazasNuevas({}), "nuevaPartida escribe reglas_razas: 2 (versión 1: Varg y Tritón; 2: además el Enano); una partida sin él no lo tiene");
   const m = mk();
-  t(m.v().reglas_razas === 1, "el personaje hereda el interruptor de su partida al crearse");
+  t(m.v().reglas_razas === 2, "el personaje hereda el interruptor de su partida al crearse");
   const v = mk({ nuevas: false });
   t(v.v().reglas_razas === undefined, "una partida empezada antes: su personaje no lo recibe");
   const copia = JSON.parse(JSON.stringify(v.p)); normalizarPartida(copia);
   t(copia.reglas_razas === undefined && copia.personajes.Lobo.reglas_razas === undefined, "normalizarPartida nunca lo activa en una partida antigua");
   const copia2 = JSON.parse(JSON.stringify(m.p)); normalizarPartida(copia2);
-  t(copia2.reglas_razas === 1 && copia2.personajes.Lobo.reglas_razas === 1, "y en una partida nueva sigue ahí tras guardar y cargar");
+  t(copia2.reglas_razas === 2 && copia2.personajes.Lobo.reglas_razas === 2, "y en una partida nueva sigue ahí tras guardar y cargar");
   m.E("guardar_personaje", { don_arcano: false, nombre: "Lobo", jugador: "Ana", raza: "Varg", clase: "Mercenario del Cuervo", nivel: 2, pv_max: 40, ca: 14, atributos: ATRS, inventario: ["Espada larga"] });
-  t(m.v().reglas_razas === 1, "volver a guardar la ficha conserva el interruptor del personaje");
+  t(m.v().reglas_razas === 2, "volver a guardar la ficha conserva el interruptor del personaje");
   v.E("guardar_personaje", { don_arcano: false, nombre: "Lobo", jugador: "Ana", raza: "Varg", clase: "Mercenario del Cuervo", nivel: 2, pv_max: 40, ca: 14, atributos: ATRS, inventario: ["Espada larga"] });
   t(v.v().reglas_razas === undefined, "y el de una partida antigua sigue sin él");
 }
@@ -270,11 +270,42 @@ const sangra = (m: M) => (m.j.condiciones ?? []).some((c: string) => /^hemorragi
   t(r.rasgos.some((x) => /Resistencia al daño de frío/.test(x)) && r.rasgos.some((x) => /\+1 \(\+2 en tormenta\) a ataques, pruebas y salvaciones/.test(x)) && r.rasgos.some((x) => /Piel que pide agua/.test(x)), "no cambian la lluvia, la sed ni la resistencia al frío");
 }
 
+// ---- 8b. Enano de Karak-Dûm: +2 FUE, +1 SAB desde la versión 2 de reglas_razas (decisión del usuario); versión 1 y sin interruptor, +2 CON, +1 FUE
+{
+  const r = RAZAS.find((x) => x.nombre === "Enano de Karak-Dûm")!;
+  t(r.atributos === "+2 CON, +1 FUE", "mundo.ts: el Enano conserva el texto de siempre", r.atributos);
+  const f: any = { nombre: "Durin", jugador: "Ana", genero: "Masculino", raza: "Enano de Karak-Dûm", clase: "Mercenario del Cuervo", veterania: "curtido", personalidad: ["temerario"], base: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, metodo: "estandar", trasfondo: "Hijo de la fortaleza silente, huyó de los golpes tras la puerta sellada.", extra: "" };
+  const sin = finales(f), v1 = finales(f, 1), v2 = finales(f, 2), tr = finales(f, true);
+  const dif = JSON.stringify;
+  t(sin.fue === 16 && sin.con === 15 && sin.sab === 10, "sin interruptor: FUE 16, CON 15, SAB 10 (como siempre)", dif(sin));
+  t(dif(v1) === dif(sin) && dif(tr) === dif(sin) && dif(finales(f, 0)) === dif(sin) && dif(finales(f, false)) === dif(sin), "versión 1 (y el booleano true): el Enano es idéntico a hoy", dif(v1));
+  t(v2.fue === 17 && v2.con === 13 && v2.sab === 11 && v2.des === 14, "versión 2: FUE 17 (+2), CON 13 (+0), SAB 11 (+1)", dif(v2));
+  t(pvIniciales(f, 2) === pvIniciales(f, 1) - 1 && pvIniciales(f, 1) === pvIniciales(f), "los PV iniciales usan la CON de la versión (CON 13 en vez de 15: −1)");
+  t(/\(\+2 FUE, \+1 SAB\)/.test(textoFicha(f, false, 2)) && /FUE 17/.test(textoFicha(f, false, 2)) && /SAB 11/.test(textoFicha(f, false, 2)), "la ficha de una partida v2 trae +2 FUE, +1 SAB");
+  t(/\(\+2 CON, \+1 FUE\)/.test(textoFicha(f, false, 1)) && /\(\+2 CON, \+1 FUE\)/.test(textoFicha(f)) && /FUE 16/.test(textoFicha(f, false, 1)), "la de v1 y la antigua, +2 CON, +1 FUE");
+  const df = DATOS_FORMULARIO.razas.find((x) => x.nombre === r.nombre)!;
+  t(df.bonos === "+2 CON, +1 FUE" && df.bonosNuevos === "+2 CON, +1 FUE" && df.bonosV2 === "+2 FUE, +1 SAB" && df.valoresV2.fue === 2 && df.valoresV2.sab === 1 && df.valoresV2.con === 0 && df.valores.con === 2, "el formulario lleva los bonos de siempre, de la v1 y de la v2");
+  const dt = DATOS_FORMULARIO.razas.find((x) => x.nombre === "Tritón de las Mareas")!;
+  t(dt.bonosNuevos === "+2 CON, +1 FUE, −1 CAR" && dt.bonosV2 === dt.bonosNuevos, "el Tritón y las demás razas no cambian entre la v1 y la v2");
+  const P2 = mk({ raza: "Enano de Karak-Dûm", combate: false });
+  t(/\+2 FUE, \+1 SAB/.test(ayuda(P2.p, "Lobo", "raza", "Enano de Karak-Dûm").cuerpo.join(" ")), "la ayuda de la raza de una partida v2 dice +2 FUE, +1 SAB");
+  const P1 = mk({ raza: "Enano de Karak-Dûm", combate: false }); P1.p.reglas_razas = 1; P1.v().reglas_razas = 1;
+  const c1 = ayuda(P1.p, "Lobo", "raza", "Enano de Karak-Dûm").cuerpo.join(" ");
+  t(/\+2 CON, \+1 FUE/.test(c1) && !/\+1 SAB/.test(c1), "la de una partida v1 sigue con +2 CON, +1 FUE");
+  const A = mk({ nuevas: false, raza: "Enano de Karak-Dûm", combate: false });
+  t(/\+2 CON, \+1 FUE/.test(ayuda(A.p, "Lobo", "raza", "Enano de Karak-Dûm").cuerpo.join(" ")), "la de una partida antigua, también");
+  const copia = JSON.parse(JSON.stringify(P1.p)); normalizarPartida(copia);
+  t(copia.reglas_razas === 1 && copia.personajes.Lobo.reglas_razas === 1, "normalizarPartida no sube una partida v1 a la v2");
+  const antes = dif(P2.v().atributos), copia2 = JSON.parse(JSON.stringify(P2.p)); normalizarPartida(copia2);
+  t(dif(copia2.personajes.Lobo.atributos) === antes, "un personaje guardado no se recalcula al cargar");
+  t(r.rasgos.length === 6 && r.velocidad === 7.5 && r.rasgos.some((x) => /Ojo de minero/.test(x)) && r.rasgos.some((x) => /Runas de forja/.test(x)) && r.rasgos.some((x) => /veneno/.test(x)), "lo demás del Enano no cambia");
+}
+
 // ---- 9. Consulta bajo demanda y prompt fijo
 {
   const c = consultarReglas("razas_clases");
   t(/Mordisco con hemorragia/.test(c) && /Lamer heridas/.test(c) && /Pelaje de invierno/.test(c) && /\+2 CON, \+1 FUE, −1 CAR/.test(c) && /propuesta a confirmar/.test(c), "consultar_reglas razas_clases explica el Varg nuevo y el Tritón (marcado como propuesta)");
-  t(sistemaWeb().length === 59187, "el prompt fijo sigue en 59.187 caracteres", String(sistemaWeb().length));
+  t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres", String(sistemaWeb().length));
 }
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

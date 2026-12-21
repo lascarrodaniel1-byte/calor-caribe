@@ -1247,4 +1247,6 @@ Petición del dueño: darle algo más al Varg («lamer heridas», resistencia a 
 - **Lamer heridas** cura de media 1d8 + CON + nivel/2: ≈ 8,5 PV en el nivel 5, ≈ 10,5 en el 9 y ≈ 12,5 en el 13 (como referencia, el Segundo aliento del Mercenario cura 1d10 + nivel: 10,5, 14,5 y 18,5). Sube la supervivencia del Varg frente al Ogro en el nivel 5 de ≈ 62 % a ≈ 80 % y cierra su hemorragia; no es excesivo ni irrelevante, así que **no se afina más**.
 - **Tritón:** −1 FUE no cambia nada si el valor es impar (el modificador es el mismo) y quita 1 de daño y 1 de acierto si es par. Por combate de 4 asaltos, el Tritón par pierde ≈ 4,6 (nivel 1) a ≈ 9,4 de daño (nivel 5), ≈ −18 %; promediando pares e impares, ≈ −2,3 a −4,7 (≈ −9 %). Los PV y la CA (CON) no cambian. Total de atributos: +3 → +2.
 
+**Enano de Karak-Dûm, +2 FUE, +1 SAB (decisión del usuario; `reglas_razas` 2, solo partidas nuevas).** Antes +2 CON, +1 FUE. El total no cambia (+3): se mueve 1 de FUE arriba (+2 en vez de +1: ≈ +1 de acierto y de daño con FUE par), se quita la CON (−1 PV por nivel con CON impar de base, menos aguante) y se gana 1 de SAB (Percepción y salvaciones de SAB; el Enano ya tiene «Ojo de minero»). Es un cambio de perfil, no de potencia total; no se midió aparte porque es el mismo cálculo que el del Tritón. Las partidas de versión 1 no lo ven cambiar.
+
 Pruebas: `tests/motor/t-razas.ts`.

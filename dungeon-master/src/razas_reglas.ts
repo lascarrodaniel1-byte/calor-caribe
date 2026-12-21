@@ -1,16 +1,21 @@
 // Reglas de raza nuevas (docs/RAZAS.md, docs/BALANCE.md §42; PROPUESTA A CONFIRMAR): mejora del Varg y ajuste de los atributos del Tritón de las Mareas.
 // INTERRUPTOR POR PARTIDA `reglas_razas` (Partida y Personaje): solo `nuevaPartida` lo escribe y el personaje lo hereda de SU partida al crearse. Sin él, las dos razas
 // son exactamente las de siempre (mundo.ts). Datos y funciones puras SIN dependencias del motor.
-export const VERSION_REGLAS_RAZAS = 1;
+// Versiones: 1 = Varg mejorado + Tritón (+2 CON, +1 FUE, −1 CAR); 2 = además el Enano de Karak-Dûm con +2 FUE, +1 SAB (decisión del usuario). Cada cambio exige su versión mínima, así una partida
+// escrita con 1 NO ve cambiar el Enano; `nuevaPartida` escribe la última.
+export const VERSION_REGLAS_RAZAS = 2;
 export const reglasRazasNuevas = (x?: { reglas_razas?: number }): boolean => (x?.reglas_razas ?? 0) >= 1;
+/** Versión de las reglas de raza que usa una partida o un personaje (0 = sin interruptor). Acepta un booleano (true = versión 1) para los llamadores que solo distinguen nuevas/antiguas. */
+export const versionRazas = (x?: { reglas_razas?: number } | boolean | number): number => (x === true ? 1 : !x ? 0 : typeof x === "number" ? x : x.reglas_razas ?? 0);
 
 export const RAZA_VARG = "Varg";
 export const RAZA_TRITON = "Tritón de las Mareas";
+export const RAZA_ENANO = "Enano de Karak-Dûm";
 
-/** Atributos de raza con las reglas nuevas (solo las razas que cambian). El Tritón: +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). */
-export const ATRIBUTOS_RAZA_NUEVOS: Record<string, string> = { [RAZA_TRITON]: "+2 CON, +1 FUE, −1 CAR" };
-/** El texto de atributos de una raza: el de las reglas nuevas si la partida las trae y la raza cambia; si no, el que se le pasa (el de mundo.ts). */
-export const atributosDeRaza = (raza: string, antiguos: string, nuevas: boolean): string => (nuevas ? ATRIBUTOS_RAZA_NUEVOS[raza] : undefined) ?? antiguos;
+/** Atributos de raza con las reglas nuevas (solo las razas que cambian), con la versión mínima de `reglas_razas` que los trae. El Tritón (v1): +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). El Enano (v2): +2 FUE, +1 SAB (total +3 como antes; antes +2 CON, +1 FUE). */
+export const ATRIBUTOS_RAZA_NUEVOS: Record<string, { desde: number; texto: string }> = { [RAZA_TRITON]: { desde: 1, texto: "+2 CON, +1 FUE, −1 CAR" }, [RAZA_ENANO]: { desde: 2, texto: "+2 FUE, +1 SAB" } };
+/** El texto de atributos de una raza según la versión (o booleano) de la partida: el nuevo si la versión alcanza la mínima de esa raza; si no, el que se le pasa (el de mundo.ts). */
+export const atributosDeRaza = (raza: string, antiguos: string, nuevas: boolean | number): string => { const a = ATRIBUTOS_RAZA_NUEVOS[raza]; return a && versionRazas(nuevas) >= a.desde ? a.texto : antiguos; };
 
 /** Rasgos del Varg con las reglas nuevas (los de siempre, ampliados): lo que ven el formulario y la ayuda de la raza en una partida nueva. */
 export const RASGOS_RAZA_NUEVOS: Record<string, string[]> = {
@@ -24,7 +29,7 @@ export const RASGOS_RAZA_NUEVOS: Record<string, string[]> = {
     "Pelaje de invierno: resistencia al daño de frío (mágico o no)",
   ],
 };
-export const rasgosDeRaza = (raza: string, antiguos: string[], nuevas: boolean): string[] => (nuevas ? RASGOS_RAZA_NUEVOS[raza] : undefined) ?? antiguos;
+export const rasgosDeRaza = (raza: string, antiguos: string[], nuevas: boolean | number): string[] => (versionRazas(nuevas) >= 1 ? RASGOS_RAZA_NUEVOS[raza] : undefined) ?? antiguos;
 
 // ---- Varg: Furia de la luna que escala (niveles REALES fijos, sin nvl())
 export const NOMBRE_FURIA_LUNA = "Furia de la luna";
@@ -68,5 +73,7 @@ export const REGLAS_VARG = `## Varg (reglas de raza nuevas, solo partidas con \`
 - Pelaje de invierno: resistencia a todo el daño de frío, mágico o no (el motor la aplica solo).
 - Rastreo: ventaja en Supervivencia al seguir un rastro y, como siempre, en Percepción por olfato. Rastro fresco: la prueba de rastreo del Varg deja una nota al DM; si lo que sigue pasó hace menos de un día, da una pista concreta sin otra tirada (hace cuánto, cuántos eran, si sangraba).`;
 
+export const REGLAS_ENANO = `## Enano de Karak-Dûm (atributos con \`reglas_razas\` 2 o más; decisión del usuario)
+- Atributos: +2 FUE, +1 SAB (total +3; antes +2 CON, +1 FUE). Las partidas de versión 1 y las anteriores conservan los de siempre, y los personajes ya creados los suyos. No cambia nada más del Enano.`;
 export const REGLAS_TRITON = `## Tritón de las Mareas (atributos con \`reglas_razas\`; propuesta a confirmar)
 - Atributos: +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). Los personajes ya creados conservan los suyos. No cambian las subespecies, la sed ni el bonus de lluvia.`;
