@@ -297,10 +297,11 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     let granadaUsada = false;
     if (opciones.artificiero && opciones.artificiero !== "solo" && pj.clase === "Artificiero") {
       const ronda = p.combate?.ronda ?? 1;
-      if (opciones.artificiero === "fusion" && !pj.automata?.fusionado && pj.automata && ronda === 1) E("artificiero", { quien: n, accion: "fusionar" });
+      const fusiona = opciones.artificiero === "fusion" && pj.nivel >= 5; // la fusión llega en el nivel 5: antes, la política «fusion» juega como «completo»
+      if (fusiona && !pj.automata?.fusionado && pj.automata && ronda === 1) E("artificiero", { quien: n, accion: "fusionar" });
       const vivos = vivosEnem().filter((x) => dist(n, x) <= 9).sort((a, b) => pvDe(a) - pvDe(b));
-      if (opciones.artificiero === "completo" && ronda <= 2 && vivos.length >= 2) { const r = E("usar_recurso", { quien: n, recurso: "Granada de ceniza", objetivos: vivos.slice(0, 4) }); granadaUsada = !r.error; }
-      if (opciones.artificiero === "completo" && pj.automata && !pj.automata.inutil && !pj.automata.fusionado && vivosEnem().length) {
+      if (opciones.artificiero !== "fusion" || !fusiona) if (ronda <= 2 && vivos.length >= 2) { const r = E("usar_recurso", { quien: n, recurso: "Granada de ceniza", objetivos: vivos.slice(0, 4) }); granadaUsada = !r.error; }
+      if (!fusiona && pj.automata && !pj.automata.inutil && !pj.automata.fusionado && vivosEnem().length) {
         const objAut = acercarse(n, vivosEnem())[0];
         if (objAut) { const r = llamar("artificiero", { quien: n, accion: "automata_atacar", objetivo: objAut }); if (!r.error) contragolpes(r.contenido); }
       }

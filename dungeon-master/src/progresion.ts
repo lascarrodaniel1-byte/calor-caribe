@@ -105,7 +105,7 @@ const ANTICIPADOS: Record<string, { nivel: number; rasgo: string }[]> = {
   "Cazador de Brujas": [{ nivel: NIVEL_PRESA_MARCADA, rasgo: "Presa marcada: una vez por turno, +1d8 de daño a una criatura que ya esté herida" }],
   // Artificiero: Pericia (doble competencia) en los niveles REALES 5 y 9 (como la fusión: +1 CA en cada uno), sin desplazar.
   Artificiero: [
-    { nivel: 5, rasgo: "Pericia: competencia doble en una de sus competencias fijas (por defecto Arcanos; elige con artificiero {accion: competencias, pericias}) · Fusión: +1 a la CA" },
+    { nivel: 5, rasgo: "Fusión con el autómata como armadura (artificiero {accion: fusionar}): CA 12 + DES (máx. 2) + 1 · Pericia: competencia doble en una de sus competencias fijas (por defecto Arcanos; elige con artificiero {accion: competencias, pericias}) · Fusión: +1 a la CA" },
     { nivel: 9, rasgo: "Pericia: competencia doble en una segunda competencia fija (por defecto Investigación) · Fusión: +1 a la CA" },
   ],
 };

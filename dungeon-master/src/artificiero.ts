@@ -15,7 +15,7 @@ import { efectos } from "./condiciones.js";
 import { mod, valor } from "./reglas.js";
 import {
   absorberFusion, AJUSTE, automataEnPie, caAutomata, caFusion, CLASE_ARTIFICIERO, cdIngenio, competenciasExtra, cupoInfusiones, curaReparar, dadoAutomata, dadosGranada, errorCompetencias, ES_METALICO,
-  esArtificiero, infusionesDe, NOMBRE_GOLPE_AUTOMATA, objetivosGranada, periciasArtificiero, planoDe, PLANOS, planosConocidos, planosMax, pvAutomata, R_ANCLA, R_GRANADA, R_PULSO, R_REPARAR, R_TORRETA,
+  esArtificiero, NIVEL_FUSION, puedeFusionar, infusionesDe, NOMBRE_GOLPE_AUTOMATA, objetivosGranada, periciasArtificiero, planoDe, PLANOS, planosConocidos, planosMax, pvAutomata, R_ANCLA, R_GRANADA, R_PULSO, R_REPARAR, R_TORRETA,
   textoArtificiero, TIPOS_RESONANCIA, usosAncla, usosGranada, usosPulso, usosReparar, usosTorreta, type Infusion,
 } from "./artificiero_base.js";
 
@@ -306,6 +306,7 @@ export function accionArtificiero(partida: Partida, d: DatosArtificiero): string
       return `🤖 ${a.nombre} golpea por orden de ${p.nombre} (acción adicional; ataque con competencia + INT):\n${r.texto}`;
     }
     case "fusionar": {
+      if (!puedeFusionar(p)) throw new Error(`La fusión llega en el nivel ${NIVEL_FUSION} (${p.nombre} es de nivel ${p.nivel}): hasta entonces el autómata ataca o espera a su lado.`);
       const a = p.automata;
       if (!a) throw new Error(`${p.nombre} no tiene autómata (artificiero {accion: automata_crear}).`);
       if (!automataEnPie(p)) throw new Error(`${a.nombre} está inutilizado: Reparar primero.`);

@@ -17,9 +17,9 @@ Los niveles de rasgo van desplazados (+2, salvo el 1) como las demás clases: ba
 
 | Nivel | Rasgos |
 |---|---|
-| 1 | Infusiones (2 activas, 3 planos conocidos), autómata de ceniza, Granada de ceniza (2 usos), Ancla magnética, Pulso eléctrico, Torreta de campaña, Reparar (3 usos), 2 hechizos de apoyo, competencias de oficio |
+| 1 | Infusiones (2 activas, 3 planos conocidos), autómata de ceniza (sin fusión hasta el nivel 5), Granada de ceniza (2 usos), Ancla magnética, Pulso eléctrico, Torreta de campaña, Reparar (3 usos), 2 hechizos de apoyo, competencias de oficio |
 | 4 | Infusiones: 3 activas, 4 planos. Ataque adicional |
-| 5 (real) | **Pericia** en una competencia fija y **fusión +1 CA** |
+| 5 (real) | **Fusión con el autómata** (CA 12 + DES + 1), **Pericia** en una competencia fija |
 | 7 | Infusiones 4 y 5 planos; autómata 1d8; Granada +1d6; Ancla 2 usos; 3 hechizos; 3.ª competencia a elegir |
 | 9 (real) | **2.ª Pericia** y **fusión +1 CA** más |
 | 11 | Infusiones 5 y 6 planos; Arma de ceniza +2; autómata 1d10; Granada +1d6 y 3 usos; Pulso y Torreta 2 usos; Reparar 4 usos; 4 hechizos y círculo 3 |
@@ -46,7 +46,7 @@ Compañero con **PV 5 + 4 por nivel**, **CA 13 + nivel/4** y **Golpe de pistón*
 
 ## Fusión con el autómata como armadura (`artificiero {accion: fusionar | separar}`)
 
-Acción adicional. Solo con el autómata en pie y **adyacente** (lo confirma el DM por el plano).
+**Desde el nivel real 5** (decisión del dueño: a nivel 1 sería demasiado fuerte; antes, `fusionar` da el error «la fusión llega en el nivel 5»). Acción adicional. Solo con el autómata en pie y **adyacente** (lo confirma el DM por el plano).
 
 - Fusionado, el autómata **no actúa por su cuenta**.
 - CA = 12 + DES (máx. +2) + 1 desde el nivel real 5 + 1 desde el 9. Cuenta como **armadura media** para costes y desventajas, vía la reforma de armaduras (`src/armadura_clase_base.ts`). Ninguna otra armadura de cuerpo cuenta (el escudo sí); no cuenta como pesada.

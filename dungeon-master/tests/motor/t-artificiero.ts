@@ -90,6 +90,14 @@ t(maxCompetenciasExtra(1) === 2 && maxCompetenciasExtra(nvl(5)) === 3 && maxPeri
   m.E("artificiero", { quien: "Ilse", accion: "separar" });
   t(!m.i().automata.fusionado, "separar"); }
 
+// ---- 5b. La fusión no existe antes del nivel real 5
+for (const nv of [1, 3, N5 - 1]) { const m = mk(nv); m.E("artificiero", { quien: "Ilse", accion: "automata_crear" });
+  const r = lanza(() => m.E("artificiero", { quien: "Ilse", accion: "fusionar" }));
+  t(/la fusión llega en el nivel 5/i.test(r) && !m.i().automata.fusionado, `nivel ${nv}: fusionar se rechaza con «la fusión llega en el nivel 5»`, r.slice(0, 90)); }
+{ const m = mk(1); m.E("artificiero", { quien: "Ilse", accion: "automata_crear" }); t(/fusión desde el nivel 5/.test(txt(m.E("artificiero", { quien: "Ilse", accion: "ver" }))), "la ficha dice cuándo llega la fusión"); }
+{ const m = mk(N5); m.E("artificiero", { quien: "Ilse", accion: "automata_crear" }); t(!lanza(() => m.E("artificiero", { quien: "Ilse", accion: "fusionar" })).startsWith("ERROR"), "nivel 5: fusionar se acepta"); }
+t(/desde el nivel 5/.test(consultarReglas("clase", "Artificiero")), "consultar_reglas dice que la fusión es desde el nivel 5");
+
 // ---- 6. Competencias, pericias y ventajas por motivo
 { const m = mk(1);
   t(tienePericia !== undefined, "tienePericia exportada");

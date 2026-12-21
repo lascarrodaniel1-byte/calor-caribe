@@ -1261,12 +1261,12 @@ Petición del dueño: una clase «Artificiero» de magia media con infusiones, c
 
 | Nivel | sin Artificiero | solo | completo | fusión |
 |---|---|---|---|---|
-| 1 | 83 % · 57 % | 81 % (−2,2) · 55 % (−2,1) | 93 % (+9,7) · 68 % (+10,9) | 90 % (+7,2) · 66 % (+8,4) |
+| 1 | 83 % · 57 % | 81 % (−2,2) · 55 % (−2,1) | 93 % (+9,7) · 68 % (+10,9) | 93 % (+9,7) · 68 % (+10,9) |
 | 5 | 94 % · 84 % | 94 % (0,0) · 84 % (+0,2) | 96 % (+1,2) · 86 % (+2,1) | 98 % (+3,8) · 89 % (+4,6) |
 | 9 | 98 % · 92 % | 99 % (+0,3) · 92 % (−0,5) | 99 % (+1,2) · 94 % (+1,0) | 99 % (+1,2) · 94 % (+1,6) |
 | 13 | 100 % · 96 % | 100 % (0,0) · 96 % (−0,2) | 100 % (−0,2) · 97 % (+0,7) | 100 % (0,0) · 97 % (+1,5) |
 
-Ruido de una celda con n = 600: ±4,0 puntos. Una segunda semilla (3, n = 800, niveles 1 y 5) da lo mismo: completo +9,0 y +0,6; fusión +6,0 y +2,0.
+**La fusión llega en el nivel real 5 (decisión del dueño: a nivel 1 era demasiado fuerte).** En el nivel 1 la política «fusión» ya no puede fusionarse y juega como «completo» (misma cifra, +9,7); los niveles 5, 9 y 13 no cambian. Ruido de una celda con n = 600: ±4,0 puntos. Una segunda semilla (3, n = 800, niveles 1 y 5) da lo mismo: completo +9,0 y +0,6; fusión (medida antes de retrasarla al nivel 5) +6,0 y +2,0.
 
 **Lectura.** Dentro del ±10 pedido en todos los niveles, pero el nivel 1 con la política completa queda en el borde (+9,7 y +9,0): el sustituido es casi siempre una clase marcial, y con dos infusiones, autómata y dos Granadas el Artificiero rinde de más en un combate corto. Sin preparación («solo») pierde 2 puntos, que es lo esperable de una clase de apoyo con arma mediocre. No toqué nada: las pruebas de ajuste con `--ajuste-art` (Granada de 1 dado en el nivel 1: +7,9; autómata con 3 PV base: +7,9 y fusión +5,1) muestran que la palanca es el conjunto y no una sola cifra. Si el dueño quiere más margen, lo más limpio es dejar el cupo del nivel 1 en 1 infusión (la segunda llegaría en el nivel 4). **La fusión da menos que el autómata atacando en el nivel 1, lo mismo en el 9 y más en el 5**: el autómata absorbe golpes que el Artificiero no recibe; su valor real (resistir una emboscada) no sale en un simulador sin sorpresas.
 
