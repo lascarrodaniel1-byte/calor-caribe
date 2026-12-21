@@ -12,6 +12,7 @@ import { textoCompetencia } from "./pruebas.js";
 import { textoSegador, type AlmaSellada, type Sello } from "./segador_base.js";
 import { textoBarbero } from "./barbero_base.js";
 import { textoCantor, type Inspiracion, type Himno } from "./bardo_base.js";
+import { textoArtificiero, type Automata, type Infusion, type Torreta } from "./artificiero_base.js";
 import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
@@ -33,6 +34,7 @@ import { VERSION_REGLAS_ARMADURA, armaduraPuesta, avisoArmaduraNoCuenta, inventa
 import { VERSION_REGLAS_FAMA } from "./notoriedad.js";
 import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
+import { VERSION_REGLAS_TRASFONDO, type Gancho } from "./trasfondo.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
@@ -96,6 +98,10 @@ export interface Personaje {
   reglas_armadura?: number;
   /** Versión de las reglas de raza nuevas: la copia el personaje de `Partida.reglas_razas` al crearse. Sin ella, su raza es la de siempre. */
   reglas_razas?: number;
+  /** Trasfondo del jugador (solo partidas con `reglas_trasfondo`): interno del DM, nunca en la ficha pública. */
+  trasfondo?: string;
+  /** Puntos de su historia que una trama puede tocar (ver trasfondo.ts); interno del DM. */
+  ganchos?: Gancho[];
   pv: number;
   pv_max: number;
   ca: number;
@@ -146,6 +152,13 @@ export interface Personaje {
   /** Papeles de runas del Cazador de Brujas (ver cazador.ts). */
   papeles?: { hojas: number; estacas: number };
   mascota?: { tipo: "halcon" | "raton"; nombre: string };
+  /** Artificiero (artificiero_base.ts): infusiones que LLEVA este personaje (hasta el descanso largo), planos que conoce, su autómata de ceniza, la torreta desplegada y sus competencias elegidas. */
+  infusiones?: Infusion[];
+  planos?: string[];
+  automata?: Automata;
+  torreta?: Torreta;
+  competencias_art?: string[];
+  pericias_art?: string[];
   /** Cantor de Pira: habilidades con Pericia (competencia doble) que eligió; si faltan, las de serie (ver bardo_base.ts). */
   pericias?: string[];
   /** Dado de Inspiración que lleva (concedido por un Cantor de Pira) y Himno de pira que lo cubre (ver bardo.ts). */
@@ -194,6 +207,8 @@ export interface Partida {
   reglas_califa?: number;
   /** Interruptor de las reglas de raza nuevas (Varg mejorado y atributos del Tritón; docs/RAZAS.md): solo `nuevaPartida` lo escribe; sin él, las dos razas son las de siempre. */
   reglas_razas?: number;
+  /** Interruptor de «el DM arma tramas con el trasfondo de los personajes» (ganchos; docs/TRAMAS.md): solo `nuevaPartida` lo escribe; sin él, no hay trasfondo ni ganchos y todo sigue como era. */
+  reglas_trasfondo?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -262,7 +277,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -386,6 +401,7 @@ export function fichaTexto(p: Personaje): string {
     textoSegador(p),
     textoBarbero(p),
     textoCantor(p),
+    textoArtificiero(p),
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),

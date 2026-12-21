@@ -6,6 +6,7 @@ import type { Criatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 
 import { rangoDe } from "./saber.js";
+import { accionGancho, cerrarVinculos, notaGanchosSinUsar, reglasTrasfondo, vincularArco, type DatosGancho } from "./trasfondo.js";
 import { datosDeFicha, marcarSemillasUsadas, textoTratoPnj, tratoDe } from "./trato.js";
 export interface Pnj {
   nombre: string;
@@ -58,6 +59,8 @@ export interface Arco {
   quiere?: string;
   porque?: string;
   si_nadie_lo_frena?: string;
+  /** Ganchos de personajes que toca este arco (solo partidas con `reglas_trasfondo`; ver trasfondo.ts). */
+  vinculos?: { pj: string; gancho: string }[];
   pnjs: string[];
   /** Turnos desde que se abrió. */
   turnos: number;
@@ -228,6 +231,10 @@ export interface DatosTrama {
   importancia?: "menor" | "normal" | "mayor" | "epica";
   amenaza?: string;
   avanzar_amenaza?: number;
+  /** abrir_arco con `reglas_trasfondo`: ganchos de personajes que toca el arco (pj = nombre o jugador; gancho = id o trozo del texto). */
+  vincula?: { pj: string; gancho: string }[];
+  /** Con `reglas_trasfondo`: añadir, usar o ver ganchos, o fijar el trasfondo de un personaje. */
+  ganchos?: DatosGancho;
 }
 
 const VACIO = /^(algo|alguien|desconocid[oa]s?|nada|no se sabe|se desconoce|misterio|misterios[oa]|secreto|por determinar|sin definir|tbd|n\/?a|\?+|\.+)\W*$/i;
@@ -266,6 +273,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   if (d.amenaza !== undefined && ((((t.arcos ?? []).length - ((d.cerrar_arco ?? d.cerrar_hilo) ? 1 : 0)) > 0 || abrir) && (!campoValido(d.amenaza) || d.amenaza.trim().length < 20)))
     throw new Error("La amenaza no puede quedar vacía ni vaga mientras haya arcos abiertos: quién es, qué quiere y su plan en marcha, en una frase.");
   const cerrar = d.cerrar_arco ?? d.cerrar_hilo;
+  if (d.ganchos) log.push(accionGancho(partida, d.ganchos)); // trasfondo y ganchos (interno del DM; solo con `reglas_trasfondo`)
   if (cerrar) {
     const a = buscarArco(t, cerrar);
     const faltan = [["conseguido (qué se consiguió)", d.conseguido], ["costo (qué costó o qué se perdió)", d.costo]].filter(([, v]) => !campoValido(v as string | undefined)).map(([k]) => k);
@@ -276,6 +284,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     t.cerrados = [...(t.cerrados ?? []), { nombre: a.nombre, desenlace: fin }].slice(-MAX_CERRADOS);
     t.pistas.push(`${a.nombre}: ${fin}`);
     log.push(`Arco cerrado: ${a.nombre} → ${fin}`);
+    if (reglasTrasfondo(partida)) log.push(...cerrarVinculos(partida, a, fin));
     // Los PNJ que incidían en él no se quedan parados: pasan a otra historia o a su propia agenda.
     const huerfanos = a.pnjs.filter((n) => Object.values(partida.pnjs ?? {}).some((p) => igual(p.nombre, n) && !MUERTO.test(p.estado ?? "")));
     if (huerfanos.length) log.push(`Con este final, ${huerfanos.join(", ")} ya no ${huerfanos.length > 1 ? "tienen" : "tiene"} su asunto: dales una nueva agenda o un nuevo arco (pnj).`);
@@ -293,6 +302,13 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     t.arcos!.push({ nombre: abrir, premisa, fase: "inicio", final_previsto: d.final_previsto, quien: d.quien!.trim(), quiere: d.quiere!.trim(), porque: d.porque!.trim(), si_nadie_lo_frena: d.si_nadie_lo_frena!.trim(), pnjs: [], turnos: 0, turnos_fase: 0 });
     if (d.situacion === undefined && !t.situacion) t.situacion = recorta(`${d.quien!.trim()} quiere ${d.quiere!.trim()}`, MAX_SITUACION);
     log.push(`Arco abierto (inicio): ${abrir} — ${premisa}`);
+    if (reglasTrasfondo(partida)) {
+      const nuevo = t.arcos![t.arcos!.length - 1];
+      const lv = vincularArco(partida, nuevo, d.vincula ?? []);
+      const tocados = new Set(nuevo.vinculos?.map((v) => v.pj));
+      const nota = notaGanchosSinUsar(partida, tocados);
+      log.push(...lv, ...(nota ? [d.vincula?.length ? nota.replace("tramas deben tocar a TODOS", "faltan por tocar") : nota] : []));
+    }
   }
   if (d.avanzar_arco) {
     const a = buscarArco(t, d.avanzar_arco);

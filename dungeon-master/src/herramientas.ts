@@ -50,6 +50,8 @@ import { ajustarPvRuna } from "./runas_haema_base.js";
 import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } from "./draconiano.js";
 import { ajustarMagiaCantor, CLASE_CANTOR, errorPericias, errorSecretos, fijarPartidaActiva, PERICIAS_POSIBLES, secretoDe } from "./bardo_base.js";
 import { rasgoConObjetivoCantor } from "./bardo.js";
+import { accionArtificiero, pasarAsaltoTorreta, rasgoConObjetivoArtificiero } from "./artificiero.js";
+import { absorberFusion, ajustarMagiaArtificiero, armaDeCeniza, errorHechizosArt, esArtificiero, hechizoArt } from "./artificiero_base.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
 import { dote, tomarDote } from "./dotes.js";
@@ -81,6 +83,7 @@ import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
+import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
 import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
 import { ATRIBUTOS, competencia, signo } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
@@ -162,6 +165,8 @@ const esquemas = {
     inventario: z.array(z.string()).optional(),
     oro: z.number().int().min(0).optional(),
     notas: z.string().optional().describe("Trasfondo, rasgos, conjuros, competencias…"),
+    trasfondo: z.string().max(900).optional().describe("Solo partidas con trasfondo y ganchos: el trasfondo que escribió el jugador, tal cual (interno del DM, no sale en la ficha)"),
+    ganchos: z.array(z.union([z.string(), z.object({ tipo: z.enum(TIPOS_GANCHO).optional(), texto: z.string() })])).max(6).optional().describe("Solo partidas con trasfondo y ganchos: 2-3 puntos concretos de su historia que las tramas pueden tocar (persona, deuda, enemigo, secreto, meta, lugar)"),
     escuelas_magia: z.array(z.enum(ESCUELAS)).max(2).optional().describe("Obsoleto (partidas antiguas): usa tipos_magia"),
     tipos_magia: z.array(z.enum(TIPOS_IDS)).max(1).optional().describe("Solo Hechicero: el tipo de magia con que empieza (el que enseña su escuela): fuego, rayo, hielo, viento, agua, tierra, oscuridad, luz, curacion, proteccion, mente, adivinacion; sombra y necromancia son magia negra, sin licencia"),
     linaje: z.enum(["noble", "rico", "humilde"]).optional().describe("Solo Hechicero: solo los nobles o los ricos entran en las escuelas de hechicería, salvo quien nace con el don arcano (se incluye por fuerza mayor)"),
@@ -442,6 +447,19 @@ const esquemas = {
     maestro: z.string().optional().describe("aprender con maestro: quién lo enseña"),
     motivo: z.string().optional().describe("aprender con maestro o por historia: cómo y por qué (tiempo y esfuerzo, o la razón en la ficción)"),
     segundo: z.boolean().optional().describe("aprender: es un segundo estilo (segundo maestro e INT o SAB 14+)"),
+  }),
+  artificiero: z.object({
+    quien: z.string().describe("El Artificiero"),
+    accion: z.enum(["ver", "infundir", "quitar", "planos", "competencias", "automata_crear", "automata_atacar", "fusionar", "separar"]),
+    plano: z.string().optional().describe("infundir / quitar: arma_ceniza, filo_brasa, escudo_pulsos, coraza_resonancia, botas_impulso o lente_vigia"),
+    objeto: z.string().optional().describe("infundir / quitar: la pieza del inventario de quien la lleva"),
+    portador: z.string().optional().describe("infundir / quitar: quién lleva el objeto (por defecto, el propio Artificiero)"),
+    tipo: z.string().optional().describe("Coraza de resonancia: fuego, frío, eléctrico, ácido, veneno o necrótico"),
+    planos: z.array(z.string()).optional().describe("planos: los planos que conoce (cupo + 1)"),
+    competencias: z.array(z.string()).optional().describe("competencias: las 2 (3 desde el nivel 7) extra: medicina, percepcion, naturaleza, supervivencia, perspicacia o sigilo"),
+    pericias: z.array(z.string()).optional().describe("competencias: su pericia (1 desde el nivel 5, 2 desde el 9) entre arcanos, historia, investigacion y juego_de_manos"),
+    nombre: z.string().optional().describe("automata_crear: cómo se llama su autómata"),
+    objetivo: z.string().optional().describe("automata_atacar: el enemigo al que golpea el autómata (acción adicional)"),
   }),
   mascota: z.object({
     quien: z.string(),
@@ -767,6 +785,11 @@ const esquemas = {
     resolucion: z.string().optional().describe("(Antiguo) igual que desenlace"),
     amenaza: z.string().optional().describe("Fija la amenaza (quién, qué quiere y su plan en marcha aunque nadie intervenga); reinicia su reloj. No puede estar vacía con arcos abiertos"),
     avanzar_amenaza: z.number().int().min(1).max(6).optional().describe("Pasos que avanza el reloj de la amenaza (a 6 golpea)"),
+    vincula: z.array(z.object({ pj: z.string(), gancho: z.string().describe("id (g1…) o un trozo de su texto") })).max(6).optional().describe("abrir_arco, solo partidas con trasfondo y ganchos: ganchos de personajes que toca el arco (cuenta su uso)"),
+    ganchos: z.object({
+      accion: z.enum(["añadir", "anadir", "usar", "ver", "trasfondo"]).describe("añadir un gancho (quien, texto, tipo), usar uno a mano (quien, gancho, nota), ver los de uno o todos o fijar el trasfondo (quien, texto)"),
+      quien: z.string().optional(), texto: z.string().optional(), tipo: z.enum(TIPOS_GANCHO).optional(), gancho: z.string().optional(), nota: z.string().optional(),
+    }).optional().describe("Solo partidas con trasfondo y ganchos (interno del DM): ganchos de la historia de cada personaje"),
   }),
   plano: z.object({
     escena: z.string().optional().describe("Nombre de la escena (un sitio concreto). Si cambia, el plano se reinicia"),
@@ -1065,6 +1088,8 @@ const descripciones: Record<Nombre, string> = {
     "Cazador de Brujas: papeles de runas (disponerlos en la pelea, recogerlos, escribir más o usarlos sobre un rival). Los dispuestos alrededor de la zona apagan la regeneración y quitan CD a los poderes de brujas, hechiceros y no-muertos (a nivel alto curan); sobre un rival, clavándole uno con una estaca o, a distancia, con su sangre (tomar_sangre, marcar_sangre).",
   arte_marcial:
     "Artes marciales: catálogo de los 7 estilos, lo que sabe un personaje o aprender un estilo (por clase, con un maestro o por historia). Estilos: Haemajitsu, Callejón de Aldenmar, Piedra de Karak, Danza marchita, Filo del Cuervo, Presa de Hollín y Contracorriente.",
+  artificiero:
+    "Artificiero (ingeniero de reliquias): infunde objetos del grupo (arma de ceniza, filo de brasa, escudo de pulsos, coraza de resonancia, botas de impulso, lente de vigía; 1 hora, hasta el descanso largo), crea y manda a su autómata de ceniza (golpe con la acción adicional), se funde con él como armadura (fusionar, separar), elige sus planos y competencias o consulta la ficha (ver). Artefactos y Reparar: usar_recurso.",
   mascota:
     "Cazador de Brujas: elige su mascota (halcón o ratón, a elección del jugador) o consulta lo que hace.",
   rastro_magico:
@@ -1229,6 +1254,11 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
   const dolor = aplicarDolor(partida, e);
   e = dolor.e;
   if (dolor.nota) aviso0 = [aviso0, dolor.nota].filter(Boolean).join("\n");
+  { // Artificiero: Arma de ceniza infundida (la lleve quien la lleve): +N al ataque y al daño
+    const q = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === e.atacante.toLowerCase());
+    const b = q ? armaDeCeniza(q, e.arma ?? q.manos?.principal) : 0;
+    if (b) { e = { ...e, bono_arma: (e.bono_arma ?? 0) + b, dano: e.dano ? `${e.dano}+${b}` : e.dano }; aviso0 = [aviso0, `⚙ Arma de ceniza (infusión): +${b} al ataque${e.dano ? " y al daño" : ""}; el arma es mágica.`].filter(Boolean).join("\n"); }
+  }
   let r: ReturnType<typeof atacar>;
   try { r = atacar(partida, e); } catch (err) { presa.deshacer(); throw err; }
   // Flagelante herido por un golpe cuerpo a cuerpo: devuelve el dolor.
@@ -1455,6 +1485,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           rasgos: previo?.rasgos,
           muerte: previo?.muerte,
           notas: e.notas ?? "",
+          trasfondo: undefined, // trasfondo y ganchos: solo con `reglas_trasfondo` (más abajo); sin el interruptor no se guardan
+          ganchos: undefined,
           heridas: partida.personajes[e.nombre]?.heridas ?? [],
           secuelas: partida.personajes[e.nombre]?.secuelas ?? [],
           ceniza: partida.personajes[e.nombre]?.ceniza ?? 0,
@@ -1468,10 +1500,21 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
+        let txt_trasfondo = "";
+        delete p.trasfondo; delete p.ganchos;
+        if (reglasTrasfondo(partida)) { // el DM arma tramas con el trasfondo (trasfondo.ts): interno, solo en el retorno y en el estado del DM
+          const heredado = previo && !previo.condiciones.includes("muerto") ? previo : undefined;
+          const t0 = e.trasfondo ?? heredado?.trasfondo;
+          if (t0) guardarTrasfondo(p, t0);
+          if (heredado?.ganchos?.length) p.ganchos = heredado.ganchos.map((g) => ({ ...g }));
+          const log = e.ganchos?.length ? anadirGanchos(p, e.ganchos) : [];
+          if (nuevoPj && (!p.trasfondo || (p.ganchos?.length ?? 0) < 2)) log.push(`🧵 Trasfondo y ganchos (interno, no lo muestres): ${p.trasfondo ? "" : "guarda el trasfondo del jugador (guardar_personaje {trasfondo}) y "}extrae 2-3 ganchos concretos de su historia (persona, deuda, enemigo, secreto, meta o lugar) con trama {ganchos: {accion: añadir, quien: «${p.nombre}», texto, tipo}}. Si es vago, pídele UN gancho (no un secreto vital).`);
+          txt_trasfondo = log.length ? `\n${log.join("\n")}` : "";
+        }
         if (p.tatuajes?.length || p.pv_runa) { if (p.pv_runa && previo && p.pv_max !== previo.pv_max) delete p.pv_runa; ajustarPvRuna(p); } // Corazón de Haema: el pv_max nuevo es el base y el tatuaje se suma encima
         p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;
@@ -1498,7 +1541,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           : tipoDon === "magico"
             ? `\n✨ ${tiradaDon || "Don arcano mágico."} Nació con talento para la magia${e.clase === "Hechicero" ? " (domina todos los tipos)" : " de su estilo"}: revélalo en la historia de forma memorable.${e.clase === "Mercenario del Cuervo" ? " Pero es un Mercenario, la clase más corriente: su don dormirá hasta que suba de nivel." : ""}`
             : tiradaDon ? `\n· ${tiradaDon}` : "";
-        return { contenido: `Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}`, aviso: `📜 Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}` };
+        return { contenido: `Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}${txt_trasfondo}`, aviso: `📜 Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}` };
       }
       case "modificar_personaje": {
         const e = validado.data as z.infer<typeof esquemas.modificar_personaje>;
@@ -1523,7 +1566,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         }
         if (e.pv_cambio) {
           let cambio = e.pv_cambio, nota = "";
-          if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); cambio = -r.final; nota = notaDano(r.detalle); }
+          if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); const ab = absorberFusion(p, r.final); cambio = -ab.resto; nota = notaDano(r.detalle) + (ab.texto ? ` ${ab.texto}` : ""); } // Artificiero fusionado: el autómata recibe el daño primero
           p.pv = Math.max(0, Math.min(p.pv_max, p.pv + cambio)); // el tope es pv_max
           cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${p.pv_max})${nota}`);
           // El daño elemental narrado por el DM da estado igual que sobre una criatura (salvación; sin_estado: true lo evita)
@@ -1567,16 +1610,21 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           cambios.push(`maestría ${e.maestria}`);
         }
         for (const x of e.agregar_escuelas ?? []) if (!p.magia.escuelas.includes(x)) p.magia.escuelas.push(x);
+        if (esArtificiero(p) && e.agregar_hechizos?.length) { // Magia de apoyo: lista cerrada y el cupo de su nivel
+          const mal = errorHechizosArt(p, e.agregar_hechizos);
+          if (mal) throw new Error(mal);
+        }
         if (p.clase === CLASE_CANTOR && e.agregar_hechizos?.length) { // Secretos mágicos: solo su lista cerrada y los que le da su nivel
           const mal = errorSecretos(p, e.agregar_hechizos);
           if (mal) throw new Error(mal);
           if (p.magia.maestria === "profano") p.magia.maestria = "iniciado";
         }
         for (const x of e.agregar_hechizos ?? []) if (!p.magia.hechizos.includes(x)) {
-          p.magia.hechizos.push(p.clase === CLASE_CANTOR ? secretoDe(x)!.nombre : x);
+          p.magia.hechizos.push(p.clase === CLASE_CANTOR ? secretoDe(x)!.nombre : esArtificiero(p) ? hechizoArt(x)!.nombre : x);
           cambios.push(`aprende ${x}`);
         }
         if (p.clase === CLASE_CANTOR) ajustarMagiaCantor(p);
+        if (esArtificiero(p)) ajustarMagiaArtificiero(p);
         if (e.pericias) {
           const mal = errorPericias(p, e.pericias);
           if (mal) throw new Error(`${p.nombre}: ${mal}`);
@@ -1953,6 +2001,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const texto = arteMarcial(partida, e);
         return { contenido: texto, aviso: e.accion === "aprender" ? `🥋 ${texto.split("\n")[0]}` : null };
       }
+      case "artificiero": {
+        const e = validado.data as z.infer<typeof esquemas.artificiero>;
+        const texto = accionArtificiero(partida, e);
+        return { contenido: texto, aviso: e.accion === "ver" ? null : `⚙ ${texto.split("\n")[0]}` };
+      }
       case "mascota": {
         const e = validado.data as z.infer<typeof esquemas.mascota>;
         const texto = mascota(partida, e);
@@ -1995,7 +2048,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion))) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos))) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {
@@ -2119,7 +2172,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

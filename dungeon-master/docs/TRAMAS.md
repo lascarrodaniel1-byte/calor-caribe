@@ -44,6 +44,17 @@ Bueno: motor terrenal, lo fantástico es el medio («un veneno», «un fantasma 
 - Máximo una misión secundaria o rumor a la vez.
 - Punto de partida: una base de operaciones y un gancho directo en la primera escena (el mapa ya está predefinido).
 
+## Trasfondo y ganchos (solo partidas nuevas; propuesta a confirmar)
+
+Interruptor por partida `reglas_trasfondo` (versión 1; lo escribe solo `nuevaPartida()`; una partida empezada antes no lo tiene y todo sigue como era: sin campos, sin notas, sin bloque en el estado). Todo es **interno del DM**: no sale en la ficha pública, en los avisos de la mesa ni en la narración (`src/trasfondo.ts`).
+
+- **Datos.** `Personaje.trasfondo` (texto del jugador, se guarda recortado a 600 caracteres) y `Personaje.ganchos`: hasta 6 `{id, tipo, texto, usado?, ultimo?, resuelto?}`; `tipo` = persona, deuda, enemigo, secreto, meta o lugar; `usado` cuenta las veces que una trama lo tocó, `ultimo` es el paso de la secuencia y `resuelto` el desenlace del último arco que lo tocó. Se escriben con `guardar_personaje {trasfondo, ganchos: [«texto» | {tipo, texto}]}` (volver a guardar la ficha los conserva y suma los nuevos) o con `trama {ganchos: {accion: añadir | usar | ver | trasfondo, quien, texto, tipo, gancho, nota}}`. No hay herramienta nueva (siguen siendo 88). Sin el interruptor, `guardar_personaje` descarta ambos campos y `trama {ganchos}` da error.
+- **Creación.** El texto que el formulario web manda al DM añade «guarda el trasfondo y extrae 2-3 ganchos» solo con el interruptor; y el retorno de `guardar_personaje` (solo para el DM) lo recuerda si el personaje nuevo no tiene trasfondo o tiene menos de dos ganchos.
+- **Estado del DM.** Un bloque `## Trasfondo y ganchos`: por personaje, `Trasfondo: <≤160 car.> · Ganchos: g1 deuda «texto» (sin usar | usado N, resuelto: …)`. Con foco (turnos), el que no actúa va solo con los ganchos y textos más cortos. Cierra con «A X aún no le hemos tocado su historia» para quien tiene todos los ganchos sin usar. No sale si nadie tiene trasfondo ni ganchos, ni muestra a los muertos. Coste medido: ~0,5 KB por personaje con 3 ganchos.
+- **Arcos.** `abrir_arco` acepta `vincula: [{pj, gancho}]` (`gancho` = id o un trozo del texto). Vincular cuenta el uso. Si el arco no toca a algún personaje con ganchos sin usar, el retorno trae una NOTA interna con ellos («tramas que toquen a todos los jugadores»). Nada bloquea: una referencia que no existe sale como aviso y el arco se abre igual. `cerrar_arco` escribe el desenlace en el gancho vinculado (campo `resuelto`; a propósito **no** en las `notas` de la ficha, que ve la mesa).
+- **Instrucciones.** Bajo demanda: `consultar_reglas {tema: "arcos"}` (o «narrativa») añade la sección con las reglas de uso (usar el trasfondo para tramas, PNJ y escenas; ganchos distintos a cada jugador por turnos; no revelar la mecánica; pedir UN gancho, no un secreto vital, si el trasfondo es vago; no contradecirlo; respetar el lore público). El prompt fijo no crece (59.187).
+- **A confirmar:** el tope de 6 ganchos, los seis tipos, los 160 caracteres del resumen, que la nota salga en cada `abrir_arco` sin vincular y que no haya una acción para borrar ganchos.
+
 ## Partidas antiguas
 
 Los arcos abiertos sin los campos nuevos siguen cargando y avanzando: no se les exige nada, no se muestran en «Mueve:» y solo al cerrarlos se aplican `conseguido` y `costo`. Con arcos abiertos y amenaza vacía, el estado muestra una línea fija «Amenaza: (sin fijar)», sin aviso escalado.

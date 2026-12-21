@@ -22,6 +22,7 @@ import { ALTO, ANCHO, REGIONES, TERRITORIOS, territorioEn, textoMapa } from "./m
 import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
+import { REGLAS_TRASFONDO, reglasTrasfondo, textoTrasfondo } from "./trasfondo.js";
 import { pnjEnDetalle, textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
 import { lineaTratoEscena } from "./trato.js";
 import * as turnos from "./turnos.js";
@@ -114,6 +115,7 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     if (x) return `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}`;
     return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
+  if ((t === "arcos" || t === "narrativa") && reglasTrasfondo(p)) return `${consultarReglas(t)}\n\n${REGLAS_TRASFONDO}`; // trasfondo y ganchos: solo partidas nuevas
   // Reforma de armaduras (solo partidas nuevas): las reglas de armadura por clase viajan con equipo y con las clases a las que afectan; el prompt fijo no las lleva.
   if (reglasArmaduraNuevas(p)) {
     if (t === "equipo") return `${consultarReglas("equipo")}\n\n${REGLAS_ARMADURA_CLASE}`;
@@ -188,6 +190,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
     const enredo = pend > 5 ? `\n⚠ [INTERNO, solo para ti: no se lo menciones a los jugadores ni a sus personajes] hay ${pend} asuntos pendientes. Simplifica en silencio: no abras nada nuevo, resuelve o descarta pendientes con la propia narración y deja el objetivo y el próximo paso claros.` : "";
     partes.push(`## Trama\n${textoTrama(p.trama)}${enredo}`);
   }
+  const trasfondo = textoTrasfondo(p, conFoco ? esFoco : undefined); // solo con `reglas_trasfondo`
+  if (trasfondo) partes.push(trasfondo);
   const bloquePnj = textoBloquePnj(p);
   if (bloquePnj) partes.push(bloquePnj);
   if (p.combate) {

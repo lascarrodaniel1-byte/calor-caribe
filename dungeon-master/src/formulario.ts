@@ -81,7 +81,7 @@ const NOTA_CLASE: Record<string, string> = {
 
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
-  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, true), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, true)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, true) })),
+  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, 1), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 1)), bonosV2: atributosDeRaza(r.nombre, r.atributos, 2), valoresV2: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 2)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, 1) })),
   clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: NOTA_ARMADURA_NUEVA[c.nombre] ?? NOTA_ARMADURA_GENERAL, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
@@ -134,14 +134,14 @@ export interface DatosFicha {
 }
 
 /** Atributos finales. `nuevas` = partida con `reglas_razas` (el Tritón con +2 CON, +1 FUE, −1 CAR); sin él, el bono de siempre. */
-export function finales(f: DatosFicha, nuevas = false): Record<Atributo, number> {
+export function finales(f: DatosFicha, nuevas: boolean | number = false): Record<Atributo, number> {
   const r = RAZAS.find((x) => x.nombre === f.raza);
   const b = r ? bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, nuevas)) : bonosDeRaza("");
   const c = bonosDeClase(f.clase);
   return Object.fromEntries(ATRIBUTOS.map((a) => [a, Math.max(1, f.base[a] + b[a] + c[a])])) as Record<Atributo, number>;
 }
 
-export function pvIniciales(f: DatosFicha, nuevas = false): number {
+export function pvIniciales(f: DatosFicha, nuevas: boolean | number = false): number {
   const c = CLASES.find((x) => x.nombre === f.clase);
   return Math.max(1, (c?.dadoGolpe ?? 8) + mod(finales(f, nuevas).con));
 }
@@ -202,7 +202,7 @@ export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = f
     : avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
-export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas = false): string {
+export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean | number = false, trasfondoNuevo = false): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
   const fin = finales(f, razasNuevas);
   const r = RAZAS.find((x) => x.nombre === f.raza);
@@ -220,6 +220,7 @@ export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas = false): 
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,
+    trasfondoNuevo ? `Trasfondo y ganchos (interno tuyo: no se lo muestres al jugador): guarda el trasfondo con guardar_personaje {trasfondo} y extrae 2-3 ganchos concretos de su historia (persona, deuda, enemigo, secreto, meta o lugar) con ganchos: [{tipo, texto}] en esa misma llamada; úsalos luego para tramas, PNJ y escenas.` : "",
     f.raza === RAZA_DRACONIANO ? `Draconiano de Hollín: no recibe el don arcano MÁGICO (si su tirada fue 20, queda sin don; el físico sí vale) y tiene desventaja en las salvaciones contra magia. guardar_personaje lo aplica solo.` : "",
     subsp ? `Subespecie: ${subsp.nombre} (guárdala con guardar_personaje {subespecie: «${subsp.id}»}; no cambia los atributos, que ya llevan el bono racial). Aspecto: ${subsp.aspecto}` : "",
     f.raza === "Humano del Faro" ? `Dote gratis del Humano del Faro: «${f.dote}»${f.opcion_dote ? ` (opción ${f.opcion_dote})` : ""} (pásala a guardar_personaje como dote${f.opcion_dote ? " y opcion_dote" : ""}).` : "",
