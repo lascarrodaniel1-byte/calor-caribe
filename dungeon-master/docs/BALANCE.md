@@ -1294,3 +1294,20 @@ Ruido de una celda con n=1000: ±3,1 puntos. Meta ±10 puntos: se cumple en los 
 **Aserciones de catálogo y de tamaño actualizadas conscientemente:** la longitud exacta del prompt (59.346 → 59.454) en `t-sin-armas`, `t-fama`, `t-caida`, `t-trasfondo`, `t-califa`, `t-esquiva-asombrosa`, `t-retirados`, `t-trato` y `t-razas`; `t-armadura-clase` (la media no cuenta para el Druida); `t-fases`: el margen del prompt con todas las clases baja de 5.000 a 4.000 caracteres y el peor caso sube de 70.000 a 71.000 (el Druida gasta ~1.400 de ese margen; el prompt de referencia sigue en 59.454).
 
 **Observaciones del simulador.** Hay «combates que no terminan en 20 asaltos» también en la columna sin Druida (preexistente; un caso más en «completo» nivel 9 con 300 combates) y rechazos de «Falsa hidra ya ha actuado» preexistentes.
+
+### 44b. Regulación: espacios de conjuro, doble coste del espíritu y Marea y Diluvio (decisiones del dueño; cifras a confirmar)
+
+**Cambios.** (1) El tributo de magia del Druida (aliento) se sustituye por **espacios de conjuro por círculo**, que se recuperan con el descanso largo: nivel 1: 2 de c1; nivel 4: 3 de c1 + 1 de c2; nivel 7: 3 + 2; nivel 11: 3 + 2 + 1 de c3; nivel 15: 3 + 3 + 2 + 1 de c4 (2/4/5/6/9 en total). Cada hechizo de círculo 1+ gasta uno del círculo o superior; los trucos son gratis; el círculo máximo que puede aprender es el de sus espacios (antes el 2 desde el nivel 1: ahora c1 y el c2 llega en el nivel 4). (2) Las invocaciones **gastan esos mismos espacios** y sustituyen a la reserva de llamadas (1/3/4/5): la bestia cuesta 1 y el **espíritu elemental el doble (2 del mismo círculo)**; interpretación de «que el elemental gaste el doble del hechizo solo», **a confirmar**. Los topes de invocados (1, 2 desde el 7, nunca 3) y Tejer savia no cambian. (3) **Marea** (nivel real 15, 10d8) y **Diluvio** (nivel real 19, 10d6 por asalto) como rasgos de clase de 1 uso por descanso largo, con el motor de los hechizos del catálogo (`lanzar` con `rasgo`: sin tirada de lanzamiento, sin espacio y sin tributo). Prompt fijo: **59.454, sin cambios** (todo el detalle va en `consultar_reglas`).
+
+**Medición** (mismo simulador: `npx tsx tests/balance/simular.ts --druida --n-dru 1000`, semilla 1, n=1000 por celda, ruido ±3,1). Cada combate empieza con todos los espacios (generoso, como antes con las llamadas y el cupo). «completo» invoca un espíritu (2 espacios) y, si no puede, lanza el mejor ataque de hechizo que le cuadre (Ola c3 8d6, Chorro a presión c2 4d8, Látigo de agua c1 2d6), gastando espacios; los hechizos aprendidos por nivel son Látigo/Chispa (1), Chorro y Látigo (4), +Cuchilla (7) y +Ola (11).
+
+| Nivel | sin Druida | Druida «solo» | Druida «completo» (antes → ahora) |
+|---|---|---|---|
+| 1 | 82 % · PV 57 % | 78 % (−3,4) · 53 % | 90 % (+8,2) → **85 % (+3,8)** · 61 % (+4,1) |
+| 5 | 96 % · 85 % | 93 % (−2,9) · 83 % | 97 % (+0,9) → **95 % (−1,4)** · 88 % (+2,2) |
+| 9 | 99 % · 93 % | 98 % (−0,3) · 91 % | 99 % (+0,3) → **99 % (+0,1)** · 95 % (+2,2) |
+| 13 | 100 % · 96 % | 100 % (−0,5) · 94 % | 100 % (+0,0) → **100 % (−0,2)** · 98 % (+2,0) |
+
+Meta cumplida: el nivel 1 queda dentro de ±8 (de +8,2 a +3,8: con 2 espacios solo cabe un espíritu o un par de hechizos de círculo 1, no ambas cosas) y ningún nivel se pasa; los espacios no necesitaron ajuste. El nivel 5 «completo» queda ligeramente por debajo de la media (−1,4, dentro del ruido). Los PV restantes siguen algo por encima del grupo base (+2 a +4) porque los invocados absorben golpes.
+
+**Aserciones actualizadas conscientemente:** `t-druida` (espacios por nivel y círculo, doble coste del espíritu, Marea y Diluvio, descanso largo, ficha); el simulador usa `gastarEspaciosDru` y ya no el cupo `hechizosMaxDru` por combate.

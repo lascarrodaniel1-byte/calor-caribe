@@ -7,8 +7,9 @@ import { tirar } from "./dados.js";
 import { RECURSOS_CLASE, type DefRecurso } from "./recursos.js";
 import { efectos } from "./condiciones.js";
 import {
-  AJUSTE, CLASE_DRUIDA, cdDruida, curaSavia, esDruida, estadisticas, FORMAS, formaDe, GRUPO_LLAMAR, maxActivos, MAX_MESA, R_BESTIA, R_ESPIRITU, R_SAVIA, usosLlamar, usosSavia, type TipoInvocacion,
+  AJUSTE, CLASE_DRUIDA, cdDruida, COSTE_BESTIA, COSTE_ESPIRITU, curaSavia, esDruida, espaciosDru, estadisticas, FORMAS, formaDe, gastarEspaciosDru, maxActivos, MAX_MESA, NIVEL_DILUVIO, NIVEL_MAREA, nombreEspacio, R_BESTIA, R_DILUVIO, R_ESPIRITU, R_MAREA, R_SAVIA, usosSavia, type TipoInvocacion,
 } from "./druida_base.js";
+import { buscarHechizo, lanzar } from "./magia.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const sinPoder = (p: Personaje): string | null => (p.pv <= 0 || p.condiciones.includes("muerto") ? `${p.nombre} está a 0 PV o muerto` : efectos(p.condiciones).incapacitado ? `${p.nombre} está incapacitado` : null);
@@ -19,12 +20,27 @@ export function invocadosDe(partida: Partida, dueno?: string): PnjCombate[] {
 }
 
 // ------------------------------------------------------------------ recursos con usos (usar_recurso)
+const ESPACIOS: DefRecurso[] = [1, 2, 3, 4].map((c) => ({
+  nombre: nombreEspacio(c), desde: c === 1 ? 1 : c === 2 ? 2 : c === 3 ? 9 : 13, max: (p: Personaje) => espaciosDru(p.nivel)[c - 1] ?? 0, recarga: "largo" as const,
+  automatico: "lanzar_hechizo (hechizo de círculo 1+) o con Llamar bestia / Llamar espíritu elemental", efecto: () => "",
+}));
 const DEFS: DefRecurso[] = [
-  { nombre: R_ESPIRITU, desde: 1, max: (p) => usosLlamar(p.nivel), recarga: "largo", grupo: GRUPO_LLAMAR, efecto: (p) => `${p.nombre} llama a un espíritu. Di el elemento: usar_recurso {recurso: «${R_ESPIRITU}», opcion: fuego | hielo | rayo | viento | agua | tierra}.` },
-  { nombre: R_BESTIA, desde: 1, max: (p) => usosLlamar(p.nivel), recarga: "largo", grupo: GRUPO_LLAMAR, efecto: (p) => `${p.nombre} llama a una bestia. Di cuál: usar_recurso {recurso: «${R_BESTIA}», opcion: lobo | halcon | jabali | oso}.` },
+  ...ESPACIOS,
+  { nombre: R_ESPIRITU, desde: 1, max: () => 99, recarga: "largo", gastaEspacios: true, efecto: (p) => `${p.nombre} llama a un espíritu. Di el elemento: usar_recurso {recurso: «${R_ESPIRITU}», opcion: fuego | hielo | rayo | viento | agua | tierra}.` },
+  { nombre: R_BESTIA, desde: 1, max: () => 99, recarga: "largo", gastaEspacios: true, efecto: (p) => `${p.nombre} llama a una bestia. Di cuál: usar_recurso {recurso: «${R_BESTIA}», opcion: lobo | halcon | jabali | oso}.` },
   { nombre: R_SAVIA, desde: 1, max: (p) => usosSavia(p.nivel), recarga: "corto", adicional: true, efecto: (p) => `${p.nombre} teje savia. Di a qué invocado (objetivo).` },
+  { nombre: R_MAREA, desde: NIVEL_MAREA, max: () => 1, recarga: "largo", efecto: (p) => `${p.nombre} alza la marea.` },
+  { nombre: R_DILUVIO, desde: NIVEL_DILUVIO, max: () => 1, recarga: "largo", efecto: (p) => `${p.nombre} llama al diluvio.` },
 ];
 RECURSOS_CLASE[CLASE_DRUIDA] = DEFS;
+
+/** Marea y Diluvio (rasgos de nivel alto): el mismo motor que el hechizo del catálogo, sin espacio, sin tirada de lanzamiento ni precio. */
+function rasgoAgua(partida: Partida, p: Personaje, nombre: string): string {
+  const no = sinPoder(p); if (no) throw new Error(`${no}: no puede usar ${nombre}.`);
+  if (!buscarHechizo(nombre)) throw new Error(`No existe el hechizo ${nombre} en el catálogo.`);
+  const r = lanzar(p, { hechizo: nombre, rasgo: true, partida });
+  return `🌊 ${r.replace(/^[^\n]*\n?/, "") || r}\nEs un rasgo de clase (sin espacio de conjuro): 1 vez por descanso largo. Aplica el daño y el estado a quienes fallen la salvación.`;
+}
 
 /** Gancho de usar_recurso para las llamadas y Tejer savia (lanza un Error, y por tanto no gasta el uso, si algo no vale). */
 export function rasgoConObjetivoDruida(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined): string | undefined {
@@ -32,6 +48,7 @@ export function rasgoConObjetivoDruida(partida: Partida, p: Personaje, recurso: 
   if (recurso === R_ESPIRITU) return llamar(partida, p, "espiritu", opcion ?? objetivo);
   if (recurso === R_BESTIA) return llamar(partida, p, "bestia", opcion ?? objetivo);
   if (recurso === R_SAVIA) return tejerSavia(partida, p, objetivo);
+  if (recurso === R_MAREA || recurso === R_DILUVIO) return rasgoAgua(partida, p, recurso);
   return undefined;
 }
 
@@ -46,6 +63,8 @@ function llamar(partida: Partida, p: Personaje, tipo: TipoInvocacion, opcion: st
   const propios = invocadosDe(partida, p.nombre);
   if (propios.length >= maxActivos(p.nivel)) throw new Error(`${p.nombre} ya sostiene ${propios.length} invocado(s) (${propios.map((n) => n.nombre).join(", ")}): el tope a nivel ${p.nivel} es ${maxActivos(p.nivel)} (2 desde el nivel 7, nunca 3). Espera a que caiga uno.`);
   if (invocadosDe(partida).length >= MAX_MESA) throw new Error(`Ya hay ${MAX_MESA} invocados en la escena: es el tope de la mesa.`);
+  const coste = tipo === "espiritu" ? COSTE_ESPIRITU : COSTE_BESTIA;
+  const gasto = gastarEspaciosDru(p, 1, coste, `llamar ${f.nombre.toLowerCase()}`); // último control: si no hay espacios, lanza Error y no se crea nada
   const segundo = propios.length >= 1;
   const st = estadisticas(p.nivel, f, segundo);
   let nombre = `${f.nombre} de ${p.nombre}`;
@@ -56,7 +75,7 @@ function llamar(partida: Partida, p: Personaje, tipo: TipoInvocacion, opcion: st
     invocado: { dueno: p.nombre, forma: f.id, ataque: f.ataque, dano: st.dano, tipoDano: f.tipoDano, ...(f.distancia ? { distancia: true } : {}), ...(f.sinEstado ? { sinEstado: true } : {}), ...(segundo ? { segundo: true } : {}), cd: cdDruida(p) },
   };
   combate.pnj[nombre] = n;
-  return `🌿 ${p.nombre} llama a «${nombre}» (${f.tamano}${segundo ? ", segundo invocado: reducido" : ""}): ${st.pv} PV, CA ${st.ca}, ataque +${st.bono + 2}, ${f.ataque} ${st.dano} ${f.tipoDano}${f.inmune.length ? `, inmune a ${f.inmune.join(", ")}` : ""}${f.resiste.length ? `, resiste ${f.resiste.join(", ")}` : ""}. ${f.menor}. Gasta la acción de ${p.nombre} este turno. NO entra en la iniciativa: actúa cuando ${p.nombre} le da la orden (acción adicional, una por asalto) con atacar {atacante: «${nombre}», objetivo} (el programa pone bono, daño y tipo; ataca una vez por asalto). Colócalo junto a ${p.nombre} con plano. Dura hasta terminar_combate o hasta que caiga a 0 PV; Tejer savia lo cura.`;
+  return `🌿 ${p.nombre} llama a «${nombre}» (${f.tamano}${segundo ? ", segundo invocado: reducido" : ""}): ${st.pv} PV, CA ${st.ca}, ataque +${st.bono + 2}, ${f.ataque} ${st.dano} ${f.tipoDano}${f.inmune.length ? `, inmune a ${f.inmune.join(", ")}` : ""}${f.resiste.length ? `, resiste ${f.resiste.join(", ")}` : ""}. ${f.menor}. Gasta la acción de ${p.nombre} este turno. NO entra en la iniciativa: actúa cuando ${p.nombre} le da la orden (acción adicional, una por asalto) con atacar {atacante: «${nombre}», objetivo} (el programa pone bono, daño y tipo; ataca una vez por asalto). Colócalo junto a ${p.nombre} con plano. Dura hasta terminar_combate o hasta que caiga a 0 PV; Tejer savia lo cura. Cuesta ${coste} espacio${coste > 1 ? "s" : ""} de conjuro de círculo ${gasto.circulo} (quedan ${gasto.quedan}).`;
 }
 
 function tejerSavia(partida: Partida, p: Personaje, objetivo: string | undefined): string {

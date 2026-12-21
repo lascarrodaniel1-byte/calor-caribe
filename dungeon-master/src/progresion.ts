@@ -98,10 +98,11 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     13: ["Granada de ceniza: +1d6"],
   },
   Druida: {
-    2: ["Llamadas: 3 por descanso largo y el invocado crece (14 PV base)"],
-    5: ["Segundo invocado (el segundo, con la mitad de PV): 2 invocados a la vez", "Oso (bestia grande)", "Llamadas: 4 · Tejer savia: 4 usos", "Magia elemental: 3 hechizos", "El invocado sube de potencia (24 PV base, 1d8+3)"],
-    9: ["Llamadas: 5 · el invocado sube de potencia (36 PV base, 1d10+4)", "Magia elemental: 4 hechizos y círculo 3"],
-    13: ["El invocado sube de potencia (50 PV base, 2d6+5)", "Magia elemental: círculo 4 (Cárcel de agua)"],
+    2: ["Espacios de conjuro: 4 (3 de círculo 1 y 1 de círculo 2) y el invocado crece (14 PV base)"],
+    5: ["Segundo invocado (el segundo, con la mitad de PV): 2 invocados a la vez", "Oso (bestia grande)", "Espacios de conjuro: 5 · Tejer savia: 4 usos", "Magia elemental: 3 hechizos", "El invocado sube de potencia (24 PV base, 1d8+3)"],
+    9: ["Espacios de conjuro: 6 (con el círculo 3) · el invocado sube de potencia (36 PV base, 1d10+4)", "Magia elemental: 4 hechizos y círculo 3"],
+    13: ["El invocado sube de potencia (50 PV base, 2d6+5)", "Espacios de conjuro: 9 (con el círculo 4)", "Magia elemental: círculo 4 (Cárcel de agua) · Marea (rasgo: 10d8 de agua, 1 vez por descanso largo)"],
+    17: ["Diluvio (rasgo: 10d6 de agua por asalto durante 1 minuto, 1 vez por descanso largo)"],
   },
 };
 

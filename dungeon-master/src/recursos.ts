@@ -32,6 +32,8 @@ export interface DefRecurso {
   automatico?: string;
   /** Varios rasgos que comparten la misma reserva de usos (Llamar del Druida): el nombre del grupo en lugar del propio. */
   grupo?: string;
+  /** Sin reserva propia: el gancho del rasgo gasta espacios de conjuro (Llamar del Druida); no cuenta usos ni se muestra en «Usos». */
+  gastaEspacios?: boolean;
 }
 
 // Otros módulos (furia.ts) añaden aquí los suyos al cargarse, para no crear ciclos de importación.
@@ -139,7 +141,7 @@ export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastad
 export function textoRecursos(p: Personaje): string {
   const r = recursosDe(p);
   if (!r.length) return "";
-  return `  Usos: ${r.map((x) => `${x.def.nombre} ${x.max - x.gastados}/${x.max} (${x.def.recarga === "corto" ? "descanso corto" : "descanso largo"})${selloDe(p.sellos, x.def.nombre) ? " 🔒 SELLADO" : ""}`).join(" · ")}`;
+  return `  Usos: ${r.filter((x) => !x.def.gastaEspacios).map((x) => `${x.def.nombre} ${x.max - x.gastados}/${x.max} (${x.def.recarga === "corto" ? "descanso corto" : "descanso largo"})${selloDe(p.sellos, x.def.nombre) ? " 🔒 SELLADO" : ""}`).join(" · ")}`;
 }
 
 function personaje(partida: Partida, quien: string): Personaje {
@@ -165,7 +167,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   if (sello) throw new Error(`${p.nombre} tiene sellada su ${r.def.nombre} (su alma está en manos de ${sello.por}): no puede usarla hasta que la liberen.`);
   if (efectos(p.condiciones).incapacitado) throw new Error(`${p.nombre} está incapacitado: no puede usar ${r.def.nombre}.`);
   if (r.def.automatico) throw new Error(`${r.def.nombre} no se gasta con usar_recurso: el programa lo gasta solo al usarlo con ${r.def.automatico}.`);
-  if (r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${r.def.nombre} (0/${r.max}); lo recupera con un ${r.def.recarga === "corto" ? "descanso corto o largo" : "descanso largo"}.`);
+  if (!r.def.gastaEspacios && r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${r.def.nombre} (0/${r.max}); lo recupera con un ${r.def.recarga === "corto" ? "descanso corto o largo" : "descanso largo"}.`);
   // Acción adicional: solo una por asalto en combate.
   let turno: { adicional?: string } | undefined;
   if (r.def.adicional && partida.combate) {
@@ -177,6 +179,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo, d.objetivos, d.opcion);
   const efecto = extra ?? r.def.efecto(p, partida);
   if (turno) turno.adicional = r.def.nombre; // si falla (p. ej. ya está en furia), no se gasta el uso
+  if (r.def.gastaEspacios) return efecto; // ya gastó los espacios de conjuro en el gancho
   (p.gastados ??= {})[r.def.grupo ?? r.def.nombre] = r.gastados + 1;
   return `${efecto} Quedan ${r.max - r.gastados - 1}/${r.max}.`;
 }

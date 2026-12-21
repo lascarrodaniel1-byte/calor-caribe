@@ -13,7 +13,7 @@ import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./regla
 import { nvl } from "./niveles.js";
 import { ajustarMagiaCantor, CLASE_CANTOR, secretoDe } from "./bardo_base.js";
 import { ajustarMagiaArtificiero, CLASE_ARTIFICIERO, hechizoArt } from "./artificiero_base.js";
-import { ajustarMagiaDruida, CLASE_DRUIDA, hechizoDru } from "./druida_base.js";
+import { ajustarMagiaDruida, CLASE_DRUIDA, gastarEspaciosDru, hechizoDru } from "./druida_base.js";
 import { esDraconiano, registrarHechizosMagicos, SIN_DON_DRACONIANO } from "./draconiano.js";
 export const ESCUELAS = ["elemental", "curacion", "necromancia", "mente", "proteccion", "sombra", "adivinacion"] as const;
 export type Escuela = (typeof ESCUELAS)[number];
@@ -495,6 +495,8 @@ export interface DatosLanzamiento {
   objetivo?: Personaje;
   /** La partida (opcional): con ella, apagar el fuego limpia también el registro de estados. */
   partida?: Partida;
+  /** Rasgo de clase (Marea y Diluvio del Druida): el mismo motor, pero sin lista, espacio, tirada de lanzamiento ni precio. */
+  rasgo?: boolean;
 }
 
 /** Años de vida que se cobra un hechizo: la necromancia siempre; el resto, desde el círculo 4. */
@@ -524,8 +526,8 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   }
   if (p.clase === CLASE_CANTOR && !(secretoDe(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Cantor de Pira solo lanza los Secretos mágicos que ha aprendido (de su lista cerrada, sin daño y de círculo 2 como mucho): ${h.nombre} no es uno de ellos.`);
-  if (p.clase === CLASE_DRUIDA && !(hechizoDru(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
-    throw new Error(`Un Druida solo lanza los hechizos elementales que ha aprendido (de su lista cerrada; círculo 2 como mucho, 3 desde el nivel ${nvl(9)} y 4 desde el ${nvl(13)}): ${h.nombre} no es uno de ellos.`);
+  if (p.clase === CLASE_DRUIDA && !d.rasgo && !(hechizoDru(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+    throw new Error(`Un Druida solo lanza los hechizos elementales que ha aprendido (de su lista cerrada; los trucos son gratis y el resto gasta un espacio de conjuro): ${h.nombre} no es uno de ellos.`);
   if (p.clase === CLASE_ARTIFICIERO && !(hechizoArt(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Artificiero solo lanza los hechizos de apoyo que ha aprendido (de su lista cerrada, sin daño; círculo 2 como mucho, 3 desde el nivel ${nvl(9)}): ${h.nombre} no es uno de ellos.`);
   if (p.clase === "Berserker de Ceniza" && h.escuela === "elemental" && !(h.tema && ["rayo", "hielo"].includes(h.tema) && h.circulo <= 2))
@@ -536,22 +538,26 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     throw new Error(`Un Degollador solo domina de la magia elemental la oscuridad menor (esconderse y cegar): ${h.nombre} queda fuera.`);
   if (h.requiere_alto && p.nivel < nvl(9) && MAESTRIAS.indexOf(m.maestria) < MAESTRIAS.indexOf("adepto") && !((AFINIDAD[p.raza]?.bono ?? 0) > 0))
     throw new Error(`${h.nombre} exige nivel ${nvl(9)} o más, maestría de adepto o afinidad racial con la magia: ${p.nombre} (nivel ${p.nivel}, ${m.maestria}) aún no puede.`);
-  const conocido = d.hechizo_nuevo || m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase());
+  const conocido = d.hechizo_nuevo || d.rasgo || m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase());
   const log: string[] = [];
-  const circulo = Math.max(h.circulo, Math.min(5, d.circulo ?? h.circulo));
+  const circulo = d.rasgo ? h.circulo : Math.max(h.circulo, Math.min(5, d.circulo ?? h.circulo));
   const max = MAESTRIA[m.maestria].circulo;
-  const forzado = circulo > max;
+  const forzado = !d.rasgo && circulo > max;
+  const sinPrecio = !!d.rasgo || p.clase === CLASE_DRUIDA; // el Druida paga con espacios de conjuro y sus rasgos no cuestan nada
+  if (forzado && p.clase === CLASE_DRUIDA) throw new Error(`${p.nombre} es Druida: no fuerza hechizos, solo lanza con los espacios de conjuro que tiene (círculo máximo ${max}).`);
   if (forzado && !d.forzar) throw new Error(`${h.nombre} en círculo ${circulo} supera la maestría de ${p.nombre} (${m.maestria}, hasta círculo ${max}). Pasa forzar=true para intentarlo igualmente (CD +5 y precio doble).`);
   if (forzado && circulo > max + 1) throw new Error(`Ni forzando se puede lanzar dos círculos por encima de la maestría.`);
 
   const af = AFINIDAD[p.raza] ?? { bono: 0, nota: "" };
   const tributo = h.tributo ?? TRIBUTO_ESCUELA[h.escuela];
-  log.push(`${p.nombre} lanza ${h.nombre} (${h.escuela}, círculo ${circulo}${forzado ? ", FORZADO" : ""}${conocido ? "" : ", improvisado"}). Precio: ${tributo === "anios" ? "años de vida" : tributo}.`);
+  // El Druida gasta un espacio de conjuro (círculo igual o superior) en lugar de pagar tributo; si no queda, no se lanza (Error antes de nada).
+  const espacio = p.clase === CLASE_DRUIDA && !d.rasgo && circulo > 0 ? gastarEspaciosDru(p, circulo, 1, `lanzar ${h.nombre}`) : undefined;
+  log.push(`${p.nombre} lanza ${h.nombre} (${h.escuela}, círculo ${espacio ? espacio.circulo : circulo}${forzado ? ", FORZADO" : ""}${conocido ? "" : ", improvisado"}). ${d.rasgo ? "Rasgo de clase: sin precio." : espacio ? `Gasta un espacio de conjuro de círculo ${espacio.circulo} (quedan ${espacio.quedan}); sin tributo.` : p.clase === CLASE_DRUIDA ? "Truco: gratis." : `Precio: ${tributo === "anios" ? "años de vida" : tributo}.`}`);
 
   // Los trucos (círculo 0) no se tiran ni cuestan.
   let exito = true;
   let pifia = false;
-  if (circulo > 0) {
+  if (circulo > 0 && !d.rasgo) {
     const bono =
       mod(valor(p, m.atributo)) + MAESTRIA[m.maestria].bono + (p.clase === "Hechicero" ? competencia(p) : 0) + af.bono + (af.escuelas?.[h.escuela] ?? 0) - (conocido ? 0 : 2);
     const cd = 10 + 2 * circulo + (forzado ? 5 : 0);
@@ -611,7 +617,8 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   }
 
   // El precio
-  if (circulo > 0) {
+  if (circulo > 0 && sinPrecio) { if (pifia) reves(p, h.escuela, log); } // el Druida no paga tributo; la pifia sigue teniendo su revés
+  else if (circulo > 0) {
     let coste = circulo * (forzado ? 2 : 1) * (pifia ? 2 : 1);
     if (!exito && !pifia) coste = Math.ceil(coste / 2);
     coste = Math.max(0, coste - (af.descuento?.[tributo] ?? 0));

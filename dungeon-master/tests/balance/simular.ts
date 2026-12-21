@@ -52,7 +52,7 @@ import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
 import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
-import { AJUSTE as AJUSTE_DRU, maxActivos as maxActivosDru, hechizosMaxDru, R_ESPIRITU, R_BESTIA } from "../../src/druida_base.ts";
+import { AJUSTE as AJUSTE_DRU, maxActivos as maxActivosDru, gastarEspaciosDru, R_ESPIRITU, R_BESTIA } from "../../src/druida_base.ts";
 import { invocadosDe } from "../../src/druida.ts";
 import { writeFileSync } from "node:fs";
 
@@ -135,8 +135,10 @@ interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: stri
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
 
-/** Hechizos del Druida simulado (cupo 2/3/4 y círculo ≤2 hasta el nivel 9): daño de agua y apoyo. */
-const HECHIZOS_SIM_DRU = (nv: number) => nv >= 13 ? ["Chorro a presión", "Llamarada", "Ola", "Aguas curativas"] : nv >= 9 ? ["Chorro a presión", "Cuchilla de viento", "Aguas curativas"] : nv >= 5 ? ["Chorro a presión", "Aguas curativas"] : ["Chorro a presión", "Aguas curativas"];
+/** Hechizos del Druida simulado (cupo 2/3/4; círculo = el de sus espacios: 1, 2 desde el nivel 4, 3 desde el 11): daño de agua y viento. */
+const HECHIZOS_SIM_DRU = (nv: number) => nv >= 11 ? ["Chorro a presión", "Ola", "Látigo de agua", "Cuchilla de viento"] : nv >= 7 ? ["Chorro a presión", "Cuchilla de viento", "Látigo de agua"] : nv >= 4 ? ["Chorro a presión", "Látigo de agua"] : ["Látigo de agua", "Chispa"];
+/** Ataque de hechizo que se simula por círculo (el motor no resuelve el daño de los hechizos contra criaturas): el mejor que le cuadre de los que sabe. */
+const ATAQUES_SIM_DRU: { hechizo: string; circulo: number; dano: string; tipo: string }[] = [{ hechizo: "Ola", circulo: 3, dano: "8d6", tipo: "contundente" }, { hechizo: "Chorro a presión", circulo: 2, dano: "4d8", tipo: "contundente" }, { hechizo: "Látigo de agua", circulo: 1, dano: "2d6", tipo: "contundente" }];
 function montarGrupo(o: OpcionesGrupo): Escena {
   const p = nuevaPartida(); normalizarPartida(p);
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
@@ -244,7 +246,6 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const pvDe = (n: string) => (p.personajes[n] ? p.personajes[n].pv : p.jefes[n]?.pv ?? p.combate?.pnj?.[n]?.pv ?? 0);
   const fin = () => !vivosEnem().length || !vivosPJ().length;
   const danoPJ: Record<string, number> = {};
-  const lanzados: Record<string, number> = {}; // hechizos lanzados por el Druida en este combate
   const pvEnemigos = () => nombres.reduce((s2, n) => s2 + Math.max(0, p.jefes[n]?.pv ?? 0), 0);
   const llamar = (nombre: string, datos: object): Resultado => {
     acciones++;
@@ -325,18 +326,24 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
         const elem = propios().length ? "agua" : "fuego";
         const r = E("usar_recurso", { quien: n, recurso: R_ESPIRITU, opcion: elem }); acciones++;
         if (!r.error) { druidaActuo = true; const ni = propios().slice(-1)[0]; if (ni) E("plano", { poner: [{ nombre: ni.nombre, ref: n, direccion: "N", metros: 1.5 }] }); }
-        else if (!/ya gastó/i.test(r.contenido)) anotar(`druida invoca rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`);
+        else if (!/espacios? de conjuro/i.test(r.contenido)) anotar(`druida invoca rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`);
       }
       for (const inv of propios()) {
         if (fin()) break;
         const obj = acercarse(inv.nombre, vivosEnem())[0];
         if (obj) { const r = llamar("atacar", { atacante: inv.nombre, objetivo: obj }); if (!r.error) contragolpes(r.contenido); }
       }
-      // El motor no resuelve el daño de los hechizos contra criaturas (lo narra el DM): se simula como un ataque de hechizo (Chorro a presión, 4d8 contundente, a distancia) con tantos lanzamientos por combate como su cupo de magia (2/3/4).
-      if (!druidaActuo && vivosEnem().length && !fin() && !flag("sin-hechizos") && (lanzados[n] ?? 0) < hechizosMaxDru(pj.nivel)) {
-        const obj = vivosEnem().filter((x) => dist(n, x) <= 18).sort((a, b) => pvDe(a) - pvDe(b))[0] ?? vivosEnem()[0];
-        const r = llamar("atacar", { atacante: n, objetivo: obj, arma: "Chorro a presión", dano: "4d8", tipo_dano: "contundente", a_distancia: true });
-        if (!r.error) { druidaActuo = true; lanzados[n] = (lanzados[n] ?? 0) + 1; contragolpes(r.contenido); }
+      // El motor no resuelve el daño de los hechizos contra criaturas (lo narra el DM): se simula como un ataque de hechizo a distancia que gasta un espacio de conjuro (el combate empieza con todos).
+      if (!druidaActuo && vivosEnem().length && !fin() && !flag("sin-hechizos")) {
+        const sabe = ATAQUES_SIM_DRU.filter((x) => pj.magia?.hechizos.includes(x.hechizo));
+        for (const h of sabe) {
+          let gasto = true; try { gastarEspaciosDru(pj, h.circulo, 1, h.hechizo); } catch { gasto = false; }
+          if (!gasto) continue;
+          const obj = vivosEnem().filter((x) => dist(n, x) <= 18).sort((a, b) => pvDe(a) - pvDe(b))[0] ?? vivosEnem()[0];
+          const r = llamar("atacar", { atacante: n, objetivo: obj, arma: h.hechizo, dano: h.dano, tipo_dano: h.tipo, a_distancia: true });
+          if (!r.error) { druidaActuo = true; contragolpes(r.contenido); }
+          break;
+        }
       }
     }
     const cantoUsado = !!opciones.apoyo && pj.clase === "Cantor de Pira" && apoyoDelCantor(n); // la acción adicional del asalto: o canta o ataca con la segunda arma

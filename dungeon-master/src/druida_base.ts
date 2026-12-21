@@ -1,6 +1,6 @@
 // Parte sin dependencias del motor del Druida (la usan la ficha, el formulario, el prompt, los recursos, el combate, la armadura y las pruebas).
 // Es el INVOCADOR de Velmora: llama a los espíritus de los elementos y a las bestias del páramo para que luchen a su lado. Su magia es MEDIA y solo ELEMENTAL
-// (fuego, rayo, hielo, viento, agua y tierra): un cupo corto de hechizos de una lista cerrada; el núcleo son las invocaciones. No es el Hechicero (único mago de escuelas
+// (fuego, rayo, hielo, viento, agua y tierra): un cupo corto de hechizos de una lista cerrada que paga con ESPACIOS DE CONJURO por círculo (sin tributo de magia); el núcleo son las invocaciones, que también gastan espacios. No es el Hechicero (único mago de escuelas
 // completas) ni ata restos de dioses (eso lo hace el Artificiero con sus reliquias). Reglas y propuestas a confirmar en docs/DRUIDA.md y BALANCE §44.
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
@@ -85,8 +85,29 @@ export function estadisticas(nivel: number, f: Forma, segundo: boolean): { pv: n
   return { pv, ca: t.ca + f.ca, bono: Math.max(0, t.bono + AJUSTE.bonoAtaque - 2), dano: `${t.dado}${fijo ? `+${fijo}` : ""}` };
 }
 
-/** Veces que puede llamar entre descansos largos (las dos llamadas comparten reserva): 1, 3 desde el nivel 4, 4 desde el 7 y 5 desde el 11. */
-export const usosLlamar = (nivel: number): number => (nivel >= nvl(9) ? 5 : nivel >= nvl(5) ? 4 : nivel >= nvl(2) ? 3 : 1);
+/** Espacios de conjuro por círculo (índice 0 = círculo 1), recuperados con el descanso largo (PROPUESTA A CONFIRMAR; BALANCE §44): 2 al empezar, y el círculo 2 llega en el nivel 4, el 3 en el 11 y el 4 en el 15.
+ *  Gastan espacios los hechizos (un espacio del círculo o superior; los trucos, gratis) y las invocaciones (la bestia 1; el espíritu elemental, el DOBLE: 2 del mismo círculo). */
+export const espaciosDru = (nivel: number): number[] =>
+  nivel >= nvl(13) ? [3, 3, 2, 1] : nivel >= nvl(9) ? [3, 2, 1] : nivel >= nvl(5) ? [3, 2] : nivel >= nvl(2) ? [3, 1] : [2];
+export const nombreEspacio = (circulo: number): string => `Espacio de conjuro (círculo ${circulo})`;
+/** Coste en espacios de cada llamada: la bestia 1 y el espíritu elemental 2 (el doble de lanzar un hechizo solo; interpretación a confirmar). */
+export const COSTE_BESTIA = 1, COSTE_ESPIRITU = 2;
+/** Espacios que le quedan por círculo (índice 0 = círculo 1). */
+export const espaciosLibresDru = (p: Pick<Personaje, "nivel" | "gastados">): number[] => espaciosDru(p.nivel).map((m, i) => Math.max(0, m - (p.gastados?.[nombreEspacio(i + 1)] ?? 0)));
+/** Gasta `cantidad` espacios del MISMO círculo, el más bajo que llegue al `desde` pedido y tenga bastantes. Lanza un Error (sin gastar nada) si no hay. Devuelve el círculo usado y cuántos quedan de él. */
+export function gastarEspaciosDru(p: Pick<Personaje, "nombre" | "nivel" | "gastados">, desde: number, cantidad: number, para: string): { circulo: number; quedan: number } {
+  const libres = espaciosLibresDru(p);
+  const i = libres.findIndex((l, k) => k + 1 >= desde && l >= cantidad);
+  if (i < 0) {
+    const resumen = libres.map((l, k) => `c${k + 1}: ${l}`).join(", ");
+    throw new Error(`${p.nombre} no tiene ${cantidad === 1 ? "un espacio de conjuro" : `${cantidad} espacios de conjuro del mismo círculo`} de círculo ${desde} o superior para ${para} (le quedan ${resumen}); los recupera con un descanso largo.`);
+  }
+  (p.gastados ??= {})[nombreEspacio(i + 1)] = (p.gastados[nombreEspacio(i + 1)] ?? 0) + cantidad;
+  return { circulo: i + 1, quedan: libres[i] - cantidad };
+}
+/** Rasgos de nivel alto: Marea (círculo 4, 10d8) y Diluvio (círculo 5, 10d6 por asalto), 1 vez cada uno por descanso largo, sin espacio ni tirada de lanzamiento. Niveles base 13 y 17 (reales 15 y 19). */
+export const R_MAREA = "Marea", R_DILUVIO = "Diluvio";
+export const NIVEL_MAREA = 13, NIVEL_DILUVIO = 17;
 /** Tejer savia (acción adicional, 1d8 + SAB al invocado): 3 por descanso corto, 4 desde el nivel 7. */
 export const usosSavia = (nivel: number): number => (nivel >= nvl(5) ? 4 : 3);
 export const curaSavia = (p: Personaje, tirada: number): number => Math.max(1, tirada + modSab(p));
@@ -94,7 +115,6 @@ export const curaSavia = (p: Personaje, tirada: number): number => Math.max(1, t
 export const cdDruida = (p: Personaje): number => 8 + competenciaDe(p) + modSab(p);
 
 export const R_ESPIRITU = "Llamar espíritu elemental", R_BESTIA = "Llamar bestia", R_SAVIA = "Tejer savia";
-export const GRUPO_LLAMAR = "Llamar (reserva compartida)";
 
 // ---------------------------------------------------------------- competencias y ventajas
 /** Competencias de oficio: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción (la tabla fija; no elige). */
@@ -119,9 +139,9 @@ export const HECHIZOS_DRUIDA: readonly { nombre: string; circulo: number; tema: 
   { nombre: "Ola", circulo: 3, tema: "agua", escuela: "elemental" }, { nombre: "Llamarada", circulo: 3, tema: "fuego", escuela: "elemental" }, { nombre: "Temblor", circulo: 3, tema: "tierra", escuela: "elemental" },
   { nombre: "Cárcel de agua", circulo: 4, tema: "agua", escuela: "elemental" },
 ];
-/** Hechizos que puede saber: 2, 3 desde el nivel 7 y 4 desde el 11 (los trucos cuentan). Círculo 2 como mucho; el 3 desde el nivel 11 y el 4 desde el 15. */
+/** Hechizos que puede saber: 2, 3 desde el nivel 7 y 4 desde el 11 (los trucos cuentan). Círculo máximo = el de sus espacios: 1, el 2 desde el nivel 4, el 3 desde el 11 y el 4 desde el 15. */
 export const hechizosMaxDru = (nivel: number): number => (nivel >= nvl(9) ? 4 : nivel >= nvl(5) ? 3 : 2);
-export const circuloMaxDru = (nivel: number): number => (nivel >= nvl(13) ? 4 : nivel >= nvl(9) ? 3 : 2);
+export const circuloMaxDru = (nivel: number): number => espaciosDru(nivel).length;
 export const hechizoDru = (nombre: string) => HECHIZOS_DRUIDA.find((x) => norm(x.nombre) === norm(nombre));
 export const hechizosSabidosDru = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!hechizoDru(h));
 /** ¿Puede aprender estos? Devuelve el motivo del rechazo o null. */
@@ -129,7 +149,7 @@ export function errorHechizosDru(p: Personaje, nuevos: string[]): string | null 
   const fuera = nuevos.filter((n) => !hechizoDru(n));
   if (fuera.length) return `${p.nombre} es Druida: solo aprende hechizos elementales de su lista (${HECHIZOS_DRUIDA.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
   const alto = nuevos.filter((n) => hechizoDru(n)!.circulo > circuloMaxDru(p.nivel));
-  if (alto.length) return `${p.nombre} (nivel ${p.nivel}) aún no llega al círculo de ${alto.join(", ")}: el círculo 3 llega en el nivel ${nvl(9)} y el 4 en el ${nvl(13)}.`;
+  if (alto.length) return `${p.nombre} (nivel ${p.nivel}) aún no llega al círculo de ${alto.join(", ")}: el círculo 2 llega en el nivel ${nvl(2)}, el 3 en el ${nvl(9)} y el 4 en el ${nvl(13)}.`;
   const suma = new Set([...hechizosSabidosDru(p).map(norm), ...nuevos.map((n) => norm(hechizoDru(n)!.nombre))]);
   const max = hechizosMaxDru(p.nivel);
   if (suma.size > max) return `${p.nombre} (nivel ${p.nivel}) sabe ${max} hechizos elementales como mucho (3 desde el nivel ${nvl(5)} y 4 desde el ${nvl(9)}); ya sabe ${hechizosSabidosDru(p).length}.`;
@@ -147,24 +167,26 @@ export function ajustarMagiaDruida(p: Personaje): void {
 // ---------------------------------------------------------------- ficha y reglas
 export function textoDruida(p: Personaje): string {
   if (!esDruida(p)) return "";
-  return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez (llamadas por descanso largo: ${usosLlamar(p.nivel)}) · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}`;
+  return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez · espacios ${espaciosLibresDru(p).map((l, i) => `c${i + 1} ${l}/${espaciosDru(p.nivel)[i]}`).join(" ")} · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}`;
 }
 
 export const REGLAS_DRUIDA_STUB = `## Druida (invocador; SAB): consultar_reglas {tema: "clase", nombre: "Druida"}.`;
 
 export const REGLAS_DRUIDA = `## Druida (invocador; SAB; d8; salvaciones INT y SAB)
 - Armadura ligera de cuero y pieles y rodela (sin metal pesado; la media no cuenta); armas simples, bastón y honda. Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción; ventaja por el MOTIVO al rastrear, con hierbas y clima y con animales.
-- Invocar (usar_recurso {quien, recurso: «${R_ESPIRITU}» | «${R_BESTIA}», opcion: elemento o bestia}; gasta la acción y solo en combate; reserva compartida: ${usosLlamar(1)} llamada al empezar, más con el nivel): espíritus (fuego, hielo, rayo, viento, agua, tierra) o bestias (lobo, halcón, jabalí; oso desde el nivel ${nvl(5)}). Aliado con PV, CA y ataque según el nivel del Druida; hasta el final del combate (terminar_combate lo borra).
+- Invocar (usar_recurso {quien, recurso: «${R_ESPIRITU}» | «${R_BESTIA}», opcion: elemento o bestia}; gasta la acción y solo en combate; cuesta espacios de conjuro: la bestia 1 y el espíritu el DOBLE, 2 del mismo círculo): espíritus (fuego, hielo, rayo, viento, agua, tierra) o bestias (lobo, halcón, jabalí; oso desde el nivel ${nvl(5)}). Aliado con PV, CA y ataque según el nivel del Druida; hasta el final del combate (terminar_combate lo borra).
 - Topes: 1 invocado activo hasta el nivel 6 y 2 desde el 7 (el segundo, con la mitad de PV y menos daño); nunca 3.
 - Mando (acción adicional, una por asalto para todos): atacar {atacante: «<invocado>», objetivo} (el programa pone su bono, daño y tipo; no entra en la iniciativa y actúa una vez por asalto). Tejer savia (usar_recurso, acción adicional; objetivo: el invocado): 1d8 + SAB.
-- Magia elemental media: 2 hechizos de su lista (3 desde el 7, 4 desde el 11) con modificar_personaje {agregar_hechizos}; lanza con SAB. Detalle: consultar_reglas {tema: "clase", nombre: "Druida"}.`;
+- Magia elemental media: 2 hechizos de su lista (3 desde el 7, 4 desde el 11) con modificar_personaje {agregar_hechizos}; lanza con SAB y gasta un espacio de conjuro del círculo o superior (trucos gratis; sin tributo de magia). Marea y Diluvio, rasgos de nivel alto (usar_recurso). Detalle: consultar_reglas {tema: "clase", nombre: "Druida"}.`;
 
 export const REGLAS_DRUIDA_DETALLE = `## Druida: detalle (invocador de Velmora)
 - Llama a los espíritus de los elementos y a las bestias del páramo; no ata restos de dioses (eso es del Artificiero) ni es hechicero de escuelas. d8, SAB, salvaciones INT y SAB. Armadura ligera y rodela; la media y la pesada no cuentan. Sin Ataque adicional (clase de apoyo). Aumentos de característica en los niveles 4, 8, 12, 16 y 19.
 - COMPETENCIAS: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción. Ventaja por el MOTIVO: Rastreo (seguir un rastro con Supervivencia o Percepción: ${NOTA_RASTRO}), Saber del páramo (hierbas, clima, venenos naturales) y Oficio de bestias (calmar y entender animales).
-- INVOCACIONES (usar_recurso; acción; solo en combate; ${usosLlamar(1)} llamada por descanso largo, ${usosLlamar(nvl(2))} desde el nivel ${nvl(2)}, ${usosLlamar(nvl(5))} desde el ${nvl(5)} y ${usosLlamar(nvl(9))} desde el ${nvl(9)}; «${R_ESPIRITU}» y «${R_BESTIA}» comparten reserva): ${FORMAS.map((f) => `${f.nombre} (${f.tamano}${f.desde > 1 ? `, desde el nivel ${f.desde}` : ""}; ${f.ataque}, ${f.tipoDano}${f.inmune.length ? `, inmune a ${f.inmune.join(", ")}` : ""}${f.resiste.length ? `, resiste ${f.resiste.join(", ")}` : ""}; ${f.menor})`).join("; ")}.
+- INVOCACIONES (usar_recurso; acción; solo en combate; gastan ESPACIOS DE CONJURO de la misma reserva que los hechizos: «${R_BESTIA}» 1 y «${R_ESPIRITU}» el DOBLE, 2 del mismo círculo, el más bajo que tenga; si no quedan, no se llama): ${FORMAS.map((f) => `${f.nombre} (${f.tamano}${f.desde > 1 ? `, desde el nivel ${f.desde}` : ""}; ${f.ataque}, ${f.tipoDano}${f.inmune.length ? `, inmune a ${f.inmune.join(", ")}` : ""}${f.resiste.length ? `, resiste ${f.resiste.join(", ")}` : ""}; ${f.menor})`).join("; ")}.
 - POTENCIA (nivel del Druida → PV base, CA, ataque, daño del invocado; cada forma lo ajusta): ${TRAMOS.map((t) => `${t.desde}+: ${t.pv} PV, CA ${t.ca}, +${t.bono}, ${t.dado}+${t.fijo}`).join(" · ")}. TOPES: 1 invocado activo hasta el nivel 6; 2 desde el ${NIVEL_SEGUNDO} (el segundo, con la mitad de PV y 2 menos de daño); nunca 3; ${MAX_MESA} entre todos los Druidas de la mesa. Una bestia grande pide el nivel ${nvl(5)}.
 - MANDO: el invocado es un PNJ aliado que NO entra en la iniciativa. Para que actúe, atacar {atacante: «<invocado>», objetivo}: gasta la acción adicional del Druida (una por asalto; vale para todos sus invocados), el invocado ataca una vez por asalto y el programa pone bono, daño y tipo (no pases dano). Sus estados por tipo de daño (quemado, ralentizado) usan la CD ${"8 + competencia + SAB"} del Druida. Si cae a 0 PV se desvanece; el Druida puede volver a llamar.
 - TEJER SAVIA (usar_recurso {recurso: «${R_SAVIA}», objetivo: el invocado}; acción adicional; ${usosSavia(1)} usos por descanso corto, ${usosSavia(nvl(5))} desde el nivel ${nvl(5)}): ${AJUSTE.savia} + SAB PV al invocado.
-- MAGIA ELEMENTAL MEDIA (modificar_personaje {agregar_hechizos}): 2 hechizos (3 desde el nivel ${nvl(5)}, 4 desde el ${nvl(9)}; los trucos cuentan) de esta lista cerrada, solo escuela elemental: ${HECHIZOS_DRUIDA.map((x) => `${x.nombre} (${x.circulo === 0 ? "truco" : x.circulo})`).join(", ")}; círculo 2 al principio, 3 desde el nivel ${nvl(9)} y 4 desde el ${nvl(13)}. Lanza con SAB y paga el tributo normal. Marea y Diluvio quedan fuera. Al crearlo, elige sus hechizos según su trasfondo.
+- ESPACIOS DE CONJURO (ficha: «Espacio de conjuro (círculo N) a/b»; se recuperan con el descanso largo): ${[1, nvl(2), nvl(5), nvl(9), nvl(13)].map((n) => `nivel ${n}: ${espaciosDru(n).map((e, i) => `${e} de c${i + 1}`).join(" + ")}`).join(" · ")}. Cada hechizo de círculo 1+ gasta un espacio del círculo o de uno superior (se lanza a ese círculo); los trucos son gratis; no hay tributo de magia (ni aliento, ni calor, ni años). Lo gasta lanzar_hechizo solo; si no queda espacio, no se lanza.
+- MAGIA ELEMENTAL MEDIA (modificar_personaje {agregar_hechizos}): 2 hechizos (3 desde el nivel ${nvl(5)}, 4 desde el ${nvl(9)}; los trucos cuentan) de esta lista cerrada, solo escuela elemental: ${HECHIZOS_DRUIDA.map((x) => `${x.nombre} (${x.circulo === 0 ? "truco" : x.circulo})`).join(", ")}; círculo 1 al principio, 2 desde el nivel ${nvl(2)}, 3 desde el ${nvl(9)} y 4 desde el ${nvl(13)} (el de sus espacios). Lanza con SAB. Al crearlo, elige sus hechizos según su trasfondo.
+- MAREA Y DILUVIO (rasgos de nivel alto, usar_recurso; no son de la lista ni gastan espacios; 1 vez cada uno por descanso largo, sin tirada de lanzamiento; el programa tira el daño y da la CD): «${R_MAREA}» desde el nivel ${nvl(NIVEL_MAREA)} (círculo 4: marea de 18 m, 10d8 contundente, salvación de FUE, los deja en el suelo) y «${R_DILUVIO}» desde el ${nvl(NIVEL_DILUVIO)} (círculo 5: 30 m, 10d6 por asalto durante 1 minuto, salvación de FUE; apaga el fuego y vuelve el suelo un lodazal).
 - Todo lo marcado como propuesta (números, cupos, formas) se confirma en docs/DRUIDA.md.`;

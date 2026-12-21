@@ -1,12 +1,13 @@
 // Druida invocador (docs/DRUIDA.md; docs/BALANCE.md §44; propuesta a confirmar): ficha y rasgos por nivel, invocar espíritus y bestias con topes 1/2/nunca 3, mando por acción adicional,
-// terminar_combate los borra, usos y descanso, Tejer savia, magia elemental con cupo y los hechizos nuevos del catálogo, nervios con aliados, armadura, competencias, equipo y prompt.
+// terminar_combate los borra, ESPACIOS DE CONJURO (hechizos e invocaciones; el espíritu cuesta el doble), descanso largo, Tejer savia, magia elemental con cupo, Marea y Diluvio como rasgos de nivel alto,
+// los hechizos nuevos del catálogo, nervios con aliados, armadura, competencias, equipo y prompt.
 // Datos sintéticos; solo lore público.
 import { nuevaPartida, normalizarPartida, fichaTexto } from "../../src/estado.ts";
 import { ejecutar, herramientas } from "../../src/herramientas.ts";
 import { nvl } from "../../src/niveles.ts";
 import { clase } from "../../src/mundo.ts";
 import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
-import { usosLlamar, usosSavia, maxActivos, hechizosMaxDru, circuloMaxDru, estadisticas, formaDe, FORMAS, HECHIZOS_DRUIDA, tramoDe } from "../../src/druida_base.ts";
+import { espaciosDru, espaciosLibresDru, nombreEspacio, COSTE_BESTIA, COSTE_ESPIRITU, usosSavia, maxActivos, hechizosMaxDru, circuloMaxDru, estadisticas, formaDe, FORMAS, HECHIZOS_DRUIDA, tramoDe } from "../../src/druida_base.ts";
 import { RASGOS_NIVEL } from "../../src/progresion.ts";
 import { buscarHechizo as BUSCAR_HECHIZO_PARA_PRUEBA } from "../../src/magia.ts";
 import { recursosDe } from "../../src/recursos.ts";
@@ -43,11 +44,13 @@ const ESP = "Llamar espíritu elemental", BES = "Llamar bestia", SAVIA = "Tejer 
   t(!/Ataque adicional/.test(JSON.stringify(RASGOS_NIVEL.Druida)), "sin Ataque adicional (clase de apoyo)"); }
 
 // ---- 2. Cifras por nivel (tablas con nvl)
-t(usosLlamar(1) === 1 && usosLlamar(nvl(2)) === 3 && usosLlamar(N7) === 4 && usosLlamar(N11) === 5, "llamadas 1/3/4/5", [1, nvl(2), N7, N11].map(usosLlamar).join());
+t([1, nvl(2), N7, N11, N15].map((n) => espaciosDru(n).join("-")).join() === "2,3-1,3-2,3-2-1,3-3-2-1", "espacios de conjuro por nivel: c1 2 → círculo 2 en el nivel 4, 3 en el 11 y 4 en el 15", [1, nvl(2), N7, N11, N15].map((n) => espaciosDru(n).join("-")).join());
+t(COSTE_BESTIA === 1 && COSTE_ESPIRITU === 2 * COSTE_BESTIA, "el espíritu elemental cuesta el doble que la bestia (2 espacios frente a 1)");
 t(usosSavia(1) === 3 && usosSavia(N7) === 4, "Tejer savia 3 → 4");
 t(maxActivos(1) === 1 && maxActivos(N7 - 1) === 1 && maxActivos(N7) === 2 && maxActivos(20) === 2, "1 invocado hasta el nivel 6, 2 desde el 7, nunca más");
-t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) === 4 && circuloMaxDru(1) === 2 && circuloMaxDru(N11) === 3 && circuloMaxDru(N15) === 4, "magia: 2/3/4 hechizos y círculo 2 (3 en el 11, 4 en el 15)");
-{ const r = RASGOS_NIVEL.Druida; t(!!r[nvl(2)] && !!r[N7] && !!r[N11] && !!r[N15] && /Segundo invocado/.test(r[N7].join()), "la tabla de progresión usa nvl(): rasgos en los niveles 4, 7, 11 y 15", Object.keys(r).join()); }
+t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) === 4 && circuloMaxDru(1) === 1 && circuloMaxDru(nvl(2)) === 2 && circuloMaxDru(N11) === 3 && circuloMaxDru(N15) === 4, "magia: 2/3/4 hechizos y círculo 1 (2 en el 4, 3 en el 11, 4 en el 15)");
+{ const r = RASGOS_NIVEL.Druida; t(!!r[nvl(2)] && !!r[N7] && !!r[N11] && !!r[N15] && /Segundo invocado/.test(r[N7].join()), "la tabla de progresión usa nvl(): rasgos en los niveles 4, 7, 11 y 15", Object.keys(r).join());
+  t(/Marea/.test(r[N15].join()) && /Diluvio/.test(r[nvl(17)]?.join() ?? "") && nvl(17) === 19 && /Espacios de conjuro/.test(r[nvl(2)].join()), "Marea en el 15 y Diluvio en el 19 (nvl) y los espacios en la tabla"); }
 { const a = estadisticas(1, formaDe("fuego")!, false), b = estadisticas(N11, formaDe("fuego")!, false), c = estadisticas(N7, formaDe("fuego")!, true), d = estadisticas(N7, formaDe("fuego")!, false);
   t(a.pv < b.pv && a.ca <= b.ca && a.bono < b.bono, "el invocado escala con el nivel", `${a.pv}→${b.pv} PV`);
   t(c.pv < d.pv, "el segundo invocado es reducido (menos PV)", `${c.pv} < ${d.pv}`);
@@ -60,7 +63,7 @@ t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) ===
   t(!r.startsWith("ERROR") && !!n && n.aliado && n.invocado?.dueno === "Brisa" && n.pv === n.pv_max && n.pv > 0, "llama a un espíritu de fuego: PNJ aliado con PV y dueño", r.slice(0, 120));
   t(n.inmune?.includes("fuego") && n.temple === "elemental", "inmune a su elemento y sin nervios (temple elemental)");
   t(!m.p.combate.orden.some((o: any) => /Espíritu/.test(o.nombre)), "no entra en la iniciativa");
-  t(m.d().gastados?.["Llamar (reserva compartida)"] === 1 && /0\/1/.test(txt(m.E("usar_recurso", { quien: "Brisa", accion: "ver" }))), "gasta una llamada de la reserva (0/1)");
+  t(m.d().gastados?.[nombreEspacio(1)] === 2 && espaciosLibresDru(m.d()).join() === "0" && /círculo 1\) 0\/2/.test(txt(m.E("usar_recurso", { quien: "Brisa", accion: "ver" }))) && !/Llamar/.test(txt(m.E("usar_recurso", { quien: "Brisa", accion: "ver" }))), "el espíritu gasta 2 espacios de círculo 1 (0/2) y la ficha ya no lleva reserva de llamadas");
   t(llama(m, ESP, "oso").startsWith("ERROR") && llama(m, ESP, "lobo").startsWith("ERROR"), "una bestia no se llama como espíritu y viceversa (elección inválida)");
   t(/Di el elemento/.test(llama(m, ESP, "")) || llama(m, ESP, "").startsWith("ERROR"), "sin elemento, error y no gasta");
   t(/en combate/.test(lanza(() => mk(1).E("usar_recurso", { quien: "Brisa", recurso: ESP, opcion: "agua" }))), "fuera de combate no se llama");
@@ -71,7 +74,7 @@ t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) ===
 
 // ---- 4. Bestias
 { const m = combate(1);
-  t(!llama(m, BES, "lobo").startsWith("ERROR") && m.p.combate.pnj["Lobo de Brisa"].criatura === "Lobo de Ceniza", "llama a un lobo (con el molde del Lobo de Ceniza)");
+  t(!llama(m, BES, "lobo").startsWith("ERROR") && m.p.combate.pnj["Lobo de Brisa"].criatura === "Lobo de Ceniza" && m.d().gastados[nombreEspacio(1)] === 1, "llama a un lobo (con el molde del Lobo de Ceniza) y cuesta 1 espacio");
   const m2 = combate(1); t(/pide el nivel 7/.test(llama(m2, BES, "oso")), "el oso (grande) no sale antes del nivel 7");
   const m3 = combate(N7); t(!llama(m3, BES, "oso").startsWith("ERROR") && m3.p.combate.pnj["Oso de Brisa"].pv > m3.p.combate.pnj["Oso de Brisa"].ca, "el oso llega en el nivel 7"); }
 
@@ -80,14 +83,15 @@ t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) ===
   m.E("usar_recurso", { quien: "Brisa", recurso: ESP, opcion: "fuego" });
   const seg = llama(m, BES, "lobo");
   t(/tope/.test(seg) && Object.keys(m.p.combate.pnj).length === 1, "a nivel 1, un segundo invocado se rechaza", seg.slice(0, 120));
-  t(m.d().gastados["Llamar (reserva compartida)"] === 1, "el rechazo no gasta la llamada"); }
+  t(m.d().gastados[nombreEspacio(1)] === 2, "el rechazo no gasta espacios (solo los 2 del espíritu)"); }
 { const m = combate(N7);
   const a = llama(m, ESP, "agua"), b = llama(m, BES, "lobo"), c = llama(m, ESP, "tierra");
   const n1 = m.p.combate.pnj["Espíritu de agua de Brisa"], n2 = m.p.combate.pnj["Lobo de Brisa"];
   t(!a.startsWith("ERROR") && !b.startsWith("ERROR") && c.startsWith("ERROR") && /nunca 3/.test(c), "a nivel 7: dos sí, tres nunca", c.slice(0, 100));
   t(n2.invocado.segundo && n2.pv < estadisticas(N7, formaDe("lobo")!, false).pv && !n1.invocado.segundo, "el segundo, reducido");
   // cae uno: se puede volver a llamar
-  n2.pv = 0; t(!llama(m, BES, "jabali").startsWith("ERROR"), "cuando cae uno, se puede llamar a otro"); }
+  t(m.d().gastados[nombreEspacio(1)] === 3 && !m.d().gastados[nombreEspacio(2)], "dos invocados a nivel 7: espíritu 2 + bestia 1 = los 3 espacios de círculo 1");
+  n2.pv = 0; t(!llama(m, BES, "jabali").startsWith("ERROR") && m.d().gastados[nombreEspacio(2)] === 1, "cuando cae uno, se puede llamar a otro (con un espacio de círculo 2, pues el 1 está agotado)"); }
 
 // ---- 6. Mando por acción adicional
 { const m = combate(1);
@@ -117,32 +121,62 @@ t(hechizosMaxDru(1) === 2 && hechizosMaxDru(N7) === 3 && hechizosMaxDru(N11) ===
   const pxAntes = JSON.stringify(m.p.combate.pnj);
   m.E("terminar_combate", {});
   t(!m.p.combate && !Object.values(m.p.personajes).some((q: any) => q.invocados), "terminar_combate borra a los invocados");
-  t(m.d().gastados["Llamar (reserva compartida)"] === 1, "la llamada gastada sigue gastada");
+  t(m.d().gastados[nombreEspacio(1)] === 2, "los espacios gastados siguen gastados al acabar el combate");
   m.E("usar_recurso", { quien: "Brisa", recurso: ESP, opcion: "viento" }); void pxAntes; }
-{ const m = mk(nvl(2)); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] });
-  t(!llama(m, ESP, "hielo").startsWith("ERROR"), "1.ª llamada");
-  m.E("terminar_combate", {}); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] });
-  t(!llama(m, BES, "halcon").startsWith("ERROR"), "2.ª llamada (la otra rama comparte la reserva)");
-  m.E("terminar_combate", {}); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] });
-  t(!llama(m, ESP, "viento").startsWith("ERROR"), "3.ª llamada (3 a nivel 4)");
-  m.E("terminar_combate", {}); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] });
-  t(/ya gastó/.test(llama(m, ESP, "fuego")), "4.ª: reserva agotada (3 a nivel 4)");
-  m.E("descanso", { tipo: "corto" }); t(/ya gastó/.test(llama(m, ESP, "fuego")), "el descanso corto no devuelve las llamadas");
-  m.E("descanso", { tipo: "largo" }); t(!llama(m, ESP, "fuego").startsWith("ERROR"), "el descanso largo las devuelve"); }
-t(recursosDe(mk(1).d()).map((x) => x.def.nombre).join() === `${ESP},${BES},${SAVIA}`, "recursos del Druida: dos llamadas y Tejer savia");
+{ const m = mk(nvl(2)); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] }); // nivel 4: 3 de c1 y 1 de c2
+  const fin = () => { m.E("terminar_combate", {}); m.E("iniciativa", { participantes: ["Brisa", "Tomé"] }); };
+  t(!llama(m, ESP, "hielo").startsWith("ERROR") && espaciosLibresDru(m.d()).join() === "1,1", "1.ª llamada: un espíritu gasta 2 de círculo 1 (quedan 1 y 1)"); fin();
+  t(!llama(m, BES, "halcon").startsWith("ERROR") && espaciosLibresDru(m.d()).join() === "0,1", "2.ª llamada: una bestia gasta 1 (los mismos espacios que los de los hechizos)"); fin();
+  t(/no tiene 2 espacios de conjuro del mismo círculo/.test(llama(m, ESP, "viento")), "un espíritu pide 2 del MISMO círculo: no vale 1 de c2 y ninguno de c1"); fin();
+  t(!llama(m, BES, "lobo").startsWith("ERROR") && espaciosLibresDru(m.d()).join() === "0,0", "la bestia sí cabe con el espacio de círculo 2"); fin();
+  t(/no tiene un espacio/.test(llama(m, BES, "jabali")), "agotados los espacios, no se llama");
+  m.E("descanso", { tipo: "corto" }); t(/no tiene un espacio/.test(llama(m, BES, "jabali")), "el descanso corto no devuelve los espacios");
+  m.E("descanso", { tipo: "largo" }); t(espaciosLibresDru(m.d()).join() === "3,1" && !llama(m, ESP, "fuego").startsWith("ERROR"), "el descanso largo los devuelve todos"); }
+t(recursosDe(mk(1).d()).map((x) => x.def.nombre).join() === `${nombreEspacio(1)},${ESP},${BES},${SAVIA}`, "recursos del Druida: espacios de conjuro, las dos llamadas (sin reserva propia) y Tejer savia");
+t(recursosDe(mk(N15 - 1).d()).every((x) => x.def.nombre !== "Marea") && recursosDe(mk(N15).d()).some((x) => x.def.nombre === "Marea") && !recursosDe(mk(N15).d()).some((x) => x.def.nombre === "Diluvio") && recursosDe(mk(19).d()).some((x) => x.def.nombre === "Diluvio"), "Marea desde el nivel 15 y Diluvio desde el 19");
+{ const m = mk(nvl(2)); t(/Espacio de conjuro \(círculo 1\) 3\/3.*\(círculo 2\) 1\/1/.test(fichaTexto(m.d())) && /espacios c1 3\/3 c2 1\/1/.test(fichaTexto(m.d())), "la ficha muestra los espacios por círculo"); }
+t(/no se gasta con usar_recurso/.test(lanza(() => mk(1).E("usar_recurso", { quien: "Brisa", recurso: "Espacio de conjuro (círculo 1)" }))), "los espacios no se gastan a mano con usar_recurso");
 
-// ---- 8. Magia elemental media
+// ---- 7b. Marea y Diluvio: rasgos de nivel alto (mismo motor que el catálogo; 1 por descanso largo; sin espacios)
+{ const m = mk(N15); const E2 = (r: string) => lanza(() => m.E("usar_recurso", { quien: "Brisa", recurso: r }));
+  const r = E2("Marea");
+  t(!r.startsWith("ERROR") && /10d8/.test(r) && /salvación de FUE/.test(r) && /rasgo de clase/i.test(r) && !/Precio|aliento/.test(r) && !m.d().gastados?.[nombreEspacio(1)] && m.d().magia.aliento === 0, "Marea: 10d8 con salvación de FUE, sin espacio, sin tirada de lanzamiento y sin tributo", r.slice(0, 200));
+  t(/ya gastó/.test(E2("Marea")) && /no tiene/.test(E2("Diluvio")), "una vez por descanso largo; el Diluvio aún no es suyo (nivel 19)");
+  m.E("descanso", { tipo: "corto" }); t(/ya gastó/.test(E2("Marea")), "el descanso corto no la devuelve");
+  m.E("descanso", { tipo: "largo" }); t(!E2("Marea").startsWith("ERROR"), "el descanso largo la devuelve");
+  t(/no es uno de ellos/.test(lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Marea" }))), "no se puede lanzar como hechizo normal (sigue fuera de la lista)");
+  const n = mk(19); const d = lanza(() => n.E("usar_recurso", { quien: "Brisa", recurso: "Diluvio" }));
+  t(!d.startsWith("ERROR") && /10d6/.test(d) && /salvación de FUE/.test(d) && /rasgo de clase/i.test(d), "Diluvio (nivel 19): 10d6 por asalto, salvación de FUE", d.slice(0, 160)); }
+
+// ---- 8. Magia elemental media con espacios de conjuro
 { const m = mk(1);
   const ag = (h: string[]) => lanza(() => m.E("modificar_personaje", { nombre: "Brisa", agregar_hechizos: h }));
   t(/solo aprende hechizos elementales/.test(ag(["Cerrar la carne"])) && /solo aprende hechizos elementales/.test(ag(["Bola de fuego"])), "solo su lista cerrada (ni curación ni Bola de fuego)");
-  t(/aún no llega al círculo/.test(ag(["Ola"])), "el círculo 3 no llega antes del nivel 11");
-  t(!ag(["Chispa", "Aguas curativas"]).startsWith("ERROR") && m.d().magia.hechizos.length === 2 && m.d().magia.atributo === "sab" && m.d().magia.escuelas.join() === "elemental", "aprende 2 (SAB, escuela elemental)");
+  t(/aún no llega al círculo/.test(ag(["Ola"])) && /aún no llega al círculo/.test(ag(["Aguas curativas"])), "a nivel 1 solo círculo 1 (sus espacios): ni Ola ni los de círculo 2");
+  t(!ag(["Chispa", "Látigo de agua"]).startsWith("ERROR") && m.d().magia.hechizos.length === 2 && m.d().magia.atributo === "sab" && m.d().magia.escuelas.join() === "elemental", "aprende 2 (SAB, escuela elemental)");
   t(/como mucho/.test(ag(["Escarcha"])), "no más que el cupo (2 a nivel 1)");
-  fijar(18, 18, 18); const cura = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Aguas curativas", objetivo: "Tomé" })); liberarDados();
-  t(!cura.startsWith("ERROR"), "lanza Aguas curativas con el catálogo normal", cura.slice(0, 140));
+  const truco = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Chispa" }));
+  t(!truco.startsWith("ERROR") && !m.d().gastados?.[nombreEspacio(1)], "un truco es gratis (no gasta espacio)", truco.slice(0, 120));
+  fijar(18, 18, 18); const l1 = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Látigo de agua" })); liberarDados();
+  t(!l1.startsWith("ERROR") && /Gasta un espacio de conjuro de círculo 1 \(quedan 1\)/.test(l1) && m.d().gastados[nombreEspacio(1)] === 1 && m.d().magia.aliento === 0 && m.d().magia.calor === 0, "un hechizo de círculo 1 gasta un espacio (quedan 1) y NO paga tributo de aliento", l1.slice(0, 200));
+  fijar(18, 18, 18); lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Látigo de agua" })); liberarDados();
+  const l3 = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Látigo de agua" }));
+  t(/no tiene un espacio de conjuro/.test(l3) && m.d().gastados[nombreEspacio(1)] === 2, "sin espacios no se lanza, y el rechazo no gasta nada", l3.slice(0, 140));
+  t(/no fuerza/.test(lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Látigo de agua", circulo: 3, forzar: true }))), "el Druida no fuerza hechizos por encima de sus espacios");
+  m.E("descanso", { tipo: "largo" }); t(espaciosLibresDru(m.d()).join() === "2", "el descanso largo devuelve los espacios");
   t(/solo lanza los hechizos elementales que ha aprendido/.test(lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Escarcha" }))), "lo no aprendido no se lanza"); }
+{ const m = mk(nvl(2)); // nivel 4: 3 de c1 y 1 de c2
+  m.E("modificar_personaje", { nombre: "Brisa", agregar_hechizos: ["Aguas curativas", "Látigo de agua"] });
+  m.o().pv = 10; fijar(18, 18, 18); const cura = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Aguas curativas", objetivo: "Tomé" })); liberarDados();
+  t(!cura.startsWith("ERROR") && m.o().pv > 10 && espaciosLibresDru(m.d()).join() === "3,0" && m.d().magia.aliento === 0, "Aguas curativas (círculo 2) gasta el espacio de c2, cura y no cobra aliento", cura.slice(0, 160));
+  fijar(18, 18, 18); const alto = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Aguas curativas", objetivo: "Tomé" })); liberarDados();
+  t(/no tiene un espacio de conjuro de círculo 2 o superior/.test(alto), "un hechizo de círculo 2 sin espacio de c2 no se lanza con uno de c1", alto.slice(0, 140));
+  fijar(18, 18, 18); const bajo = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Látigo de agua" })); liberarDados();
+  t(!bajo.startsWith("ERROR") && espaciosLibresDru(m.d()).join() === "2,0", "uno de círculo 1 usa el de círculo 1", bajo.slice(0, 100)); }
 { const m = mk(N11); const ag = (h: string[]) => lanza(() => m.E("modificar_personaje", { nombre: "Brisa", agregar_hechizos: h }));
   t(!ag(["Ola", "Llamarada", "Chorro a presión", "Piel de roca"]).startsWith("ERROR") && m.d().magia.maestria === "maestro", "nivel 11: 4 hechizos y círculo 3 (maestro)");
+  fijar(18, 18, 18); const ola = lanza(() => m.E("lanzar_hechizo", { lanzador: "Brisa", hechizo: "Ola" })); liberarDados();
+  t(!ola.startsWith("ERROR") && espaciosLibresDru(m.d()).join() === "3,2,0" && /8d6/.test(ola), "Ola (círculo 3) gasta el único espacio de c3", ola.slice(0, 100));
   t(/aún no llega al círculo/.test(lanza(() => m.E("modificar_personaje", { nombre: "Brisa", agregar_hechizos: ["Cárcel de agua"] }))), "Cárcel de agua (círculo 4) pide el nivel 15");
   const n = mk(N15); t(!lanza(() => n.E("modificar_personaje", { nombre: "Brisa", agregar_hechizos: ["Cárcel de agua"] })).startsWith("ERROR") && n.d().magia.maestria === "archimago", "nivel 15: círculo 4, archimago"); }
 { const nuevos: [string, number, string, string, string?][] = [["Aguas curativas", 2, "agua", "2d8"], ["Chorro a presión", 2, "agua", "4d8"], ["Cárcel de agua", 4, "agua", "6d6"], ["Piel de roca", 2, "tierra", ""], ["Cuchilla de viento", 2, "viento", "3d8"], ["Llamarada", 3, "fuego", "6d6"]];
@@ -183,9 +217,9 @@ t(puedeLlevar("Druida", "cuero").cuenta && puedeLlevar("Druida", "pieles").cuent
   t(/Rastro fresco/.test(consultarReglas("clase", "Druida")), "la nota «Rastro fresco» está en las reglas de la clase"); }
 
 // ---- 11. Prompt y herramientas
-{ const s = sistemaWeb(); t(s.length <= 67600 && s.length - 59346 < 250, "el prompt fijo crece menos de 250 caracteres y sigue bajo el tope", String(s.length));
+{ const s = sistemaWeb(); t(s.length <= 59454 + 100, "el prompt fijo (59.454 antes de los espacios) no crece más de 100 caracteres con los espacios y los rasgos de agua", String(s.length));
   const c = consultarReglas("clase", "Druida"); const ct = typeof c === "string" ? c : txt(c);
-  t(/Llamar espíritu elemental/.test(ct) && /Tejer savia/.test(ct) && /nunca 3/.test(ct) && /Cárcel de agua/.test(ct), "consultar_reglas clase Druida trae el detalle (llamadas, topes, savia, magia)", String(ct.length));
+  t(/Llamar espíritu elemental/.test(ct) && /Tejer savia/.test(ct) && /nunca 3/.test(ct) && /Cárcel de agua/.test(ct) && /ESPACIOS DE CONJURO/.test(ct) && /el DOBLE/.test(ct) && /MAREA Y DILUVIO/.test(ct), "consultar_reglas clase Druida trae el detalle (espacios, doble coste del espíritu, topes, savia, magia, Marea y Diluvio)", String(ct.length));
   t(sistemaWeb(["Druida"]).includes("Mando (acción adicional"), "con un Druida en mesa, las reglas de la clase van enteras");
   t(herramientas.length === 89, "sigue habiendo 89 herramientas (ninguna nueva)", String(herramientas.length)); }
 

@@ -1,15 +1,27 @@
 # Druida, invocador de Velmora (clase nueva; propuesta a confirmar; solo partidas nuevas)
 
-Sustituye a la idea del «Invocador / Ligador de Ascuas» (ese nombre queda descartado). Petición del dueño: un druida que también sea **invocador**, con **magia elemental y media** y **hechizos elementales fuertes** (agua incluida). Todo lo marcado «a confirmar» es propuesta. Código: `src/druida_base.ts` (datos y reglas), `src/druida.ts` (motor), `tests/motor/t-druida.ts`; equilibrio en `docs/BALANCE.md` §44.
+Sustituye a la idea del «Invocador / Ligador de Ascuas» (ese nombre queda descartado). Petición del dueño: un druida que también sea **invocador**, con **magia elemental y media** y **hechizos elementales fuertes** (agua incluida); regulado después con **espacios de conjuro** (en lugar del tributo de magia) y con Marea y Diluvio como rasgos de nivel alto. Todo lo marcado «a confirmar» es propuesta. Código: `src/druida_base.ts` (datos y reglas), `src/druida.ts` (motor), `tests/motor/t-druida.ts`; equilibrio en `docs/BALANCE.md` §44.
 
 ## Para el jugador
 - **Ficha.** d8 de golpe, atributo principal SAB, salvaciones INT y SAB. Armadura ligera de cuero y pieles y rodela; **ni la media ni la pesada cuentan** (sin metal). Armas simples, bastón, hoz y honda. Sin Ataque adicional (decisión documentada: es una clase de apoyo; su daño viene de los invocados y de los hechizos). Aumentos de característica en los niveles 4, 8, 12, 16 y 19.
 - **Competencias:** Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción, más ventaja por el *motivo*: Rastreo (seguir un rastro), Saber del páramo (hierbas, clima, venenos naturales) y Oficio de bestias (calmar y entender animales).
-- **Invocar** (`usar_recurso`, gasta la acción, solo en combate): «Llamar espíritu elemental» (fuego, hielo, rayo, viento, agua o tierra) o «Llamar bestia» (lobo, halcón, jabalí; oso desde el nivel 7). Las dos comparten una reserva por descanso largo: **1 llamada al empezar, 3 desde el nivel 4, 4 desde el 7 y 5 desde el 11**. El invocado es un aliado con PV, CA y ataque según el nivel del Druida y dura hasta el final del combate; si cae, se desvanece y el Druida puede volver a llamar.
+- **Invocar** (`usar_recurso`, gasta la acción, solo en combate): «Llamar espíritu elemental» (fuego, hielo, rayo, viento, agua o tierra) o «Llamar bestia» (lobo, halcón, jabalí; oso desde el nivel 7). **Gastan espacios de conjuro** (la misma reserva que los hechizos; ya no hay reserva de llamadas): la **bestia cuesta 1** y el **espíritu elemental el DOBLE, 2 espacios del mismo círculo** (el más bajo que tenga). El invocado es un aliado con PV, CA y ataque según el nivel del Druida y dura hasta el final del combate; si cae, se desvanece y el Druida puede volver a llamar si le quedan espacios.
 - **Topes:** 1 invocado activo hasta el nivel 6 y **2 desde el 7** (el segundo, con la mitad de PV y 2 menos de daño); **nunca 3**; 4 entre todos los Druidas de la mesa.
 - **Mando:** el invocado no entra en la iniciativa. En su turno, el Druida gasta su **acción adicional** (una por asalto, vale para todos) y el invocado ataca una vez. El programa pone bono, daño y tipo.
 - **Tejer savia** (acción adicional, 3 usos por descanso corto, 4 desde el 7): cura 1d8 + SAB a un invocado.
-- **Magia elemental media:** solo escuela elemental, lista cerrada de 17 hechizos, con cupo de **2 hechizos (3 desde el nivel 7, 4 desde el 11)**, círculo máximo 2 (3 desde el nivel 11 y 4 desde el 15). Lanza con SAB y paga el tributo normal. Hechizos: trucos Chispa, Escarcha, Gota de rocío, Esquirla; c1 Rayo, Lanza de piedra, Látigo de agua, Ráfaga; c2 Aguas curativas, Chorro a presión, Piel de roca, Cuchilla de viento, Raíces; c3 Ola, Llamarada, Temblor; c4 Cárcel de agua. **Marea y Diluvio quedan fuera** (no se dieron como capacidad de clase; a confirmar si se quieren como rasgo del nivel 19).
+- **Espacios de conjuro** (se recuperan con el **descanso largo**; la ficha los muestra como «Espacio de conjuro (círculo N) a/b»):
+
+| Nivel | c1 | c2 | c3 | c4 | Total |
+|---|---|---|---|---|---|
+| 1 | 2 | | | | 2 |
+| 4 | 3 | 1 | | | 4 |
+| 7 | 3 | 2 | | | 5 |
+| 11 | 3 | 2 | 1 | | 6 |
+| 15 | 3 | 3 | 2 | 1 | 9 |
+
+  Cada hechizo de círculo 1 o más gasta **un espacio del círculo o de uno superior** (el más bajo que le quede); los **trucos son gratis**; no hay tributo de magia (ni aliento, ni calor, ni años) para el Druida; la pifia conserva su revés. No fuerza hechizos por encima de sus espacios. Si no queda espacio, no se lanza (y no se gasta nada).
+- **Magia elemental media:** solo escuela elemental, lista cerrada de 17 hechizos, con cupo de **2 hechizos (3 desde el nivel 7, 4 desde el 11)**; el círculo máximo es el de sus espacios (**1, 2 desde el nivel 4, 3 desde el 11 y 4 desde el 15**). Los aprende con `modificar_personaje {agregar_hechizos}` (la preparación de siempre) y lanza con SAB. Hechizos: trucos Chispa, Escarcha, Gota de rocío, Esquirla; c1 Rayo, Lanza de piedra, Látigo de agua, Ráfaga; c2 Aguas curativas, Chorro a presión, Piel de roca, Cuchilla de viento, Raíces; c3 Ola, Llamarada, Temblor; c4 Cárcel de agua.
+- **Marea y Diluvio (rasgos de nivel alto; no están en la lista de 17 ni gastan espacios):** «Marea» desde el nivel **15** (círculo 4: 18 m, 10d8 contundente, salvación de FUE, deja a los afectados en el suelo) y «Diluvio» desde el **19** (círculo 5: 30 m durante 1 minuto, 10d6 por asalto, salvación de FUE, apaga todo fuego y vuelve el suelo un lodazal). **1 vez cada uno por descanso largo** (decisión del implementador; a confirmar). Se usan con `usar_recurso {recurso: «Marea»}`: el programa tira el daño y da la CD (8 + competencia + SAB) con el mismo motor que los hechizos del catálogo, **sin tirada de lanzamiento y sin tributo**; el DM aplica el daño y el estado a quienes fallen. Niveles: 13 y 17 de la tabla base, 15 y 19 reales (`nvl`).
 
 ### Potencia del invocado (por nivel real del Druida; el simulador aplica ×0,75 de PV y −1 de daño, ya incluidos)
 | Nivel | PV (espíritu de fuego) | CA | Ataque | Daño |
@@ -38,10 +50,12 @@ Efecto lateral: el grimorio del Hechicero toma solos los hechizos del catálogo 
 - Invocar: `usar_recurso {quien, recurso: «Llamar espíritu elemental», opcion: fuego}`. El mensaje explica cómo dar órdenes: `atacar {atacante: «<invocado>», objetivo}` (no pasar `dano`).
 - Los invocados son PNJ aliados: no dan XP, no cuentan como rivales en las presiones de situación (arreglado en 5b8e024; test en `t-druida`), y `terminar_combate` los borra.
 - Un invocado no se llama fuera de combate. Si el Druida ya usó su acción adicional en otra cosa, la orden se rechaza.
-- Coste de prompt: +108 caracteres (59.346 → 59.454); el detalle va por `consultar_reglas {tema: «clase», nombre: «Druida»}`.
+- Coste de prompt: +108 caracteres respecto al Artificiero (59.346 → 59.454); **los espacios, el doble coste y los rasgos de agua no añaden nada** al prompt fijo (59.454; el detalle va por `consultar_reglas {tema: «clase», nombre: «Druida»}`).
 
 ## Puntos a confirmar
-1. Cifras de potencia, usos (1 llamada en el nivel 1, rebajada desde 2 tras el simulador), cupo de hechizos y círculos.
-2. Que no tenga Ataque adicional.
-3. Marea y Diluvio como rasgo de nivel alto (hoy fuera).
-4. Que la media armadura no cuente (decisión: nada de metal).
+1. Cifras de potencia, la tabla de espacios (2/4/5/6/9) y el cupo de hechizos.
+2. **«Que el elemental gaste el doble del hechizo solo»**: interpretado como que el espíritu elemental cuesta **2 espacios del mismo círculo** (frente a 1 de la bestia y 1 de un hechizo normal). Otras lecturas posibles: el doble de círculo (un espacio de círculo 2 en el nivel 1, imposible) o el doble solo en el momento de lanzarlo junto a otro hechizo. A confirmar.
+3. Que los espacios **sustituyan** la reserva de llamadas (así está hecho) y no convivan con ella; los topes de invocados (1, 2 desde el 7, nunca 3) y Tejer savia (descanso corto) no cambian.
+4. Marea (nivel 15) y Diluvio (nivel 19) como rasgos de 1 uso por descanso largo; sin espacio ni tirada de lanzamiento.
+5. Que no tenga Ataque adicional.
+6. Que la media armadura no cuente (decisión: nada de metal).
