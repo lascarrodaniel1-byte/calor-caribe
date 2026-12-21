@@ -337,6 +337,22 @@ export const CLASES: Clase[] = [
     ],
     equipo: "Cuero tachonado, escudo, martillo de guerra, ballesta ligera y 20 virotes, herramientas de ingeniero, 10 po",
   },
+  {
+    nombre: "Druida",
+    base: "Druida",
+    dadoGolpe: 8,
+    principal: "SAB",
+    salvaciones: "INT, SAB",
+    rasgos: [
+      "Invocador del páramo: llama a los espíritus de los elementos y a las bestias de la tierra para que luchen a su lado. Magia media y solo elemental (SAB); no es hechicero de escuelas ni ata restos de dioses",
+      "Armadura ligera de cuero y pieles y rodela (sin metal pesado: la armadura media y la pesada no cuentan); armas simples, bastón y honda; sin Ataque adicional",
+      "Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción. Ventaja por el motivo al rastrear (con «rastro fresco» si pasó hace menos de un día), con hierbas y clima y con animales",
+      "Llamar espíritu elemental / Llamar bestia (usar_recurso, en combate): un espíritu de fuego, hielo, rayo, viento, agua o tierra, o un lobo, halcón o jabalí (oso desde el nivel 7); PV, CA y daño según su nivel; 1 llamada por descanso largo al empezar (más con el nivel); dura hasta el fin del combate",
+      "Topes: 1 invocado a la vez hasta el nivel 6 y 2 desde el 7 (el segundo, reducido); nunca 3. Los ordena con su acción adicional (atacar {atacante: el invocado}) y los cura con Tejer savia (1d8 + SAB)",
+      "Magia elemental media (modificar_personaje {agregar_hechizos}): 2 hechizos de una lista cerrada de fuego, rayo, hielo, viento, agua y tierra (3 desde el nivel 7, 4 desde el 11; círculo 3 desde el 11 y 4 desde el 15); lanza con SAB y paga el tributo normal",
+    ],
+    equipo: "Armadura de cuero, rodela, bastón, honda con 20 balas, daga, saco de hierbas y un amuleto de raíz, 8 po",
+  },
 ];
 
 export const NOMBRES_RAZAS = RAZAS.map((r) => r.nombre) as [string, ...string[]];

@@ -24,6 +24,7 @@
 //                    sustituye; mismos dados y encuentros del sorteo real (--n-bardo N · --niveles-bardo 1,3,5,7,9,13 · --apoyo himno,inspiracion,todo · --veterania recluta|curtido|veterano)
 //     --flagelante   solo la tabla del FLAGELANTE (BALANCE §31): runas de Haema y Cestos de sangre por separado y juntos, por clase (--n N · --variantes base,runas,cestos,ambos · --encuentros id,id · --por-encuentro · --flag-build aguante|ofensa|runa:region,… · --ajuste '{"haema":{…},"cestos":{…}}')
 //     --artificiero  solo la tabla del ARTIFICIERO (BALANCE §43): el grupo con Artificiero (sustituye al último PJ) con tres políticas (solo, completo, fusion) frente al grupo sin él, mismos dados y encuentros (--n-art N · --niveles-art 1,5,9,13 · --politicas solo,completo,fusion · --ajuste-art campo=valor,…)
+//     --druida       solo la tabla del DRUIDA (BALANCE §44): el grupo con Druida (sustituye al último PJ) con dos políticas (solo, completo: invoca, ordena y lanza) frente al grupo sin él, mismos dados y encuentros (--n-dru N · --niveles-dru 1,5,9,13 · --politicas solo,completo · --ajuste-dru pvMult=0.8,bonoDano=-1)
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -51,6 +52,8 @@ import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
 import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
+import { AJUSTE as AJUSTE_DRU, maxActivos as maxActivosDru, hechizosMaxDru, R_ESPIRITU, R_BESTIA } from "../../src/druida_base.ts";
+import { invocadosDe } from "../../src/druida.ts";
 import { writeFileSync } from "node:fs";
 
 // ------------------------------------------------------------------ argumentos
@@ -98,6 +101,8 @@ const PLANTILLAS: Record<string, Plantilla> = {
   "Cantor de Pira": { clase: "Cantor de Pira", serie: { car: 15, des: 14, con: 13, sab: 12, int: 10, fue: 8 }, principal: "car", ca: 13, inventario: ["Armadura de cuero", "Espada corta", "Daga", "Zanfona"], principalArma: "Espada corta", secundaria: "Daga", dado: "1d6", dosArmas: true, dadoSec: "1d4" },
   // Artificiero (solo con --artificiero; BALANCE §43): cuero tachonado, escudo y martillo de guerra; INT principal (autómata, granadas, CD).
   "Artificiero": { clase: "Artificiero", serie: { int: 15, con: 14, des: 13, sab: 12, fue: 10, car: 8 }, principal: "int", ca: 15, inventario: ["Cuero tachonado", "Escudo", "Martillo de guerra", "Herramientas de ingeniero"], principalArma: "Martillo de guerra", secundaria: "Escudo", dado: "1d8" },
+  // Druida (solo con --druida; BALANCE §44): cuero, rodela y bastón; SAB principal (invocaciones, hechizos elementales). Sin Ataque adicional.
+  "Druida": { clase: "Druida", serie: { sab: 15, con: 14, des: 13, int: 12, fue: 10, car: 8 }, principal: "sab", ca: 13, inventario: ["Armadura de cuero", "Rodela", "Bastón", "Honda"], principalArma: "Bastón", dado: "1d6" },
   "Hechicero": { clase: "Hechicero", serie: { int: 15, con: 14, des: 13, sab: 12, car: 10, fue: 8 }, principal: "des", ca: 12, inventario: ["Bastón", "Daga", "Ropa de viaje"], principalArma: "Bastón", dado: "1d6" },
 };
 // --placas: el Caballero con armadura de placas (CA 20 con escudo; reforma de armaduras, docs/BALANCE.md §36). El simulador no mide sus costes (desventajas, sed, vulnerabilidades).
@@ -130,6 +135,8 @@ interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: stri
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
 
+/** Hechizos del Druida simulado (cupo 2/3/4 y círculo ≤2 hasta el nivel 9): daño de agua y apoyo. */
+const HECHIZOS_SIM_DRU = (nv: number) => nv >= 13 ? ["Chorro a presión", "Llamarada", "Ola", "Aguas curativas"] : nv >= 9 ? ["Chorro a presión", "Cuchilla de viento", "Aguas curativas"] : nv >= 5 ? ["Chorro a presión", "Aguas curativas"] : ["Chorro a presión", "Aguas curativas"];
 function montarGrupo(o: OpcionesGrupo): Escena {
   const p = nuevaPartida(); normalizarPartida(p);
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
@@ -156,6 +163,7 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     if (o.veterania) extra.veterania = o.veterania;
     const r = E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: o.luz && j === 0 ? [...t.inventario, "Antorcha"] : t.inventario, ...extra });
     if (r.error) anotar(`guardar_personaje rechazado (${cl}/${raza}): ${r.contenido.slice(0, 80)}`);
+    if (cl === "Druida") { const h = E("modificar_personaje", { nombre, agregar_hechizos: HECHIZOS_SIM_DRU(o.nivel) }); if (h.error) anotar(`Druida: hechizos rechazados: ${h.contenido.replace(/\s+/g, " ").slice(0, 90)}`); }
     const e = E("empunar", t.dosManos ? { quien: nombre, principal: t.principalArma, a_dos_manos: true } : { quien: nombre, principal: t.principalArma, ...(t.secundaria ? { secundaria: t.secundaria } : {}) });
     if (e.error) anotar(`empunar rechazado (${cl}): ${e.contenido.slice(0, 80)}`);
     pjs.push(nombre); plantillas[nombre] = t;
@@ -202,7 +210,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Política del Druida (solo --druida): «solo» pelea con el bastón; «completo» invoca, ordena a sus invocados y lanza Chorro a presión. */ druida?: "solo" | "completo"; /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -231,9 +239,12 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const dist = (a: string, b: string) => { const x = pos(a), y = pos(b); return x && y ? Math.hypot(x.x - y.x, x.y - y.y) : Infinity; };
   const vivosEnem = () => nombres.filter((n) => (p.jefes[n]?.pv ?? 0) > 0);
   const vivosPJ = () => pjs.filter((n) => vivoPJ(p.personajes[n]));
-  const pvDe = (n: string) => (p.personajes[n] ? p.personajes[n].pv : p.jefes[n]?.pv ?? 0);
+  /** Objetivos de las criaturas: los PJ y los invocados en pie. */
+  const blancos = () => [...vivosPJ(), ...invocadosDe(p).map((x) => x.nombre)];
+  const pvDe = (n: string) => (p.personajes[n] ? p.personajes[n].pv : p.jefes[n]?.pv ?? p.combate?.pnj?.[n]?.pv ?? 0);
   const fin = () => !vivosEnem().length || !vivosPJ().length;
   const danoPJ: Record<string, number> = {};
+  const lanzados: Record<string, number> = {}; // hechizos lanzados por el Druida en este combate
   const pvEnemigos = () => nombres.reduce((s2, n) => s2 + Math.max(0, p.jefes[n]?.pv ?? 0), 0);
   const llamar = (nombre: string, datos: object): Resultado => {
     acciones++;
@@ -306,8 +317,30 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
         if (objAut) { const r = llamar("artificiero", { quien: n, accion: "automata_atacar", objetivo: objAut }); if (!r.error) contragolpes(r.contenido); }
       }
     }
+    let druidaActuo = false; // invocó o lanzó: no ataca con el bastón
+    if (opciones.druida === "completo" && pj.clase === "Druida") {
+      const vivos = vivosEnem();
+      const propios = () => invocadosDe(p, n);
+      if (propios().length < maxActivosDru(pj.nivel) && vivos.length) {
+        const elem = propios().length ? "agua" : "fuego";
+        const r = E("usar_recurso", { quien: n, recurso: R_ESPIRITU, opcion: elem }); acciones++;
+        if (!r.error) { druidaActuo = true; const ni = propios().slice(-1)[0]; if (ni) E("plano", { poner: [{ nombre: ni.nombre, ref: n, direccion: "N", metros: 1.5 }] }); }
+        else if (!/ya gastó/i.test(r.contenido)) anotar(`druida invoca rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`);
+      }
+      for (const inv of propios()) {
+        if (fin()) break;
+        const obj = acercarse(inv.nombre, vivosEnem())[0];
+        if (obj) { const r = llamar("atacar", { atacante: inv.nombre, objetivo: obj }); if (!r.error) contragolpes(r.contenido); }
+      }
+      // El motor no resuelve el daño de los hechizos contra criaturas (lo narra el DM): se simula como un ataque de hechizo (Chorro a presión, 4d8 contundente, a distancia) con tantos lanzamientos por combate como su cupo de magia (2/3/4).
+      if (!druidaActuo && vivosEnem().length && !fin() && !flag("sin-hechizos") && (lanzados[n] ?? 0) < hechizosMaxDru(pj.nivel)) {
+        const obj = vivosEnem().filter((x) => dist(n, x) <= 18).sort((a, b) => pvDe(a) - pvDe(b))[0] ?? vivosEnem()[0];
+        const r = llamar("atacar", { atacante: n, objetivo: obj, arma: "Chorro a presión", dano: "4d8", tipo_dano: "contundente", a_distancia: true });
+        if (!r.error) { druidaActuo = true; lanzados[n] = (lanzados[n] ?? 0) + 1; contragolpes(r.contenido); }
+      }
+    }
     const cantoUsado = !!opciones.apoyo && pj.clase === "Cantor de Pira" && apoyoDelCantor(n); // la acción adicional del asalto: o canta o ataca con la segunda arma
-    const veces = granadaUsada ? 0 : ataquesPorAccion(pj);
+    const veces = granadaUsada || druidaActuo ? 0 : ataquesPorAccion(pj);
     let ultimo: string | undefined;
     for (let k = 0; k < veces && !fin(); k++) {
       const alcance = acercarse(n, vivosEnem());
@@ -328,7 +361,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     if (!j || j.pv <= 0) return;
     const a = ataques[n];
     for (let k = 0; k < a.veces && !fin(); k++) {
-      const alcance = acercarse(n, vivosPJ());
+      const alcance = acercarse(n, blancos());
       if (!alcance.length) break;
       const r = llamar("atacar", { atacante: n, objetivo: alcance[0], arma: a.arma, dano: a.dano, ...(a.tipo ? { tipo_dano: a.tipo } : {}) });
       if (r.error) break;
@@ -569,6 +602,34 @@ function tablaArtificiero() {
   console.log(`(${seg()})`);
 }
 
+/** Druida (BALANCE §44): el Druida sustituye al último PJ. Columnas: sin Druida (grupo base), «solo» (bastón, sin invocar) y «completo» (invoca, ordena y lanza). */
+function tablaDruida() {
+  const nm = Number(opt("n-dru", String(Math.max(N, RAPIDO ? 200 : 600))));
+  const niveles = opt("niveles-dru", "1,5,9,13").split(",").map(Number);
+  const politicas = opt("politicas", "solo,completo").split(",").filter(Boolean) as ("solo" | "completo")[];
+  const veterania = opt("veterania", "curtido");
+  for (const par of opt("ajuste-dru", "").split(",").filter(Boolean)) { const [k, v] = par.split("="); (AJUSTE_DRU as Record<string, unknown>)[k] = Number.isNaN(Number(v)) ? v : Number(v); } // --ajuste-dru pvMult=0.8,bonoDano=-1
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  const conDru = (i: number) => { const c = [...COMPOSICIONES[i % COMPOSICIONES.length]]; c[3] = "Druida"; return c; };
+  console.log(`\n=== DRUIDA (encuentros del sorteo real sin jefes; sustituye al último PJ; mismos dados y encuentros en cada columna; n=${nm}/nivel, veteranía ${veterania}, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (Δ puntos vs «sin Druida») · PV restantes% (Δ). Meta: dentro de ±10 puntos de victorias frente a las demás clases.\n");
+  const cols: { id: string; nombre: string; dru: boolean; pol?: "solo" | "completo" }[] = [{ id: "base", nombre: "sin Druida", dru: false }, ...politicas.map((p) => ({ id: p, nombre: `Druida: ${p}`, dru: true, pol: p }))];
+  console.log(pad("Nivel", 7) + cols.map((c) => pad(c.nombre, 30)).join(""));
+  const salida: Celda[] = [];
+  for (const nv of niveles) {
+    const cs = cols.map((col) => correrCelda(`dru|${col.id}|n${nv}`, `${col.nombre} · nivel ${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania, ...(col.dru ? { composicion: conDru(i) } : {}) });
+      return simularCombate(sc, nombresUnicos(defs), col.pol ? { druida: col.pol } : {});
+    }, `dru|n${nv}`));
+    salida.push(...cs);
+    const b = cs[0];
+    console.log(pad(String(nv), 7) + cs.map((c, k) => { const dv = (100 * (c.victorias - b.victorias)) / c.n, dp = 100 * (c.pvFrac - b.pvFrac); return pad(k === 0 ? `${pct(c.victorias / c.n)} · ${pct(c.pvFrac)}` : `${pct(c.victorias / c.n)} (${dv >= 0 ? "+" : ""}${dv.toFixed(1)}) · ${pct(c.pvFrac)} (${dp >= 0 ? "+" : ""}${dp.toFixed(1)})`, 30); }).join(""));
+  }
+  console.log(`(ruido de una celda con n=${nm}: ±${(100 * 1.96 * Math.sqrt(0.25 / nm)).toFixed(1)} puntos)`);
+  resultados.druida = salida;
+  console.log(`(${seg()})`);
+}
+
 function tablaDetalle() {
   const nd = Number(opt("n-detalle", RAPIDO ? "6" : "16"));
   console.log(`\n=== DETALLE por criatura (1 criatura sola; n=${nd}/celda) ===`);
@@ -690,12 +751,13 @@ function tablaFlagelante() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
 if (flag("flagelante")) tablaFlagelante();
 if (flag("artificiero")) tablaArtificiero();
+if (flag("druida")) tablaDruida();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();

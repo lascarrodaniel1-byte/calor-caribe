@@ -30,6 +30,8 @@ export interface DefRecurso {
   adicional?: boolean;
   /** Lo gasta el motor al usarlo en su sitio (atacar): usar_recurso no lo gasta. */
   automatico?: string;
+  /** Varios rasgos que comparten la misma reserva de usos (Llamar del Druida): el nombre del grupo en lugar del propio. */
+  grupo?: string;
 }
 
 // Otros módulos (furia.ts) añaden aquí los suyos al cargarse, para no crear ciclos de importación.
@@ -131,7 +133,7 @@ const ALIENTO_LEYENDA: DefRecurso = {
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
   return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
     .filter((d) => p.nivel >= nvl(d.desde))
-    .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.nombre] ?? 0) }));
+    .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.grupo ?? def.nombre] ?? 0) }));
 }
 
 export function textoRecursos(p: Personaje): string {
@@ -175,7 +177,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   const extra = d.conObjetivo?.(p, r.def.nombre, d.objetivo, d.objetivos, d.opcion);
   const efecto = extra ?? r.def.efecto(p, partida);
   if (turno) turno.adicional = r.def.nombre; // si falla (p. ej. ya está en furia), no se gasta el uso
-  (p.gastados ??= {})[r.def.nombre] = r.gastados + 1;
+  (p.gastados ??= {})[r.def.grupo ?? r.def.nombre] = r.gastados + 1;
   return `${efecto} Quedan ${r.max - r.gastados - 1}/${r.max}.`;
 }
 
@@ -193,7 +195,7 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
   for (const p of pjs) {
     if (p.pv <= 0) { lineas.push(`${p.nombre}: está a 0 PV; no descansa (necesita ser estabilizado y atendido).`); continue; }
     const rec = recursosDe(p).filter((x) => d.tipo === "largo" || x.def.recarga === "corto");
-    for (const x of rec) if (x.gastados) delete p.gastados![x.def.nombre];
+    for (const x of rec) if (x.gastados) delete p.gastados![x.def.grupo ?? x.def.nombre];
     for (const g of ALDESCANSAR) g(p, d.tipo);
     descansarMagia(p, 0, "normal"); // el calor y el aliento bajan con la calma
     if (d.tipo === "largo") {

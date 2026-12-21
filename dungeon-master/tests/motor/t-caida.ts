@@ -133,7 +133,7 @@ const caer = (p: Partida, regente = "Juez Sin Ojos", motivo = "muerto en su cate
   t(s.regentes!.influencia["Juez Sin Ojos"].Aldenmar === 3, "una jugada que no sube influencia no ocupa nada"); }
 
 // ---- 9. el prompt fijo no crece
-t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres (≤ 67.600)", String(sistemaWeb().length));
+t(sistemaWeb().length === 59454, "el prompt fijo sigue en 59.454 caracteres (≤ 67.600)", String(sistemaWeb().length));
 
 console.log(`\n${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

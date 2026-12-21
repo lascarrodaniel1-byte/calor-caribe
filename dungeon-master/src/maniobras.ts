@@ -10,7 +10,7 @@ import { abrirsePaso } from "./tragado.js";
 import { actualizarPlano, distanciaPlano } from "./espacio.js";
 import { COMPETENCIAS_CLASE } from "./pruebas.js";
 import { danoEnSuelo } from "./muerte.js";
-import { danarConTipo, perfilDePnj } from "./bestiario.js";
+import { danarConTipo, conPerfilPnj, perfilDePnj } from "./bestiario.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
 import { aplicarDano, notaDano } from "./danos.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
@@ -226,7 +226,7 @@ export function caida(partida: Partida, d: { quien: string; metros: number; blan
     if (c.j.pv <= 0) { retirarCaido(partida, c.j); return lineas.join("\n"); } // ya no está en escena: no hay nada más que derribar
   }
   else if (c.n.pv !== undefined) {
-    const fin = c.n.criatura ? aplicarDano({ objetivo: perfilDePnj(c.n), cantidad: t.total, tipo: "contundente" }).final : t.total;
+    const fin = conPerfilPnj(c.n) ? aplicarDano({ objetivo: perfilDePnj(c.n), cantidad: t.total, tipo: "contundente" }).final : t.total;
     c.n.pv = Math.max(0, c.n.pv - fin);
     lineas.push(`${c.nombre}: −${fin} PV → ${c.n.pv}/${c.n.pv_max ?? "?"}${c.n.pv === 0 ? " — CAE." : ""}`);
   } else lineas.push(`${c.nombre} recibe ${t.total} de daño (lleva tú sus PV).`);

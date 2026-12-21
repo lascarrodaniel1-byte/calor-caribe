@@ -12,6 +12,7 @@ import { textoCompetencia } from "./pruebas.js";
 import { textoSegador, type AlmaSellada, type Sello } from "./segador_base.js";
 import { textoBarbero } from "./barbero_base.js";
 import { textoCantor, type Inspiracion, type Himno } from "./bardo_base.js";
+import { textoDruida } from "./druida_base.js";
 import { textoArtificiero, type Automata, type Infusion, type Torreta } from "./artificiero_base.js";
 import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
@@ -402,6 +403,7 @@ export function fichaTexto(p: Personaje): string {
     textoBarbero(p),
     textoCantor(p),
     textoArtificiero(p),
+    textoDruida(p),
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),

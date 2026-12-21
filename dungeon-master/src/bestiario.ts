@@ -2218,10 +2218,15 @@ export function perfilDeJefe(j: Pick<EstadoJefe, "definicion" | "condiciones" | 
 export function inmunidadesCondicionDe(x: { criatura?: string; definicion?: Criatura }): readonly CondicionInmune[] {
   return (x.definicion ?? (x.criatura ? buscarCriatura(x.criatura) : undefined))?.inmunidadesCondicion ?? [];
 }
-export function perfilDePnj(n: { criatura?: string }): PerfilDano {
+export function perfilDePnj(n: { criatura?: string; resiste?: string[]; inmune?: string[] }): PerfilDano {
   const c = n.criatura ? buscarCriatura(n.criatura) : undefined;
-  return c ? perfilDeCriatura(c) : {};
+  const base = c ? perfilDeCriatura(c) : {};
+  if (!n.resiste?.length && !n.inmune?.length) return base;
+  const con = (ts: string[] | undefined, pre: string): ReglaDano[] => (ts ?? []).map((tipo) => ({ tipo: tipo as TipoDano, motivo: `${pre} ${tipo}` }));
+  return { ...base, resiste: [...(base.resiste ?? []), ...con(n.resiste, "resistencia a")], inmune: [...(base.inmune ?? []), ...con(n.inmune, "inmune a")] };
 }
+/** ¿Tiene este PNJ defensas por tipo de daño (ficha de criatura o resistencias propias)? */
+export const conPerfilPnj = (n: { criatura?: string; resiste?: string[]; inmune?: string[] }): boolean => !!n.criatura || !!n.resiste?.length || !!n.inmune?.length;
 /** Daño a una criatura por su tipo: aplica su ficha (resistencias, inmunidades, vulnerabilidades, defensas por estado y adaptación de Kuru), resta los PV y
  *  devuelve el daño final con la nota para el aviso. Sin tipo, el daño va tal cual (ya es final). */
 export function danarConTipo(j: EstadoJefe, cantidad: number, tipo?: TipoDano, fuente?: FuenteDano, ronda = 0): { final: number; nota: string; texto: string } {

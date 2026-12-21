@@ -7,7 +7,7 @@
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
 import { tiene } from "./dotes_base.js";
-import { adaptarse, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
+import { adaptarse, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
@@ -22,6 +22,7 @@ import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_ba
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, pasoElusivoActivo } from "./flagelante_base.js";
 import { absorberFusion, armaInfundidaMagica, DADO_FILO_BRASA, filoDeBrasa } from "./artificiero_base.js";
+import { ORDEN_ADICIONAL, type Invocado } from "./druida_base.js";
 import { selloDe } from "./segador_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { pxCriatura, registrarBaja } from "./progresion.js";
@@ -134,6 +135,7 @@ export const ESTILO_CLASE: Record<string, { iniciativa: number; cuerpo: number; 
   "Barbero-Cirujano": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
   "Cantor de Pira": { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
   Artificiero: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
+  Druida: { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" },
 };
 const SIN_ESTILO = { iniciativa: 0, cuerpo: 0, distancia: 0, torpeza: 0, nota: "" };
 
@@ -184,6 +186,11 @@ export interface PnjCombate {
   ceniza?: number;
   /** Ficha de criatura del bestiario cuyas resistencias, inmunidades, vulnerabilidades e inmunidades a condiciones tiene este PNJ (un hambriento, un gólem…). */
   criatura?: string;
+  /** Tipos de daño a los que resiste o es inmune este PNJ sin ficha de criatura (los espíritus invocados del Druida). */
+  resiste?: string[];
+  inmune?: string[];
+  /** Druida: es un espíritu o una bestia invocada (no entra en la iniciativa; ataca por orden de su dueño con su acción adicional). Ver druida_base.ts. */
+  invocado?: Invocado;
 }
 
 /** Lo que cada combatiente ha hecho este asalto (acciones de combate y reacción). */
@@ -868,6 +875,26 @@ function ataqueRacial(partida: Partida, d: DatosAtaque): DatosAtaque | null {
   return null;
 }
 
+/** Druida: un ataque de un invocado lo ordena su dueño con la acción adicional (una por asalto para todos sus invocados). Rellena bono, daño, tipo y alcance; el invocado ataca una vez por asalto (lo exige exigirAccionDisponible). */
+function ataqueInvocado(partida: Partida, d: DatosAtaque): DatosAtaque | null {
+  let at: Combatiente;
+  try { at = localizar(partida, d.atacante); } catch { return null; }
+  if (at.tipo !== "pnj" || !at.n.invocado) return null;
+  const inv = at.n.invocado;
+  if (!partida.combate) throw new Error(`${at.nombre} solo actúa en combate.`);
+  if (at.n.pv !== undefined && at.n.pv <= 0) throw new Error(`${at.nombre} ya se ha desvanecido (0 PV).`);
+  const dueno = localizar(partida, inv.dueno);
+  if (dueno.tipo !== "pj") throw new Error(`${at.nombre} no tiene a su dueño en la escena.`);
+  const no = puedeActuar(dueno);
+  if (no) throw new Error(`${no}: no puede ordenar a ${at.nombre}.`);
+  if (condsDe(at).length && efectos(condsDe(at)).incapacitado) throw new Error(`${at.nombre} está incapacitado y no obedece.`);
+  if ((turnoDe(partida, at.nombre).ataques ?? 0) >= 1) throw new Error(`${at.nombre} ya actuó este asalto (los invocados atacan una vez por asalto). Para un asalto nuevo usa siguiente_asalto.`);
+  const t = turnoDe(partida, dueno.nombre);
+  if (t.adicional && t.adicional !== ORDEN_ADICIONAL) throw new Error(`${dueno.nombre} ya usó su acción adicional este asalto (${t.adicional}): ordenar a ${at.nombre} es una acción adicional.`);
+  t.adicional = ORDEN_ADICIONAL; // si el ataque se rechaza, ataqueCompleto devuelve los turnos como estaban
+  return { ...d, arma: inv.ataque, dano: inv.dano, tipo_dano: (d.tipo_dano ?? inv.tipoDano) as DatosAtaque["tipo_dano"], a_distancia: !!inv.distancia, bono_arma: 0, ...(inv.sinEstado ? { sin_estado: true } : { cd_estado: inv.cd }) };
+}
+
 /** Bando a grandes rasgos: los personajes jugadores por un lado; criaturas y PNJ por el otro. */
 const ladoDe = (c: Combatiente) => (c.tipo === "pj" ? "pj" : "otros");
 const estaVivo = (c: Combatiente) => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : (c.n.pv ?? 1) > 0);
@@ -948,6 +975,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   // Ataques raciales con su propio daño (si el DM no lo da): Mordisco del Varg y del Nacido Pálido, Llama sagrada del Cenizo.
   const racial = ataqueRacial(partida, d);
   if (racial) d = racial;
+  const invocado = ataqueInvocado(partida, d);
+  if (invocado) d = invocado;
   if (d.dano && !/^[0-9dD+\-\s]+$/.test(d.dano)) throw new Error(`Daño no válido «${d.dano}»: usa solo dados y números, como «1d8+3» o «2d6+4+1d6» (el tipo de daño va en tipo_dano, no en el texto).`);
   const at = localizar(partida, d.atacante);
   exigirAccionDisponible(partida, d, at); // antes de cualquier efecto (la Muralla gasta reacciones): si se excede, se rechaza sin tocar nada
@@ -1357,7 +1386,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       if (res.detalle.length) { dano = res.final; lineas.push(`🛡 ${res.detalle.join("; ")}.`); }
       if (tipoCanon) adaptarse(ob.j, tipoCanon, dano, combate?.ronda ?? 0); // Kuru: el tipo nuevo le da resistencia desde su siguiente turno
     }
-    if (ob.tipo === "pnj" && dano > 0 && ob.n.criatura) { // PNJ con ficha de criatura: mismas defensas por tipo que una criatura
+    if (ob.tipo === "pnj" && dano > 0 && conPerfilPnj(ob.n)) { // PNJ con ficha de criatura: mismas defensas por tipo que una criatura
       const res = aplicarDano({ objetivo: perfilDePnj(ob.n), cantidad: dano, tipo: tipoCanon, fuente });
       if (res.detalle.length) { dano = res.final; lineas.push(`🛡 ${res.detalle.join("; ")}.`); }
     }
@@ -1569,7 +1598,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const f = tirar("1d4").total;
     if (at.tipo === "pj") at.p.pv = Math.max(0, at.p.pv - f);
     else if (at.tipo === "criatura") { danarConTipo(at.j, f, "fuego", undefined, combate?.ronda ?? 0); if (at.j.pv <= 0 && !muerto) muerto = at.j.nombre; }
-    else if (at.n.pv !== undefined) at.n.pv = Math.max(0, at.n.pv - (at.n.criatura ? aplicarDano({ objetivo: perfilDePnj(at.n), cantidad: f, tipo: "fuego" }).final : f));
+    else if (at.n.pv !== undefined) at.n.pv = Math.max(0, at.n.pv - (conPerfilPnj(at.n) ? aplicarDano({ objetivo: perfilDePnj(at.n), cantidad: f, tipo: "fuego" }).final : f));
     lineas.push(`🔥 Senda de la Ceniza: la ceniza de ${ob.nombre} arde y quema a ${at.nombre} (${f} de fuego).`);
     aviso += `\n🔥 ${at.nombre} se quema (${f}).`;
   }

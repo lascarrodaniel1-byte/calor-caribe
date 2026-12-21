@@ -214,7 +214,7 @@ const KH = "Khosrau I";
   t(!sistemaWeb().includes("Khosrau") && !sistemaWeb().includes("alfanje"), "el prompt fijo no lleva su ficha"); }
 
 // ---- 10. el prompt fijo no crece
-t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres (≤ 67.600)", String(sistemaWeb().length));
+t(sistemaWeb().length === 59454, "el prompt fijo sigue en 59.454 caracteres (≤ 67.600)", String(sistemaWeb().length));
 
 console.log(`\n${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

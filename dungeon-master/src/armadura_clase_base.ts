@@ -12,6 +12,7 @@ import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 import type { Personaje } from "./estado.js";
 import { nvl } from "./niveles.js";
 import { fusionActiva } from "./artificiero_base.js";
+import { CLASE_DRUIDA } from "./druida_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 
 // Atributo efectivo y su modificador, sin importar reglas.ts (que arrastra media docena de módulos y cierra un ciclo): robado y Tiburón, sin la furia (el Berserker no lleva pesada).
@@ -60,6 +61,7 @@ export function puedeLlevar(clase: string, pieza: string): { cuenta: boolean; mo
   if (clase === CLASE_FLAGELANTE) return { cuenta: false, motivo: "el Flagelante no lleva armadura: solo su hábito, vendajes, cilicio y cicatrices" };
   if (cat === "pesada" && clase !== CLASE_CABALLERO) return { cuenta: false, motivo: "la armadura pesada solo la lleva el Caballero Juramentado" };
   if (cat === "media" && clase === CLASE_BERSERKER) return { cuenta: false, motivo: "el Berserker no lleva armadura media: solo pieles y cuero" };
+  if (cat === "media" && clase === CLASE_DRUIDA) return { cuenta: false, motivo: "el Druida no lleva metal: solo cuero y pieles (armadura ligera) y rodela" };
   return { cuenta: true };
 }
 

@@ -77,7 +77,7 @@ for (const c of PARLANTES) {
 {
   const fijo = sistemaWeb();
   const fugas = PARLANTES.flatMap((c) => [c.trato!.voz.slice(0, 40), ...SITUACIONES.flatMap((k) => (c.trato!.dichos[k] ?? []).map((s) => textoSemilla(s).slice(0, 40)))]).filter((f) => fijo.includes(f));
-  t(fugas.length === 0 && fijo.length <= 59346, "el prompt fijo (sistemaWeb) no lleva nada del trato y no ha crecido", `${fijo.length} car.`);
+  t(fugas.length === 0 && fijo.length <= 59454, "el prompt fijo (sistemaWeb) no lleva nada del trato y no ha crecido", `${fijo.length} car.`);
 }
 
 // ---- 6. autorrelleno de la voz al registrar el PNJ

@@ -305,7 +305,7 @@ const sangra = (m: M) => (m.j.condiciones ?? []).some((c: string) => /^hemorragi
 {
   const c = consultarReglas("razas_clases");
   t(/Mordisco con hemorragia/.test(c) && /Lamer heridas/.test(c) && /Pelaje de invierno/.test(c) && /\+2 CON, \+1 FUE, −1 CAR/.test(c) && /propuesta a confirmar/.test(c), "consultar_reglas razas_clases explica el Varg nuevo y el Tritón (marcado como propuesta)");
-  t(sistemaWeb().length === 59346, "el prompt fijo sigue en 59.346 caracteres", String(sistemaWeb().length));
+  t(sistemaWeb().length === 59454, "el prompt fijo sigue en 59.454 caracteres", String(sistemaWeb().length));
 }
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

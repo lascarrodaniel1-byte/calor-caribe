@@ -97,6 +97,12 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
     9: ["Infusiones: 5 activas y 6 planos; Arma de ceniza +2", "Autómata: Golpe de pistón 1d10", "Granada de ceniza: +1d6 y 3 usos · Pulso eléctrico y Torreta: 2 usos · Reparar: 4 usos", "Magia de apoyo: 4 hechizos y círculo 3"],
     13: ["Granada de ceniza: +1d6"],
   },
+  Druida: {
+    2: ["Llamadas: 3 por descanso largo y el invocado crece (14 PV base)"],
+    5: ["Segundo invocado (el segundo, con la mitad de PV): 2 invocados a la vez", "Oso (bestia grande)", "Llamadas: 4 · Tejer savia: 4 usos", "Magia elemental: 3 hechizos", "El invocado sube de potencia (24 PV base, 1d8+3)"],
+    9: ["Llamadas: 5 · el invocado sube de potencia (36 PV base, 1d10+4)", "Magia elemental: 4 hechizos y círculo 3"],
+    13: ["El invocado sube de potencia (50 PV base, 2d6+5)", "Magia elemental: círculo 4 (Cárcel de agua)"],
+  },
 };
 
 /** Rasgos de combate que llegan en un nivel REAL fijo, sin desplazar (excepciones deliberadas de niveles.ts). */

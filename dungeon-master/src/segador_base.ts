@@ -47,6 +47,7 @@ export const FIRMAS: Record<string, string[]> = {
   Hechicero: ["Magia"],
   "Cantor de Pira": ["Inspiración", "Canto"],
   Artificiero: ["Infusiones", "Autómata", "Granada de ceniza"],
+  Druida: ["Llamar espíritu elemental", "Llamar bestia", "Tejer savia"],
 };
 
 export const INVOCACIONES = ["Ojos del dios muerto", "Presencia sepulcral", "Voz de los muertos", "Piel de hueso"] as const;

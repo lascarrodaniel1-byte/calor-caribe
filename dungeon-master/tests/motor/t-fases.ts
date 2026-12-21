@@ -46,9 +46,9 @@ const turno = (p: any, sinFicha = false) => { const m = mesaParaPrompt(p, sinFic
   const ref = sistemaWeb(), conTodo = sistemaWeb(TODAS, { situaciones: SITUACIONES }), sinSit = sistemaWeb(TODAS);
   t(SITUACIONES.every((s) => !ref.includes(REGLAS[s])) && ref.length <= 67600, "sin argumentos (prompt de referencia): sin reglas de situación y ≤ 67.600", String(ref.length));
   t(SITUACIONES.every((s) => conTodo.includes(REGLAS[s])), "con las seis situaciones (SITUACIONES) van todas las reglas");
-  // Presupuestos: el de referencia sigue en 67.600 (ahora con margen de verdad); el peor caso (todas las clases y las seis situaciones a la vez, que no ocurre en una mesa real) ≤ 70.000.
-  t(sinSit.length <= 67600 - 5000, "todas las clases con el Cantor completo y sin situaciones: más de 5.000 car. de margen bajo 67.600 (para las runas del Flagelante y la fase 3 del Bardo)", `${sinSit.length} (margen ${67600 - sinSit.length})`);
-  t(conTodo.length <= 70000, "peor caso (todas las clases + las seis situaciones): ≤ 70.000", String(conTodo.length));
+  // Presupuestos: el de referencia sigue en 67.600 (ahora con margen de verdad); el peor caso (todas las clases y las seis situaciones a la vez, que no ocurre en una mesa real) ≤ 71.000 (el Druida, §44, gastó ~1.400 car. de ese margen: 5.000 → 4.000).
+  t(sinSit.length <= 67600 - 4000, "todas las clases con el Cantor completo y sin situaciones: más de 4.000 car. de margen bajo 67.600 (para las runas del Flagelante y la fase 3 del Bardo)", `${sinSit.length} (margen ${67600 - sinSit.length})`);
+  t(conTodo.length <= 71000, "peor caso (todas las clases + las seis situaciones): ≤ 71.000", String(conTodo.length));
 }
 
 // ---- 2. Imprescindibles por tema: en cuanto la situación está en el estado, la regla COMPLETA va en el prompt de ese turno

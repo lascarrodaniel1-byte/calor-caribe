@@ -6,7 +6,7 @@ import { describir, tirar } from "./dados.js";
 import { condicionInmune, mismaCondicion, reconocer } from "./condiciones.js";
 import { esFisico, ventajaDeEstado, type FuenteDano, type PerfilDano, type TipoDano } from "./danos.js";
 import { aplicarCondicion, condsDe, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
-import { danar, danarConTipo, inmunidadesCondicionDe, perfilDeJefe, perfilDePnj, type EstadoJefe, type Habilidad } from "./bestiario.js";
+import { danar, danarConTipo, inmunidadesCondicionDe, perfilDeJefe, conPerfilPnj, perfilDePnj, type EstadoJefe, type Habilidad } from "./bestiario.js";
 import { aplicarDanoAPersonaje, perfilDePersonaje } from "./rasgos.js";
 import { ventajaRacial } from "./rasgos.js";
 import { competencia, mod, salvacion, signo, valor, type Atributo } from "./reglas.js";
@@ -355,7 +355,7 @@ function danarArde(partida: Partida, c: Combatiente): string | null {
     return s;
   }
   if (c.n.pv === undefined) return `🔥 ${c.nombre} arde: ${describir(t)} de fuego (lleva tú sus PV).`;
-  const fin = c.n.criatura ? aplicarDano({ objetivo: perfilDePnj(c.n), cantidad: t.total, tipo: "fuego" }).final : t.total;
+  const fin = conPerfilPnj(c.n) ? aplicarDano({ objetivo: perfilDePnj(c.n), cantidad: t.total, tipo: "fuego" }).final : t.total;
   c.n.pv = Math.max(0, c.n.pv - fin);
   return `🔥 ${c.nombre} arde: ${describir(t)} de fuego → ${c.n.pv}/${c.n.pv_max ?? "?"} PV${c.n.pv === 0 ? " — CAE." : ""}`;
 }

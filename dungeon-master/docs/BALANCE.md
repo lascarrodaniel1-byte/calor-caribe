@@ -1273,3 +1273,24 @@ Petición del dueño: una clase «Artificiero» de magia media con infusiones, c
 **No medido por el simulador** (no lanza hechizos ni usa Ancla, Pulso, Torreta ni Reparar): la magia de apoyo, Ancla/Pulso contra metálicos, la Torreta y las infusiones de Botas, Lente y Coraza. El simulador marca como «combate sin final» algunos choques contra la Falsa hidra por sus ataques múltiples, igual que antes.
 
 **Prompt fijo.** 59.187 → 59.346 (+159): un resumen corto (`REGLAS_ARTIFICIERO_STUB` en el prompt sin mesa conocida; `REGLAS_ARTIFICIERO` solo cuando hay Artificiero en la mesa); el detalle va en `consultar_reglas {tema: "clase", nombre: "Artificiero"}`. Herramientas: 88 → 89 (`artificiero`).
+
+## 44. Druida, invocador de Velmora (clase nueva; propuesta a confirmar; solo partidas nuevas)
+
+Reglas en `docs/DRUIDA.md`. d8, SAB, magia elemental media, invocados como PNJ aliados (1 activo, 2 desde el nivel real 7, nunca 3), seis hechizos elementales nuevos. No hay herramientas nuevas; `sistemaWeb()` pasa de 59.346 a 59.454 caracteres (+108, tope 67.600).
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --druida --n-dru 1000` (semilla 1, motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; el Druida sustituye al último PJ y todas las columnas usan los mismos dados y encuentros). «solo» pelea con el bastón; «completo» invoca (espíritu de fuego, luego de agua), da la orden con la acción adicional y, cuando no invoca, lanza (como ataque de hechizo: Chorro a presión, 4d8 contundente; tantos lanzamientos por combate como su cupo de hechizos). El motor no resuelve el daño de los hechizos contra criaturas (lo narra el DM), de ahí esa aproximación, que es generosa. Los enemigos también atacan a los invocados. Ajuste final (`AJUSTE` en `druida_base.ts`): PV de los invocados ×0,75 y −1 de daño; 1 llamada en el nivel 1 (2 daban +10,7).
+
+| Nivel | sin Druida | Druida «solo» | Druida «completo» |
+|---|---|---|---|
+| 1 | 82 % · PV 57 % | 78 % (−3,4) · 53 % | **90 % (+8,2)** · 70 % (+12,8) |
+| 5 | 96 % · 85 % | 93 % (−2,9) · 83 % | 97 % (+0,9) · 91 % (+5,2) |
+| 9 | 99 % · 93 % | 98 % (−0,3) · 91 % | 99 % (+0,3) · 96 % (+3,6) |
+| 13 | 100 % · 96 % | 100 % (−0,5) · 94 % | 100 % (+0,0) · 99 % (+2,8) |
+
+Ruido de una celda con n=1000: ±3,1 puntos. Meta ±10 puntos: se cumple en los cuatro niveles. **Nivel 1: +8,2** (en el límite que fijamos, +8; dentro del ruido). Historial del nivel 1 en «completo»: 2 llamadas y estadísticas completas, +10,7; 1 llamada, +8,5; 1 llamada con PV ×0,75 y −1 de daño, +7,5/+8,2. Sin lanzar hechizos queda en +3,8: la magia de círculo 2 desde el nivel 1 pesa más que la invocación. Sin Ataque adicional, la política «solo» queda ligeramente por debajo de la media (−3,4 en el nivel 1).
+
+**Hechizos nuevos** (escuela elemental; no crecen el prompt): Aguas curativas (c2, cura 2d8 y detiene hemorragia), Chorro a presión (c2, 4d8 contundente), Cárcel de agua (c4, 6d6 y retiene, salvación de FUE), Piel de roca (c2, +2 CA), Cuchilla de viento (c2, 3d8 cortante), Llamarada (c3, 6d6 de fuego en cono, salvación de DES). Ola (c3) queda disponible para el Druida desde el nivel real 11; Marea y Diluvio no están en su lista. Los hechizos nuevos entran también en el grimorio automático del Hechicero de esos tipos.
+
+**Aserciones de catálogo y de tamaño actualizadas conscientemente:** la longitud exacta del prompt (59.346 → 59.454) en `t-sin-armas`, `t-fama`, `t-caida`, `t-trasfondo`, `t-califa`, `t-esquiva-asombrosa`, `t-retirados`, `t-trato` y `t-razas`; `t-armadura-clase` (la media no cuenta para el Druida); `t-fases`: el margen del prompt con todas las clases baja de 5.000 a 4.000 caracteres y el peor caso sube de 70.000 a 71.000 (el Druida gasta ~1.400 de ese margen; el prompt de referencia sigue en 59.454).
+
+**Observaciones del simulador.** Hay «combates que no terminan en 20 asaltos» también en la columna sin Druida (preexistente; un caso más en «completo» nivel 9 con 300 combates) y rechazos de «Falsa hidra ya ha actuado» preexistentes.

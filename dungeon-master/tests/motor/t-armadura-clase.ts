@@ -52,9 +52,9 @@ t(ARMADURAS_CATALOGO.length === 7 && BASES.filter((b) => b.clase === "armadura")
 // quién cuenta qué
 const CUENTA = (clase: string, k: string) => puedeLlevar(clase, k).cuenta;
 for (const c of CLASES_TODAS) {
-  const esCab = c === "Caballero Juramentado", esFla = c === "Flagelante", esBer = c === "Berserker de Ceniza";
+  const esCab = c === "Caballero Juramentado", esFla = c === "Flagelante", esBer = c === "Berserker de Ceniza", esDru = c === "Druida";
   for (const k of ["cota_malla", "loriga", "placas_completas", "brazales", "grebas", "gorjal"]) t(CUENTA(c, k) === esCab, `${c}: pesada «${k}» ${esCab ? "cuenta" : "no cuenta"}`);
-  for (const k of ["escamas", "coraza", "brigantina"]) t(CUENTA(c, k) === !(esFla || esBer), `${c}: media «${k}» ${esFla || esBer ? "no cuenta" : "cuenta"}`);
+  for (const k of ["escamas", "coraza", "brigantina"]) t(CUENTA(c, k) === !(esFla || esBer || esDru), `${c}: media «${k}» ${esFla || esBer || esDru ? "no cuenta" : "cuenta"}`);
   for (const k of ["cuero", "cuero_endurecido", "gambeson", "pieles", "yelmo", "almofar"]) t(CUENTA(c, k) === !esFla, `${c}: «${k}» ${esFla ? "no cuenta" : "cuenta"}`);
   for (const k of Object.keys(ESPECIAL_DE).filter((x) => !x.startsWith("cicatrices"))) t(CUENTA(c, k) === (ESPECIAL_DE[k] === c), `${c}: especial «${k}» ${ESPECIAL_DE[k] === c ? "cuenta (es suya)" : "es ropa sin efecto"}`);
 }

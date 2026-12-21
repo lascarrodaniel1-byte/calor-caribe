@@ -51,6 +51,8 @@ import { USO_ALIENTO, esDraconiano, SIN_CANTOR_DRACONIANO, SIN_DON_DRACONIANO } 
 import { ajustarMagiaCantor, CLASE_CANTOR, errorPericias, errorSecretos, fijarPartidaActiva, PERICIAS_POSIBLES, secretoDe } from "./bardo_base.js";
 import { rasgoConObjetivoCantor } from "./bardo.js";
 import { accionArtificiero, pasarAsaltoTorreta, rasgoConObjetivoArtificiero } from "./artificiero.js";
+import { rasgoConObjetivoDruida } from "./druida.js";
+import { ajustarMagiaDruida, errorHechizosDru, esDruida, hechizoDru } from "./druida_base.js";
 import { absorberFusion, ajustarMagiaArtificiero, armaDeCeniza, errorHechizosArt, esArtificiero, hechizoArt } from "./artificiero_base.js";
 import { caida, maniobra } from "./maniobras.js";
 import { trampa } from "./trampas.js";
@@ -521,8 +523,8 @@ const esquemas = {
     quien: z.string(),
     recurso: z.string().optional().describe("Segundo aliento, Acción súbita, Aliento de ácido, Pulso… (omítelo con accion ver para listar)"),
     accion: z.enum(["usar", "ver", "terminar"]).optional().describe("terminar: acaba la furia en curso"),
-    objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra. Cantor de Pira: el aliado al que inspira (Inspiración) o el PNJ (actitud, arenga)"),
-    opcion: z.string().optional().describe("Barbero-Cirujano: Cuidados de estado (el estado que limpia, si hay varios) o Ungüento (fuego, frío, eléctrico, ácido, veneno o necrótico). Cantor de Pira: el canto (himno, contracanto, disonancia, actitud, arenga)"),
+    objetivo: z.string().optional().describe("Destello (Pez linterna): el enemigo a 9 m al que deslumbra. Cantor de Pira: el aliado al que inspira (Inspiración) o el PNJ (actitud, arenga). Druida: el invocado al que cura (Tejer savia)"),
+    opcion: z.string().optional().describe("Barbero-Cirujano: Cuidados de estado (el estado que limpia, si hay varios) o Ungüento (fuego, frío, eléctrico, ácido, veneno o necrótico). Cantor de Pira: el canto (himno, contracanto, disonancia, actitud, arenga). Druida: el elemento (fuego, hielo, rayo, viento, agua, tierra) o la bestia (lobo, halcon, jabali, oso) que llama"),
     objetivos: z.array(z.string()).optional().describe("Aliento de ácido (Draconiano): los de la línea de 4,5 m, salvan DES. Pulso (Orca): hasta 3 enemigos a 9 m, salvan CON"),
   }),
   grabar_runa: z.object({
@@ -1614,17 +1616,23 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const mal = errorHechizosArt(p, e.agregar_hechizos);
           if (mal) throw new Error(mal);
         }
+        if (esDruida(p) && e.agregar_hechizos?.length) { // Magia elemental media: lista cerrada y el cupo de su nivel
+          const mal = errorHechizosDru(p, e.agregar_hechizos);
+          if (mal) throw new Error(mal);
+          if (p.magia.maestria === "profano") p.magia.maestria = "adepto";
+        }
         if (p.clase === CLASE_CANTOR && e.agregar_hechizos?.length) { // Secretos mágicos: solo su lista cerrada y los que le da su nivel
           const mal = errorSecretos(p, e.agregar_hechizos);
           if (mal) throw new Error(mal);
           if (p.magia.maestria === "profano") p.magia.maestria = "iniciado";
         }
         for (const x of e.agregar_hechizos ?? []) if (!p.magia.hechizos.includes(x)) {
-          p.magia.hechizos.push(p.clase === CLASE_CANTOR ? secretoDe(x)!.nombre : esArtificiero(p) ? hechizoArt(x)!.nombre : x);
+          p.magia.hechizos.push(p.clase === CLASE_CANTOR ? secretoDe(x)!.nombre : esArtificiero(p) ? hechizoArt(x)!.nombre : esDruida(p) ? hechizoDru(x)!.nombre : x);
           cambios.push(`aprende ${x}`);
         }
         if (p.clase === CLASE_CANTOR) ajustarMagiaCantor(p);
         if (esArtificiero(p)) ajustarMagiaArtificiero(p);
+        if (esDruida(p)) ajustarMagiaDruida(p);
         if (e.pericias) {
           const mal = errorPericias(p, e.pericias);
           if (mal) throw new Error(`${p.nombre}: ${mal}`);
@@ -2048,7 +2056,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos))) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion))) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {

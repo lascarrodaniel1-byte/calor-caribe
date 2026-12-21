@@ -5,6 +5,7 @@ import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, regl
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
 import { esCantor, inspiracionAlFallar, PERICIAS_POSIBLES, periciasDe } from "./bardo_base.js";
+import { COMPETENCIAS_DRUIDA, ventajaDruida } from "./druida_base.js";
 import { COMPETENCIAS_FIJAS, competenciasArtificiero, lenteDeVigia, periciasArtificiero, ventajaArtificiero } from "./artificiero_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -56,6 +57,7 @@ export const COMPETENCIAS_CLASE: Record<string, string[]> = {
   Hechicero: ["arcanos", "historia", "investigacion", "perspicacia", "religion"],
   "Barbero-Cirujano": ["medicina", "percepcion", "perspicacia", "investigacion", "supervivencia"],
   "Cantor de Pira": [...PERICIAS_POSIBLES],
+  Druida: [...COMPETENCIAS_DRUIDA], // naturaleza, supervivencia, trato con animales, medicina y percepción (druida_base.ts)
   Artificiero: [...COMPETENCIAS_FIJAS], // más 2-3 a su elección (competencias_art; artificiero_base.ts)
 };
 
@@ -157,7 +159,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ventajaSub = ventajaPrueba(pj, hab, motivoT, estaEnAgua(pj.condiciones) || estaSumergido(pj.condiciones), contextoObjetivo(partida, pj, d.objetivo)) ?? ventajaPruebaDraconiana(pj, hab, motivoT); // subespecie del Tritón (Olfato de sangre, Aplanarse, Ecolocalización) y Draconiano (Palabra de dragón, Cola)
   const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
   const ventajaArt = ventajaArtificiero(pj, hab, motivoT) ?? (lenteDeVigia(pj, hab, motivoT) ? "Lente de vigía (infusión)" : null); // oficio de ingeniero de reliquias y lente infundida
-  const ventajaDote = ventajaRaza || !!ventajaArt || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
+  const ventajaDru = ventajaDruida(pj, hab, motivoT); // oficio del páramo: rastrear, hierbas y animales
+  const ventajaDote = ventajaRaza || !!ventajaArt || !!ventajaDru || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);

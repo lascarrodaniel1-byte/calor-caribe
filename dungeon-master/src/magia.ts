@@ -13,6 +13,7 @@ import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./regla
 import { nvl } from "./niveles.js";
 import { ajustarMagiaCantor, CLASE_CANTOR, secretoDe } from "./bardo_base.js";
 import { ajustarMagiaArtificiero, CLASE_ARTIFICIERO, hechizoArt } from "./artificiero_base.js";
+import { ajustarMagiaDruida, CLASE_DRUIDA, hechizoDru } from "./druida_base.js";
 import { esDraconiano, registrarHechizosMagicos, SIN_DON_DRACONIANO } from "./draconiano.js";
 export const ESCUELAS = ["elemental", "curacion", "necromancia", "mente", "proteccion", "sombra", "adivinacion"] as const;
 export type Escuela = (typeof ESCUELAS)[number];
@@ -39,6 +40,7 @@ export function maestriaHechicero(nivel: number, don = true): Maestria {
 
 /** Sube la maestría de un Hechicero a la de su nivel (nunca la baja). Devuelve la nueva si cambió. */
 export function ajustarMaestriaHechicero(p: Personaje): Maestria | null {
+  if (p.clase === CLASE_DRUIDA) { ajustarMagiaDruida(p); return null; } // el Druida: adepto, maestro (nivel 11) y archimago (nivel 15) en la escuela elemental (druida_base.ts)
   if (p.clase === CLASE_ARTIFICIERO) { ajustarMagiaArtificiero(p); return null; } // el Artificiero: adepto (círculo 2) y maestro desde el nivel 11 (artificiero_base.ts)
   if (p.clase === CLASE_CANTOR) { ajustarMagiaCantor(p); return null; } // el Cantor de Pira es adepto de sus Secretos mágicos desde el nivel 7 (bardo_base.ts)
   if (p.clase !== "Hechicero" || !p.magia) return null;
@@ -164,6 +166,12 @@ export const HECHIZOS: Hechizo[] = [
   { nombre: "Ola", escuela: "elemental", tema: "agua", circulo: 3, tributo: "aliento", efecto: "Una ola de 9 m: 8d6 contundente, derriba y arrastra 6 m", dados: "8d6", salvacion: "FUE" },
   { nombre: "Marea", escuela: "elemental", tema: "agua", circulo: 4, tributo: "aliento", efecto: "Una marea que arrastra a todos en 18 m: 10d8 contundente y los deja en el suelo", dados: "10d8", salvacion: "FUE" },
   { nombre: "Diluvio", escuela: "elemental", tema: "agua", circulo: 5, tributo: "aliento", efecto: "Un diluvio de 30 m durante 1 minuto: 10d6 por asalto, apaga todo fuego y vuelve el suelo un lodazal", dados: "10d6", salvacion: "FUE" },
+  { nombre: "Aguas curativas", escuela: "elemental", tema: "agua", circulo: 2, tributo: "aliento", efecto: "Un agua limpia envuelve a un aliado al alcance: recupera 2d8 PV y su hemorragia se detiene", cura: "2d8", detiene_hemorragia: true },
+  { nombre: "Chorro a presión", escuela: "elemental", tema: "agua", circulo: 2, tributo: "aliento", efecto: "Ataque de hechizo a distancia (18 m): un chorro de agua a presión hace 4d8 contundente", dados: "4d8" },
+  { nombre: "Cárcel de agua", escuela: "elemental", tema: "agua", circulo: 4, tributo: "aliento", efecto: "Encierra a un objetivo en una esfera de agua: retenido un minuto, sin aire, y 6d6 contundente; salvación de FUE para evitarlo", dados: "6d6", salvacion: "FUE" },
+  { nombre: "Piel de roca", escuela: "elemental", tema: "tierra", circulo: 2, efecto: "La piel de un aliado se endurece como piedra durante 1 minuto: +2 a la CA" },
+  { nombre: "Cuchilla de viento", escuela: "elemental", tema: "viento", circulo: 2, tributo: "aliento", efecto: "Ataque de hechizo a distancia (18 m): una hoja de aire afilado hace 3d8 cortante", dados: "3d8" },
+  { nombre: "Llamarada", escuela: "elemental", tema: "fuego", circulo: 3, efecto: "Un cono de fuego de 6 m: 6d6 de fuego, mitad si supera la salvación", dados: "6d6", salvacion: "DES" },
   { nombre: "Esquirla", escuela: "elemental", tema: "tierra", circulo: 0, efecto: "Lanza una esquirla de piedra a un objetivo a 9 m: 1d8 perforante", dados: "1d8" },
   { nombre: "Lanza de piedra", escuela: "elemental", tema: "tierra", circulo: 1, efecto: "Una lanza de piedra surge del suelo: 2d8 perforante a un objetivo a 18 m", dados: "2d8" },
   { nombre: "Raíces", escuela: "elemental", tema: "tierra", circulo: 2, efecto: "Raíces y piedra atrapan a quien falle la salvación en 3 m de radio: retenido un minuto", salvacion: "FUE" },
@@ -411,6 +419,7 @@ export function magiaInicial(clase: string, escuelasElegidas?: Escuela[], don = 
     const hechizos = hechizosDeTipos(tipos, 1);
     return { maestria: "adepto", escuelas, hechizos, atributo: "int", don, tipos, licencias: don ? TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => t.id) : tipos.filter((t) => buscarTipo(t)?.licenciado), ...vacia };
   }
+  if (clase === CLASE_DRUIDA) return { maestria: "adepto", escuelas: ["elemental"], hechizos: [], atributo: "sab", ...vacia }; // magia media elemental, sin don: sus hechizos se aprenden con modificar_personaje (cupo en druida_base.ts)
   if (clase === CLASE_ARTIFICIERO) return { maestria: "adepto", escuelas: [], hechizos: [], atributo: "int", ...vacia }; // magia media de apoyo, sin don: sus hechizos se aprenden con modificar_personaje (cupo en artificiero_base.ts)
   // El Mercenario es la clase más corriente: aunque tenga el don, la magia no despierta hasta que suba de nivel.
   if (base && don && clase === "Mercenario del Cuervo") return { maestria: "profano", escuelas: [], hechizos: [], atributo: base.atributo, don: true, ...vacia };
@@ -515,6 +524,8 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   }
   if (p.clase === CLASE_CANTOR && !(secretoDe(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Cantor de Pira solo lanza los Secretos mágicos que ha aprendido (de su lista cerrada, sin daño y de círculo 2 como mucho): ${h.nombre} no es uno de ellos.`);
+  if (p.clase === CLASE_DRUIDA && !(hechizoDru(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+    throw new Error(`Un Druida solo lanza los hechizos elementales que ha aprendido (de su lista cerrada; círculo 2 como mucho, 3 desde el nivel ${nvl(9)} y 4 desde el ${nvl(13)}): ${h.nombre} no es uno de ellos.`);
   if (p.clase === CLASE_ARTIFICIERO && !(hechizoArt(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Artificiero solo lanza los hechizos de apoyo que ha aprendido (de su lista cerrada, sin daño; círculo 2 como mucho, 3 desde el nivel ${nvl(9)}): ${h.nombre} no es uno de ellos.`);
   if (p.clase === "Berserker de Ceniza" && h.escuela === "elemental" && !(h.tema && ["rayo", "hielo"].includes(h.tema) && h.circulo <= 2))
