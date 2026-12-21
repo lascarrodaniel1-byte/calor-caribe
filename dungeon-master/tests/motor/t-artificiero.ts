@@ -31,8 +31,8 @@ function mk(nivel = 1, inv: string[] = ["Cuero tachonado", "Escudo", "Martillo d
   t(!lanza(() => m.E("guardar_personaje", { don_arcano: false, nombre: "Ok", jugador: "Z", raza: "Humano del Faro", clase: "Artificiero", nivel: 3, pv_max: 20, ca: 12, atributos: ATRS, inventario: [] })).startsWith("ERROR"), "se puede crear a cualquier nivel"); }
 
 // ---- 2. Cifras por nivel
-t(cupoInfusiones(1) === 2 && cupoInfusiones(nvl(2)) === 3 && cupoInfusiones(N7) === 4 && cupoInfusiones(N11) === 5, "cupo de infusiones 2/3/4/5", [1, nvl(2), N7, N11].map(cupoInfusiones).join());
-t(planosMax(1) === 3 && planosMax(N11) === 6, "planos conocidos = cupo + 1");
+t(cupoInfusiones(1) === 1 && cupoInfusiones(nvl(2)) === 3 && cupoInfusiones(N7) === 4 && cupoInfusiones(N11) === 5, "cupo de infusiones 1/3/4/5", [1, nvl(2), N7, N11].map(cupoInfusiones).join());
+t(planosMax(1) === 3 && planosMax(nvl(2)) === 4 && planosMax(N11) === 6, "planos conocidos = cupo + 1");
 t(pvAutomata(1) === 9 && pvAutomata(5) === 25, "PV del autómata 5 + 4/nivel", `${pvAutomata(1)}/${pvAutomata(5)}`);
 t(hechizosMax(1) === 2 && hechizosMax(N7) === 3 && hechizosMax(N11) === 4 && circuloMaxArt(N7) === 2 && circuloMaxArt(N11) === 3, "magia: 2/3/4 hechizos y círculo ≤2 (≤3 en nivel alto)");
 t(maxCompetenciasExtra(1) === 2 && maxCompetenciasExtra(nvl(5)) === 3 && maxPericiasArt(N5 - 1) === 0 && maxPericiasArt(N5) === 1 && maxPericiasArt(N9) === 2, "competencias extra 2→3 y pericias 0/1/2");
@@ -41,11 +41,12 @@ t(maxCompetenciasExtra(1) === 2 && maxCompetenciasExtra(nvl(5)) === 3 && maxPeri
 { const m = mk(1);
   m.E("artificiero", { quien: "Ilse", accion: "planos", planos: ["arma_ceniza", "escudo_pulsos", "botas_impulso"] });
   t(/Arma de ceniza/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "arma_ceniza", objeto: "Espada larga", portador: "Tomé" }))), "infunde Arma de ceniza en el arma de otro");
+  t(/cupo|sostiene/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "escudo_pulsos", objeto: "Escudo" }))), "el cupo (1 a nivel 1) se respeta: la segunda infusión se rechaza");
+  t(/no conoce/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "lente_vigia", objeto: "Yelmo de hierro" }))), "solo infunde planos que conoce");
+  m.E("artificiero", { quien: "Ilse", accion: "quitar", objeto: "Espada larga" });
   const ca0 = caEfectiva(m.i());
   m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "escudo_pulsos", objeto: "Escudo" });
-  t(caEfectiva(m.i()) === ca0 + 1 || caEfectiva(m.i()) >= ca0, "Escudo de pulsos suma a la CA", `${ca0}→${caEfectiva(m.i())}`);
-  t(/cupo|sostiene/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "botas_impulso", objeto: "Botas de cuero" }))), "el cupo (2 a nivel 1) se respeta");
-  t(/no conoce/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "lente_vigia", objeto: "Yelmo de hierro" }))), "solo infunde planos que conoce");
+  t(caEfectiva(m.i()) === ca0 + 1, "Escudo de pulsos suma 1 a la CA (tras quitar la otra infusión)", `${ca0}→${caEfectiva(m.i())}`);
   m.E("artificiero", { quien: "Ilse", accion: "quitar", objeto: "Escudo" });
   t(/Botas|infunde/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "botas_impulso", objeto: "Botas de cuero" }))), "quitar libera cupo");
   t(/va sobre un arma/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "arma_ceniza", objeto: "Yelmo de hierro" }))), "el objeto debe encajar con el plano");

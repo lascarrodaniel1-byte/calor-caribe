@@ -17,7 +17,7 @@ Los niveles de rasgo van desplazados (+2, salvo el 1) como las demás clases: ba
 
 | Nivel | Rasgos |
 |---|---|
-| 1 | Infusiones (2 activas, 3 planos conocidos), autómata de ceniza (sin fusión hasta el nivel 5), Granada de ceniza (2 usos), Ancla magnética, Pulso eléctrico, Torreta de campaña, Reparar (3 usos), 2 hechizos de apoyo, competencias de oficio |
+| 1 | Infusiones (1 activa, 3 planos conocidos), autómata de ceniza (sin fusión hasta el nivel 5), Granada de ceniza (2 usos), Ancla magnética, Pulso eléctrico, Torreta de campaña, Reparar (3 usos), 2 hechizos de apoyo, competencias de oficio |
 | 4 | Infusiones: 3 activas, 4 planos. Ataque adicional |
 | 5 (real) | **Fusión con el autómata** (CA 12 + DES + 1), **Pericia** en una competencia fija |
 | 7 | Infusiones 4 y 5 planos; autómata 1d8; Granada +1d6; Ancla 2 usos; 3 hechizos; 3.ª competencia a elegir |
@@ -27,7 +27,7 @@ Los niveles de rasgo van desplazados (+2, salvo el 1) como las demás clases: ba
 
 ## Infusiones (`artificiero {accion: planos | infundir | quitar}`)
 
-Una infusión marca un objeto del inventario de **quien lo lleva** (el grupo, no solo el Artificiero) con un plano. Dura **hasta el próximo descanso largo**, cuesta **1 hora de reloj** y solo se hace **fuera de combate**. Cupo de activas a la vez: 2 / 3 / 4 / 5 (niveles 1, 4, 7, 11). Planos conocidos: cupo + 1, a elegir de estos seis:
+Una infusión marca un objeto del inventario de **quien lo lleva** (el grupo, no solo el Artificiero) con un plano. Dura **hasta el próximo descanso largo**, cuesta **1 hora de reloj** y solo se hace **fuera de combate**. Cupo de activas a la vez: 1 / 3 / 4 / 5 (niveles 1, 4, 7, 11; decisión del dueño: a nivel 1 con 2 rendía de más; el salto 1 → 3 se deja así). Planos conocidos: cupo + 1 (3 en el nivel 1), a elegir de estos seis:
 
 | Plano | Sobre | Efecto |
 |---|---|---|

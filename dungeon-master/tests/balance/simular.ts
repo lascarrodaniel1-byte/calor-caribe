@@ -216,7 +216,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     const q = (d: object) => { const r = E("artificiero", { quien: n, ...d }); if (r.error) anotar(`artificiero rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`); return r; };
     q({ accion: "planos", planos: ["arma_ceniza", "escudo_pulsos", "filo_brasa"] });
     q({ accion: "infundir", plano: "arma_ceniza", objeto: "Martillo de guerra" });
-    q({ accion: "infundir", plano: "escudo_pulsos", objeto: "Escudo" });
+    if (p.personajes[n].nivel >= 4) q({ accion: "infundir", plano: "escudo_pulsos", objeto: "Escudo" }); // cupo 1 en el nivel 1
     q({ accion: "automata_crear" });
   }
   const ini = E("iniciativa", { participantes: [...pjs, ...nombres] });
