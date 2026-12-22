@@ -130,7 +130,7 @@ const botines = (P: any, n: number, b: object) => { let con = 0; const ids: stri
   m.E("tiempo", { fijar: { dia: 1, hora: 9 } });
   const a = txt(m.E("atacar", { atacante: "Cesar", objetivo: "Rival", arma: "espada larga", dano: "1d8", ca: 5, bono: 0 })); t(/voto \+1/.test(a), "el ataque lo suma y lo muestra en el desglose", a.slice(0, 300));
   C.votos = [{ id: "piedad", medio: "pergamino" }];
-  const b = txt(m.E("atacar", { atacante: "Cesar", objetivo: "Rival", arma: "espada larga", dano: "1d8", ca: 1, bono: 5 })); t(/⛓ Voto: \+1 al daño|fallo|FALLO|pifia/i.test(b), "con Piedad, un impacto suma +1 al daño (o falla)", b.slice(0, 300)); }
+  d20(15); const b = txt(m.E("atacar", { atacante: "Cesar", objetivo: "Rival", arma: "espada larga", dano: "1d8", ca: 1, bono: 5 })); t(/⛓ Voto: \+1 al daño/.test(b), "con Piedad, un impacto suma +1 al daño", b.slice(0, 400)); }
 
 // ---- 7b. Ayuda pulsable de la ficha
 { const m = mesa(); m.pj("Ana"); m.p("Ana").votos = [{ id: "hierro", medio: "pergamino" }];
