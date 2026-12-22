@@ -15,6 +15,7 @@ import { ajustarMagiaCantor, CLASE_CANTOR, secretoDe } from "./bardo_base.js";
 import { ajustarMagiaArtificiero, CLASE_ARTIFICIERO, hechizoArt } from "./artificiero_base.js";
 import { ajustarMagiaDruida, CLASE_DRUIDA, gastarEspaciosDru, hechizoDru } from "./druida_base.js";
 import { esDraconiano, registrarHechizosMagicos, SIN_DON_DRACONIANO } from "./draconiano.js";
+import { bonoVoto, ecoVoto } from "./votos_base.js";
 export const ESCUELAS = ["elemental", "curacion", "necromancia", "mente", "proteccion", "sombra", "adivinacion"] as const;
 export type Escuela = (typeof ESCUELAS)[number];
 export const TRIBUTOS = ["calor", "aliento", "sangre", "cordura", "anios"] as const;
@@ -558,12 +559,13 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   const espacio = p.clase === CLASE_DRUIDA && !d.rasgo && circulo > 0 ? gastarEspaciosDru(p, circulo, 1, `lanzar ${h.nombre}`) : undefined;
   log.push(`${p.nombre} lanza ${h.nombre} (${h.escuela}, círculo ${espacio ? espacio.circulo : circulo}${forzado ? ", FORZADO" : ""}${conocido ? "" : ", improvisado"}). ${d.rasgo ? "Rasgo de clase: sin precio." : espacio ? `Gasta un espacio de conjuro de círculo ${espacio.circulo} (quedan ${espacio.quedan}); sin tributo.` : p.clase === CLASE_DRUIDA ? "Truco: gratis." : `Precio: ${tributo === "anios" ? "años de vida" : tributo}.`}`);
 
+  log.push(...ecoVoto(p, { tipo: "hechizo", escuela: h.escuela })); // un voto de Hilo prohíbe la magia negra: el DM decide si se vulnera
   // Los trucos (círculo 0) no se tiran ni cuestan.
   let exito = true;
   let pifia = false;
   if (circulo > 0 && !d.rasgo) {
     const bono =
-      mod(valor(p, m.atributo)) + MAESTRIA[m.maestria].bono + (p.clase === "Hechicero" ? competencia(p) : 0) + af.bono + (af.escuelas?.[h.escuela] ?? 0) - (conocido ? 0 : 2);
+      mod(valor(p, m.atributo)) + MAESTRIA[m.maestria].bono + (p.clase === "Hechicero" ? competencia(p) : 0) + af.bono + (af.escuelas?.[h.escuela] ?? 0) + bonoVoto(p, "hechizo") - (conocido ? 0 : 2);
     const cd = 10 + 2 * circulo + (forzado ? 5 : 0);
     const t = tirar(`1d20${signo(bono)}`);
     const nat = t.dados[0];
@@ -573,7 +575,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   }
 
   // Efecto
-  const cdObjetivos = 8 + competencia(p) + mod(valor(p, m.atributo)) + (circulo - h.circulo);
+  const cdObjetivos = 8 + competencia(p) + mod(valor(p, m.atributo)) + bonoVoto(p, "hechizo") + (circulo - h.circulo);
   if (exito) {
     log.push(`Efecto: ${h.efecto}.${h.salvacion ? ` Los objetivos hacen salvación de ${h.salvacion} CD ${cdObjetivos}.` : ""}`);
     if (h.dados) {

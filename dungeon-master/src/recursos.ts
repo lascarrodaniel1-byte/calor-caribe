@@ -17,6 +17,7 @@ import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { bonoFuriaLuna, curaLamerFija, DADO_LAMER, NOMBRE_FURIA_LUNA, NOMBRE_LAMER, RAZA_VARG, reglasRazasNuevas, usosFuriaLuna } from "./razas_reglas.js";
 import { cortarHemorragia, sangra } from "./heridas.js";
 import { mod, valor } from "./reglas.js";
+import { ecoVoto, tributoVoto } from "./votos_base.js";
 
 export interface DefRecurso {
   nombre: string;
@@ -211,6 +212,9 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
         p.pv = p.pv_max;
         const dg = recuperarDados(p, dadosDelLargo(p));
         lineas.push(`${p.nombre}: descanso largo → +${p.pv - antes} PV (${p.pv}/${p.pv_max})${dg ? ` y recupera ${dg} dado(s) de golpe` : ""}.`);
+        const tr = tributoVoto(p); // voto de Sangre: el tributo se cobra al empezar el día
+        if (tr) { p.pv = Math.max(1, p.pv - tr); lineas.push(`⛓ Voto de Sangre: el tributo le cuesta ${tr} PV (${p.pv}/${p.pv_max}).`); }
+        lineas.push(...ecoVoto(p, { tipo: "descanso", largo: true }));
       }
       const ag = recuperarAgotamiento(partida, p); if (ag) lineas.push(ag);
     }

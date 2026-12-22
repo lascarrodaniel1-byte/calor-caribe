@@ -13,7 +13,7 @@ export const horasEstudio = (circulo: number): number => Math.max(1, circulo);
 /** Hechizos sueltos (de pergamino, fuera de sus tipos) que puede tener un Hechicero sin don: 2, y 3 desde el nivel 11 (archimago). */
 export const sueltosMax = (nivel: number): number => (nivel >= nvl(9) ? 3 : 2);
 
-const RE_PERGAMINO = /^(Pergamino|Grimorio) de (.+?)(?: \[O\d+\])?$/i;
+const RE_PERGAMINO = /^(Pergamino|Grimorio) de (?!voto: )(.+?)(?: \[O\d+\])?$/i; // los papeles «de voto:» son de votos.ts, no enseñan hechizos
 /** ¿Es esta línea del inventario un pergamino o un grimorio de hechizo? Devuelve el nombre del hechizo y si es un libro (que no se gasta). */
 export function leerPergamino(linea: string): { hechizo: string; libro: boolean } | null {
   const m = RE_PERGAMINO.exec(linea.trim());

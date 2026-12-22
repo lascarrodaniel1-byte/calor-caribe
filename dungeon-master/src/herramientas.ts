@@ -43,6 +43,8 @@ import { furiaPorArmadura, pasarAsaltoFuria, redirigirTrance, terminarFuria, ter
 import { ajustarAtaque, empunar, ESTILOS, estiloCombate } from "./manos.js";
 import { curarConRunas, esMagiaNegra, mascota, mitigacion, papeles, rastroMagico, registrarMagia } from "./cazador.js";
 import { imponerManos, juramento, romperJuramento } from "./juramento.js";
+import { accionVoto } from "./votos.js";
+import { ecoVoto } from "./votos_base.js";
 import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
 import { descanso, usarRecurso } from "./recursos.js";
@@ -210,6 +212,14 @@ const esquemas = {
     pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: reemplaza sus habilidades con Pericia (2 hasta el nivel 6, 4 desde el 7)"),
     subclase: z.string().optional().describe("Solo Flagelante nivel 3+ de partida nueva: su subclase, una sola vez (Merced, Yo astral, Dragón ascendente o Maestro borracho)"),
     elemento: z.string().optional().describe("Dragón ascendente: fuego (por defecto), frio, electrico, acido o veneno"),
+    voto: z.object({
+      accion: z.enum(["sellar", "romper", "expiar", "disolver", "ver"]),
+      cual: z.string().optional().describe("Voto del catálogo (consultar_reglas votos) o «libre»"),
+      medio: z.enum(["pergamino", "grimorio", "oficiante", "mision"]).optional().describe("Sellar: pergamino, grimorio u oficiante. Expiar: oficiante o mision"),
+      oficiante: z.string().optional().describe("PNJ en escena o PJ que sabe de magia"),
+      libre: z.object({ beneficio: z.enum(["ataque", "dano", "salvaciones", "pruebas", "hechizos"]), carga: z.string(), atributo: z.enum(["fue", "des", "con", "int", "sab", "car"]) }).optional(),
+      motivo: z.string().optional().describe("Romper: qué lo vulnera. Expiar por mision: qué cumplió"),
+    }).optional().describe("Voto vinculante a la magia (solo partidas nuevas; difícil de sellar y con maldición al romperlo): consultar_reglas votos"),
     notas: z.string().optional().describe("Reemplaza las notas de la ficha"),
   }),
   anotar_herida: z.object({
@@ -1015,7 +1025,7 @@ const descripciones: Record<Nombre, string> = {
   guardar_personaje:
     "Crea o reemplaza la ficha completa de un personaje jugador. Úsala al terminar la creación de personaje.",
   modificar_personaje:
-    "Aplica cambios a la ficha de un personaje: daño/curación, oro, objetos, condiciones, subida de nivel.",
+    "Aplica cambios a la ficha de un personaje: daño/curación, oro, objetos, condiciones, subida de nivel; votos vinculantes (voto; consultar_reglas votos).",
   anotar_herida:
     "Anota (o borra con quitar) una herida de LECTURA en la ficha: texto libre sin efecto en el juego. Los ataques solo quitan PV; lo que sangra es la condición «hemorragia». Sin combate exige cita literal de la acción de un jugador de este turno.",
   detener_hemorragia:
@@ -1516,7 +1526,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
@@ -1602,6 +1612,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (e.oro_cambio) {
           p.oro = Math.max(0, p.oro + e.oro_cambio);
           cambios.push(`${e.oro_cambio > 0 ? "+" : ""}${e.oro_cambio} oro`);
+          if (e.oro_cambio > 0) lineasEstadoMod.push(...ecoVoto(p, { tipo: "oro" })); // voto de Pobreza: el eco avisa si se pasa del tope
           if (e.oro_cambio > 0 && partida.botinPendiente) partida.botinPendiente.oro = Math.max(0, partida.botinPendiente.oro - e.oro_cambio); // lo sugerido ya está aplicado: sin doble conteo
         }
         for (const o of e.agregar_objetos ?? []) {
@@ -1660,13 +1671,14 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           p.pericias = [...e.pericias];
           cambios.push(`pericias: ${e.pericias.join(", ")}`);
         }
+        const textoVoto = e.voto ? accionVoto(partida, p.nombre, e.voto) : ""; // votos vinculantes (reglas_votos): sellar, romper, expiar, disolver (tras objetos y oro del mismo cambio)
         if (e.notas !== undefined) p.notas = e.notas;
         if (partida.botinPendiente && !partida.botinPendiente.oro && !partida.botinPendiente.objetos.length) delete partida.botinPendiente;
         if (p.pv === 0) cambios.push("¡a 0 PV! (inconsciente)");
         { const fa = furiaPorArmadura(p); if (fa) { lineasEstadoMod.push(fa); avisoEstadoMod = [avisoEstadoMod, fa].filter(Boolean).join("\n"); } } // se puso una armadura de CA > 14 en plena furia: la furia termina
         return {
-          contenido: `Ficha actualizada:\n${fichaTexto(p)}${lineasEstadoMod.length ? `\n${lineasEstadoMod.join("\n")}` : ""}`,
-          aviso: [cambios.length ? `✏️  ${p.nombre}: ${cambios.join(" · ")}` : "", avisoEstadoMod].filter(Boolean).join("\n") || null,
+          contenido: `Ficha actualizada:\n${fichaTexto(p)}${lineasEstadoMod.length ? `\n${lineasEstadoMod.join("\n")}` : ""}${textoVoto ? `\n${textoVoto}` : ""}`,
+          aviso: [cambios.length ? `✏️  ${p.nombre}: ${cambios.join(" · ")}` : "", avisoEstadoMod, textoVoto ? `⛓ ${textoVoto.split("\n")[0]}` : ""].filter(Boolean).join("\n") || null,
         };
       }
       case "anotar_herida": {

@@ -31,6 +31,7 @@ import { REGLAS_BARBERO, REGLAS_BARBERO_RONDA } from "./barbero_base.js";
 import { REGLAS_CESTOS, REGLAS_RUNAS_HAEMA } from "./runas_haema_base.js";
 import { REGLAS_CAZADOR } from "./cazador.js";
 import { REGLAS_JURAMENTO } from "./juramento.js";
+import { REGLAS_VOTOS } from "./votos.js";
 import { REGLAS_FURIA } from "./furia.js";
 import { REGLAS_FURIA_ARMADURA } from "./furia_base.js";
 import { REGLAS_COMPANIA } from "./compania.js";
@@ -177,7 +178,7 @@ export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string
   return `## Acciones del motor (herramienta "motor")
 ${lineas.join("\n")}${aparte}${porNombre}
 - actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
-- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
+- consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | votos | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
 Si una acción falla por los datos, el error dice qué falta; consulta su esquema con consultar_reglas {tema: "accion", nombre}.`;
 }
 
@@ -304,6 +305,8 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return REGLAS_SABER;
     case "magia":
       return REGLAS_MAGIA;
+    case "votos":
+      return REGLAS_VOTOS;
     case "artes":
       return REGLAS_ARTES;
     case "arcos":
@@ -322,6 +325,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
     default:
-      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania, fama.`);
+      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, votos, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania, fama.`);
   }
 }

@@ -10,6 +10,7 @@ import { desventajaRacial, modoMiedoPersonaje, sentidoDelPeligro, ventajaRacial 
 import { tieneArte } from "./estilos_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 import { desventajaSalvacionDes } from "./armadura_clase_base.js";
+import { bonoVoto, penalizacionVoto } from "./votos_base.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 
@@ -18,7 +19,7 @@ export const mod = (v: number) => Math.floor((v - 10) / 2);
 
 /** Atributo efectivo: algunas criaturas roban atributos. */
 export function valor(p: Personaje, a: Atributo): number {
-  const base = p.atributos[a] - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0); // Tiburón: +1 DES en los niveles 5 y 13 (con nvl), derivado al vuelo y con tope
+  const base = Math.max(1, p.atributos[a] - penalizacionVoto(p, a)) - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0); // Tiburón: +1 DES en los niveles 5 y 13 (con nvl), derivado al vuelo y con tope
   // La furia del Berserker: la mitad de INT y CAR a cambio de +2 al modificador de FUE mientras dura.
   if (p.furia?.activa) {
     if (a === "int" || a === "car") return Math.floor(base / 2);
@@ -52,7 +53,7 @@ export function salvacion(
   const ef = efectos(p.condiciones);
   if (ef.falla.has(a))
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };
-  const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0);
+  const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0) + bonoVoto(p, "salv"); // el voto vigente suma a las salvaciones
   const miedo = modoMiedoPersonaje(p, opciones.contra); // el carácter ante el miedo: sereno, fanático, valiente, sin terror (ventaja) o cobarde (desventaja)
   const debil = desventajaRacial(p, opciones.contra) ?? miedo.desventaja ?? (a === "des" ? desventajaSalvacionDes(p) : null) ?? undefined; // la armadura de placas (Caballero, reglas nuevas)
   const desv = !!opciones.desventaja || !!debil || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)

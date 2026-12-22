@@ -16,6 +16,7 @@ import { iniciarHemorragia } from "./heridas.js";
 import { bonoFuriaLuna } from "./razas_reglas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
+import { bonoVoto, ecoVoto } from "./votos_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
 import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
@@ -1238,6 +1239,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
   if (at.tipo === "pj") { const bc = bonoClima(partida, at.p); if (bc.bono) { bono += bc.bono; desglose.push(bc.texto); } } // lluvia (Tritón, con estaciones)
   if (at.tipo === "pj" && !distancia) { const bcs = bonoAtaqueCestos(at.p); if (bcs) { bono += bcs; desglose.push(`Cestos de sangre ${signo(bcs)}`); } } // Flagelante: los cestos de sangre afilan su golpe cuerpo a cuerpo
+  if (at.tipo === "pj") { const bvo = bonoVoto(at.p, "ataque"); if (bvo) { bono += bvo; desglose.push(`voto ${signo(bvo)}`); } } // el voto vigente (Hierro, Sangre) suma al ataque
   let t = tirar(`1d20${signo(bono)}`, modo);
   let repetido = "";
   if (t.dados[0] === 1 && (of.repiteUno && at.tipo !== "criatura")) {
@@ -1311,6 +1313,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (d.dano && (resultado === "impacto" || resultado === "critico" || resultado === "roce")) {
     // En furia, +2 al daño cuerpo a cuerpo (y otros +2 con la Furia de la luna del Varg).
     const lunaMas = at.tipo === "pj" && (at.p.luna ?? 0) > 0 && !distancia ? bonoFuriaLuna(at.p) : 0; // +2 (con `reglas_razas`: +3 desde el nivel 9, +4 desde el 13)
+    const votoMas = at.tipo === "pj" ? bonoVoto(at.p, "dano") : 0; // el voto vigente (Piedad, Sangre) suma al daño
     const furiaMas = (at.tipo === "pj" && at.p.furia?.activa && !distancia ? 2 : 0) + lunaMas;
     // Castigo divino: dados de daño radiante (más contra no-muertos y malditos); gasta 5 PV de la reserva al impactar.
     let castigoStr = "";
@@ -1331,7 +1334,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
     else if (embestidaNota) lineas.push(`🔱 ${embestidaNota}`);
-    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr) : d.dano + presaStr + embStr) + (furiaMas ? `+${furiaMas}` : ""), !!d.repetir_bajos);
+    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr) : d.dano + presaStr + embStr) + (furiaMas + votoMas ? `+${furiaMas + votoMas}` : ""), !!d.repetir_bajos);
+    if (votoMas) lineas.push(`⛓ Voto: +${votoMas} al daño.`);
     // El radiante del Castigo NO es físico: se tira aparte y se suma al final, sin pasar por la armadura ni la resistencia de la Furia.
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;
     let radFinal = rad ? (resultado === "roce" ? Math.floor(rad.total / 2) : rad.total) : 0;
@@ -1620,6 +1624,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     lineas.push(`🔥 Senda de la Ceniza: la ceniza de ${ob.nombre} arde y quema a ${at.nombre} (${f} de fuego).`);
     aviso += `\n🔥 ${at.nombre} se quema (${f}).`;
   }
+  if (at.tipo === "pj") lineas.push(...ecoVoto(at.p, { tipo: "ataque", condicionesObjetivo: condsDe(ob), objetivo: ob.nombre })); // el voto podría estar vulnerándose: el DM decide
   if (notaElusivo) aviso += `\n${notaElusivo}`;
   if (avisoEstado) aviso += `\n${avisoEstado}`;
   return { texto: lineas.join("\n"), aviso, muerto, resultado, dano };

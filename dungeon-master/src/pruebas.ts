@@ -19,6 +19,7 @@ import { ventajaPrueba, type ContextoPrueba } from "./subespecies.js";
 import { ventajaPruebaDraconiana } from "./draconiano.js";
 import { ventajaPruebaRacial } from "./razas_buffs.js";
 import { visionEnOscuridad } from "./degollador_base.js";
+import { bonoVoto, ecoVoto } from "./votos_base.js";
 
 export const HABILIDADES: Record<string, { nombre: string; atributo: Atributo }> = {
   atletismo: { nombre: "Atletismo", atributo: "fue" },
@@ -171,15 +172,16 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const bonoComp = hab && competente ? comp * (pericia ? 2 : 1) : aprendiz ? Math.floor(comp / 2) : 0;
   const bc = bonoClima(partida, pj);
   const extra = d.bono ?? 0;
-  const bono = m + bonoComp + extra + bc.bono;
+  const bv = bonoVoto(pj, "hab", hab); // el voto vigente (Verdad, Vigilia, Camino, Pobreza…)
+  const bono = m + bonoComp + extra + bc.bono + bv;
   const t = tirar(`1d20${signo(bono)}`, modoP);
   let exito = t.total >= d.cd; // sin 20/1 automáticos en pruebas (solo en ataques y salvaciones de muerte)
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
-  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : ""].filter(Boolean).join(", ");
+  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : "", bv ? `voto ${signo(bv)}` : ""].filter(Boolean).join(", ");
   const notaRastro = razasNuevas && exito && esRastreo(hab, motivoT) ? ` 🐺 ${NOTA_RASTRO_FRESCO}` : ""; // Rastro fresco: pista concreta sin tirada extra si pasó hace menos de un día
   const notaVision = /oscurid|a oscuras|sin luz|noche|nocturn/.test(motivoT) && visionEnOscuridad(pj) > 0 ? ` 👁 Nota: ${pj.nombre} ve en la oscuridad a ${visionEnOscuridad(pj)} m (no cambia la tirada; la oscuridad MÁGICA sí la sufre salvo Pez linterna).` : "";
-  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP || ventajaArt) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP ?? ventajaArt}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}`, exito, margen: t.total - d.cd };
+  return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP || ventajaArt) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP ?? ventajaArt}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}${ecoVoto(pj, { tipo: "prueba", habilidad: hab }).map((x) => `\n${x}`).join("")}`, exito, margen: t.total - d.cd };
 }
 
 /** La competencia del personaje, con su desglose, para que el DM no la calcule a mano (el don arcano físico y la leyenda ya van incluidos). */

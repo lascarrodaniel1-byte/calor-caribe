@@ -17,6 +17,7 @@ import { textoArtificiero, type Automata, type Infusion, type Torreta } from "./
 import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
 import { textoJuramento } from "./juramento_base.js";
+import { VERSION_REGLAS_VOTOS, marcaVotos, penalizacionVoto, textoVotos, type VotoSellado } from "./votos_base.js";
 import { textoRecursos } from "./recursos.js";
 import { textoDadosGolpe } from "./dadosgolpe.js";
 import { textoRunasForja } from "./runas_forja_base.js";
@@ -160,6 +161,8 @@ export interface Personaje {
   ceniza_fija?: number;
   /** Juramento del Caballero Juramentado (ver juramento_base.ts). */
   juramento?: Juramento;
+  /** Votos vinculantes a la magia sellados (docs/VOTOS.md): solo existen en partidas con `reglas_votos`; hasta 2 con el don arcano mágico. */
+  votos?: VotoSellado[];
   /** Papeles de runas del Cazador de Brujas (ver cazador.ts). */
   papeles?: { hojas: number; estacas: number };
   mascota?: { tipo: "halcon" | "raton"; nombre: string };
@@ -220,6 +223,8 @@ export interface Partida {
   reglas_razas?: number;
   /** Interruptor de los pergaminos de aprendizaje (docs/PERGAMINOS.md): botín «Pergamino de <hechizo>» y estudio del Hechicero y el Druida. Solo `nuevaPartida` lo escribe; sin él, no sale ninguno y todo sigue como era. */
   reglas_pergaminos?: number;
+  /** Interruptor de los votos vinculantes a la magia (docs/VOTOS.md): botín raro de votos y sellado. Solo `nuevaPartida` lo escribe; sin él, no sale ninguno y el sellado da error. */
+  reglas_votos?: number;
   /** Interruptor de las mejoras de Artificiero y Druida (docs/ARTIFICIERO.md, docs/DRUIDA.md): paquete inicial, don arcano mágico y arma del autómata. Solo `nuevaPartida` lo escribe; sin él, todo como era. */
   reglas_clases?: number;
   /** Interruptor de «el DM arma tramas con el trasfondo de los personajes» (ganchos; docs/TRAMAS.md): solo `nuevaPartida` lo escribe; sin él, no hay trasfondo ni ganchos y todo sigue como era. */
@@ -294,7 +299,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -369,6 +374,7 @@ export function fichaCorta(p: Personaje): string {
   return (
     `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""} — ${p.raza} ${p.clase} nv. ${p.nivel} · PV ${p.pv}/${p.pv_max} · CA ${caTexto(p)}` +
     (nombresQueNoCuentan(p).length ? ` · 🚫 no cuenta: ${nombresQueNoCuentan(p).join(", ")}` : "") +
+    (marcaVotos(p) ? ` · ${marcaVotos(p)}` : "") +
     (p.condiciones.length ? ` · ${p.condiciones.join(", ")}` : "") +
     (heridas ? ` · Heridas: ${heridas}` : "") +
     (p.secuelas.length ? ` · ${p.secuelas.length} secuela(s)` : "")
@@ -392,7 +398,7 @@ export function fichaTexto(p: Personaje): string {
       (["fue", "des", "con", "int", "sab", "car"] as const)
         .map((k) => {
           const v = valor(p, k);
-          const marcas = [p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : ""].filter(Boolean);
+          const marcas = [p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : "", penalizacionVoto(p, k) ? `maldición del voto −${penalizacionVoto(p, k)}` : ""].filter(Boolean);
           return `${k.toUpperCase()} ${v}(${mod(v)})${marcas.length ? ` [${marcas.join(", ")}]` : ""}`;
         })
         .join(" "),
@@ -410,6 +416,7 @@ export function fichaTexto(p: Personaje): string {
     textoLeyenda(p),
     textoManos(p),
     textoJuramento(p),
+    textoVotos(p),
     textoCazador(p),
     textoDegollador(p),
     textoFlagelante(p),

@@ -23,6 +23,7 @@ import { nvl } from "./niveles.js";
 import { AYUDA_DRUIDA, esDruida } from "./druida_base.js";
 import { AYUDA_ARTIFICIERO, esArtificiero } from "./artificiero_base.js";
 import { PERSONALIDADES } from "./personalidades.js";
+import { ayudaVoto, nombreVoto, votosDe } from "./votos_base.js";
 import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
 
 export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo" | "personalidad" | "rasgo";
@@ -47,6 +48,7 @@ export function fichaClicable(p: Personaje): Segmento[][] {
   for (const i of p.idiomas ?? []) poner(IDIOMAS_NOMBRES[i] ?? i, "idioma", i);
   poner(p.don === "fisico" ? "Don arcano FÍSICO" : p.don === "magico" ? "Don arcano MÁGICO" : "", "don");
   for (const id of artesDe(p)) { const e = ESTILOS.find((x) => x.id === id); if (e) poner(`${e.nombre} (${NOMBRE_MAESTRIA[maestria(p)]})`, "estilo", id); }
+  for (const v of votosDe(p)) { const n = nombreVoto(v); if (n) poner(n, "rasgo"); } // voto vinculante: pulsar enseña beneficio, carga y maldición
   for (const k of Object.keys(esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : {})) poner(k, "rasgo"); // rasgos propios del Druida y del Artificiero, con su texto breve
   poner("Rasgos de nivel", "rasgos");
   poner(`nv. ${p.nivel}`, "nivel");
@@ -234,7 +236,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
         ? { titulo: "Hambre", cuerpo: [`Llevas ${m.horas} h sin comer. Sin comer aguantas 3 + tu mod. de CON días (mínimo 1): a la mitad de ese plazo tienes hambre (desventaja en pruebas), al cumplirlo estás famélico (también en ataques) y a las ${m.limite} h el agotamiento sube un nivel por día. Comer lo quita.`, "Come con las raciones del inventario (se lo pides al DM) o en una posada, de la caza o del camino."] }
         : { titulo: "Sed", cuerpo: [`Llevas ${m.horas} h sin beber. A las 12 h tienes sed (desventaja en pruebas), a las 24 h estás deshidratado (también en ataques) y a las ${m.limite} h el agotamiento sube un nivel por día. Beber lo quita.`, "Bebe del agua de tu odre (se lo pides al DM) o de un río, un pozo o una fuente."] };
     }
-    case "rasgo": { const t = (esDruida(p) ? AYUDA_DRUIDA : AYUDA_ARTIFICIERO)[nombre]; return { titulo: nombre, cuerpo: [t ?? "Rasgo de clase sin descripción."] }; }
+    case "rasgo": { const vv = votosDe(p).find((v) => nombreVoto(v) === nombre); if (vv) return { titulo: nombre, cuerpo: ayudaVoto(p, vv) }; const t = (esDruida(p) ? AYUDA_DRUIDA : AYUDA_ARTIFICIERO)[nombre]; return { titulo: nombre, cuerpo: [t ?? "Rasgo de clase sin descripción."] }; }
     case "rasgos": return ayudaClase(p);
   }
 }

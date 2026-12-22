@@ -1372,3 +1372,26 @@ Referencias en las mismas semillas (victorias frente al Flagelante base): Degoll
 **Lectura.** Meta ±8 puntos respecto a la clase base: se cumple con holgura en los cuatro niveles (la mayor subida, +3,3 del Dragón en el nivel 17, está dentro del ruido). No hace falta moderar ninguna. El Flagelante ya es la clase de mejor resultado de la tabla (por encima de las demás), así que las subclases se dejan deliberadamente suaves: especializan más que suman. El simulador no mide lo que más pesa del Maestro borracho (no hay ataques de oportunidad en él, ni la Finta con ventaja sostenida más allá del turno) ni del Yo astral (el alcance de 4-6 m: no se acerca ni retrocede), de ahí sus cifras casi planas; sí mide el aliento, la Ráfaga y el golpe elemental. La Merced se mide con la curación aplicada a los otros tres PJ del grupo (PV +1,2 a +2,8 puntos).
 
 **Aserciones de catálogo y tamaño.** El prompt fijo sigue en 59.454 caracteres (neto +0): la línea nueva de las subclases (96 caracteres) se compensa con texto recortado de la clase (sin cambiar ninguna regla). `t-regresion` lleva `NIVEL_SUBCLASE` en su lista de excepciones al desplazamiento.
+
+## 48. Votos vinculantes a la magia (decisión del usuario; propuesta a confirmar; solo partidas nuevas; `reglas_votos` 1)
+
+Reglas en `docs/VOTOS.md`; código en `src/votos_base.ts` (catálogo, bonos, maldición, ecos) y `src/votos.ts` (botín, sellar/romper/expiar/disolver). Sin herramientas nuevas (89): va en `modificar_personaje {voto}`. Beneficio aplicado por el motor real (ataque en `atacar`, daño, salvaciones, pruebas de habilidad, lanzamiento y CD de hechizos); la maldición resta al atributo en `valor()`.
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --votos --n-votos 1000 --niveles-votos 1,3,5,9,13,17 --lista-votos hierro,sangre,piedad,temple,pobreza,hilo,verdad` (semilla 1, motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; los **cuatro** PJ llevan el mismo voto —el peor caso, un grupo entero con voto—; mismos dados y encuentros que la columna sin voto; ruido de una celda ±3,1 puntos). Segunda pasada con el **tributo de Sangre simulado** (el primer combate del día empieza con el 80 % de los PV).
+
+| Nivel | Sin voto | Hierro (ataque +1/+1/+2) | Piedad (daño +1/+1/+2) | Sangre (ataque y daño), sin tributo | Sangre con tributo del 20 % |
+|---|---|---|---|---|---|
+| 1 | 82 % · PV 56 % | 84 % (+2,3) | 85 % (+3,6) | 88 % (+6,1) | 85 % (+2,8) · PV 47 % (−9,1) |
+| 3 | 94 % · 74 % | 96 % (+1,2) | 96 % (+1,9) | 96 % (+2,0) | 95 % (+0,7) · PV 59 % (−14,6) |
+| 5 | 96 % · 85 % | 97 % (+0,9) | 97 % (+1,5) | 98 % (+2,0) | 96 % (+0,1) · PV 68 % (−16,7) |
+| 9 | 99 % · 93 % | 99 % (+0,3) | 100 % (+0,5) | 99 % (+0,3) | 99 % (+0,2) · PV 75 % (−17,9) |
+| 13 | 100 % · 96 % | 100 % (+0,0) | 100 % (+0,2) | 100 % (+0,2) | 100 % (+0,1) · PV 77 % (−18,6) |
+| 17 | 100 % · 97 % | 100 % (+0,0) | 100 % (+0,0) | 100 % (+0,0) | — |
+
+Temple, Pobreza, Hilo, Verdad, Vigilia y Camino dan **+0,0** en el simulador: sus beneficios son salvaciones, pruebas de habilidad o hechizos contra criaturas, que el simulador no tira (las llama el DM; el simulador no resuelve el daño de los hechizos). Su valor es de exploración y social, no de combate.
+
+**Lectura.** Meta del encargo: ganancia **≤ +4 puntos en los niveles 5-13**. Se cumple con holgura: el máximo es **+2,0 puntos** (Sangre sin tributo, nivel 5) y baja a +0,2 en el 13, porque el grupo ya gana casi siempre. Con el tributo, Sangre cae a +0,1 / +0,2 puntos y **−16,7 / −18,6 puntos de PV restantes** en el primer combate: el voto cuesta de verdad. En el nivel 1 (fuera del rango pedido) Sangre sin tributo llega a +6,1; con tributo, +2,8 (y −9 puntos de PV). Por eso el coste de sellar (ofrenda de 100 + 50 × nivel po, 4 h y negociación, o un papel raro) se queda alto frente a una ganancia pequeña: el valor del voto es de carácter más que de potencia.
+
+**Botín.** `t-votos` mide con dados reales (1.200 botines por celda): jefe de peligro 4 ≈ 14 % de los botines llevan un papel de voto (banda 8-22 %), hallazgo de peligro 3 ≈ 3 % (1,2-6,5 %); saqueos, tiendas, peligro 1, categorías sin «documento» y equipo pedido: 0. El 75 % pergaminos y el 25 % grimorios.
+
+**Aserciones y tamaño.** El prompt fijo `sistemaWeb()` **no crece: 59.454 caracteres (neto +0)**; el catálogo compacto (`catalogoCompacto()`) crece 119 caracteres (29.086 → 29.205: el tema `votos` , la firma de `voto` y una línea en la descripción de `modificar_personaje`). Todo el detalle va en `consultar_reglas {tema: "votos"}` y en los retornos de herramienta; `t-votos` fija el tope de `sistemaWeb()` en 59.454 + 100.

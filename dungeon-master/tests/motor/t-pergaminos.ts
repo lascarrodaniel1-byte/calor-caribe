@@ -26,7 +26,7 @@ function mesa(antigua = false) {
 }
 const hechizo = (tipo: string, circulo: number) => HECHIZOS.find((h) => tipoDe(h) === tipo && h.circulo === circulo)!;
 const estudia = (m: ReturnType<typeof mesa>, quien: string, pergamino: string, extra: object = {}) => lanza(() => m.E("comprender_magia", { quien, pergamino, ...extra }));
-const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; const vistos: string[] = []; for (let i = 0; i < n; i++) { const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x) => /^- (Pergamino|Grimorio) de /.test(x)); if (l.length) con++; total += l.length; vistos.push(...l); } return { con, total, vistos }; };
+const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; const vistos: string[] = []; for (let i = 0; i < n; i++) { const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x) => /^- (Pergamino|Grimorio) de (?!voto: )/.test(x)); if (l.length) con++; total += l.length; vistos.push(...l); } return { con, total, vistos }; };
 
 // ---- 1. Botín: sin el interruptor, nada; con él, con frecuencia razonable y círculo ligado al peligro
 { const m = mesa(true);
@@ -41,7 +41,7 @@ const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; cons
   t(j.con / n > 0.2 && j.con / n < 0.65, "jefe P4: un botín de cada tres o cuatro (2 intentos de ~35 %)", String(j.con / n));
   t(c.total === 0, "las tiendas nunca venden pergaminos");
   const p1 = botines(m.P, n, { origen: "jefe", peligro: 1, cantidad: 3 }), p5 = botines(m.P, n, { origen: "jefe", peligro: 5, cantidad: 3 });
-  const circ = (v: string[]) => v.map((x) => { const nombre = /^- (?:Pergamino|Grimorio) de (.+?) \[O\d+\]/.exec(x)![1]; return HECHIZOS.find((h) => h.nombre === nombre)!.circulo; });
+  const circ = (v: string[]) => v.map((x) => { const nombre = /^- (?:Pergamino|Grimorio) de (?!voto: )(.+?) \[O\d+\]/.exec(x)![1]; return HECHIZOS.find((h) => h.nombre === nombre)!.circulo; });
   t(Math.max(...circ(p1.vistos)) <= 1 && Math.max(...circ(h2.vistos)) <= 2 && Math.max(...circ(p5.vistos)) === 4, "el círculo del hechizo sigue al peligro (P1 ≤ 1, P2 ≤ 2, P5 llega a 4)", `${Math.max(...circ(p1.vistos))} ${Math.max(...circ(h2.vistos))} ${Math.max(...circ(p5.vistos))}`);
   const ci = circ(p5.vistos); const raros = ci.filter((x) => x >= 3).length / ci.length;
   t(raros > 0.1 && raros < 0.45, "los círculos altos (3-4) son una minoría de los que salen en un P5", String(raros));

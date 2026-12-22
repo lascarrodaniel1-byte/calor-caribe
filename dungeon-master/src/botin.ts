@@ -6,6 +6,7 @@ import { buscarCriatura } from "./bestiario.js";
 import { bonusDe, enMar, familiaDe } from "./encuentros.js";
 import { tesoroGuarida } from "./guarida.js";
 import { extrasPergamino } from "./pergaminos.js";
+import { extrasVoto } from "./votos.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { buscarTema, TEMAS } from "./saber.js";
 import type { Partida } from "./estado.js";
@@ -107,6 +108,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
     const r = generarBotin(partida, b);
     const dm = [r.dm], jug = r.jugadores ? [r.jugadores] : [];
     extrasPergamino(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_pergaminos
+    extrasVoto(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_votos (jefes y hallazgos de peligro 2 o más)
     lineaOro(partida, b, PELIGRO_POR_DEFECTO, false, dm, jug);
     objetosPendientes(partida, b, dm);
     if (!partida.botinPendiente?.oro && !partida.botinPendiente?.objetos.length) delete partida.botinPendiente;
@@ -189,7 +191,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
   }
 
   // (2 ter) Un pergamino o grimorio de hechizo (solo en partidas con reglas_pergaminos; nunca con equipo o clase pedidos)
-  if (!forzarEquipo) extrasPergamino(partida, b, peligro, dm, jug, b.categorias);
+  if (!forzarEquipo) { extrasPergamino(partida, b, peligro, dm, jug, b.categorias); extrasVoto(partida, b, peligro, dm, jug, b.categorias); } // votos: solo con reglas_votos
 
   // (3) Oro sugerido (nunca se aplica solo) y (4) extras de siempre: Behelit, catalizador y viales
   lineaOro(partida, b, peligro, cofre, dm, jug);

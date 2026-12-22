@@ -27,6 +27,7 @@
 //     --don          (con --artificiero o --druida) el Artificiero y el Druida nacen con el don arcano MÁGICO (BALANCE §43 y §44b); --arma: el autómata empuña un hacha a dos manos desde el nivel 9
 //     --druida       solo la tabla del DRUIDA (BALANCE §44): el grupo con Druida (sustituye al último PJ) con dos políticas (solo, completo: invoca, ordena y lanza) frente al grupo sin él, mismos dados y encuentros (--n-dru N · --niveles-dru 1,5,9,13 · --politicas solo,completo · --ajuste-dru pvMult=0.8,bonoDano=-1)
 //     --subclase     solo la tabla de las SUBCLASES DEL FLAGELANTE (BALANCE §47): el grupo con un Flagelante (último puesto) sin subclase y con cada una (usa sus rasgos al empezar su turno) frente a otras clases en ese puesto, mismos dados y encuentros (--n-sub N · --niveles-sub 5,9,13 · --subclases merced,astral,dragon,borracho · --refs "Degollador,Berserker de Ceniza")
+//     --votos        solo la tabla de los VOTOS VINCULANTES (BALANCE §48): los cuatro PJ con el mismo voto activo (beneficio aplicado por el motor; la carga y el tributo de Sangre no se simulan) frente a sin voto, mismos dados y encuentros (--n-votos N · --niveles-votos 5,9,13 · --lista-votos hierro,sangre,…)
 //     --json ruta    vuelca los resultados en JSON
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -53,6 +54,7 @@ import { rumbo } from "../../src/espacio.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { blancosRafaga } from "../../src/subclases_flagelante_base.ts";
+import { tributoVoto } from "../../src/votos_base.ts";
 import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
 import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
 import { AJUSTE as AJUSTE_DRU, maxActivos as maxActivosDru, gastarEspaciosDru, R_ESPIRITU, R_BESTIA } from "../../src/druida_base.ts";
@@ -133,7 +135,7 @@ function pvMax(c: string, nivel: number, con: number): number {
   return Math.max(1, d + m + (nivel - 1) * (Math.floor(d / 2) + 1 + m));
 }
 
-interface OpcionesGrupo { nivel: number; indice: number; /** Subclase del Flagelante (solo --subclase): id o nombre, y el elemento del Dragón ascendente. */ subclase?: string; elemento?: string; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean; /** Rasgos de personalidad de los cuatro PJ. */ personalidad?: string[]; /** Veteranía de los cuatro PJ (por defecto, la del nivel). */ veterania?: string }
+interface OpcionesGrupo { nivel: number; indice: number; /** Votos vinculantes activos de los cuatro PJ (solo --votos): ids del catálogo. */ votos?: string[]; /** Subclase del Flagelante (solo --subclase): id o nombre, y el elemento del Dragón ascendente. */ subclase?: string; elemento?: string; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean; /** Rasgos de personalidad de los cuatro PJ. */ personalidad?: string[]; /** Veteranía de los cuatro PJ (por defecto, la del nivel). */ veterania?: string }
 interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: string[]; plantillas: Record<string, Plantilla> }
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
@@ -168,6 +170,8 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     if (o.veterania) extra.veterania = o.veterania;
     const r = E("guardar_personaje", { don_arcano: (cl === "Artificiero" || cl === "Druida") && flag("don"), nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: [...t.inventario, ...(o.luz && j === 0 ? ["Antorcha"] : []), ...(cl === "Artificiero" && flag("arma") ? ["Hacha a dos manos"] : [])], ...extra });
     if (r.error) anotar(`guardar_personaje rechazado (${cl}/${raza}): ${r.contenido.slice(0, 80)}`);
+    if (o.votos?.length) (p.personajes[nombre] as unknown as { votos: unknown }).votos = o.votos.map((id) => ({ id, medio: "pergamino" })); // el beneficio lo aplica el motor real; sin ritual
+    if (o.votos?.length) { const pp = p.personajes[nombre]; const tr = tributoVoto(pp); if (tr) pp.pv = Math.max(1, pp.pv - tr); } // el tributo de Sangre: el primer combate del día empieza con ese menos
     if (cl === "Flagelante" && o.subclase) { const h = E("modificar_personaje", { nombre, subclase: o.subclase, ...(o.elemento ? { elemento: o.elemento } : {}) }); if (h.error) anotar(`Flagelante: subclase rechazada: ${h.contenido.replace(/\s+/g, " ").slice(0, 90)}`); }
     if (cl === "Druida") { const h = E("modificar_personaje", { nombre, agregar_hechizos: HECHIZOS_SIM_DRU(o.nivel) }); if (h.error) anotar(`Druida: hechizos rechazados: ${h.contenido.replace(/\s+/g, " ").slice(0, 90)}`); }
     const e = E("empunar", t.dosManos ? { quien: nombre, principal: t.principalArma, a_dos_manos: true } : { quien: nombre, principal: t.principalArma, ...(t.secundaria ? { secundaria: t.secundaria } : {}) });
@@ -802,9 +806,35 @@ function tablaSubclases() {
   console.log(`(${seg()})`);
 }
 
+/** Votos vinculantes (BALANCE §48): los cuatro PJ con el mismo voto activo contra el mismo grupo sin voto; mismos dados y encuentros. */
+function tablaVotos() {
+  const nm = Number(opt("n-votos", String(Math.max(N, RAPIDO ? 200 : 600))));
+  const niveles = opt("niveles-votos", "5,9,13").split(",").map(Number);
+  const lista = opt("lista-votos", "hierro,sangre,piedad,temple,pobreza,hilo,verdad").split(",").filter(Boolean);
+  const veterania = opt("veterania", "curtido");
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  console.log(`\n=== VOTOS VINCULANTES (encuentros del sorteo real sin jefes; los cuatro PJ con el mismo voto; mismos dados; n=${nm}/nivel, veteranía ${veterania}, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (Δ puntos vs sin voto) · PV restantes% (Δ). Meta: ganancia ≤ +4 puntos en los niveles 5-13. El tributo de Sangre se simula (el primer combate del día empieza con el 80 % de los PV); las cargas no.\n");
+  const cols: { id: string; votos?: string[] }[] = [{ id: "sin voto" }, ...lista.map((id) => ({ id, votos: [id] }))];
+  console.log(pad("Nivel", 7) + cols.map((c) => pad(c.id, 26)).join(""));
+  const salida: Celda[] = [];
+  for (const nv of niveles) {
+    const cs = cols.map((col) => correrCelda(`votos|${col.id}|n${nv}`, `${col.id} · nivel ${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania, ...(col.votos ? { votos: col.votos } : {}) } as never);
+      return simularCombate(sc, nombresUnicos(defs), {});
+    }, `votos|n${nv}`));
+    salida.push(...cs);
+    const b = cs[0];
+    console.log(pad(String(nv), 7) + cs.map((c, k) => { const dv = (100 * (c.victorias - b.victorias)) / c.n, dp = 100 * (c.pvFrac - b.pvFrac); return pad(k === 0 ? `${pct(c.victorias / c.n)} · ${pct(c.pvFrac)}` : `${pct(c.victorias / c.n)} (${dv >= 0 ? "+" : ""}${dv.toFixed(1)}) · ${pct(c.pvFrac)} (${dp >= 0 ? "+" : ""}${dp.toFixed(1)})`, 18); }).join(""));
+  }
+  console.log(`(ruido de una celda con n=${nm}: ±${(100 * 1.96 * Math.sqrt(0.25 / nm)).toFixed(1)} puntos)`);
+  resultados.votos = salida;
+  console.log(`(${seg()})`);
+}
+
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("subclase");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("subclase") || flag("votos");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
@@ -812,6 +842,7 @@ if (flag("flagelante")) tablaFlagelante();
 if (flag("artificiero")) tablaArtificiero();
 if (flag("druida")) tablaDruida();
 if (flag("subclase")) tablaSubclases();
+if (flag("votos")) tablaVotos();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();
