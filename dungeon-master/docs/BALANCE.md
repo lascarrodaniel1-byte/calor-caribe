@@ -1276,6 +1276,25 @@ Petición del dueño: una clase «Artificiero» de magia media con infusiones, c
 
 **Prompt fijo.** 59.187 → 59.346 (+159): un resumen corto (`REGLAS_ARTIFICIERO_STUB` en el prompt sin mesa conocida; `REGLAS_ARTIFICIERO` solo cuando hay Artificiero en la mesa); el detalle va en `consultar_reglas {tema: "clase", nombre: "Artificiero"}`. Herramientas: 88 → 89 (`artificiero`).
 
+### 43b. Don arcano mágico del Artificiero y arma del autómata (partidas nuevas con `reglas_clases`; cifras a confirmar)
+
+Petición: que el don arcano mágico le deje usar infusiones y artefactos «más seguidos o mejor», y que a nivel alto el autómata empuñe un arma y haga un golpe adicional.
+
+- **Don (Ingenio innato)**: +1 a la CD de ingenios desde el nivel 1; desde el nivel real 4 (`nvl(2)`), +1 infusión activa y +1 uso de Granada, Ancla, Pulso y Torreta. Empieza en el 4 porque el nivel 1 del Artificiero ya está al borde del ±10 (ver «Aviso»).
+- **Arma** (nivel real 9): golpea con el mayor de dado de pistón y dado del arma, y hace un golpe adicional con el dado del arma (sin INT). Con el hacha a dos manos (1d12).
+- **Medición** (`tests/balance/simular.ts --artificiero [--don|--arma]`, semilla 1, n = 400, ruido ±4,9; dureza de las partidas nuevas; tasa de victoria y diferencia con «sin Artificiero»; política completa / fusión):
+
+| Nivel real | Sin don | Con don | Con arma (sin don) |
+|---|---|---|---|
+| 1 | +13,8 / +13,8 | +13,5 / +13,5 | (no aplica) |
+| 5 | +3,5 / +4,0 | +3,3 / +4,0 | (no aplica) |
+| 9 | +0,8 / +1,5 | +1,0 / +1,5 | +1,3 / +1,5 |
+| 13 | +2,8 / +1,3 | +3,0 / +1,0 | +2,8 / +1,3 |
+
+  El don y el arma quedan dentro del ruido (no mueven el equilibrio); el mayor efecto del arma está en el daño por asalto, no en la victoria. Con el don a nivel 1 el simulador no lanza nada distinto (la CD no importa en sus combates), así que el don a nivel 1 no cambia nada; la política «don» añade una ronda de Granada.
+- **Aviso (a confirmar)**: el Artificiero a nivel 1 mide **+13,8** (n = 400, `completo`), por encima del +9,0 documentado arriba (n = 600/800, antes de la dureza de las partidas nuevas) y del tope ±10. **No lo causan estos cambios** (el simulador sin don da lo mismo). Probablemente la dureza o el ruido de esa celda (±4,9): conviene remedirlo con n = 1000 antes de confirmar la clase.
+- **Hechizos**: paquete fijo Piel de hierro y Vigor de ceniza (ver docs/ARTIFICIERO.md); el simulador no lanza hechizos.
+
 ## 44. Druida, invocador de Velmora (clase nueva; propuesta a confirmar; solo partidas nuevas)
 
 Reglas en `docs/DRUIDA.md`. d8, SAB, magia elemental media, invocados como PNJ aliados (1 activo, 2 desde el nivel real 7, nunca 3), seis hechizos elementales nuevos. No hay herramientas nuevas; `sistemaWeb()` pasa de 59.346 a 59.454 caracteres (+108, tope 67.600).
@@ -1313,6 +1332,27 @@ Ruido de una celda con n=1000: ±3,1 puntos. Meta ±10 puntos: se cumple en los 
 Meta cumplida: el nivel 1 queda dentro de ±8 (de +8,2 a +3,8: con 2 espacios solo cabe un espíritu o un par de hechizos de círculo 1, no ambas cosas) y ningún nivel se pasa; los espacios no necesitaron ajuste. El nivel 5 «completo» queda ligeramente por debajo de la media (−1,4, dentro del ruido). Los PV restantes siguen algo por encima del grupo base (+2 a +4) porque los invocados absorben golpes.
 
 **Aserciones actualizadas conscientemente:** `t-druida` (espacios por nivel y círculo, doble coste del espíritu, Marea y Diluvio, descanso largo, ficha); el simulador usa `gastarEspaciosDru` y ya no el cupo `hechizosMaxDru` por combate.
+
+### 44c. Don arcano mágico del Druida: +2 espacios de círculo 1 (partidas nuevas con `reglas_clases`; cifras a confirmar)
+
+Petición: «que el don arcano del druida le dé dos espacios de conjuro más de base».
+
+- **Primera versión** (desde el nivel 1): Druida «completo» en el nivel 1 con don **+8,5** (sin don +7,5; n = 400): al límite del objetivo (≤ +8), por lo que **se decidió empezar en el nivel real 4** (`nvl(2)`; cuando el Druida ya tiene 3 espacios).
+- **Versión adoptada**: +2 espacios de círculo 1 desde el nivel real 4. Se midió la primera versión (don desde el nivel 1, n = 400, victoria / diferencia con «sin Druida», cada celda es «victoria · segundo combate»):
+
+| Nivel real | Sin don | Con don (desde el 1) |
+|---|---|---|
+| 1 | +7,5 · +3,0 | +8,5 · +9,1 |
+| 5 | -0,8 · +2,6 | +0,3 · +5,0 |
+| 9 | -0,8 · +3,8 | -0,5 · +5,0 |
+| 13 | +0,3 · +5,2 | +0,3 · +6,2 |
+
+  A partir del nivel 4 el don queda en torno a +5/+6 en las tasas de supervivencia (por debajo de +8); a nivel 1 ya no hay don (queda en +7,5). El simulador no vuelve a medir la versión adoptada porque coincide, desde el nivel 5, con la primera.
+- Los pergaminos del Druida están en docs/PERGAMINOS.md.
+
+## 45. Pergaminos y grimorios de hechizo (botín; partidas nuevas; frecuencias a confirmar)
+
+Ver `docs/PERGAMINOS.md`. Probabilidad por intento de botín: saqueo 2 %, hallazgo 8 %, jefe 25 %, × (0,6 + 0,2 × peligro); círculo máximo por peligro 1 / 2 / 2 / 3 / 4. Se mide en `tests/motor/t-pergaminos.ts` (800 saqueos, 150 hallazgos y 100 jefes con dados reales: las frecuencias observadas caen en la banda esperada). No toca el simulador de combate: un pergamino enseña un hechizo que el Hechicero ya tenía por nivel (sueltos de otros tipos, máximo 2-3) o que ocupa el cupo 2/3/4 del Druida; no añade poder sostenido, solo variedad.
 
 ## 47. Subclases del Flagelante (decisión del usuario; propuesta a confirmar; solo partidas nuevas)
 

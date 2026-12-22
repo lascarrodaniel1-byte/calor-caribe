@@ -344,6 +344,8 @@ export interface MagiaPersonaje {
   origen?: "noble" | "rico" | "don";
   /** Hechicero: hechizos que inventó él mismo (máximo 2: uno en maestro y otro en archimago), de su primer tipo; permanentes. */
   inventados?: Hechizo[];
+  /** Hechicero sin don: hechizos de otro tipo que aprendió de un pergamino o grimorio (docs/PERGAMINOS.md; máximo 2, 3 desde archimago); los lanza aunque no domine ese tipo. */
+  sueltos?: string[];
 }
 
 /** Los dones arcanos son de dos tipos: físico y mágico. */
@@ -442,12 +444,13 @@ export function textoMagia(m: MagiaPersonaje | undefined, p?: Personaje): string
     .filter(Boolean)
     .join(" · ");
   const hechicero = m.tipos ? `\n  Tipos de magia: ${m.don ? "todos (don arcano)" : m.tipos.join(", ")}${m.origen ? ` · origen ${m.origen}` : ""} · licencia de la Inquisición: ${m.don ? "todos los tipos licenciados (tutela por el don arcano)" : m.licencias?.length ? m.licencias.map((t) => nombreEscuelaHechiceria(t)).join(", ") : "ninguna (hereje si lo descubren)"}` : "";
+  const sueltos = m.sueltos?.length ? `\n  Hechizos sueltos de pergamino (${m.sueltos.length}): ${m.sueltos.join(", ")}` : "";
   const inventados = m.inventados?.length ? `\n  Hechizos inventados (${m.inventados.length}/2): ${m.inventados.map((h) => `${h.nombre} (círculo ${h.circulo})`).join(", ")}` : "";
   const pend = p ? capitulosPorEstudiar(p) : [];
   const capitulos = pend.length
     ? `\n  Capítulos por estudiar (hueco de tipo ${m.tipos!.length}/${tiposMax(p!.nivel, false, tiene(p!, "discipulo_de_escuela") ? 1 : 0)}; aprender_tipo {quien, tipo, cita}, 8 h de estudio): ${pend.filter((id) => buscarTipo(id)!.licenciado).join(", ")} · magia negra, sin licencia: ${pend.filter((id) => !buscarTipo(id)!.licenciado).join(", ") || "ninguna"}`
     : "";
-  return `  Magia: ${m.maestria} (${m.don && m.tipos ? "todas las escuelas" : m.escuelas.join(", ")}) · ${m.hechizos.join(", ") || "sin hechizos"}${hechicero}${inventados}${capitulos}${tributos ? `\n  Tributos: ${tributos}` : ""}`;
+  return `  Magia: ${m.maestria} (${m.don && m.tipos ? "todas las escuelas" : m.escuelas.join(", ")}) · ${m.hechizos.join(", ") || "sin hechizos"}${hechicero}${inventados}${sueltos}${capitulos}${tributos ? `\n  Tributos: ${tributos}` : ""}`;
 }
 
 // ---------------------------------------------------------------- catalizadores
@@ -519,8 +522,9 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   }
   const h = d.hechizo_nuevo ?? (d.hechizo ? buscarHechizoDe(p, d.hechizo) : undefined);
   if (!h) throw new Error(`No conozco el hechizo "${d.hechizo}". Usa uno de la lista (consultar_reglas magia) o descríbelo con hechizo_nuevo.`);
-  if (!m.escuelas.includes(h.escuela)) throw new Error(`${p.nombre} no domina la escuela de ${h.escuela} (domina: ${m.escuelas.join(", ") || "ninguna"}).`);
-  if (p.clase === "Hechicero" && !m.don) {
+  const suelto = p.clase === "Hechicero" && !!m.sueltos?.some((x) => x.toLowerCase() === h.nombre.toLowerCase()); // aprendido de un pergamino: no exige dominar su tipo
+  if (!suelto && !m.escuelas.includes(h.escuela)) throw new Error(`${p.nombre} no domina la escuela de ${h.escuela} (domina: ${m.escuelas.join(", ") || "ninguna"}).`);
+  if (p.clase === "Hechicero" && !m.don && !suelto) {
     const tipos = m.tipos ?? tiposDeEscuelas(m.escuelas);
     if (!tipos.includes(tipoDe(h))) throw new Error(`${p.nombre} comprende la magia de ${tipoDe(h)} pero no la domina: solo ha estudiado ${tipos.join(", ")}. Para lanzar ${h.nombre} necesita estudiar ese tipo en una escuela (aprender_tipo; puede dominar ${tiposMax(p.nivel, false)} a su nivel).`);
   }
@@ -803,6 +807,7 @@ La magia es rara y temida. La Inquisición persigue a los magos sin licencia y l
 - Quién sabe magia: casi nadie. El Hechicero es el único mago de verdad (adepto, un tipo de magia al empezar y hasta tres con el nivel —el del don arcano, todos—, suma su competencia; ver las reglas del Hechicero). Un guerrero solo la usa si nació con el don arcano MÁGICO (el DM tira un d20 por cada personaje nuevo ANTES de crearlo: 19 = don físico, 20 = don mágico) o si es de élite y la aprendió en la historia con un maestro, un grimorio o un pacto, tras mucho esfuerzo (modificar_personaje con maestria "iniciado": recibe la magia de su estilo). Estilo de cada clase: ${Object.entries(MAGIA_CLASE).filter(([c]) => c !== "Hechicero").map(([c, x]) => `${c}: ${x.hechizos.join(", ")}`).join("; ")}. Entre los PNJ, igual: los soldados, aldeanos y mercaderes no saben magia; solo algunos veteranos de élite (inquisidores de alto rango, cazadores de brujas curtidos, caballeros de órdenes antiguas) y unos pocos dotados.
 - Subir de maestría o aprender hechizos exige maestros, grimorios o pactos, y tiempo (modificar_personaje con maestria, agregar_escuelas o agregar_hechizos).
 - Hechicero, tipos nuevos: el segundo (nivel 7) y el tercer tipo (nivel 11) aparecen en su grimorio como «Capítulos por estudiar» (ficha); los estudia él solo con aprender_tipo {quien, tipo, cita}, sin maestro: 8 h de reloj (pide la cita del jugador, como todo salto de 6 h o más). La escuela con licencia de la Inquisición «enseña» los licenciados; la magia negra (sombra, necromancia) no tiene licencia: sabor y aviso para ti, no un requisito. Un tipo que ya domina no se estudia otra vez, y sin hueco de tipo no se estudia.
+- Pergaminos y grimorios de hechizo (solo partidas nuevas; botín «Pergamino de <hechizo>» —círculos 0-2, se gasta— y «Grimorio de <hechizo>» —círculos 3-4, no se gasta—, de saqueos, hallazgos y jefes): comprender_magia {quien, pergamino, sustituir?}. Solo el Hechicero y el Druida. ESTUDIO: 1 h de reloj por círculo (mínimo 1) y prueba de Arcanos (Hechicero) o Naturaleza (Druida) contra CD 10 + 2 × círculo; si falla, el papel sigue (fallo por 5 o más: el pergamino se estropea). Con el don arcano MÁGICO, solo con leerlo (sin tiempo ni prueba). Círculo hasta el que domina. El Druida: solo su lista elemental y su cupo (2/3/4; lleno, «sustituir»). El Hechicero sin don: lo de sus tipos ya está en su grimorio; el papel le da un hechizo SUELTO de otro tipo (máximo 2, 3 desde el nivel 11) que lanza sin dominar el tipo. Artificiero y Cantor de Pira no aprenden de papeles.
 - Hechicero, hechizos inventados (inventar_hechizo {quien, nombre, circulo, efecto, salvacion?, dano?, tipo_dano?, estado?, duracion?, cita}): solo si un jugador lo pide (cita literal). Maestro (nivel 7) inventa UNO y archimago (nivel 11) otro más: 2 en total, siempre de su PRIMER tipo, de cualquier círculo hasta el de su rango (maestro 3, archimago 4), con nombre único que no choque con el catálogo y efecto de 15-240 caracteres sin dados. Daño máximo por círculo (tipo_dano canónico: fuego, frío, eléctrico, necrótico…): 0 → 1d6; 1 → 2d10; 2 → 4d8; 3 → 8d6; 4 → 10d8 (se mide por la media: 5d10 vale como 8d6). Estados (siempre con salvación): cegado, ensordecido, ralentizado, derribado, asustado, envenenado, debilitado y quemado desde el círculo 1; retenido, hechizado y agarrado desde el 2; aturdido y paralizado desde el 3. Duración máxima: 3 asaltos en el círculo mínimo del estado, 5 con uno más y 10 (1 minuto) con dos o más. Matar, petrificar o dormir son del círculo 5: no se inventan. Queda en su grimorio para siempre y se lanza con lanzar_hechizo como cualquier hechizo de ese círculo (mismo coste en calor, aliento o lo que cobre su tipo).
 - Hechizos de referencia por tipo de magia: ${TIPOS_MAGIA.map((t) => `${t.nombre}: ${HECHIZOS.filter((h) => tipoDe(h) === t.id).sort((a, b) => a.circulo - b.circulo).map((h) => `${h.nombre} (${h.circulo})`).join(", ")}`).join(" | ")}. Puedes improvisar otros con hechizo_nuevo, respetando escuela, círculo y precio.
 - Los PNJ magos pagan el mismo precio: que se note en la ficción (manos quemadas, labios azules, canas prematuras).`;

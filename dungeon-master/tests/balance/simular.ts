@@ -24,6 +24,7 @@
 //                    sustituye; mismos dados y encuentros del sorteo real (--n-bardo N · --niveles-bardo 1,3,5,7,9,13 · --apoyo himno,inspiracion,todo · --veterania recluta|curtido|veterano)
 //     --flagelante   solo la tabla del FLAGELANTE (BALANCE §31): runas de Haema y Cestos de sangre por separado y juntos, por clase (--n N · --variantes base,runas,cestos,ambos · --encuentros id,id · --por-encuentro · --flag-build aguante|ofensa|runa:region,… · --ajuste '{"haema":{…},"cestos":{…}}')
 //     --artificiero  solo la tabla del ARTIFICIERO (BALANCE §43): el grupo con Artificiero (sustituye al último PJ) con tres políticas (solo, completo, fusion) frente al grupo sin él, mismos dados y encuentros (--n-art N · --niveles-art 1,5,9,13 · --politicas solo,completo,fusion · --ajuste-art campo=valor,…)
+//     --don          (con --artificiero o --druida) el Artificiero y el Druida nacen con el don arcano MÁGICO (BALANCE §43 y §44b); --arma: el autómata empuña un hacha a dos manos desde el nivel 9
 //     --druida       solo la tabla del DRUIDA (BALANCE §44): el grupo con Druida (sustituye al último PJ) con dos políticas (solo, completo: invoca, ordena y lanza) frente al grupo sin él, mismos dados y encuentros (--n-dru N · --niveles-dru 1,5,9,13 · --politicas solo,completo · --ajuste-dru pvMult=0.8,bonoDano=-1)
 //     --subclase     solo la tabla de las SUBCLASES DEL FLAGELANTE (BALANCE §47): el grupo con un Flagelante (último puesto) sin subclase y con cada una (usa sus rasgos al empezar su turno) frente a otras clases en ese puesto, mismos dados y encuentros (--n-sub N · --niveles-sub 5,9,13 · --subclases merced,astral,dragon,borracho · --refs "Degollador,Berserker de Ceniza")
 //     --json ruta    vuelca los resultados en JSON
@@ -162,7 +163,7 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     const t = PLANTILLAS[cl];
     let ir = o.indice * 3 + j * 2;
     // El Draconiano de Hollín no puede ser Hechicero (sin don mágico no hay Hechicero): en la rotación, el Hechicero salta a la raza siguiente.
-    if (!o.razas?.[j] && (cl === "Hechicero" || cl === "Cantor de Pira") && RAZAS_TIERRA[ir % RAZAS_TIERRA.length] === "Draconiano de Hollín") ir++;
+    if (!o.razas?.[j] && (cl === "Hechicero" || cl === "Cantor de Pira" || (flag("don") && (cl === "Artificiero" || cl === "Druida"))) && RAZAS_TIERRA[ir % RAZAS_TIERRA.length] === "Draconiano de Hollín") ir++;
     const raza = o.razas?.[j] ?? RAZAS_TIERRA[ir % RAZAS_TIERRA.length];
     const atr = { ...t.serie } as Record<Atr, number>;
     for (const [k, v] of Object.entries(bonosRaza(raza))) atr[k as Atr] += v as number;
@@ -174,7 +175,7 @@ function montarGrupo(o: OpcionesGrupo): Escena {
     if (raza === "Humano del Faro") extra.dote = "Terco";
     if (o.personalidad) extra.personalidad = o.personalidad;
     if (o.veterania) extra.veterania = o.veterania;
-    const r = E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: o.luz && j === 0 ? [...t.inventario, "Antorcha"] : t.inventario, ...extra });
+    const r = E("guardar_personaje", { don_arcano: (cl === "Artificiero" || cl === "Druida") && flag("don"), nombre, jugador: nombre, genero: "Femenino", raza, clase: cl, nivel: o.nivel, pv_max: pvMax(cl, o.nivel, atr.con), ca: t.ca, atributos: atr, inventario: [...t.inventario, ...(o.luz && j === 0 ? ["Antorcha"] : []), ...(cl === "Artificiero" && flag("arma") ? ["Hacha a dos manos"] : [])], ...extra });
     if (r.error) anotar(`guardar_personaje rechazado (${cl}/${raza}): ${r.contenido.slice(0, 80)}`);
     if (cl === "Flagelante" && o.subclase) { const h = E("modificar_personaje", { nombre, subclase: o.subclase, ...(o.elemento ? { elemento: o.elemento } : {}) }); if (h.error) anotar(`Flagelante: subclase rechazada: ${h.contenido.replace(/\s+/g, " ").slice(0, 90)}`); }
     if (cl === "Druida") { const h = E("modificar_personaje", { nombre, agregar_hechizos: HECHIZOS_SIM_DRU(o.nivel) }); if (h.error) anotar(`Druida: hechizos rechazados: ${h.contenido.replace(/\s+/g, " ").slice(0, 90)}`); }
@@ -252,6 +253,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const pos = (n: string) => p.plano?.puntos[n];
   const dist = (a: string, b: string) => { const x = pos(a), y = pos(b); return x && y ? Math.hypot(x.x - y.x, x.y - y.y) : Infinity; };
   const vivosEnem = () => nombres.filter((n) => (p.jefes[n]?.pv ?? 0) > 0);
+    if (flag("arma") && p.personajes[n].nivel >= 9) q({ accion: "automata_arma", objeto: "Hacha a dos manos" }); // --arma: el autómata empuña un hacha a dos manos desde el nivel real 9
   const vivosPJ = () => pjs.filter((n) => vivoPJ(p.personajes[n]));
   /** Objetivos de las criaturas: los PJ y los invocados en pie. */
   const blancos = () => [...vivosPJ(), ...invocadosDe(p).map((x) => x.nombre)];
@@ -337,7 +339,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
       const fusiona = opciones.artificiero === "fusion" && pj.nivel >= 5; // la fusión llega en el nivel 5: antes, la política «fusion» juega como «completo»
       if (fusiona && !pj.automata?.fusionado && pj.automata && ronda === 1) E("artificiero", { quien: n, accion: "fusionar" });
       const vivos = vivosEnem().filter((x) => dist(n, x) <= 9).sort((a, b) => pvDe(a) - pvDe(b));
-      if (opciones.artificiero !== "fusion" || !fusiona) if (ronda <= 2 && vivos.length >= 2) { const r = E("usar_recurso", { quien: n, recurso: "Granada de ceniza", objetivos: vivos.slice(0, 4) }); granadaUsada = !r.error; }
+      if (opciones.artificiero !== "fusion" || !fusiona) if (ronda <= (flag("don") ? 3 : 2) && vivos.length >= 2) { const r = E("usar_recurso", { quien: n, recurso: "Granada de ceniza", objetivos: vivos.slice(0, 4) }); granadaUsada = !r.error; }
       if (!fusiona && pj.automata && !pj.automata.inutil && !pj.automata.fusionado && vivosEnem().length) {
         const objAut = acercarse(n, vivosEnem())[0];
         if (objAut) { const r = llamar("artificiero", { quien: n, accion: "automata_atacar", objetivo: objAut }); if (!r.error) contragolpes(r.contenido); }

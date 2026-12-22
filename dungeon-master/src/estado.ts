@@ -36,6 +36,8 @@ import { VERSION_REGLAS_FAMA } from "./notoriedad.js";
 import { VERSION_REGLAS_DUREZA } from "./dureza_base.js";
 import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
+import { VERSION_REGLAS_PERGAMINOS } from "./pergaminos_base.js";
+import { VERSION_REGLAS_CLASES } from "./reglas_clases_base.js";
 import { VERSION_REGLAS_TRASFONDO, type Gancho } from "./trasfondo.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
@@ -101,6 +103,8 @@ export interface Personaje {
   reglas_armadura?: number;
   /** Versión de las reglas de raza nuevas: la copia el personaje de `Partida.reglas_razas` al crearse. Sin ella, su raza es la de siempre. */
   reglas_razas?: number;
+  /** Versión de las mejoras de clase (Artificiero y Druida) que copia el personaje de `Partida.reglas_clases` al crearse. */
+  reglas_clases?: number;
   /** Versión de las subclases del Flagelante que copia el personaje de `Partida.reglas_subclases` al crearse; sin ella no tiene subclase ni puede elegirla. */
   reglas_subclases?: number;
   /** Subclase del Flagelante (id: merced, astral, dragon o borracho; solo con `reglas_subclases`, nivel 3+) y, en el Dragón ascendente, su elemento. */
@@ -217,6 +221,10 @@ export interface Partida {
   reglas_califa?: number;
   /** Interruptor de las reglas de raza nuevas (Varg mejorado y atributos del Tritón; docs/RAZAS.md): solo `nuevaPartida` lo escribe; sin él, las dos razas son las de siempre. */
   reglas_razas?: number;
+  /** Interruptor de los pergaminos de aprendizaje (docs/PERGAMINOS.md): botín «Pergamino de <hechizo>» y estudio del Hechicero y el Druida. Solo `nuevaPartida` lo escribe; sin él, no sale ninguno y todo sigue como era. */
+  reglas_pergaminos?: number;
+  /** Interruptor de las mejoras de Artificiero y Druida (docs/ARTIFICIERO.md, docs/DRUIDA.md): paquete inicial, don arcano mágico y arma del autómata. Solo `nuevaPartida` lo escribe; sin él, todo como era. */
+  reglas_clases?: number;
   /** Interruptor de «el DM arma tramas con el trasfondo de los personajes» (ganchos; docs/TRAMAS.md): solo `nuevaPartida` lo escribe; sin él, no hay trasfondo ni ganchos y todo sigue como era. */
   reglas_trasfondo?: number;
   /** Interruptor de las subclases del Flagelante (docs/FLAGELANTE_SUBCLASES.md): solo `nuevaPartida` lo escribe; sin él, los Flagelantes no tienen subclase y todo sigue como era. */
@@ -289,7 +297,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -349,6 +357,7 @@ export function normalizarPartida(partida: Partida): Partida {
   }
   Object.values(partida.personajes).forEach(normalizar);
   if (partida.reglas_armadura) for (const pj of Object.values(partida.personajes)) pj.reglas_armadura ??= partida.reglas_armadura; // solo si la partida ya las trae: una partida antigua no las recibe nunca
+  if (partida.reglas_clases) for (const pj of Object.values(partida.personajes)) pj.reglas_clases ??= partida.reglas_clases; // igual: solo si la partida ya las trae
   if (partida.reglas_razas) for (const pj of Object.values(partida.personajes)) pj.reglas_razas ??= partida.reglas_razas; // igual: solo si la partida ya las trae
   if (partida.reglas_subclases) for (const pj of Object.values(partida.personajes)) pj.reglas_subclases ??= partida.reglas_subclases; // igual
   return partida;

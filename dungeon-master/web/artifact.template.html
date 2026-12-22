@@ -3508,6 +3508,21 @@
     cantor.append(filaC); raiz.append(cantor);
     $("pj-pericia1").value = DF.cantor.periciasPorDefecto[0]; $("pj-pericia2").value = DF.cantor.periciasPorDefecto[1];
 
+    // Druida (hechizos elementales iniciales: solo en partidas con reglas_clases) y Artificiero (hechizos fijos y 2 competencias a elegir).
+    const dru = document.createElement("div"); dru.id = "pj-druida"; dru.hidden = true;
+    const filaD = document.createElement("div"); filaD.className = "fila";
+    const hechD = DF.druida.hechizos.map((h) => [h.nombre, `${h.nombre} (${h.circulo === 0 ? "truco" : "círculo " + h.circulo} · ${h.tema})`]);
+    filaD.append(campo("pj-hd1", "Primer hechizo elemental", select("pj-hd1", hechD, "Elige…"), true), campo("pj-hd2", "Segundo hechizo elemental", select("pj-hd2", hechD, "Elige…"), true));
+    const ayD = document.createElement("p"); ayD.className = "ayuda"; ayD.id = "pj-druida-ayuda";
+    dru.append(filaD, ayD); raiz.append(dru);
+    const art = document.createElement("div"); art.id = "pj-artificiero"; art.hidden = true;
+    const filaA = document.createElement("div"); filaA.className = "fila";
+    const compA = DF.artificiero.competencias.map((c) => [c.id, c.nombre]);
+    filaA.append(campo("pj-ca1", "Competencia extra", select("pj-ca1", compA), true), campo("pj-ca2", "Segunda competencia extra", select("pj-ca2", compA), true));
+    const ayA = document.createElement("p"); ayA.className = "ayuda"; ayA.id = "pj-artificiero-ayuda";
+    art.append(filaA, ayA); raiz.append(art);
+    $("pj-ca1").value = DF.artificiero.competenciasPorDefecto[0]; $("pj-ca2").value = DF.artificiero.competenciasPorDefecto[1];
+
     // Dote gratis (solo el Humano del Faro)
     const dotes = document.createElement("div"); dotes.id = "pj-dotes"; dotes.hidden = true;
     const fila4 = document.createElement("div"); fila4.className = "fila";
@@ -3580,6 +3595,12 @@
       $("pj-cantor").hidden = !esCantor;
       $("pj-instrumento-ayuda").textContent = esCantor ? "Narrativo: da sabor, no cambia las reglas. Empiezas con uno y puedes llevar hasta tres." : "";
       $("pj-pericia1-ayuda").textContent = esCantor ? "Doble competencia en esas dos habilidades (a nivel 7 ganas dos más). En las demás pruebas sin competencia sumas la mitad de la competencia." : "";
+      const esDru = $("pj-clase").value === DF.druida.clase, clasesNuevas = !!(partida && partida.reglas_clases);
+      $("pj-druida").hidden = !(esDru && clasesNuevas);
+      { const h1 = DF.druida.hechizos.find((h) => h.nombre === $("pj-hd1").value), h2 = DF.druida.hechizos.find((h) => h.nombre === $("pj-hd2").value);
+        $("pj-druida-ayuda").textContent = [h1, h2].filter(Boolean).map((h) => `${h.nombre}: ${h.efecto}.`).join(" ") || "Eliges dos hechizos de la lista corta de magia elemental (los trucos no gastan espacios; los de círculo 1 gastan un espacio de conjuro). Con el nivel aprenderás más, y puedes encontrar pergaminos para aprender otros."; }
+      $("pj-artificiero").hidden = $("pj-clase").value !== DF.artificiero.clase;
+      $("pj-artificiero-ayuda").textContent = ($("pj-clase").value === DF.artificiero.clase ? (clasesNuevas ? `Tus hechizos de apoyo son fijos: ${DF.artificiero.paquete.map((h) => `${h.nombre} (${h.efecto})`).join("; ")}. ` : "El DM te guardará dos hechizos de apoyo de tu lista corta. ") + "Además de Arcanos, Historia, Investigación y Juego de manos, eliges dos competencias de oficio (la tercera llega en el nivel 7)." : "");
       $("pj-dotes").hidden = $("pj-raza").value !== "Humano del Faro";
       const dt = DF.dotes.find((d) => d.id === $("pj-dote").value);
       $("pj-dote-ayuda").textContent = dt ? dt.efecto : "Los Humanos del Faro son tozudos y versátiles: empiezan con una dote gratis.";
@@ -3648,6 +3669,7 @@
       nombre: $("pj-nombre").value, jugador: nombre, genero: $("pj-genero").value === "__otro" ? $("pj-genero-otro").value.trim() : $("pj-genero").value, raza: $("pj-raza").value, clase: $("pj-clase").value, veterania: $("pj-vet").value,
       personalidad: per, base, metodo: form.metodo, tipo: $("pj-tipo").value, linaje: $("pj-linaje").value, subespecie: $("pj-raza").value === DF.subespecies.raza ? $("pj-subespecie").value || undefined : undefined, dote: $("pj-raza").value === "Humano del Faro" ? $("pj-dote").value : undefined, opcion_dote: $("pj-dote-opcion").value || undefined,
       trasfondo: $("pj-trasfondo").value, extra: $("pj-extra").value, estilo: $("pj-estilo").value || undefined,
+      hechizos: $("pj-clase").value === DF.druida.clase && partida && partida.reglas_clases ? [$("pj-hd1").value, $("pj-hd2").value] : undefined, competencias: $("pj-clase").value === DF.artificiero.clase ? [$("pj-ca1").value, $("pj-ca2").value] : undefined,
       instrumento: $("pj-clase").value === DF.cantor.clase ? $("pj-instrumento").value : undefined, pericias: $("pj-clase").value === DF.cantor.clase ? [$("pj-pericia1").value, $("pj-pericia2").value] : undefined,
     };
     const errores = FM.validarFicha(datos);
@@ -3657,7 +3679,7 @@
     if (errores.length) { caja.textContent = errores.join(" "); caja.hidden = false; return; }
     caja.hidden = true;
     $("velo-personaje").hidden = true;
-    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura), (partida && partida.reglas_razas) || 0, !!(partida && partida.reglas_trasfondo)));
+    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura), (partida && partida.reglas_razas) || 0, !!(partida && partida.reglas_trasfondo), !!(partida && partida.reglas_clases)));
   };
 
   // ------------------------------------------------------------ arranque
