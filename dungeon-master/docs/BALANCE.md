@@ -1249,6 +1249,8 @@ Petición del dueño: darle algo más al Varg («lamer heridas», resistencia a 
 
 **Enano de Karak-Dûm, +2 FUE, +1 SAB (decisión del usuario; `reglas_razas` 2, solo partidas nuevas).** Antes +2 CON, +1 FUE. El total no cambia (+3): se mueve 1 de FUE arriba (+2 en vez de +1: ≈ +1 de acierto y de daño con FUE par), se quita la CON (−1 PV por nivel con CON impar de base, menos aguante) y se gana 1 de SAB (Percepción y salvaciones de SAB; el Enano ya tiene «Ojo de minero»). Es un cambio de perfil, no de potencia total; no se midió aparte porque es el mismo cálculo que el del Tritón. Las partidas de versión 1 no lo ven cambiar.
 
+**Elfo Marchito +2 DES, +1 INT y Nacido Pálido +2 CAR, +1 INT (decisión del usuario; `reglas_razas` 3, solo partidas nuevas).** Antes +1 SAB y +1 DES. Total +3 en ambos: cambia el perfil, no la potencia (el Elfo pierde Percepción y salvaciones de SAB y gana INT; el Pálido pierde 1 de CA, acierto y daño a distancia con DES par y gana INT). No se midió aparte. Las partidas de versión 2 o menos no lo ven cambiar.
+
 Pruebas: `tests/motor/t-razas.ts`.
 
 ## 43. Artificiero, ingeniero de reliquias (clase nueva; propuesta a confirmar; solo partidas nuevas)

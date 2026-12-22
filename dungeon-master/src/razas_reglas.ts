@@ -2,8 +2,8 @@
 // INTERRUPTOR POR PARTIDA `reglas_razas` (Partida y Personaje): solo `nuevaPartida` lo escribe y el personaje lo hereda de SU partida al crearse. Sin él, las dos razas
 // son exactamente las de siempre (mundo.ts). Datos y funciones puras SIN dependencias del motor.
 // Versiones: 1 = Varg mejorado + Tritón (+2 CON, +1 FUE, −1 CAR); 2 = además el Enano de Karak-Dûm con +2 FUE, +1 SAB (decisión del usuario). Cada cambio exige su versión mínima, así una partida
-// escrita con 1 NO ve cambiar el Enano; `nuevaPartida` escribe la última.
-export const VERSION_REGLAS_RAZAS = 2;
+// escrita con 1 NO ve cambiar el Enano; 3 = además el Elfo Marchito (+2 DES, +1 INT) y el Nacido Pálido (+2 CAR, +1 INT), decisión del usuario; `nuevaPartida` escribe la última.
+export const VERSION_REGLAS_RAZAS = 3;
 export const reglasRazasNuevas = (x?: { reglas_razas?: number }): boolean => (x?.reglas_razas ?? 0) >= 1;
 /** Versión de las reglas de raza que usa una partida o un personaje (0 = sin interruptor). Acepta un booleano (true = versión 1) para los llamadores que solo distinguen nuevas/antiguas. */
 export const versionRazas = (x?: { reglas_razas?: number } | boolean | number): number => (x === true ? 1 : !x ? 0 : typeof x === "number" ? x : x.reglas_razas ?? 0);
@@ -11,9 +11,11 @@ export const versionRazas = (x?: { reglas_razas?: number } | boolean | number): 
 export const RAZA_VARG = "Varg";
 export const RAZA_TRITON = "Tritón de las Mareas";
 export const RAZA_ENANO = "Enano de Karak-Dûm";
+export const RAZA_ELFO = "Elfo Marchito";
+export const RAZA_PALIDO = "Nacido Pálido";
 
-/** Atributos de raza con las reglas nuevas (solo las razas que cambian), con la versión mínima de `reglas_razas` que los trae. El Tritón (v1): +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). El Enano (v2): +2 FUE, +1 SAB (total +3 como antes; antes +2 CON, +1 FUE). */
-export const ATRIBUTOS_RAZA_NUEVOS: Record<string, { desde: number; texto: string }> = { [RAZA_TRITON]: { desde: 1, texto: "+2 CON, +1 FUE, −1 CAR" }, [RAZA_ENANO]: { desde: 2, texto: "+2 FUE, +1 SAB" } };
+/** Atributos de raza con las reglas nuevas (solo las razas que cambian), con la versión mínima de `reglas_razas` que los trae. El Tritón (v1): +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). El Enano (v2): +2 FUE, +1 SAB (total +3 como antes; antes +2 CON, +1 FUE). El Elfo Marchito (v3): +2 DES, +1 INT (antes +1 SAB). El Nacido Pálido (v3): +2 CAR, +1 INT (antes +1 DES). */
+export const ATRIBUTOS_RAZA_NUEVOS: Record<string, { desde: number; texto: string }> = { [RAZA_TRITON]: { desde: 1, texto: "+2 CON, +1 FUE, −1 CAR" }, [RAZA_ENANO]: { desde: 2, texto: "+2 FUE, +1 SAB" }, [RAZA_ELFO]: { desde: 3, texto: "+2 DES, +1 INT" }, [RAZA_PALIDO]: { desde: 3, texto: "+2 CAR, +1 INT" } };
 /** El texto de atributos de una raza según la versión (o booleano) de la partida: el nuevo si la versión alcanza la mínima de esa raza; si no, el que se le pasa (el de mundo.ts). */
 export const atributosDeRaza = (raza: string, antiguos: string, nuevas: boolean | number): string => { const a = ATRIBUTOS_RAZA_NUEVOS[raza]; return a && versionRazas(nuevas) >= a.desde ? a.texto : antiguos; };
 
@@ -75,5 +77,7 @@ export const REGLAS_VARG = `## Varg (reglas de raza nuevas, solo partidas con \`
 
 export const REGLAS_ENANO = `## Enano de Karak-Dûm (atributos con \`reglas_razas\` 2 o más; decisión del usuario)
 - Atributos: +2 FUE, +1 SAB (total +3; antes +2 CON, +1 FUE). Las partidas de versión 1 y las anteriores conservan los de siempre, y los personajes ya creados los suyos. No cambia nada más del Enano.`;
+export const REGLAS_ELFO_PALIDO = `## Elfo Marchito y Nacido Pálido (atributos con \`reglas_razas\` 3 o más; decisión del usuario)
+- Elfo Marchito: +2 DES, +1 INT (antes +2 DES, +1 SAB). Nacido Pálido: +2 CAR, +1 INT (antes +2 CAR, +1 DES). Las partidas de versión 2 o menos conservan los de siempre, y los personajes ya creados los suyos. No cambia nada más de estas razas.`;
 export const REGLAS_TRITON = `## Tritón de las Mareas (atributos con \`reglas_razas\`; propuesta a confirmar)
 - Atributos: +2 CON, +1 FUE, −1 CAR (total +2; antes +2 CON, +2 FUE, −1 CAR). Los personajes ya creados conservan los suyos. No cambian las subespecies, la sed ni el bonus de lluvia.`;

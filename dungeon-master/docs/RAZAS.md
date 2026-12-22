@@ -1,4 +1,4 @@
-# Razas: reglas nuevas del Varg, atributos del Tritón y del Enano (`reglas_razas`)
+# Razas: reglas nuevas del Varg, atributos del Tritón, del Enano, del Elfo Marchito y del Nacido Pálido (`reglas_razas`)
 
 **Propuesta a confirmar** (petición del dueño; las cifras exactas del Varg y la lectura de los atributos del Tritón son del motor). **Solo partidas nuevas.**
 
@@ -6,7 +6,7 @@
 
 `reglas_razas` vive en `Partida` y en `Personaje`, exactamente como `reglas_armadura`, `reglas_fama`, `reglas_caida` y `reglas_califa`:
 
-- **Versiones** (`VERSION_REGLAS_RAZAS`, `versionRazas()`): **1** = Varg mejorado y Tritón (+2 CON, +1 FUE, −1 CAR); **2** = además el Enano de Karak-Dûm con +2 FUE, +1 SAB. Cada cambio exige su versión mínima (`ATRIBUTOS_RAZA_NUEVOS[raza].desde`; las comprobaciones del Varg y el Tritón valen con ≥ 1, la del Enano exige ≥ 2). Una partida creada con la versión 1 **no ve cambiar el Enano**, y `normalizarPartida` nunca sube la versión de una partida ya escrita. Se eligió un número de versión en el mismo interruptor (en vez de un campo nuevo) porque el patrón ya existe y el personaje lo hereda tal cual.
+- **Versiones** (`VERSION_REGLAS_RAZAS`, `versionRazas()`): **1** = Varg mejorado y Tritón (+2 CON, +1 FUE, −1 CAR); **2** = además el Enano de Karak-Dûm con +2 FUE, +1 SAB; **3** = además el Elfo Marchito (+2 DES, +1 INT) y el Nacido Pálido (+2 CAR, +1 INT). Cada cambio exige su versión mínima (`ATRIBUTOS_RAZA_NUEVOS[raza].desde`; las comprobaciones del Varg y el Tritón valen con ≥ 1, la del Enano exige ≥ 2, las del Elfo y el Pálido ≥ 3). Una partida creada con la versión 1 **no ve cambiar el Enano** (ni con la 2, el Elfo ni el Pálido), y `normalizarPartida` nunca sube la versión de una partida ya escrita. Se eligió un número de versión en el mismo interruptor (en vez de un campo nuevo) porque el patrón ya existe y el personaje lo hereda tal cual.
 - Solo `nuevaPartida()` lo escribe (`src/razas_reglas.ts`, `VERSION_REGLAS_RAZAS`).
 - Un personaje lo hereda de **su** partida al crearse (`guardar_personaje`); volver a guardar su ficha conserva lo que tenía. `normalizarPartida` solo lo copia a los personajes si la partida ya lo trae: **una partida empezada antes nunca lo recibe**.
 - Sin él, el Varg y el Tritón son idénticos a los de siempre (`src/mundo.ts` no cambia: el texto de la raza que ve el prompt fijo y `consultar_reglas` es el de siempre). Los atributos finales de un personaje se calculan **una vez**, al crearlo, y se guardan sumados (el formulario los calcula y el DM los pasa a `guardar_personaje`); **nada se recalcula al cargar**, así que ningún personaje ya creado cambia.
@@ -35,3 +35,7 @@ No cambian las subespecies, la sed, la piel ni el bonus de lluvia. Los Tritones 
 ## Enano de Karak-Dûm (con `reglas_razas` 2 o más)
 
 **+2 FUE, +1 SAB** (total +3, como antes; antes +2 CON, +1 FUE). Decisión del usuario («que sean 2 de fuerza y +1 de sabiduría»), no una propuesta a confirmar. Solo partidas nuevas (versión 2): las de versión 1 y las anteriores siguen con +2 CON, +1 FUE, y los Enanos ya creados conservan los atributos que se guardaron sumados. No cambian la velocidad (7,5 m), la visión en la oscuridad, las runas de forja, el ojo de minero, la resistencia al veneno ni las competencias.
+
+## Elfo Marchito y Nacido Pálido (con `reglas_razas` 3 o más)
+
+Decisión del usuario, para que los bonos de las razas se repitan menos. **Elfo Marchito: +2 DES, +1 INT** (antes +2 DES, +1 SAB; su «Memoria larguísima» encaja con INT). **Nacido Pálido: +2 CAR, +1 INT** (antes +2 CAR, +1 DES; deja de parecerse al Draconiano, que sigue con +2 CAR, +1 DES). El total (+3) no cambia. Solo partidas nuevas (versión 3): las de versión 2 o menos conservan los de siempre y los personajes ya creados los atributos que se guardaron sumados. No cambia ningún rasgo. El Tritón sigue pendiente de decisión y no se toca.

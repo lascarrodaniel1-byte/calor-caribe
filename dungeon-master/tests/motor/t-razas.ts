@@ -44,17 +44,17 @@ const sangra = (m: M) => (m.j.condiciones ?? []).some((c: string) => /^hemorragi
 
 // ---- 1. Interruptor
 { const n = nuevaPartida();
-  t(n.reglas_razas === VERSION_REGLAS_RAZAS && VERSION_REGLAS_RAZAS === 2 && reglasRazasNuevas(n) && !reglasRazasNuevas({}), "nuevaPartida escribe reglas_razas: 2 (versión 1: Varg y Tritón; 2: además el Enano); una partida sin él no lo tiene");
+  t(n.reglas_razas === VERSION_REGLAS_RAZAS && VERSION_REGLAS_RAZAS === 3 && reglasRazasNuevas(n) && !reglasRazasNuevas({}), "nuevaPartida escribe reglas_razas: 3 (versión 1: Varg y Tritón; 2: además el Enano; 3: además Elfo y Nacido Pálido); una partida sin él no lo tiene");
   const m = mk();
-  t(m.v().reglas_razas === 2, "el personaje hereda el interruptor de su partida al crearse");
+  t(m.v().reglas_razas === 3, "el personaje hereda el interruptor de su partida al crearse");
   const v = mk({ nuevas: false });
   t(v.v().reglas_razas === undefined, "una partida empezada antes: su personaje no lo recibe");
   const copia = JSON.parse(JSON.stringify(v.p)); normalizarPartida(copia);
   t(copia.reglas_razas === undefined && copia.personajes.Lobo.reglas_razas === undefined, "normalizarPartida nunca lo activa en una partida antigua");
   const copia2 = JSON.parse(JSON.stringify(m.p)); normalizarPartida(copia2);
-  t(copia2.reglas_razas === 2 && copia2.personajes.Lobo.reglas_razas === 2, "y en una partida nueva sigue ahí tras guardar y cargar");
+  t(copia2.reglas_razas === 3 && copia2.personajes.Lobo.reglas_razas === 3, "y en una partida nueva sigue ahí tras guardar y cargar");
   m.E("guardar_personaje", { don_arcano: false, nombre: "Lobo", jugador: "Ana", raza: "Varg", clase: "Mercenario del Cuervo", nivel: 2, pv_max: 40, ca: 14, atributos: ATRS, inventario: ["Espada larga"] });
-  t(m.v().reglas_razas === 2, "volver a guardar la ficha conserva el interruptor del personaje");
+  t(m.v().reglas_razas === 3, "volver a guardar la ficha conserva el interruptor del personaje");
   v.E("guardar_personaje", { don_arcano: false, nombre: "Lobo", jugador: "Ana", raza: "Varg", clase: "Mercenario del Cuervo", nivel: 2, pv_max: 40, ca: 14, atributos: ATRS, inventario: ["Espada larga"] });
   t(v.v().reglas_razas === undefined, "y el de una partida antigua sigue sin él");
 }
@@ -299,6 +299,35 @@ const sangra = (m: M) => (m.j.condiciones ?? []).some((c: string) => /^hemorragi
   const antes = dif(P2.v().atributos), copia2 = JSON.parse(JSON.stringify(P2.p)); normalizarPartida(copia2);
   t(dif(copia2.personajes.Lobo.atributos) === antes, "un personaje guardado no se recalcula al cargar");
   t(r.rasgos.length === 6 && r.velocidad === 7.5 && r.rasgos.some((x) => /Ojo de minero/.test(x)) && r.rasgos.some((x) => /Runas de forja/.test(x)) && r.rasgos.some((x) => /veneno/.test(x)), "lo demás del Enano no cambia");
+}
+
+// ---- 8c. Elfo Marchito (+2 DES, +1 INT) y Nacido Pálido (+2 CAR, +1 INT) desde la versión 3; versión 2 o menos, de siempre
+{
+  const dif = JSON.stringify;
+  const base = { fue: 12, des: 14, con: 13, int: 10, sab: 10, car: 8 };
+  const ficha = (raza: string): any => ({ nombre: "Ilen", jugador: "Ana", genero: "Masculino", raza, clase: "Mercenario del Cuervo", veterania: "curtido", personalidad: ["temerario"], base, metodo: "estandar", trasfondo: "Hijo de un bosque muerto, camina sin rumbo desde la ceniza.", extra: "" });
+  const elfo = ficha("Elfo Marchito"), pal = ficha("Nacido Pálido");
+  const e0 = finales(elfo), e2 = finales(elfo, 2), e3 = finales(elfo, 3), p0 = finales(pal), p2 = finales(pal, 2), p3 = finales(pal, 3);
+  t(e0.des === 16 && e0.sab === 11 && e0.int === 10 && dif(e2) === dif(e0) && dif(finales(elfo, 1)) === dif(e0) && dif(finales(elfo, true)) === dif(e0), "Elfo sin interruptor, v1 y v2: DES +2, SAB +1, INT sin bono", dif(e0));
+  t(e3.des === 16 && e3.sab === 10 && e3.int === 11, "Elfo v3: DES 16, INT 11, SAB 10", dif(e3));
+  t(p0.car === 10 && p0.des === 15 && p0.int === 10 && dif(p2) === dif(p0), "Pálido sin interruptor y v2: CAR +2, DES +1, INT sin bono", dif(p0));
+  t(p3.car === 10 && p3.des === 14 && p3.int === 11, "Pálido v3: CAR 10, DES 14, INT 11", dif(p3));
+  t(/\(\+2 DES, \+1 INT\)/.test(textoFicha(elfo, false, 3)) && /INT 11/.test(textoFicha(elfo, false, 3)) && /\(\+2 DES, \+1 SAB\)/.test(textoFicha(elfo, false, 2)) && /\(\+2 DES, \+1 SAB\)/.test(textoFicha(elfo)), "la ficha del Elfo: v3 con INT, v2 y antigua con SAB");
+  t(/\(\+2 CAR, \+1 INT\)/.test(textoFicha(pal, false, 3)) && /\(\+2 CAR, \+1 DES\)/.test(textoFicha(pal, false, 2)), "la ficha del Pálido: v3 con INT, v2 con DES");
+  for (const [n, a3, a0] of [["Elfo Marchito", "+2 DES, +1 INT", "+2 DES, +1 SAB"], ["Nacido Pálido", "+2 CAR, +1 INT", "+2 CAR, +1 DES"]]) {
+    const r = RAZAS.find((x) => x.nombre === n)!, df = DATOS_FORMULARIO.razas.find((x) => x.nombre === n)!;
+    t(r.atributos === a0 && df.bonos === a0 && df.bonosNuevos === a0 && df.bonosV2 === a0 && df.bonosV3 === a3 && df.valoresV3.int === 1 && df.valores.int === 0, `${n}: mundo.ts y el formulario (v0-v2) conservan «${a0}»; v3 «${a3}»`);
+    const P3 = mk({ raza: n, combate: false }), P2 = mk({ raza: n, combate: false }); P2.p.reglas_razas = 2; P2.v().reglas_razas = 2;
+    t(ayuda(P3.p, "Lobo", "raza", n).cuerpo.join(" ").includes(`Atributos: ${a3}.`) && ayuda(P2.p, "Lobo", "raza", n).cuerpo.join(" ").includes(`Atributos: ${a0}.`), `${n}: la ayuda sigue la versión de la partida`);
+    const A = mk({ nuevas: false, raza: n, combate: false });
+    t(ayuda(A.p, "Lobo", "raza", n).cuerpo.join(" ").includes(`Atributos: ${a0}.`), `${n}: la ayuda de una partida antigua, la de siempre`);
+    const c2 = JSON.parse(JSON.stringify(P2.p)); normalizarPartida(c2);
+    t(c2.reglas_razas === 2 && c2.personajes.Lobo.reglas_razas === 2, `${n}: normalizarPartida no sube una partida v2 a la v3`);
+    const antes = dif(P3.v().atributos), c3 = JSON.parse(JSON.stringify(P3.p)); normalizarPartida(c3);
+    t(dif(c3.personajes.Lobo.atributos) === antes, `${n}: un personaje guardado no se recalcula al cargar`);
+  }
+  t(dif(finales(ficha("Tritón de las Mareas"), 3)) === dif(finales(ficha("Tritón de las Mareas"), 1)) && dif(finales(ficha("Enano de Karak-Dûm"), 3)) === dif(finales(ficha("Enano de Karak-Dûm"), 2)) && dif(finales(ficha("Draconiano de Hollín"), 3)) === dif(finales(ficha("Draconiano de Hollín"))) && dif(finales(ficha("Cenizo"), 3)) === dif(finales(ficha("Cenizo"))) && dif(finales(ficha("Varg"), 3)) === dif(finales(ficha("Varg"))), "Tritón, Enano, Draconiano, Cenizo y Varg no cambian de v2 a v3");
+  t(/Elfo Marchito: \+2 DES, \+1 INT/.test(consultarReglas("razas_clases")), "consultar_reglas razas_clases explica el cambio");
 }
 
 // ---- 9. Consulta bajo demanda y prompt fijo

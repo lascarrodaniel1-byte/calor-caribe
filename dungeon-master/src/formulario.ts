@@ -83,7 +83,7 @@ const NOTA_CLASE: Record<string, string> = {
 
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
-  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, 1), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 1)), bonosV2: atributosDeRaza(r.nombre, r.atributos, 2), valoresV2: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 2)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, 1) })),
+  razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, 1), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 1)), bonosV2: atributosDeRaza(r.nombre, r.atributos, 2), valoresV2: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 2)), bonosV3: atributosDeRaza(r.nombre, r.atributos, 3), valoresV3: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 3)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, 1) })),
   clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: NOTA_ARMADURA_NUEVA[c.nombre] ?? NOTA_ARMADURA_GENERAL, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
