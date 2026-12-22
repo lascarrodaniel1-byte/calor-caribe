@@ -53,6 +53,7 @@ import { valor } from "./reglas.js";
 import { normalizarBuscados } from "./buscados.js";
 
 import { nvl } from "./niveles.js";
+import { VERSION_REGLAS_SUBCLASES } from "./subclases_flagelante_base.js";
 export interface Personaje {
   nombre: string;
   jugador?: string;
@@ -99,6 +100,11 @@ export interface Personaje {
   reglas_armadura?: number;
   /** Versión de las reglas de raza nuevas: la copia el personaje de `Partida.reglas_razas` al crearse. Sin ella, su raza es la de siempre. */
   reglas_razas?: number;
+  /** Versión de las subclases del Flagelante que copia el personaje de `Partida.reglas_subclases` al crearse; sin ella no tiene subclase ni puede elegirla. */
+  reglas_subclases?: number;
+  /** Subclase del Flagelante (id: merced, astral, dragon o borracho; solo con `reglas_subclases`, nivel 3+) y, en el Dragón ascendente, su elemento. */
+  subclase?: string;
+  subclase_elemento?: string;
   /** Trasfondo del jugador (solo partidas con `reglas_trasfondo`): interno del DM, nunca en la ficha pública. */
   trasfondo?: string;
   /** Puntos de su historia que una trama puede tocar (ver trasfondo.ts); interno del DM. */
@@ -210,6 +216,8 @@ export interface Partida {
   reglas_razas?: number;
   /** Interruptor de «el DM arma tramas con el trasfondo de los personajes» (ganchos; docs/TRAMAS.md): solo `nuevaPartida` lo escribe; sin él, no hay trasfondo ni ganchos y todo sigue como era. */
   reglas_trasfondo?: number;
+  /** Interruptor de las subclases del Flagelante (docs/FLAGELANTE_SUBCLASES.md): solo `nuevaPartida` lo escribe; sin él, los Flagelantes no tienen subclase y todo sigue como era. */
+  reglas_subclases?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -278,7 +286,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -339,6 +347,7 @@ export function normalizarPartida(partida: Partida): Partida {
   Object.values(partida.personajes).forEach(normalizar);
   if (partida.reglas_armadura) for (const pj of Object.values(partida.personajes)) pj.reglas_armadura ??= partida.reglas_armadura; // solo si la partida ya las trae: una partida antigua no las recibe nunca
   if (partida.reglas_razas) for (const pj of Object.values(partida.personajes)) pj.reglas_razas ??= partida.reglas_razas; // igual: solo si la partida ya las trae
+  if (partida.reglas_subclases) for (const pj of Object.values(partida.personajes)) pj.reglas_subclases ??= partida.reglas_subclases; // igual
   return partida;
 }
 

@@ -41,6 +41,8 @@ export interface DefRecurso {
 /** Ganchos del descanso que miran a todo el grupo a la vez (la Canción de descanso del Cantor): devuelven líneas para el DM. */
 export const ALDESCANSAR_GRUPO: ((partida: Partida, descansan: Personaje[], tipo: "corto" | "largo") => string[])[] = [];
 export const ALDESCANSAR: ((p: Personaje, tipo: "corto" | "largo") => void)[] = [];
+/** Rasgos con usos que dependen de algo del personaje (la subclase del Flagelante): cada gancho devuelve los que tiene ahora (con `desde: 1`; ya filtrados por nivel). */
+export const RECURSOS_DINAMICOS: ((p: Personaje) => DefRecurso[])[] = [];
 
 export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
   "Mercenario del Cuervo": [
@@ -133,7 +135,7 @@ const ALIENTO_LEYENDA: DefRecurso = {
 };
 
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
-  return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
+  return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...RECURSOS_DINAMICOS.flatMap((f) => f(p)), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
     .filter((d) => p.nivel >= nvl(d.desde))
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.grupo ?? def.nombre] ?? 0) }));
 }

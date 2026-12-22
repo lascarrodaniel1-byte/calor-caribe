@@ -3,6 +3,7 @@
 // El Haemajitsu (Flagelante) y Contracorriente (Kuru) son especiales; el resto se aprende con un maestro o por la clase.
 import type { Partida, Personaje } from "./estado.js";
 import type { DatosAtaque } from "./combate.js";
+import { golpeConSab } from "./subclases_flagelante_base.js";
 import { artesDe, dadoHaemajitsu, maestria, NOMBRE_MAESTRIA } from "./estilos_base.js";
 import { mod, signo, valor } from "./reglas.js";
 
@@ -118,7 +119,7 @@ export function haemajitsu(partida: Partida, e: DatosAtaque): { e: DatosAtaque; 
   // Sin arma y sin daño solo vale con la mano principal vacía (si no, se entiende que ataca con lo que empuña).
   const sinArma = !e.arma && !e.dano && !p.manos?.principal;
   if (!sinArma && !(e.arma && SIN_ARMAS.test(e.arma.trim()))) return { e };
-  const attr = e.atributo ?? (valor(p, "des") > valor(p, "fue") ? "des" : "fue");
+  const attr = e.atributo ?? (golpeConSab(p) ? "sab" : valor(p, "des") > valor(p, "fue") ? "des" : "fue"); // Yo astral: brazos astrales, el golpe sin armas es de SAB
   const dado = dadoHaemajitsu(p);
   return {
     e: { ...e, arma: maestria(p) >= 3 ? "puño de Haema (corriente carmesí, como un martillo de guerra)" : "puño de Haema (como una maza)", dano: `${dado}${signo(mod(valor(p, attr)))}`, tipo_dano: "contundente", atributo: attr },

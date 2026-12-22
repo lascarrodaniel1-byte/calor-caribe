@@ -76,6 +76,7 @@ const NOTA_ARMADURA_GENERAL = "Armadura: ligera y media y escudos; la pesada no 
 
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
+  Flagelante: "En una partida nueva, a partir del nivel 3 elegirás una subclase (Merced, Yo astral, Dragón ascendente o Maestro borracho); la fija el DM con modificar_personaje {subclase}.",
   [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
   Druida: "Invocador del páramo (SAB). Llama a espíritus de los elementos y a bestias para que luchen a su lado (1 invocado, 2 desde el nivel 7) y lanza 2 hechizos elementales de su lista corta. Cuero, rodela, bastón y honda; sin metal. Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción.",
   Artificiero: "Ingeniero de reliquias (INT). Magia media: 2 hechizos de apoyo de su lista corta, infusiones en objetos, un autómata de ceniza (que puede vestir como armadura) y competencias de oficio (Arcanos, Historia, Investigación, Juego de manos y herramientas de ingeniero, más 2 a elegir). Cuero tachonado, escudo, martillo de guerra y ballesta.",
