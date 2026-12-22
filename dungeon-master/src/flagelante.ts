@@ -7,6 +7,7 @@ import { aplicarCondicion, condsDe, localizar, puedeActuar, turnoDe, type DatosA
 import { describir, tirar } from "./dados.js";
 import { bonoDolor, esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "./flagelante_base.js";
 import { cortarHemorragia } from "./heridas.js";
+import { usosAturdirExtra } from "./subclases_flagelante_base.js";
 import { ALDESCANSAR, RECURSOS_CLASE } from "./recursos.js";
 import { motivoNoActua, reconocer } from "./condiciones.js";
 import { actualizarPlano, distanciaPlano } from "./espacio.js";
@@ -30,7 +31,7 @@ RECURSOS_CLASE["Flagelante"] = [
   {
     nombre: "Golpe aturdidor",
     desde: 5,
-    max: () => 1,
+    max: (p) => 1 + usosAturdirExtra(p),
     recarga: "corto",
     efecto: (p) => `${p.nombre} golpea un punto vital: el objetivo hace una salvación de CON contra CD ${8 + competencia(p) + mod(valor(p, "sab"))} o queda aturdido hasta el final de su próximo turno (aplícalo con condicion).`,
   },

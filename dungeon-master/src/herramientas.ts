@@ -13,6 +13,7 @@ import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
 import { mordiscoSangrante } from "./varg.js";
+import { alcanceExtra, elegirSubclase, golpePiadoso, rasgoConObjetivoSubclase } from "./subclases_flagelante.js";
 import { aplicarDolor, cadenas, curacionPasiva, devolverDolor, golpeDeCestos, pasarAsaltoHaema, pasoElusivo, sangreAjena } from "./flagelante.js";
 import {
   aparecer,
@@ -207,6 +208,8 @@ const esquemas = {
     agregar_escuelas: z.array(z.enum(ESCUELAS)).optional(),
     agregar_hechizos: z.array(z.string()).optional(),
     pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: reemplaza sus habilidades con Pericia (2 hasta el nivel 6, 4 desde el 7)"),
+    subclase: z.string().optional().describe("Solo Flagelante nivel 3+ de partida nueva: su subclase, una sola vez (Merced, Yo astral, Dragón ascendente o Maestro borracho)"),
+    elemento: z.string().optional().describe("Dragón ascendente: fuego (por defecto), frio, electrico, acido o veneno"),
     notas: z.string().optional().describe("Reemplaza las notas de la ficha"),
   }),
   anotar_herida: z.object({
@@ -1235,7 +1238,7 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
   const dist = e.reaccion ? null : distanciaPlano(partida, e.atacante, e.objetivo); // el ataque de oportunidad se hace justo al salir del alcance
   if (dist) {
     const asta = /alabarda|guada|lanza|pica|jabalina larga|l[aá]tigo|urumi|cadenas/i.test(e.arma ?? "");
-    const alcance = soplo ? ALCANCE_CERBATANA : /descarga sobrenatural/i.test(e.arma ?? "") ? 36 : /^llama sagrada$/i.test((e.arma ?? "").trim()) ? 18 : e.a_distancia ? 120 : asta ? 3 : 2;
+    const alcance = soplo ? ALCANCE_CERBATANA : /descarga sobrenatural/i.test(e.arma ?? "") ? 36 : /^llama sagrada$/i.test((e.arma ?? "").trim()) ? 18 : e.a_distancia ? 120 : Math.max(asta ? 3 : 2, alcanceExtra(partida, e.atacante));
     if (dist.metros > alcance)
       throw new Error(`${dist.a} está a ${dist.metros} m al ${NOMBRES_DIR[dist.dir]} de ${dist.de}: ${e.a_distancia ? "fuera del alcance de ese ataque" : `fuera de alcance cuerpo a cuerpo (${alcance} m)`}. Muévelo antes con plano (mover hacia) o elige otro ataque.`);
   }
@@ -1277,6 +1280,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: strin
   if (sangrante) { r.texto += `\n${sangrante}`; r.aviso += `\n${sangrante}`; }
   const devuelto = devolverDolor(partida, e, r);
   if (devuelto) { r.texto += `\n${devuelto}`; r.aviso += `\n${devuelto}`; }
+  const piadoso = golpePiadoso(partida, e, r); // Flagelante de la Merced: el golpe que hiere cura al aliado más herido
+  if (piadoso) { r.texto += `\n${piadoso}`; r.aviso += `\n${piadoso}`; }
   if (soplo) {
     const s = resolverSoplo(partida, e, r, soplo);
     if (s.texto) { r.texto += `\n${s.texto}`; r.aviso += `\n${s.texto}`; }
@@ -1511,10 +1516,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
+        { const rs = nuevoPj ? partida.reglas_subclases : previo?.reglas_subclases; if (rs) p.reglas_subclases = rs; else delete p.reglas_subclases; } // subclases del Flagelante: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
         let txt_trasfondo = "";
         delete p.trasfondo; delete p.ganchos;
@@ -1572,6 +1578,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const nm = ajustarMaestriaHechicero(p);
           if (nm) cambios.push(`maestría ${nm}`);
         }
+        if (e.subclase !== undefined) cambios.push(elegirSubclase(p, e.subclase, e.elemento)); // Flagelante: subclase (reglas_subclases)
         if (e.armadura !== undefined) {
           p.armadura = e.armadura;
           cambios.push(`armadura: ${e.armadura.join(", ") || "ninguna"}`);
@@ -2072,7 +2079,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion))) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {

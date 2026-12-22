@@ -1,5 +1,6 @@
 // Rasgos que el MOTOR aplica solo (sin que el DM tenga que acordarse). Los umbrales de nivel pasan por nvl() (niveles.ts).
 // Lo que no está aquí lo aplica el DM con su herramienta o lo narra; ver docs/AUDITORIA_RASGOS.md.
+import { menteAstral, resistenciaDragon } from "./subclases_flagelante_base.js";
 import { MOTIVO_PELAJE, RAZA_VARG, reglasRazasNuevas, RASGOS_VARG_NUEVOS } from "./razas_reglas.js";
 import { vulnerabilidadesPorArmadura } from "./armadura_clase_base.js";
 import type { Personaje } from "./estado.js";
@@ -45,6 +46,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.raza === "Elfo Marchito") resiste.push({ tipo: "necrótico", motivo: "Savia marchita: resistencia al daño necrótico del Elfo Marchito" });
   if (esDraconiano(p)) resiste.push({ tipo: "ácido", motivo: "Escamas de hollín: resistencia al ácido del Draconiano" });
   if (esSubespecie(p, "anguila")) resiste.push({ tipo: "eléctrico", motivo: "Resistencia eléctrica de la Anguila" });
+  { const rd = resistenciaDragon(p); if (rd) resiste.push({ tipo: rd, motivo: `Sangre dracónica (Dragón ascendente): resistencia a ${rd}` }); }
   if (p.furia?.activa) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: "Furia: resiste el daño físico" });
   if (juramentoActivo(p) && p.nivel >= nvl(3) && p.juramento!.votos.includes("luz")) resiste.push({ tipo: "necrótico", motivo: "Voto de Luz: resiste el daño necrótico" });
   if (p.condiciones?.some((x) => /^sumergido/i.test(x))) resiste.push({ tipo: "fuego", motivo: "Sumergido: el agua amortigua el fuego" });
@@ -86,6 +88,7 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
     if (p.raza === "Humano del Faro") return "Obstinación";
   }
   if (esCantor(p) && VOZ.test(contra)) return "Oído entrenado";
+  if (menteAstral(p) && (MIEDO.test(contra) || HECHIZO.test(contra))) return "Mente astral";
   if (ventajaContraDerribo(p, contra)) return "Cola";
   if (HECHIZO.test(contra) && p.raza === "Elfo Marchito") return "Ventaja contra ser hechizado";
   if (VENENO.test(contra) && p.raza === "Enano de Karak-Dûm") return "Resistencia al veneno";

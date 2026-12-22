@@ -1,6 +1,7 @@
 // Acciones de combate (esquivar, correr, retirarse, ayudar, preparar…), reacciones y ataques de oportunidad de las
 // reglas básicas de D&D 5e. El programa lleva quién ha usado su reacción este asalto, quién esquiva o se retiró y quién
 // ayuda a quién, y avisa cuando un movimiento sobre el plano provoca un ataque de oportunidad.
+import { sinProvocar } from "./subclases_flagelante_base.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { tiene } from "./dotes_base.js";
 import type { Partida } from "./estado.js";
@@ -163,6 +164,7 @@ export function provocados(partida: Partida, antes: Record<string, { x: number; 
     if (!pa || !pd || (pa.x === pd.x && pa.y === pd.y)) continue;
     if (turnoDe(partida, m.nombre).retirada) continue;
     if (arteDeCombatiente(m, "danza") && maestriaDe(m) === 3) continue; // Danza marchita, Cien pasos: se mueve sin provocar
+    if (m.tipo === "pj" && sinProvocar(m.p)) continue; // Maestro borracho (Flagelante), Paso tambaleante: se mueve sin provocar
     for (const o of combatientes) {
       if (o === m || bando(o) === bando(m)) continue;
       const oa = antes[o.nombre] ?? antes[Object.keys(antes).find((x) => igual(x, o.nombre)) ?? ""];

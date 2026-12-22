@@ -20,7 +20,8 @@ import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
 import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
-import { esFlagelante, esquivaAutomatica, pasoElusivoActivo } from "./flagelante_base.js";
+import { esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "./flagelante_base.js";
+import { dolorTambaleo, golpeDragon, menteAstral } from "./subclases_flagelante_base.js";
 import { absorberFusion, armaInfundidaMagica, DADO_FILO_BRASA, filoDeBrasa } from "./artificiero_base.js";
 import { ORDEN_ADICIONAL, type Invocado } from "./druida_base.js";
 import { selloDe } from "./segador_base.js";
@@ -225,6 +226,9 @@ export interface EstadoTurno {
   heridos?: string[];
   /** Flagelante: ya sacó provecho de la sangre de un enemigo este asalto (curación pasiva). */
   sangre?: boolean;
+  /** Flagelante de la Merced: ya curó con su Mano piadosa este asalto. Maestro borracho: el Tambaleo ya desvió el primer golpe cuerpo a cuerpo de este asalto. */
+  piedad?: boolean;
+  tambaleo?: boolean;
   /** Ataques de la acción de Atacar ya hechos este asalto (Ataque adicional: 2; Acción súbita: otra acción completa). */
   ataques?: number;
   /** Usó Acción súbita este asalto: tiene otra acción de Atacar. */
@@ -459,7 +463,7 @@ export function siguienteAsalto(partida: Partida): string {
   c.sorprendidos = [];
   // Nuevo asalto: la reacción se recupera y lo que duraba "hasta su próximo turno" caduca.
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, retirarse, correr, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
-  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.heridos; delete t.movido; delete t.remolino; }
+  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -1118,6 +1122,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     desventaja = true;
     motivos.push(`desventaja: ${ob.nombre} esquiva`);
   }
+  if (!distancia && combate && ob.tipo === "pj" && !tOb.tambaleo && !efOb.incapacitado && dolorTambaleo(ob.p) > 0 && nivelDolor(ob.p) >= dolorTambaleo(ob.p)) { // Maestro borracho, Tambaleo: el primer golpe cuerpo a cuerpo de cada asalto contra él, herido y errático, tiene desventaja
+    tOb.tambaleo = true; desventaja = true; motivos.push(`desventaja: ${ob.nombre} tambalea (Tambaleo, dolor ${nivelDolor(ob.p)}/4)`);
+  }
   if (distancia ? efOb.distV : efOb.cuerpoV) { ventaja = true; motivos.push(`ventaja: ${ob.nombre} está ${efOb.motivos.join(", ")}`); }
   if (distancia ? efOb.distD : efOb.cuerpoD) { desventaja = true; motivos.push(`desventaja: ${ob.nombre} está ${efOb.motivos.join(", ")}`); }
   if (sorprendido(ob.nombre)) {
@@ -1265,7 +1272,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       notaElusivo = `Esquiva automática: ${ob.nombre} tiene el dolor al máximo (4/4) y se aparta del golpe sin fallar. Gasta su reacción.`;
     } else if (tOb.pasoElusivo) {
       tOb.pasoElusivo = false;
-      const e = tirar(`1d20${signo(mod(valor(ob.p, "des")) + competencia(ob.p))}`);
+      const e = tirar(`1d20${signo(Math.max(mod(valor(ob.p, "des")), menteAstral(ob.p) ? mod(valor(ob.p, "sab")) : -9) + competencia(ob.p))}`); // Yo astral (rango 3): el mejor de DES y SAB
       if (e.total >= t.total) { resultado = "fallo"; notaElusivo = `Paso elusivo: ${ob.nombre} tira Acrobacias ${describir(e)} contra el ataque (${t.total}) y se aparta.`; }
       else notaElusivo = `Paso elusivo: ${ob.nombre} tira Acrobacias ${describir(e)} contra el ataque (${t.total}), pero no llega a tiempo.`;
     }
@@ -1489,6 +1496,17 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       dano += br; danoVisible += ex.total;
       danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} fuego`;
       lineas.push(`🔥 Filo de brasa (infusión): +${ex.texto} de fuego${resultado === "roce" ? " (la mitad)" : ""} → ${br}. Un solo dado extra por golpe.`);
+    }
+    // Sangre dracónica (Dragón ascendente): +1d4/1d6/1d8 mágico del elemento por golpe cuerpo a cuerpo (un solo dado extra por golpe: no se suma a la Descarga, la runa de forja, el Estigma ni el Filo de brasa).
+    const dragon = at.tipo === "pj" && !distancia && descargaFinal === 0 && runaFinal === 0 && !estigma && !armaBrasa ? golpeDragon(at.p) : undefined;
+    if (dragon) {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(dragon.dado) : dragon.dado);
+      let dr = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: dr, tipo: dragon.tipo, fuente: { ...fuente, magico: true } });
+      if (rd.detalle.length) { dr = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += dr; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${dragon.tipo}`;
+      lineas.push(`🐉 Sangre dracónica: +${ex.texto} de ${dragon.tipo} mágico${resultado === "roce" ? " (la mitad)" : ""} → ${dr}. Un solo dado extra por golpe.`);
     }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.
