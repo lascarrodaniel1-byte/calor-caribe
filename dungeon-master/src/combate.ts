@@ -45,6 +45,7 @@ import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.j
 import { nvl } from "./niveles.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { dadoHaemajitsu } from "./estilos_base.js";
+import { REGLAS_DUREZA, exentaDeDureza, extraDano, paramsDureza } from "./dureza_base.js";
 import { distanciaPlano } from "./espacio.js";
 import { bonoClima, luzActual } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, type FuenteDano, type TipoDano } from "./danos.js";
@@ -1028,6 +1029,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   } else if (at.tipo === "criatura") {
     bono = (d.bono ?? bonoCriatura(at.j.definicion, d.arma)) + (d.bono_arma ?? 0);
     desglose.push(`ataque ${signo(bono)}`);
+    const dur = exentaDeDureza(at.j.definicion) ? null : paramsDureza(partida); // dureza (solo con `reglas_dureza`; jefes exentos): +ataque y +% de daño por nivel
+    if (dur?.atq) { bono += dur.atq; desglose.push(`dureza ${signo(dur.atq)}`); }
+    if (dur && d.dano) { const x = extraDano(d.dano, dur.danoPct); if (x) d = { ...d, dano: d.dano + x }; }
   } else {
     bono = (d.bono ?? at.n.bono_ataque) + of.golpe + (distancia ? tp.distancia : tp.cuerpo) + (d.bono_arma ?? 0);
     desglose.push(`base ${signo(d.bono ?? at.n.bono_ataque)}`);
@@ -1647,4 +1651,6 @@ ${Object.entries(TEMPLES).map(([k, t]) => `  - ${k}: ${t.nota}.`).join("\n")}
 ${Object.entries(ESTILO_CLASE).filter(([, e]) => e.nota).map(([k, e]) => `  - ${k}: ${e.nota}.`).join("\n")}
 - Las criaturas usan el bonificador de su ficha (o "bono"), fallan seguro solo con un 1 y no rozan. Envenenado, asustado, cegado, jadeando, agotado, derribado o retenido dan desventaja al PJ que ataca.
 
-${REGLAS_ARMADURA}`;
+${REGLAS_ARMADURA}
+
+${REGLAS_DUREZA}`;

@@ -2,6 +2,7 @@
 // los enemigos que más pesan en la ambientación (Hambrientos, la Inquisición). Aquí vive una tabla de encuentros que
 // tira el programa (según región, hora, nivel y dificultad) y una memoria de los últimos enemigos que penaliza repetirse.
 import { tirar } from "./dados.js";
+import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
@@ -398,14 +399,17 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   }
   const [min, max] = elegido.soloUnoHastaNivel && nivel < elegido.soloUnoHastaNivel ? [1, 1] : elegido.cuantos; // dureza medida solo de uno en uno a niveles bajos
   const mult = { facil: 0.6, media: 1, dificil: 1.5, mortal: 2 }[dif];
-  const n = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult * cantidadPorFama(fama) : 1)));
+  const n0 = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult * cantidadPorFama(fama) : 1)));
+  const n = n0 + (!elegido.bestiario && elegido.tipo === "combate" && elegido.stats && max > 1 ? humanosDeMas(partida) : 0); // dureza: los humanos sin ficha vienen más numerosos (solo con `reglas_dureza`)
   partida.encuentros ??= [];
   partida.encuentros.push({ familia: elegido.familia, nombre: elegido.nombre, paso: partida.secuencia?.total ?? 0 });
   if (partida.encuentros.length > MAX_HISTORIAL) partida.encuentros.splice(0, partida.encuentros.length - MAX_HISTORIAL);
+  const criatura = elegido.bestiario ? buscarCriatura(elegido.bestiario) : undefined;
+  const secuaces = elegido.tipo === "combate" && criatura && !exentaDeDureza(criatura) ? secuacesTexto(partida, elegido.peligro) : ""; // dureza (solo con `reglas_dureza`): secuaces de peligro−1
   const uso = elegido.bestiario
-    ? `aparecer_criatura con plantilla «${elegido.bestiario}» (${n}; nómbralas «${elegido.bestiario} 1», «${elegido.bestiario} 2»…) y luego iniciativa`
+    ? `aparecer_criatura con plantilla «${elegido.bestiario}» (${n}; nómbralas «${elegido.bestiario} 1», «${elegido.bestiario} 2»…) y luego iniciativa${secuaces ? `. ${secuaces}` : ""}`
     : elegido.tipo === "combate"
-      ? `iniciativa con pnj (${n} enemigos) — ${elegido.stats ?? "stats a tu criterio, acordes al nivel"}`
+      ? `iniciativa con pnj (${n} enemigos) — ${elegido.stats ? statsConDureza(partida, elegido.stats, elegido.peligro) : "stats a tu criterio, acordes al nivel"}`
       : "no es necesariamente un combate: juega la escena";
   return [
     `🎲 ENCUENTRO (tirada real: d1000 = ${tirada}; ${region || "región sin fijar"}${hora !== null ? `, ${String(hora).padStart(2, "0")}:00` : ""}, nivel medio ${nivel}, dificultad ${dif})`,

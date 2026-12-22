@@ -1373,6 +1373,60 @@ Referencias en las mismas semillas (victorias frente al Flagelante base): Degoll
 
 **Aserciones de catálogo y tamaño.** El prompt fijo sigue en 59.454 caracteres (neto +0): la línea nueva de las subclases (96 caracteres) se compensa con texto recortado de la clase (sin cambiar ninguna regla). `t-regresion` lleva `NIVEL_SUBCLASE` en su lista de excepciones al desplazamiento.
 
+## 46. Dureza «Duro» con jefes exentos (decisión del usuario; solo partidas nuevas; `reglas_dureza` 2)
+
+Reglas en `docs/DUREZA.md`; código en `src/dureza_base.ts` (PV en `aparecer`, ataque y daño en `atacar`, secuaces y stats de humanos en `sortearEncuentro`). Sin herramientas nuevas; el prompt fijo **no cambia** (`sistemaWeb()` igual que antes de este cambio; la regla va en `consultar_reglas {tema: "combate"}`). Motivo: el mundo era demasiado fácil desde el nivel 5 (victoria 94-100 %, combates de 2-3 asaltos); aquí solo lo medido tras implementar.
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --dureza --n-dur 1000 --niveles-dur 1,2,3,4,5,9,13 --grupos estandar|nuevas --semilla 1|2` (motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; media de las dos semillas; ruido de una celda: ±2,5 puntos al 80 %). Tres modos por celda: **bestiario** (plantillas con criatura del bestiario, con sus secuaces; lo que midió el estudio), **humanos** (plantillas con `stats`: una criatura sintética con la línea del texto del encuentro, ya escalada) y **entero** (el sorteo de combate tal cual, el que ve el jugador). «Estándar» = las 5 composiciones rotadas; «nuevas» = Artificiero y Druida (políticas «completo») sustituyen a los dos últimos. `--sin-dureza` da la base (los números de §1-§44 se midieron así: el simulador hereda Duro de `nuevaPartida()`).
+
+**Tablas finales** (nivel medio real del grupo; `TABLAS[2]`):
+
+| Tramo | PV | Ataque | Daño | Secuaces (peligro−1) | Humanos: PV / ataque / daño / CA / enemigos de más |
+|---|---|---|---|---|---|
+| 1-2 | ×1,00 | +1 | +0 % | 0 | ×1,1 / +1 / +0 % / +0 / +1 |
+| 3 | ×1,10 | +2 | +0 % | 0 | ×1,2 / +2 / +0 % / +0 / +1 |
+| 4-8 | ×1,25 | +2 | +25 % | 2 | ×2 / +5 / +70 % / +1 / +2 |
+| 9-12 | ×1,50 | +3 | +50 % | 2 | ×3,5 / +7 / +120 % / +1 / +2 |
+| 13+ | ×1,50 | +3 | +50 % | 2 | ×3,5 / +8 / +150 % / +1 / +3 |
+
+Exentos: jefes, regentes, quien tenga acciones legendarias (y PNJ retirados, que no pasan por `aparecer`). Los tres ajustes sobre el estudio:
+1. **Nivel 4 con tramo propio (4-8).** Con el tramo 1-4 del estudio se quedaba al **99,7 %** (Ataque adicional y aumento de característica del nivel real 4, con tope de peligro 3); con los números del 5-8 baja al **88,7 %** (bestiario) y la rampa 91 → 89 → 85 queda monótona.
+2. **Niveles 1-2 más suaves.** Con ×1,1 y +2 desde el nivel 1 el nivel 1 daba **71 %** y **47 %** de PJ a 0 PV por combate (48 % en el estudio): excesivo para una partida que empieza. Con ×1,0 y +1 (los números de Moderado) baja a ≈ **40 %** (bestiario) y 38 % (entero), con el 77 % de victorias. El nivel 3 conserva ×1,1 y +2.
+3. **Humanos escalados** (los `stats` planos «ataque +3, CA 12, 9 PV» ganaban el 100 % desde el nivel 5): el texto del encuentro los reescribe por tramo (ataque, CA como mucho +1, PV, **daño explícito** con dados por peligro 1d6+1 / 1d8+2 / 2d6+3 / 2d8+4 / 3d8+5 más el % del medio) y suma enemigos. Calibrados contra «contenido»: el doble del estudio de PV (×5-×8) alargaba los combates a 8-11 asaltos; aquí 4-6.
+
+**Resultado final: victoria del grupo %** (media de 2 semillas; entre paréntesis, base `--sin-dureza`, semilla 1):
+
+| Estándar | Nivel 1 | Nivel 2 | Nivel 3 | Nivel 4 | Nivel 5 | Nivel 9 | Nivel 13 |
+|---|---|---|---|---|---|---|---|
+| **Entero** (sorteo real) | **81** (90) | 93 | 93 | **86** | **84** (98) | **87** (100) | **89** (100) |
+| Bestiario (con secuaces) | 77 (80) | 91 | 91 | 89 | 85 (97) | 86 (99) | 89 (100) |
+| Humanos (stats escalados) | 87 (97) | 97 | 98 | 84 | 90 (100) | 88 (100) | 88 (100) |
+
+| Con Artificiero + Druida | Nivel 1 | Nivel 2 | Nivel 3 | Nivel 4 | Nivel 5 | Nivel 9 | Nivel 13 |
+|---|---|---|---|---|---|---|---|
+| **Entero** | **90** (94) | 97 | 94 | 87 | **84** (97) | **87** (100) | **91** (100) |
+| Bestiario | 87 (89) | 97 | 91 | 90 | 85 (97) | 86 (99) | 90 (100) |
+
+Objetivo orientativo (72 / 80 / 82 / 85, ±4): el **entero estándar** queda en +9 / +4 / +5 / +4 (nivel 1: deliberado, ver arriba; niveles 5-13, dentro de ±6). El estudio previo midió el bestiario sin humanos en 71 / 81 / 83 / 85 con esta misma tabla; aquí sale 77 / 85 / 86 / 89 (nivel 1 por el suavizado; en los demás, +3 a +4 que no he podido atribuir con certeza: probablemente los combates de tipo «peligro» con criatura del bestiario, que el estudio sí reforzaba con secuaces y aquí no). No se subió más: a esos números el grupo pierde ya el 15 % de los combates del sorteo y un PJ de cada tres cae por combate.
+
+**Cifras de desgaste (estándar, entero):**
+
+| | Nivel 1 | Nivel 4 | Nivel 5 | Nivel 9 | Nivel 13 |
+|---|---|---|---|---|---|
+| PJ a 0 PV por combate (base) | 38 % (25) | 29 % | 30 % (6) | 23 % (1,5) | 20 % (0,8) |
+| PV del grupo al acabar (base) | 53 % (66) | 58 % | 59 % (89) | 65 % (96) | 70 % (97) |
+| Asaltos medios (base) | 5,0 (4,5) | 4,4 | 4,6 (2,8) | 5,1 (2,2) | 5,5 (2,3) |
+
+Combates sin final en 20 asaltos: ≤ 0,3 % en todas las celdas (los «empates» del simulador, antes y ahora).
+
+**Riesgos.**
+- Los **secuaces** son una indicación al DM (LLM), no una orden del programa: si no los añade, la victoria real sube ~6-10 puntos en los niveles 4-13.
+- **Nivel 1:** sigue el 38-40 % de PJ a 0 PV por combate (antes de la dureza, 25-39 %): con salvaciones contra la muerte y sin curación fiable es la parte más letal; se suavizó y se puede bajar más con `TABLAS[2]` (una fila).
+- **Clases de recursos:** a nivel 1 siguen por encima de las marciales (90 frente a 81); en los niveles 5-9 se igualan.
+- El daño de las habilidades de criatura (aliento, canto…) **no** escala, y el simulador no las usa: el peligro real es algo mayor.
+- Jefes: sin cambios (exentos); no se midieron aquí (BALANCE §37).
+
+**Aserciones actualizadas conscientemente:** las pruebas que dependían de la ficha exacta de una criatura de nivel bajo con una partida de `nuevaPartida()` (PV, bono o daño); ver la lista en `tests/README.md` (t-dureza).
 ## 48. Votos vinculantes a la magia (decisión del usuario; propuesta a confirmar; solo partidas nuevas; `reglas_votos` 1)
 
 Reglas en `docs/VOTOS.md`; código en `src/votos_base.ts` (catálogo, bonos, maldición, ecos) y `src/votos.ts` (botín, sellar/romper/expiar/disolver). Sin herramientas nuevas (89): va en `modificar_personaje {voto}`. Beneficio aplicado por el motor real (ataque en `atacar`, daño, salvaciones, pruebas de habilidad, lanzamiento y CD de hechizos); la maldición resta al atributo en `valor()`.

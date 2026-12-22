@@ -10,7 +10,7 @@ let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(
 const dados = (...v: [number, number][]) => iniciarRegistroDados(v.map(([caras, valor]) => ({ caras, valor })));
 
 const mk = (criaturas: string[]) => {
-  const p = nuevaPartida(); normalizarPartida(p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_dureza; /* la dureza (docs/DUREZA.md) no es el tema de esta prueba: cifras de la ficha tal cual */
   const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 900, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 10, sab: 14, car: 10 }, inventario: ["Espada larga"], dote: "Terco" });
   for (const c of criaturas) E("aparecer_criatura", { nombre: c, repetir: true });

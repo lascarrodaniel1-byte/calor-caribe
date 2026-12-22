@@ -34,6 +34,7 @@ import type { EstadoBehelit } from "./behelit.js";
 import { textoArmadura } from "./armadura.js";
 import { VERSION_REGLAS_ARMADURA, armaduraPuesta, avisoArmaduraNoCuenta, inventarioQueCuenta, nombresQueNoCuentan } from "./armadura_clase_base.js";
 import { VERSION_REGLAS_FAMA } from "./notoriedad.js";
+import { VERSION_REGLAS_DUREZA } from "./dureza_base.js";
 import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
 import { VERSION_REGLAS_PERGAMINOS } from "./pergaminos_base.js";
@@ -213,6 +214,8 @@ export interface Partida {
   creada: string;
   /** Interruptor de la reforma de armaduras (docs/ARMADURAS.md): solo las partidas NUEVAS lo traen (`nuevaPartida`); una partida guardada sin él sigue con las reglas antiguas y `normalizarPartida` NUNCA lo activa. */
   reglas_armadura?: number;
+  /** Interruptor de la dureza (docs/DUREZA.md): PV, ataque y daño de las criaturas no jefe, secuaces y stats de humanos según el nivel. Solo `nuevaPartida` lo escribe (2 = Duro); sin él, todo como era. */
+  reglas_dureza?: number;
   /** Interruptor de «la fama atrae perseguidores» (docs/FAMA.md): solo `nuevaPartida` lo escribe; sin él, los encuentros no miran la fama. */
   reglas_fama?: number;
   /** Interruptor de «la caída de un regente» (docs/REGENTES.md): solo `nuevaPartida` lo escribe; sin él, `regente accion=caida` da error y todo sigue como era. */
@@ -299,7 +302,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**

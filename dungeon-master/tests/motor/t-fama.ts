@@ -12,7 +12,7 @@ const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA"
 
 /** Grupo sintético; `fama[i]` = [gloria, infamia] del personaje i (hazañas de magnitud 5 y el resto). `interruptor: false` simula una partida empezada antes. */
 function grupo(niveles: number[], fama: ([number, number] | null)[] = [], interruptor = true): Partida {
-  const p = nuevaPartida(); normalizarPartida(p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_dureza; /* la dureza (docs/DUREZA.md) no es el tema de esta prueba: cifras de la ficha tal cual */
   if (!interruptor) delete p.reglas_fama;
   niveles.forEach((nivel, i) => ejecutar("guardar_personaje", { don_arcano: false, nombre: `P${i}`, jugador: `P${i}`, raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel, pv_max: 40, ca: 14, atributos: { fue: 14, des: 12, con: 14, int: 10, sab: 10, car: 10 }, inventario: [] }, p));
   fama.forEach((f, i) => { if (f) darFama(p, `P${i}`, f[0], f[1]); });
