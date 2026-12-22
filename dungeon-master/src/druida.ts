@@ -7,7 +7,7 @@ import { tirar } from "./dados.js";
 import { RECURSOS_CLASE, type DefRecurso } from "./recursos.js";
 import { efectos } from "./condiciones.js";
 import {
-  AJUSTE, CLASE_DRUIDA, cdDruida, COSTE_BESTIA, COSTE_ESPIRITU, curaSavia, esDruida, espaciosDru, estadisticas, FORMAS, formaDe, gastarEspaciosDru, maxActivos, MAX_MESA, NIVEL_DILUVIO, NIVEL_MAREA, nombreEspacio, R_BESTIA, R_DILUVIO, R_ESPIRITU, R_MAREA, R_SAVIA, usosSavia, type TipoInvocacion,
+  AJUSTE, CLASE_DRUIDA, cdDruida, COSTE_BESTIA, COSTE_ESPIRITU, curaSavia, esDruida, espaciosDru, espaciosExtraDru, estadisticas, FORMAS, formaDe, gastarEspaciosDru, maxActivos, MAX_MESA, NIVEL_DILUVIO, NIVEL_MAREA, nombreEspacio, R_BESTIA, R_DILUVIO, R_ESPIRITU, R_MAREA, R_SAVIA, usosSavia, type TipoInvocacion,
 } from "./druida_base.js";
 import { buscarHechizo, lanzar } from "./magia.js";
 
@@ -21,7 +21,7 @@ export function invocadosDe(partida: Partida, dueno?: string): PnjCombate[] {
 
 // ------------------------------------------------------------------ recursos con usos (usar_recurso)
 const ESPACIOS: DefRecurso[] = [1, 2, 3, 4].map((c) => ({
-  nombre: nombreEspacio(c), desde: c === 1 ? 1 : c === 2 ? 2 : c === 3 ? 9 : 13, max: (p: Personaje) => espaciosDru(p.nivel)[c - 1] ?? 0, recarga: "largo" as const,
+  nombre: nombreEspacio(c), desde: c === 1 ? 1 : c === 2 ? 2 : c === 3 ? 9 : 13, max: (p: Personaje) => espaciosDru(p.nivel, espaciosExtraDru(p))[c - 1] ?? 0, recarga: "largo" as const,
   automatico: "lanzar_hechizo (hechizo de círculo 1+) o con Llamar bestia / Llamar espíritu elemental", efecto: () => "",
 }));
 const DEFS: DefRecurso[] = [

@@ -4,6 +4,7 @@
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
+import { donDeClase, reglasClasesNuevas } from "./reglas_clases_base.js";
 
 export const CLASE_ARTIFICIERO = "Artificiero";
 export const esArtificiero = (p: { clase: string }): boolean => p.clase === CLASE_ARTIFICIERO;
@@ -141,11 +142,15 @@ export const bonoBotas = (p: Pick<Personaje, "infusiones" | "inventario">): numb
 export const lenteDeVigia = (p: Pick<Personaje, "infusiones" | "inventario">, hab: string | undefined, motivoNorm: string): boolean => hab === "percepcion" && delPlano(p, "lente_vigia").length > 0 && /emboscad|trampa|acech|vigil/.test(motivoNorm);
 
 // ---------------------------------------------------------------- autómata de ceniza
-export interface Automata { nombre: string; pv: number; inutil?: boolean; fusionado?: boolean }
+export interface Automata { nombre: string; pv: number; inutil?: boolean; fusionado?: boolean; /** Arma que lleva (nivel alto, partidas nuevas): salió del inventario del Artificiero. */ arma?: string }
 export const pvAutomata = (nivel: number): number => AJUSTE.autoPvBase + AJUSTE.autoPvNivel * nivel;
 export const caAutomata = (nivel: number): number => AJUSTE.autoCaBase + Math.floor(nivel / 4);
 /** Golpe de pistón: 1d6 (1d8 desde el nivel 7, 1d10 desde el 11) + INT contundente; ataca con competencia + INT. */
 export const dadoAutomata = (nivel: number): string => (nivel >= nvl(9) ? "1d10" : nivel >= nvl(5) ? "1d8" : "1d6");
+/** Nivel real desde el que el autómata puede llevar un arma (partidas nuevas; PROPUESTA A CONFIRMAR, BALANCE §43): nivel real 9. */
+export const NIVEL_ARMA_AUTOMATA = nvl(7);
+export const puedeArmarAutomata = (p: { clase: string; nivel: number; reglas_clases?: number }): boolean => esArtificiero(p) && reglasClasesNuevas(p) && NIVEL_ARMA_AUTOMATA <= p.nivel;
+export const NOMBRE_GOLPE_ADICIONAL = "Golpe adicional";
 export const NOMBRE_GOLPE_AUTOMATA = "Golpe de pistón";
 export const automataEnPie = (p: Pick<Personaje, "automata">): boolean => !!p.automata && !p.automata.inutil && p.automata.pv > 0;
 /** Fusión activa: el autómata en pie y fusionado. */
@@ -174,8 +179,16 @@ export const usosPulso = (nivel: number): number => (nivel >= nvl(9) ? 2 : 1);
 export const usosTorreta = (nivel: number): number => (nivel >= nvl(9) ? 2 : 1);
 export const usosReparar = (nivel: number): number => (nivel >= nvl(9) ? 4 : 3);
 export const dadosGranada = (nivel: number): number => AJUSTE.granadaBase + (nivel >= nvl(5) ? 1 : 0) + (nivel >= nvl(9) ? 1 : 0) + (nivel >= nvl(13) ? 1 : 0);
-/** CD de sus artefactos: 8 + competencia + INT. */
-export const cdIngenio = (p: Personaje): number => 8 + competenciaDe(p) + modInt(p);
+/** Don arcano mágico del Artificiero (partidas nuevas; PROPUESTA A CONFIRMAR, BALANCE §43): «ingenio innato» = +1 infusión activa, +1 uso de Granada, Ancla, Pulso y Torreta y +1 a la CD de sus ingenios. */
+export const donArtificiero = (p: { clase: string; don?: string; reglas_clases?: number }): boolean => esArtificiero(p) && donDeClase(p);
+/** Infusiones activas a la vez de ESTE Artificiero (con el don, una más). */
+export const cupoInfusionesDe = (p: Pick<Personaje, "clase" | "nivel" | "don" | "reglas_clases">): number => cupoInfusiones(p.nivel) + (donArtificiero(p) && NIVEL_INGENIO_DON <= p.nivel ? 1 : 0);
+/** Uso extra de sus artefactos con el don arcano mágico (Granada, Ancla, Pulso y Torreta; Reparar no). */
+export const usoExtraDon = (p: Pick<Personaje, "clase" | "nivel" | "don" | "reglas_clases">): number => (donArtificiero(p) && NIVEL_INGENIO_DON <= p.nivel ? 1 : 0);
+/** El ingenio innato (infusión y usos de más) empieza en el nivel real 4: el nivel 1 del Artificiero ya está al borde del ±10 (BALANCE §43); el +1 a la CD vale desde el 1. */
+export const NIVEL_INGENIO_DON = nvl(2);
+/** CD de sus artefactos: 8 + competencia + INT (+1 con el don arcano mágico). */
+export const cdIngenio = (p: Personaje): number => 8 + competenciaDe(p) + modInt(p) + (donArtificiero(p) ? 1 : 0);
 export const objetivosGranada = 4;
 /** Reparar: 1d8 + INT (mínimo 1). */
 export const curaReparar = (p: Personaje, tirada: number): number => Math.max(1, tirada + modInt(p));
@@ -224,14 +237,29 @@ export function textoArtificiero(p: Personaje): string {
   if (!esArtificiero(p)) return infusionesDe(p).length ? `  ⚙ Infusiones: ${infusionesDe(p).map((i) => `${planoDe(i.plano)?.nombre ?? i.plano} en ${i.objeto}${i.tipo ? ` (${i.tipo})` : ""}`).join(", ")} (hasta el descanso largo)` : "";
   const mias = infusionesDe(p);
   const a = p.automata;
+  const nivelDe = (n: number) => p.nivel >= n;
+  const rasgos = ["Infusiones", "Autómata de ceniza", nivelDe(NIVEL_FUSION) ? "Fusión" : `Fusión (desde el nivel ${NIVEL_FUSION})`, R_GRANADA, R_ANCLA, R_PULSO, R_TORRETA, R_REPARAR, "Competencias de oficio", periciasArtificiero(p).length ? "Pericia" : "", "Magia de apoyo", donArtificiero(p) ? "Ingenio innato (don)" : "", nivelDe(NIVEL_ARMA_AUTOMATA) && reglasClasesNuevas(p) ? "Arma del autómata" : ""].filter(Boolean);
   const lineas = [
-    `  ⚙ Artificiero · INT · CD de ingenios ${cdIngenio(p)} · cupo de infusiones ${cupoInfusiones(p.nivel)} (planos: ${planosConocidos(p).map((x) => planoDe(x)!.nombre).join(", ")})${mias.length ? ` · activas: ${mias.map((i) => `${planoDe(i.plano)?.nombre} en ${i.objeto}${i.tipo ? ` (${i.tipo})` : ""}`).join(", ")}` : ""}`,
+    `  ⚙ Rasgos: ${rasgos.join(" · ")}`,
+    `  ⚙ Artificiero · INT · CD de ingenios ${cdIngenio(p)} · cupo de infusiones ${cupoInfusionesDe(p)} (planos: ${planosConocidos(p).map((x) => planoDe(x)!.nombre).join(", ")})${mias.length ? ` · activas: ${mias.map((i) => `${planoDe(i.plano)?.nombre} en ${i.objeto}${i.tipo ? ` (${i.tipo})` : ""}`).join(", ")}` : ""}`,
     `  🔧 Competencias de oficio: ${competenciasArtificiero(p).map((x) => NOMBRE_HABILIDAD_ART[x]).join(", ")}${periciasArtificiero(p).length ? ` · Pericia: ${periciasArtificiero(p).map((x) => NOMBRE_HABILIDAD_ART[x]).join(", ")}` : ""} · herramientas de ingeniero`,
-    a ? `  🤖 Autómata ${a.nombre}: ${a.pv}/${pvAutomata(p.nivel)} PV · CA ${caAutomata(p.nivel)} · ${NOMBRE_GOLPE_AUTOMATA} ${dadoAutomata(p.nivel)}${modInt(p) >= 0 ? "+" : ""}${modInt(p)}${a.inutil ? " · INUTILIZADO (Reparar)" : ""}${!puedeFusionar(p) ? ` · fusión desde el nivel ${NIVEL_FUSION}` : ""}${a.fusionado ? ` · FUSIONADO: CA ${caFusion(p)} y absorbe el daño` : ""}` : "  🤖 Aún sin autómata (artificiero {accion: automata_crear})",
+    a ? `  🤖 Autómata ${a.nombre}: ${a.pv}/${pvAutomata(p.nivel)} PV · CA ${caAutomata(p.nivel)} · ${NOMBRE_GOLPE_AUTOMATA} ${dadoAutomata(p.nivel)}${modInt(p) >= 0 ? "+" : ""}${modInt(p)}${a.arma ? ` · arma: ${a.arma} (golpe adicional)` : ""}${a.inutil ? " · INUTILIZADO (Reparar)" : ""}${!puedeFusionar(p) ? ` · fusión desde el nivel ${NIVEL_FUSION}` : ""}${a.fusionado ? ` · FUSIONADO: CA ${caFusion(p)} y absorbe el daño` : ""}` : "  🤖 Aún sin autómata (artificiero {accion: automata_crear})",
     p.torreta ? `  🗼 Torreta desplegada: ${p.torreta.asaltos} asalto(s) más contra ${p.torreta.objetivo}` : "",
   ];
   return lineas.filter(Boolean).join("\n");
 }
+
+/** Qué hace cada rasgo del Artificiero (texto breve del pop-up de la ficha: ayuda.ts, tipo «rasgo»). Los artefactos y Reparar se explican como recursos. */
+export const AYUDA_ARTIFICIERO: Record<string, string> = {
+  "Infusiones": "Marcas un objeto del inventario de quien lo lleva (tuyo o del grupo) con un plano: arma de ceniza, filo de brasa, escudo de pulsos, coraza de resonancia, botas de impulso o lente de vigía. Dura hasta el descanso largo, cuesta 1 h fuera de combate y el cupo de activas crece con el nivel (1, 3 desde el 4, 4 desde el 7, 5 desde el 11). Conoces unos pocos planos y los cambias con artificiero {accion: planos}.",
+  "Autómata de ceniza": "Tu compañero de ceniza: PV 5 + 4 por nivel, CA 13 + nivel/4 y un Golpe de pistón (1d6, 1d8 desde el nivel 7, 1d10 desde el 11, + INT). Actúa con tu acción adicional (artificiero {accion: automata_atacar}). Reparar lo cura o lo repone si cae.",
+  "Fusión": "Desde el nivel 5, con tu acción adicional te pones el autómata como armadura: CA 12 + DES (máx. +2) + 1 desde el nivel 5 + 1 desde el 9, y el daño que recibes va primero a sus PV. Fusionado no ataca por su cuenta. Si cae a 0, se desfusiona y queda inutilizado.",
+  "Competencias de oficio": "Arcanos, Historia, Investigación y Juego de manos, más 2 a tu elección (3 desde el nivel 7) y herramientas de ingeniero. Tienes ventaja por el motivo al reparar, desactivar, abrir mecanismos, descifrar reliquias y forjar.",
+  "Pericia": "Competencia doble en una de tus competencias de oficio fijas (una desde el nivel 5 y otra desde el 9).",
+  "Magia de apoyo": "Hechizos de protección, curación y adivinación de una lista cerrada, sin daño. Sabes 2 (3 desde el nivel 7, 4 desde el 11) y lanzas con INT. Empiezas con Piel de hierro (+2 CA) y Vigor de ceniza (+2 FUE y ventaja en agarrar y empujar).",
+  "Ingenio innato (don)": "Tu don arcano mágico (partidas nuevas): +1 a la CD de tus ingenios y, desde el nivel 4, una infusión activa más y un uso más de Granada, Ancla, Pulso y Torreta por descanso. Además lees los pergaminos de hechizo sin estudiarlos.",
+  "Arma del autómata": "Desde el nivel 9 (partidas nuevas) tu autómata puede empuñar un arma de tu inventario (artificiero {accion: automata_arma, objeto}): golpea con el mayor dado entre el arma y su pistón y, con cada orden, hace además un golpe adicional con el dado del arma. La recuperas con automata_desarmar.",
+};
 
 export const REGLAS_ARTIFICIERO_STUB = `## Artificiero (ingeniero de reliquias; INT)
 - Rasgos y reglas: consultar_reglas {tema: "clase", nombre: "Artificiero"}.`;

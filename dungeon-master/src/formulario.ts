@@ -2,7 +2,10 @@
 // con los valores ya calculados (bono racial, PV), para guardarla sin hacer más preguntas.
 import { buscarDote, DOTES } from "./dotes.js";
 import { PERSONALIDADES, VETERANIAS } from "./combate.js";
-import { buscarTipo, TIPOS_MAGIA } from "./magia.js";
+import { buscarHechizo, buscarTipo, TIPOS_MAGIA } from "./magia.js";
+import { circuloMaxDru, HECHIZOS_DRUIDA, hechizoDru, hechizosMaxDru } from "./druida_base.js";
+import { COMPETENCIAS_ELEGIBLES, hechizoArt, NOMBRE_HABILIDAD_ART } from "./artificiero_base.js";
+import { PAQUETE_ARTIFICIERO } from "./reglas_clases_base.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza } from "./razas_reglas.js";
 import { ESTILOS } from "./estilos.js";
@@ -77,8 +80,8 @@ const NOTA_ARMADURA_GENERAL = "Armadura: ligera y media y escudos; la pesada no 
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
   [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
-  Druida: "Invocador del páramo (SAB). Llama a espíritus de los elementos y a bestias para que luchen a su lado (1 invocado, 2 desde el nivel 7) y lanza 2 hechizos elementales de su lista corta. Cuero, rodela, bastón y honda; sin metal. Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción.",
-  Artificiero: "Ingeniero de reliquias (INT). Magia media: 2 hechizos de apoyo de su lista corta, infusiones en objetos, un autómata de ceniza (que puede vestir como armadura) y competencias de oficio (Arcanos, Historia, Investigación, Juego de manos y herramientas de ingeniero, más 2 a elegir). Cuero tachonado, escudo, martillo de guerra y ballesta.",
+  Druida: "Invocador del páramo (SAB). Llama a un espíritu elemental (2 espacios de conjuro) o a una bestia (1) que lucha a tu lado (1 invocado, 2 desde el nivel 7), les das órdenes con la acción adicional y los curas con Tejer savia. Tus espacios de conjuro (2 al empezar; vuelven con el descanso largo) pagan hechizos e invocaciones. Sabes 2 hechizos elementales de una lista corta: en una partida nueva los eliges aquí. Cuero, rodela, bastón y honda; sin metal. Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción.",
+  Artificiero: "Ingeniero de reliquias (INT). Infusiones: marcas objetos del grupo con un plano (arma de ceniza, escudo de pulsos…) hasta el descanso largo. Tu autómata de ceniza golpea con tu acción adicional y, desde el nivel 5, se funde contigo como armadura. Artefactos con usos: Granada, Ancla, Pulso, Torreta y Reparar. En una partida nueva tu magia de apoyo es fija (Piel de hierro y Vigor de ceniza). Competencias: Arcanos, Historia, Investigación, Juego de manos y herramientas de ingeniero, más 2 a elegir aquí. Cuero tachonado, escudo, martillo de guerra y ballesta.",
 };
 
 export const DATOS_FORMULARIO = {
@@ -89,6 +92,10 @@ export const DATOS_FORMULARIO = {
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
   /** Solo el Cantor de Pira: instrumento inicial (uno) y habilidades con Pericia (dos, entre las de oficio; por defecto Persuasión y Engaño). */
   cantor: { clase: CLASE_CANTOR, instrumentos: [...INSTRUMENTOS], pericias: PERICIAS_POSIBLES.map((id) => ({ id, nombre: NOMBRE_PERICIA[id] })), periciasPorDefecto: ["persuasion", "engano"] },
+  /** Solo el Druida: hechizos elementales iniciales a elegir (círculo permitido al empezar; se guardan al crear en partidas nuevas). */
+  druida: { clase: "Druida", max: hechizosMaxDru(1), hechizos: HECHIZOS_DRUIDA.filter((h) => h.circulo <= circuloMaxDru(1)).map((h) => ({ nombre: h.nombre, circulo: h.circulo, tema: h.tema, efecto: buscarHechizo(h.nombre)?.efecto ?? "" })) },
+  /** Solo el Artificiero: sus hechizos fijos de protección y mejora (no elige) y las 2 competencias extra a elegir. */
+  artificiero: { clase: "Artificiero", paquete: PAQUETE_ARTIFICIERO.map((n) => ({ nombre: n, circulo: hechizoArt(n)?.circulo ?? 1, efecto: buscarHechizo(n)?.efecto ?? "" })), competencias: COMPETENCIAS_ELEGIBLES.map((id) => ({ id, nombre: NOMBRE_HABILIDAD_ART[id] })), competenciasPorDefecto: ["medicina", "percepcion"] },
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
   /** Solo el Tritón de las Mareas: subespecies para elegir al crearlo (obligatoria si elige Tritón). */
   subespecies: { raza: RAZA_CON_SUBESPECIE, lista: DATOS_SUBESPECIES },
@@ -133,6 +140,10 @@ export interface DatosFicha {
   /** Solo el Cantor de Pira: su instrumento inicial y las dos habilidades con Pericia. */
   instrumento?: string;
   pericias?: string[];
+  /** Solo el Druida (partida con `reglas_clases`): sus 2 hechizos elementales iniciales. */
+  hechizos?: string[];
+  /** Solo el Artificiero: sus 2 competencias extra (entre Medicina, Percepción, Naturaleza, Supervivencia, Perspicacia y Sigilo). */
+  competencias?: string[];
 }
 
 /** Atributos finales. `nuevas` = partida con `reglas_razas` (el Tritón con +2 CON, +1 FUE, −1 CAR); sin él, el bono de siempre. */
@@ -176,6 +187,14 @@ export function validarFicha(f: DatosFicha): string[] {
     const per = f.pericias ?? [];
     if (per.length !== 2 || new Set(per).size !== 2 || per.some((x) => !(PERICIAS_POSIBLES as readonly string[]).includes(x))) e.push("El Cantor de Pira elige dos habilidades distintas con Pericia (competencia doble): Persuasión, Engaño, Interpretación, Percepción, Sigilo, Perspicacia o Historia.");
   }
+  if (f.clase === "Druida" && f.hechizos) {
+    const h = f.hechizos;
+    if (h.length !== hechizosMaxDru(1) || new Set(h).size !== h.length || h.some((x) => !hechizoDru(x) || hechizoDru(x)!.circulo > circuloMaxDru(1))) e.push(`El Druida elige ${hechizosMaxDru(1)} hechizos elementales distintos de su lista (círculo ${circuloMaxDru(1)} como mucho al empezar).`);
+  }
+  if (f.clase === "Artificiero" && f.competencias) {
+    const c = f.competencias;
+    if (c.length !== 2 || new Set(c).size !== 2 || c.some((x) => !(COMPETENCIAS_ELEGIBLES as readonly string[]).includes(x))) e.push("El Artificiero elige dos competencias extra distintas: Medicina, Percepción, Naturaleza, Supervivencia, Perspicacia o Sigilo.");
+  }
   if (f.raza === "Humano del Faro") {
     const d = buscarDote(f.dote ?? "");
     const fin = finales(f);
@@ -204,7 +223,7 @@ export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = f
     : avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
-export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean | number = false, trasfondoNuevo = false): string {
+export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean | number = false, trasfondoNuevo = false, clasesNuevas = false): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
   const fin = finales(f, razasNuevas);
   const r = RAZAS.find((x) => x.nombre === f.raza);
@@ -218,8 +237,8 @@ export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean |
     `Personalidad: ${f.personalidad.join(" y ")}`,
     `Atributos finales (${f.metodo === "tirada" ? "tiradas 4d6kh3" : "serie estándar"}, con el bono racial${f.clase === CLASE_CANTOR ? " y el +1 CAR del Cantor" : ""} ya sumado): ${attrs}`,
     `PV: ${pvIniciales(f, razasNuevas)} (dado de golpe máximo + mod. CON)`,
-    f.clase === "Druida" ? "Druida: tras guardar la ficha, guarda sus 2 hechizos elementales (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Druida}; mira su trasfondo para elegirlos). Sus invocaciones salen con usar_recurso en combate." : null,
-    f.clase === "Artificiero" ? "Artificiero: tras guardar la ficha, guarda sus 2 hechizos de apoyo (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Artificiero}), elige 2 competencias extra y planos con artificiero {accion: competencias / planos} (mira su trasfondo para decidirlo) y crea su autómata con artificiero {accion: automata_crear}." : null,
+    f.clase === "Druida" ? (clasesNuevas && f.hechizos?.length ? `Druida: sus ${f.hechizos.length} hechizos elementales los eligió el jugador en el formulario: pásalos a guardar_personaje como hechizos: [${f.hechizos.map((x) => `«${x}»`).join(", ")}] (el motor los guarda y valida; no uses modificar_personaje). Sus invocaciones salen con usar_recurso en combate.` : "Druida: tras guardar la ficha, guarda sus 2 hechizos elementales (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Druida}; mira su trasfondo para elegirlos). Sus invocaciones salen con usar_recurso en combate.") : null,
+    f.clase === "Artificiero" ? `Artificiero: ${clasesNuevas ? `sus 2 hechizos de apoyo son fijos (${PAQUETE_ARTIFICIERO.join(" y ")}): guardar_personaje se los da solo, no los guardes tú` : "tras guardar la ficha, guarda sus 2 hechizos de apoyo (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Artificiero})"}; ${f.competencias?.length === 2 ? `competencias extra elegidas por el jugador: ${f.competencias.map((x) => NOMBRE_HABILIDAD_ART[x] ?? x).join(" y ")} (guárdalas con artificiero {accion: competencias, competencias: [${f.competencias.map((x) => `«${x}»`).join(", ")}]})` : "elige 2 competencias extra con artificiero {accion: competencias} (mira su trasfondo)"}, sus planos con artificiero {accion: planos} y crea su autómata con artificiero {accion: automata_crear}.` : null,
     f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
     `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,

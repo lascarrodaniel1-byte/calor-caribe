@@ -32,6 +32,8 @@ import { ACCIONES_BUSCADOS, buscados } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
 import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
 import { UBICACIONES } from "./armadura.js";
+import { estudiarPergamino } from "./pergaminos.js";
+import { PAQUETE_ARTIFICIERO, reglasClasesNuevas } from "./reglas_clases_base.js";
 import { aprenderTipo, avisoLicencia, comprenderMagia, HORAS_ESTUDIO, inventarHechizo } from "./hechicero.js";
 import { ajustarMaestriaHechicero, consumirTirada, historialDones, registrarDonForzado, tiradaPendiente, tirarDonJugador, buscarHechizoDe, TIPOS_IDS, descansar, despertarMagia, enfriar, ESCUELAS, lanzar, MAESTRIAS, magiaInicial, TRIBUTOS } from "./magia.js";
 import { DIRECCIONES, DISTANCIAS, moverGrupo, NOMBRE_DIRECCION as NOMBRES_DIR, NOMBRES_REGIONES, TIPOS_LUGAR } from "./mapa.js";
@@ -172,6 +174,7 @@ const esquemas = {
     escuelas_magia: z.array(z.enum(ESCUELAS)).max(2).optional().describe("Obsoleto (partidas antiguas): usa tipos_magia"),
     tipos_magia: z.array(z.enum(TIPOS_IDS)).max(1).optional().describe("Solo Hechicero: el tipo de magia con que empieza (el que enseña su escuela): fuego, rayo, hielo, viento, agua, tierra, oscuridad, luz, curacion, proteccion, mente, adivinacion; sombra y necromancia son magia negra, sin licencia"),
     linaje: z.enum(["noble", "rico", "humilde"]).optional().describe("Solo Hechicero: solo los nobles o los ricos entran en las escuelas de hechicería, salvo quien nace con el don arcano (se incluye por fuerza mayor)"),
+    hechizos: z.array(z.string()).max(2).optional().describe("Druida: sus 2 hechizos del formulario"),
     idiomas: z.array(z.string()).optional().describe("Idiomas extra (hasta el modificador de INT, uno más el Humano del Faro): comun, karak, marchito, hollin, varg, palido, ceniza, solar, cuervo o bajos"),
     dote: z.string().optional().describe("Solo Humano del Faro: su dote gratis (dote {accion: lista})"),
     opcion_dote: z.string().optional().describe("Opción de esa dote (Lengua de plata: persuasion o intimidacion)"),
@@ -422,9 +425,11 @@ const esquemas = {
     cita: z.string().min(5).max(200).describe("Frase literal de la acción de un jugador de este turno que pide inventar el hechizo (obligatoria)"),
   }),
   comprender_magia: z.object({
-    quien: z.string().describe("El Hechicero"),
-    hechizo: z.string().describe("Un hechizo o un tipo de magia que quiere comprender"),
+    quien: z.string().describe("Hechicero o Druida"),
+    hechizo: z.string().optional().describe("Hechizo o tipo de magia"),
     visto: z.boolean().optional().describe("Con el don arcano: true si acaba de ver cómo se lanza; lo aprende con solo verlo"),
+    pergamino: z.string().optional().describe("Pergamino o Grimorio del inventario"),
+    sustituir: z.string().optional().describe("Hechizo que olvida"),
   }),
   reabrir_tiradas: z.object({
     motivo: z.string().describe("Qué dato corregido es clave para la acción que se tiró, y por qué cambia la tirada"),
@@ -452,9 +457,9 @@ const esquemas = {
   }),
   artificiero: z.object({
     quien: z.string().describe("El Artificiero"),
-    accion: z.enum(["ver", "infundir", "quitar", "planos", "competencias", "automata_crear", "automata_atacar", "fusionar", "separar"]),
+    accion: z.enum(["ver", "infundir", "quitar", "planos", "competencias", "automata_crear", "automata_atacar", "automata_arma", "automata_desarmar", "fusionar", "separar"]),
     plano: z.string().optional().describe("infundir / quitar: arma_ceniza, filo_brasa, escudo_pulsos, coraza_resonancia, botas_impulso o lente_vigia"),
-    objeto: z.string().optional().describe("infundir / quitar: la pieza del inventario de quien la lleva"),
+    objeto: z.string().optional().describe("infundir / quitar: la pieza del inventario de quien la lleva; automata_arma: el arma"),
     portador: z.string().optional().describe("infundir / quitar: quién lleva el objeto (por defecto, el propio Artificiero)"),
     tipo: z.string().optional().describe("Coraza de resonancia: fuego, frío, eléctrico, ácido, veneno o necrótico"),
     planos: z.array(z.string()).optional().describe("planos: los planos que conoce (cupo + 1)"),
@@ -1081,7 +1086,7 @@ const descripciones: Record<Nombre, string> = {
   inventar_hechizo:
     "Hechicero: inventa un hechizo de su primer tipo, de por vida (maestro, círculo hasta 3; archimago, hasta 4; máximo 2); exige cita y respeta la tabla de daño por círculo (consultar_reglas magia).",
   comprender_magia:
-    "Hechicero: comprende un hechizo o un tipo de magia aunque no lo domine (cómo funciona, qué cuesta, cómo se canaliza). Con el don arcano, si lo ha visto lanzar (visto=true), lo aprende al instante hasta el círculo que domina.",
+    "Hechicero: comprende un hechizo o un tipo de magia aunque no lo domine (cómo funciona, qué cuesta, cómo se canaliza). Con el don arcano, si lo ha visto lanzar (visto=true), lo aprende al instante hasta el círculo que domina. Con pergamino (Hechicero o Druida; solo partidas nuevas): aprende el hechizo de un Pergamino o Grimorio de su inventario por estudio (1 h por círculo, Arcanos o Naturaleza) o solo leyéndolo con el don arcano mágico (consultar_reglas magia).",
   reabrir_tiradas:
     "SOLO al repetir un turno corregido por los jugadores: los dados que ya salieron se repiten igual. Llámala únicamente si el dato corregido es CLAVE para la acción que se tiró (se tiró contra el objetivo equivocado, sin una circunstancia que cambiaba la ventaja o la dificultad…); desde entonces los dados salen nuevos. Un error de narración, de consecuencia o de resultado no la justifica.",
   estilo_combate:
@@ -1471,6 +1476,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
             consumirDon = () => consumirTirada(partida, jugadorDon, e.nombre);
           }
         }
+        if (nuevoEnClase && reglasClasesNuevas(partida) && esDruida(e) && e.hechizos?.length) { // hechizos elegidos en el formulario: se comprueban ANTES de gastar el don o guardar nada
+          const mal = new Set(e.hechizos.map((x) => x.toLowerCase())).size !== e.hechizos.length ? "No repitas hechizos." : errorHechizosDru({ nombre: e.nombre, nivel: e.nivel, magia: { hechizos: [] } } as unknown as Personaje, e.hechizos);
+          if (mal) throw new Error(`${mal} Corrige «hechizos»: la ficha no se ha guardado.`);
+        }
         // Subespecie: solo el Tritón la tiene. Volver a guardar la ficha sin ella conserva la que tenía (más abajo).
         if (e.subespecie && e.raza !== RAZA_CON_SUBESPECIE) throw new Error(`La subespecie es solo del ${RAZA_CON_SUBESPECIE}: ${e.nombre} es ${e.raza}. Quita «subespecie».`);
         const don = tipoDon === "magico";
@@ -1505,6 +1514,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
+        { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
         let txt_trasfondo = "";
         delete p.trasfondo; delete p.ganchos;
@@ -1521,6 +1531,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         p.pv = Math.min(p.pv, p.pv_max); // los PV no pasan del máximo
         partida.personajes[p.nombre] = p;
         consumirDon?.();
+        if (nuevoEnClase && reglasClasesNuevas(p) && p.magia) { // paquete inicial de las partidas nuevas: el Artificiero lo recibe fijo; el Druida, lo que eligió en el formulario
+          if (esArtificiero(p)) { p.magia.hechizos = [...PAQUETE_ARTIFICIERO]; ajustarMagiaArtificiero(p); }
+          else if (esDruida(p) && e.hechizos?.length) { p.magia.hechizos = e.hechizos.map((x) => hechizoDru(x)!.nombre); ajustarMagiaDruida(p); }
+        }
         p.idiomas = nuevoPj ? idiomasIniciales(p, e.idiomas).idiomas : previo?.idiomas ?? idiomasIniciales(p).idiomas;
         delete (p as unknown as Record<string, unknown>).dote;
         delete (p as unknown as Record<string, unknown>).opcion_dote;
@@ -1984,7 +1998,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "comprender_magia": {
         const e = validado.data as z.infer<typeof esquemas.comprender_magia>;
-        const texto = comprenderMagia(partida, e);
+        if (e.pergamino) { const t = estudiarPergamino(partida, { quien: e.quien, pergamino: e.pergamino, sustituir: e.sustituir }); return { contenido: t, aviso: `📜 ${t.replace(/ ⚠ \(solo DM\).*$/, "")}` }; }
+        if (!e.hechizo) throw new Error("Di el hechizo o el tipo de magia que quiere comprender (o el pergamino que estudia).");
+        const texto = comprenderMagia(partida, { quien: e.quien, hechizo: e.hechizo, visto: e.visto });
         return { contenido: texto, aviso: `📚 ${texto}` };
       }
       case "reabrir_tiradas": {

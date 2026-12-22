@@ -5,6 +5,7 @@
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
+import { donDeClase } from "./reglas_clases_base.js";
 
 export const CLASE_DRUIDA = "Druida";
 export const esDruida = (p: { clase: string }): boolean => p.clase === CLASE_DRUIDA;
@@ -87,15 +88,23 @@ export function estadisticas(nivel: number, f: Forma, segundo: boolean): { pv: n
 
 /** Espacios de conjuro por círculo (índice 0 = círculo 1), recuperados con el descanso largo (PROPUESTA A CONFIRMAR; BALANCE §44): 2 al empezar, y el círculo 2 llega en el nivel 4, el 3 en el 11 y el 4 en el 15.
  *  Gastan espacios los hechizos (un espacio del círculo o superior; los trucos, gratis) y las invocaciones (la bestia 1; el espíritu elemental, el DOBLE: 2 del mismo círculo). */
-export const espaciosDru = (nivel: number): number[] =>
-  nivel >= nvl(13) ? [3, 3, 2, 1] : nivel >= nvl(9) ? [3, 2, 1] : nivel >= nvl(5) ? [3, 2] : nivel >= nvl(2) ? [3, 1] : [2];
+export const espaciosDru = (nivel: number, extra1 = 0): number[] => {
+  const t = nivel >= nvl(13) ? [3, 3, 2, 1] : nivel >= nvl(9) ? [3, 2, 1] : nivel >= nvl(5) ? [3, 2] : nivel >= nvl(2) ? [3, 1] : [2];
+  t[0] += extra1;
+  return t;
+};
+/** Don arcano mágico (partidas nuevas): dos espacios de conjuro de círculo 1 más que la tabla. PROPUESTA A CONFIRMAR (BALANCE §44b). */
+export const ESPACIOS_DON_DRUIDA = 2;
+/** Desde el nivel real 4: a nivel 1 el Druida «completo» ya rinde +7,5 en el simulador y con los dos espacios extra pasaba de +8 (BALANCE §44b). */
+export const NIVEL_ESPACIOS_DON = nvl(2);
+export const espaciosExtraDru = (p: { don?: string; nivel: number; reglas_clases?: number }): number => (donDeClase(p) && NIVEL_ESPACIOS_DON <= p.nivel ? ESPACIOS_DON_DRUIDA : 0);
 export const nombreEspacio = (circulo: number): string => `Espacio de conjuro (círculo ${circulo})`;
 /** Coste en espacios de cada llamada: la bestia 1 y el espíritu elemental 2 (el doble de lanzar un hechizo solo; interpretación a confirmar). */
 export const COSTE_BESTIA = 1, COSTE_ESPIRITU = 2;
 /** Espacios que le quedan por círculo (índice 0 = círculo 1). */
-export const espaciosLibresDru = (p: Pick<Personaje, "nivel" | "gastados">): number[] => espaciosDru(p.nivel).map((m, i) => Math.max(0, m - (p.gastados?.[nombreEspacio(i + 1)] ?? 0)));
+export const espaciosLibresDru = (p: Pick<Personaje, "nivel" | "gastados" | "don" | "reglas_clases">): number[] => espaciosDru(p.nivel, espaciosExtraDru(p)).map((m, i) => Math.max(0, m - (p.gastados?.[nombreEspacio(i + 1)] ?? 0)));
 /** Gasta `cantidad` espacios del MISMO círculo, el más bajo que llegue al `desde` pedido y tenga bastantes. Lanza un Error (sin gastar nada) si no hay. Devuelve el círculo usado y cuántos quedan de él. */
-export function gastarEspaciosDru(p: Pick<Personaje, "nombre" | "nivel" | "gastados">, desde: number, cantidad: number, para: string): { circulo: number; quedan: number } {
+export function gastarEspaciosDru(p: Pick<Personaje, "nombre" | "nivel" | "gastados" | "don" | "reglas_clases">, desde: number, cantidad: number, para: string): { circulo: number; quedan: number } {
   const libres = espaciosLibresDru(p);
   const i = libres.findIndex((l, k) => k + 1 >= desde && l >= cantidad);
   if (i < 0) {
@@ -165,9 +174,21 @@ export function ajustarMagiaDruida(p: Personaje): void {
 }
 
 // ---------------------------------------------------------------- ficha y reglas
+/** Qué hace cada rasgo del Druida (texto breve del pop-up de la ficha: ayuda.ts, tipo «rasgo»). Las llamadas, Tejer savia, Marea y Diluvio se explican como recursos. */
+export const AYUDA_DRUIDA: Record<string, string> = {
+  "Mando de invocados": "Con la acción adicional ordenas atacar a todos tus invocados (una orden por asalto para todos). No entran en la iniciativa: actúan una vez por asalto, con el ataque, el daño y el tipo de su forma. Nunca más de 1 activo (2 desde el nivel 7).",
+  "Espacios de conjuro": "Tu reserva de magia por círculo (c1, c2…; se ve «gastados/total»). Cada hechizo gasta un espacio de su círculo o superior (los trucos, gratis) y cada llamada también: la bestia, 1; el espíritu elemental, 2 del mismo círculo. Vuelven con el descanso largo.",
+  "Magia elemental": "Hechizos de una lista cerrada de fuego, rayo, hielo, viento, agua y tierra. Sabes 2 (3 desde el nivel 7, 4 desde el 11; los trucos cuentan). Lanzas con SAB y el círculo máximo es el de tus espacios. Aprendes más con pergaminos o grimorios (comprender_magia).",
+  "Don arcano (+2 espacios)": "Tu don arcano mágico te da, desde el nivel 4, 2 espacios de conjuro de círculo 1 más que la tabla (partidas nuevas): más llamadas y más hechizos por descanso. Además lees los pergaminos de hechizo sin estudiarlos.",
+};
 export function textoDruida(p: Personaje): string {
   if (!esDruida(p)) return "";
-  return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez · espacios ${espaciosLibresDru(p).map((l, i) => `c${i + 1} ${l}/${espaciosDru(p.nivel)[i]}`).join(" ")} · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}`;
+  const nv = (n: number) => p.nivel >= n;
+  const rasgos = [`${R_ESPIRITU} (${COSTE_ESPIRITU} espacios)`, `${R_BESTIA} (${COSTE_BESTIA})`, "Mando de invocados", R_SAVIA, "Espacios de conjuro", "Magia elemental", nv(nvl(NIVEL_MAREA)) ? R_MAREA : "", nv(nvl(NIVEL_DILUVIO)) ? R_DILUVIO : "", espaciosExtraDru(p) ? "Don arcano (+2 espacios)" : ""].filter(Boolean);
+  const conocidos = hechizosSabidosDru(p).map((h) => `${h} (${hechizoDru(h)!.circulo === 0 ? "truco" : `c${hechizoDru(h)!.circulo}`})`);
+  return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez · espacios ${espaciosLibresDru(p).map((l, i) => `c${i + 1} ${l}/${espaciosDru(p.nivel, espaciosExtraDru(p))[i]}`).join(" ")} · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}
+  🌿 Rasgos: ${rasgos.join(" · ")}
+  🌿 Hechizos elementales conocidos: ${conocidos.join(", ") || "ninguno aún (elige hasta " + hechizosMaxDru(p.nivel) + " de su lista)"}`;
 }
 
 export const REGLAS_DRUIDA_STUB = `## Druida (invocador; SAB): consultar_reglas {tema: "clase", nombre: "Druida"}.`;
@@ -189,4 +210,5 @@ export const REGLAS_DRUIDA_DETALLE = `## Druida: detalle (invocador de Velmora)
 - ESPACIOS DE CONJURO (ficha: «Espacio de conjuro (círculo N) a/b»; se recuperan con el descanso largo): ${[1, nvl(2), nvl(5), nvl(9), nvl(13)].map((n) => `nivel ${n}: ${espaciosDru(n).map((e, i) => `${e} de c${i + 1}`).join(" + ")}`).join(" · ")}. Cada hechizo de círculo 1+ gasta un espacio del círculo o de uno superior (se lanza a ese círculo); los trucos son gratis; no hay tributo de magia (ni aliento, ni calor, ni años). Lo gasta lanzar_hechizo solo; si no queda espacio, no se lanza.
 - MAGIA ELEMENTAL MEDIA (modificar_personaje {agregar_hechizos}): 2 hechizos (3 desde el nivel ${nvl(5)}, 4 desde el ${nvl(9)}; los trucos cuentan) de esta lista cerrada, solo escuela elemental: ${HECHIZOS_DRUIDA.map((x) => `${x.nombre} (${x.circulo === 0 ? "truco" : x.circulo})`).join(", ")}; círculo 1 al principio, 2 desde el nivel ${nvl(2)}, 3 desde el ${nvl(9)} y 4 desde el ${nvl(13)} (el de sus espacios). Lanza con SAB. Al crearlo, elige sus hechizos según su trasfondo.
 - MAREA Y DILUVIO (rasgos de nivel alto, usar_recurso; no son de la lista ni gastan espacios; 1 vez cada uno por descanso largo, sin tirada de lanzamiento; el programa tira el daño y da la CD): «${R_MAREA}» desde el nivel ${nvl(NIVEL_MAREA)} (círculo 4: marea de 18 m, 10d8 contundente, salvación de FUE, los deja en el suelo) y «${R_DILUVIO}» desde el ${nvl(NIVEL_DILUVIO)} (círculo 5: 30 m, 10d6 por asalto durante 1 minuto, salvación de FUE; apaga el fuego y vuelve el suelo un lodazal).
+- PERGAMINOS (solo partidas nuevas): comprender_magia {quien, pergamino, sustituir?} aprende un hechizo de su lista de un «Pergamino de …» o «Grimorio de …» del inventario: estudio de 1 h por círculo con Naturaleza CD 10 + 2 × círculo (con el don arcano mágico, solo leerlo); círculo hasta el de sus espacios; con el cupo lleno, «sustituir» el que olvida.
 - Todo lo marcado como propuesta (números, cupos, formas) se confirma en docs/DRUIDA.md.`;

@@ -13,6 +13,8 @@ import { buscarHechizo as BUSCAR_HECHIZO_PARA_PRUEBA } from "../../src/magia.ts"
 import { recursosDe } from "../../src/recursos.ts";
 import { puedeLlevar } from "../../src/armadura_clase_base.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
+import { ayuda as ayudaDe, fichaClicable } from "../../src/ayuda.ts";
+import { DATOS_FORMULARIO, textoFicha, validarFicha } from "../../src/formulario.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
 const lanza = (f: () => any): string => { try { const r = f(); return r?.error ? "ERROR: " + txt(r) : txt(r); } catch (e) { return "ERROR: " + (e as Error).message; } };
@@ -222,5 +224,51 @@ t(puedeLlevar("Druida", "cuero").cuenta && puedeLlevar("Druida", "pieles").cuent
   t(/Llamar espíritu elemental/.test(ct) && /Tejer savia/.test(ct) && /nunca 3/.test(ct) && /Cárcel de agua/.test(ct) && /ESPACIOS DE CONJURO/.test(ct) && /el DOBLE/.test(ct) && /MAREA Y DILUVIO/.test(ct), "consultar_reglas clase Druida trae el detalle (espacios, doble coste del espíritu, topes, savia, magia, Marea y Diluvio)", String(ct.length));
   t(sistemaWeb(["Druida"]).includes("Mando (acción adicional"), "con un Druida en mesa, las reglas de la clase van enteras");
   t(herramientas.length === 89, "sigue habiendo 89 herramientas (ninguna nueva)", String(herramientas.length)); }
+
+// ---- Partidas nuevas (reglas_clases): hechizos elegidos al crear, don arcano mágico (+2 espacios de círculo 1), ficha con rasgos y pop-ups
+{ const crea = (antigua: boolean, don: boolean, nivel = 1, extra: object = {}) => {
+    const p = nuevaPartida(); normalizarPartida(p); if (antigua) delete (p as any).reglas_clases;
+    const E = (n: string, d: object): any => ejecutar(n, d, p);
+    const r = lanza(() => E("guardar_personaje", { don_arcano: don, nombre: "Brisa", jugador: "Ana", raza: "Humano del Faro", clase: "Druida", nivel, pv_max: 30, ca: 13, atributos: ATRS, inventario: ["Bastón", "Honda"], ...extra }));
+    return { p, E, d: () => p.personajes.Brisa as any, r };
+  };
+  const a = crea(false, false, 1, { hechizos: ["Rayo", "Chispa"] });
+  t(JSON.stringify(a.d().magia.hechizos) === JSON.stringify(["Rayo", "Chispa"]) && a.d().reglas_clases === 1, "el Druida de partida nueva guarda al crear los 2 hechizos que eligió en el formulario", a.r.slice(0, 120));
+  t(/Hechizos elementales conocidos: Rayo \(c1\), Chispa \(truco\)/.test(fichaTexto(a.d())), "la ficha los lista con su círculo");
+  const mal = crea(false, true, 1, { hechizos: ["Cárcel de agua", "Chispa"] });
+  t(mal.r.startsWith("ERROR") && /no se ha guardado/.test(mal.r) && !mal.p.personajes.Brisa, "un hechizo de círculo que aún no tiene se rechaza y no se guarda la ficha", mal.r.slice(0, 160));
+  t(/Too big|hechizos/.test(crea(false, false, 1, { hechizos: ["Rayo", "Chispa", "Escarcha"] }).r) , "más de dos hechizos se rechazan");
+  const raro = crea(false, false, 1, { hechizos: ["Bola de fuego", "Chispa"] });
+  t(raro.r.startsWith("ERROR") && /lista/.test(raro.r), "un hechizo que no es de su lista elemental se rechaza", raro.r.slice(0, 120));
+  const v = crea(true, false, 1, { hechizos: ["Rayo", "Chispa"] });
+  t(v.d().magia.hechizos.length === 0 && v.d().reglas_clases === undefined, "en una partida antigua «hechizos» se ignora: los guarda el DM después, como siempre");
+  // el don no se gasta si la ficha se rechaza
+  const pm = nuevaPartida(); normalizarPartida(pm); ejecutar("tirar_don_arcano", { jugador: "Ana" }, pm);
+  const pend = ((pm as any).tiradas_don ?? []).filter((x: any) => x.estado !== "usada").length;
+  t(lanza(() => ejecutar("guardar_personaje", { nombre: "Brisa", jugador: "Ana", raza: "Humano del Faro", clase: "Druida", nivel: 1, pv_max: 30, ca: 13, atributos: ATRS, inventario: ["Bastón"], hechizos: ["Rayo", "Rayo"] }, pm)).startsWith("ERROR") && ((pm as any).tiradas_don ?? []).filter((x: any) => x.estado !== "usada").length === pend, "una ficha rechazada no gasta la tirada del don arcano");
+  // don arcano mágico: +2 espacios de círculo 1
+  const d1 = crea(false, true, 1, { hechizos: ["Rayo", "Chispa"] }), s1 = crea(false, false, 1), d5 = crea(false, true, nvl(3)), s5 = crea(false, false, nvl(3)), dv = crea(true, true, 1);
+  const lib = (m: any) => espaciosLibresDru(m.d());
+  t(lib(d1)[0] === 2 && lib(s1)[0] === 2, "en el nivel 1 el don no añade espacios (el Druida ya rinde +7,5 en el simulador)", String(lib(d1)));
+  const d4 = crea(false, true, nvl(2)), s4 = crea(false, false, nvl(2));
+  t(lib(d4)[0] === lib(s4)[0] + 2 && lib(d4)[0] === 5 && lib(d4)[1] === lib(s4)[1], "desde el nivel 4, el don arcano mágico da 2 espacios de círculo 1 más (5 en lugar de 3) y el resto de círculos no cambia", `${lib(d4)} vs ${lib(s4)}`);
+  t(lib(d5)[0] === lib(s5)[0] + 2, "el nivel 5 también", `${lib(d5)} vs ${lib(s5)}`);
+  t(lib(dv)[0] === 2 && !/Don arcano \(\+2 espacios\)/.test(fichaTexto(dv.d())), "en una partida antigua el don arcano mágico no da espacios");
+  t(/Espacio de conjuro \(círculo 1\) 5\/5/.test(fichaTexto(d4.d())) && /espacios c1 5\/5/.test(fichaTexto(d4.d())) && /Don arcano \(\+2 espacios\)/.test(fichaTexto(d4.d())), "la ficha y los recursos muestran los 5 espacios y el rasgo");
+  d4.E("aparecer_criatura", { nombre: "Hambriento", repetir: true }); const jj = Object.values(d4.p.jefes)[0] as any; jj.pv = jj.pv_max = 300;
+  d4.E("iniciativa", { participantes: ["Brisa", jj.nombre] });
+  const l1 = lanza(() => d4.E("usar_recurso", { quien: "Brisa", recurso: "Llamar espíritu elemental", opcion: "fuego" }));
+  t(!l1.startsWith("ERROR") && lib(d4)[0] === 3, "con 5 espacios llama un espíritu elemental (2) y le quedan 3", String(lib(d4)) + " " + l1.slice(0, 80));
+  // ficha y pop-ups
+  const f = fichaTexto(a.d());
+  t(/Rasgos: Llamar espíritu elemental \(2 espacios\) · Llamar bestia \(1\) · Mando de invocados · Tejer savia · Espacios de conjuro · Magia elemental/.test(f), "la ficha lista los rasgos con su coste", f.split("\n").find((x: string) => /Rasgos:/.test(x)));
+  t(["Mando de invocados", "Espacios de conjuro", "Magia elemental"].every((k) => fichaClicable(a.d()).flat().some((x: any) => x.k?.tipo === "rasgo" && x.k.nombre === k) && ayudaDe(a.p, "Brisa", "rasgo", k).cuerpo[0].length > 40), "cada rasgo es pulsable y su pop-up lo explica");
+  t(ayudaDe(a.p, "Brisa", "recurso", "Llamar espíritu elemental").cuerpo.join(" ").length > 40, "las llamadas se explican como recursos");
+  // formulario
+  const ft = textoFicha({ nombre: "Brisa", jugador: "Ana", genero: "Femenino", raza: "Humano del Faro", clase: "Druida", veterania: "recluta", personalidad: ["valiente"], base: { fue: 8, des: 13, con: 14, int: 12, sab: 15, car: 10 }, metodo: "estandar", tipo: "", linaje: "", trasfondo: "Creció entre pastores del páramo y escuchó al viento.", extra: "", hechizos: ["Rayo", "Chispa"] }, true, 0, false, true);
+  t(/guardar_personaje como hechizos: \[«Rayo», «Chispa»\]/.test(ft) && !/modificar_personaje \{agregar_hechizos/.test(ft), "el formulario manda al DM guardar los hechizos elegidos con guardar_personaje {hechizos}");
+  t(validarFicha({ ...({ nombre: "Brisa", jugador: "Ana", genero: "Femenino", raza: "Humano del Faro", clase: "Druida", veterania: "recluta", personalidad: ["valiente"], base: { fue: 15, des: 14, con: 13, int: 12, sab: 10, car: 8 }, metodo: "estandar", tipo: "", linaje: "", trasfondo: "Creció entre pastores del páramo y escuchó al viento.", extra: "", dote: "terco" } as any), hechizos: ["Rayo", "Rayo"] }).some((x) => /elige 2 hechizos elementales/.test(x)), "el formulario valida: dos hechizos distintos de la lista");
+  t(DATOS_FORMULARIO.druida.hechizos.every((h) => h.efecto.length > 10 && h.circulo <= 1) && DATOS_FORMULARIO.druida.hechizos.length >= 6 && DATOS_FORMULARIO.druida.max === 2, "el formulario ofrece los hechizos elementales de círculo permitido con su efecto, máximo 2");
+  t(herramientas.length === 89, "sigue habiendo 89 herramientas", String(herramientas.length)); }
 
 console.log(`\n${ok} ok, ${mal} fallas`); process.exit(mal ? 1 : 0);

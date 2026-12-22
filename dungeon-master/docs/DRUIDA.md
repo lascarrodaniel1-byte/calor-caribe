@@ -59,3 +59,12 @@ Efecto lateral: el grimorio del Hechicero toma solos los hechizos del catálogo 
 4. Marea (nivel 15) y Diluvio (nivel 19) como rasgos de 1 uso por descanso largo; sin espacio ni tirada de lanzamiento.
 5. Que no tenga Ataque adicional.
 6. Que la media armadura no cuente (decisión: nada de metal).
+
+## Partidas nuevas: hechizos al crear, don arcano mágico y ficha (`reglas_clases`; propuesta a confirmar)
+
+Mismo interruptor `reglas_clases` que el Artificiero (solo `nuevaPartida()`). Pruebas: `t-druida.ts` (último bloque).
+
+- **Hechizos iniciales en el formulario**: el Druida elige **2** hechizos de su lista cerrada (círculo 1 como mucho al empezar; el selector muestra círculo, tema y efecto) y el motor los guarda al crear la ficha: `guardar_personaje {hechizos: [..]}`. Se validan **antes** de guardar nada ni gastar el don (lista, círculo, sin repetir, máximo 2). En partidas antiguas el parámetro se ignora y los guarda el DM como siempre.
+- **Don arcano mágico = 2 espacios de conjuro de círculo 1 más** que la tabla, **desde el nivel real 4** (5 en el 4; en el 1 el Druida ya rinde +7,5 y con ellos pasaba de +8), siempre de círculo 1 (`ESPACIOS_DON_DRUIDA`). Recursos y ficha lo muestran. Además lee los pergaminos sin estudiarlos (docs/PERGAMINOS.md). Definición propia, **a confirmar**.
+- **Pergaminos**: aprende hechizos de su lista con `comprender_magia {pergamino}`; con el cupo lleno, `sustituir`.
+- **Ficha**: línea «Rasgos» (Llamar espíritu elemental (2 espacios), Llamar bestia (1), Mando de invocados, Tejer savia, Espacios de conjuro, Magia elemental, Marea y Diluvio a nivel alto, Don arcano) y línea de hechizos conocidos con su círculo; cada rasgo es pulsable con un pop-up breve (`AYUDA_DRUIDA`).

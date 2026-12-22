@@ -1,7 +1,8 @@
 // Artificiero (docs/ARTIFICIERO.md; docs/BALANCE.md §43; propuesta a confirmar): ficha y rasgos por nivel, infusiones con cupo, artefactos (recursos) con usos y descanso,
 // Reparar, autómata, FUSIÓN como armadura, competencias/pericias con ventajas por motivo, magia con tope, equipo inicial y prompt. Datos sintéticos; solo lore público.
 import { nuevaPartida, normalizarPartida, fichaTexto } from "../../src/estado.ts";
-import { ejecutar } from "../../src/herramientas.ts";
+import { ejecutar, herramientas } from "../../src/herramientas.ts";
+import { ayuda as ayudaDe, fichaClicable } from "../../src/ayuda.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 import { nvl } from "../../src/niveles.ts";
 import { caEfectiva } from "../../src/manos.ts";
@@ -124,5 +125,51 @@ t(/desde el nivel 5/.test(consultarReglas("clase", "Artificiero")), "consultar_r
 { const s = sistemaWeb(); t(s.length <= 67600, "el prompt fijo sigue bajo el tope", String(s.length));
   const c = consultarReglas("clase", "Artificiero"); const ct = typeof c === "string" ? c : txt(c);
   t(/Fusi/.test(ct) && /Infusi/.test(ct) && /Competencias/i.test(ct), "consultar_reglas clase Artificiero trae el detalle (fusión, infusiones, competencias)", String(ct.length)); }
+
+// ---- 9. Partidas nuevas (reglas_clases): paquete inicial fijo, don arcano mágico (ingenio innato), arma del autómata y ficha con rasgos
+{ const crea = (antigua: boolean, don: boolean, nivel = 1, inv: string[] = ["Cuero tachonado", "Escudo", "Martillo de guerra", "Hacha a dos manos"]) => {
+    const p = nuevaPartida(); normalizarPartida(p); if (antigua) delete (p as any).reglas_clases;
+    const E = (n: string, d: object): any => ejecutar(n, d, p);
+    const r = E("guardar_personaje", { don_arcano: don, nombre: "Ilse", jugador: "Ana", raza: "Humano del Faro", clase: "Artificiero", nivel, pv_max: 30, ca: 14, atributos: ATRS, inventario: inv });
+    return { p, E, i: () => p.personajes.Ilse as any, r };
+  };
+  const n = crea(false, false), v = crea(true, false);
+  t((n.p as any).reglas_clases === 1 && n.i().reglas_clases === 1, "una partida nueva trae reglas_clases y el personaje la hereda");
+  t(JSON.stringify(n.i().magia.hechizos) === JSON.stringify(["Piel de hierro", "Vigor de ceniza"]) && /protecc/i.test(n.i().magia.escuelas.join()), "Artificiero nuevo: recibe solo Piel de hierro y Vigor de ceniza (protección y mejora)", JSON.stringify(n.i().magia.hechizos));
+  t(v.i().magia.hechizos.length === 0 && v.i().reglas_clases === undefined, "en una partida antigua no recibe ningún hechizo ni el interruptor (como siempre)");
+  t(/Rasgos:.*Infusiones.*Autómata de ceniza.*Granada de ceniza.*Reparar.*Competencias de oficio.*Magia de apoyo/.test(fichaTexto(n.i())), "la ficha lista sus rasgos por nombre", fichaTexto(n.i()).split("\n").find((l: string) => /Rasgos:/.test(l)));
+  const aj = ayudaDe(n.p, "Ilse", "rasgo", "Infusiones");
+  t(/plano/i.test(aj.cuerpo.join(" ")) && fichaClicable(n.i()).flat().some((x: any) => x.k?.tipo === "rasgo" && x.k.nombre === "Autómata de ceniza"), "cada rasgo de la ficha es pulsable y su pop-up lo explica");
+  const sinRasgo = crea(true, false);
+  t(/Rasgos:/.test(fichaTexto(sinRasgo.i())), "la ficha explica los rasgos también en partidas antiguas (solo presentación)");
+  // don arcano mágico: +1 CD siempre; desde el nivel 4, +1 infusión y +1 uso de cuatro artefactos
+  const d1 = crea(false, true), d0 = crea(false, false), d4 = crea(false, true, nvl(2)), a4 = crea(false, false, nvl(2)), dv = crea(true, true, nvl(2));
+  const cd = (m: any) => Number(/CD de ingenios (\d+)/.exec(fichaTexto(m.i()))![1]);
+  t(d1.i().don === "magico" && cd(d1) === cd(d0) + 1, "con el don arcano mágico, +1 a la CD de sus ingenios desde el nivel 1", `${cd(d1)} vs ${cd(d0)}`);
+  t(cupoInfusiones(1) === 1 && /cupo de infusiones 1 /.test(fichaTexto(d1.i())) && /Granada de ceniza 2\/2/.test(fichaTexto(d1.i())), "…pero a nivel 1 no cambia ni el cupo ni los usos (el nivel 1 ya está al borde del ±10)");
+  t(/cupo de infusiones 4 /.test(fichaTexto(d4.i())) && /cupo de infusiones 3 /.test(fichaTexto(a4.i())), "desde el nivel 4, una infusión activa más con el don", `${fichaTexto(d4.i()).match(/cupo de infusiones \d/)} vs ${fichaTexto(a4.i()).match(/cupo de infusiones \d/)}`);
+  const usos = (m: any, rec: string) => Number(new RegExp(rec + " (\\d+)/(\\d+)").exec(fichaTexto(m.i()))![2]);
+  t(usos(d4, "Granada de ceniza") === usos(a4, "Granada de ceniza") + 1 && usos(d4, "Torreta de campaña") === usos(a4, "Torreta de campaña") + 1 && usos(d4, "Reparar") === usos(a4, "Reparar"), "…y un uso más de Granada, Ancla, Pulso y Torreta (Reparar no)");
+  t(usos(dv, "Granada de ceniza") === usos(a4, "Granada de ceniza") && !/Ingenio innato/.test(fichaTexto(dv.i())), "en una partida antigua el don arcano mágico no cambia nada del Artificiero");
+  // arma del autómata
+  const m9 = crea(false, false, nvl(7)), m5 = crea(false, false, nvl(3)), m9v = crea(true, false, nvl(7));
+  m9.E("artificiero", { quien: "Ilse", accion: "automata_crear" }); m5.E("artificiero", { quien: "Ilse", accion: "automata_crear" }); m9v.E("artificiero", { quien: "Ilse", accion: "automata_crear" });
+  t(/llega en el nivel 9/.test(lanza(() => m5.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Hacha a dos manos" }))), "armar al autómata llega en el nivel real 9");
+  t(/partidas nuevas/.test(lanza(() => m9v.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Hacha a dos manos" }))), "en una partida antigua no existe");
+  t(/no es un arma/.test(lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Escudo" }))), "un escudo no vale como arma");
+  const eq = lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Hacha a dos manos" }));
+  t(!eq.startsWith("ERROR") && m9.i().automata.arma === "Hacha a dos manos" && !m9.i().inventario.includes("Hacha a dos manos") && /1d12/.test(eq) && /Arma del autómata/.test(fichaTexto(m9.i())) && /arma: Hacha a dos manos/.test(fichaTexto(m9.i())), "equipar saca el arma del inventario y el autómata la lleva (1d12 y golpe adicional)", eq.slice(0, 160));
+  t(/ya lleva/.test(lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Martillo de guerra" }))), "no lleva dos armas");
+  m9.E("aparecer_criatura", { nombre: "Hambriento", repetir: true }); const jj = Object.values(m9.p.jefes)[0] as any; jj.pv = jj.pv_max = 400; jj.ca = 5;
+  m9.E("iniciativa", { participantes: ["Ilse", jj.nombre] });
+  fijar(15, 15, 10, 10, 10, 10); const at = lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_atacar", objetivo: jj.nombre }));
+  t(!at.startsWith("ERROR") && /Golpe adicional/.test(at) && (at.match(/1d12/g) ?? []).length >= 1, "con el arma, la orden hace además un golpe adicional con el dado del arma", at.replace(/\s+/g, " ").slice(0, 300));
+  t(/fuera de combate/.test(lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Espada larga" }))) || /ya lleva/.test(lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_arma", objeto: "Espada larga" }))), "equipar no se hace en pleno combate");
+  m9.E("terminar_combate", {});
+  const de = lanza(() => m9.E("artificiero", { quien: "Ilse", accion: "automata_desarmar" }));
+  t(!de.startsWith("ERROR") && m9.i().inventario.includes("Hacha a dos manos") && !m9.i().automata.arma, "automata_desarmar devuelve el arma al inventario");
+  liberarDados();
+  t(herramientas.length === 89, "sigue habiendo 89 herramientas", String(herramientas.length));
+  t(sistemaWeb().length <= 59454 + 100, "el prompt fijo no crece más de 100 caracteres", String(sistemaWeb().length)); }
 
 console.log(`\n${ok} ok, ${mal} fallas`); process.exit(mal ? 1 : 0);

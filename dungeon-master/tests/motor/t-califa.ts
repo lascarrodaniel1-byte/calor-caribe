@@ -28,7 +28,7 @@ const KH = "Khosrau I";
 // ---- 1. interruptor
 { const n = nuevaPartida();
   t(n.reglas_califa === VERSION_REGLAS_CALIFA && VERSION_REGLAS_CALIFA === 1 && reglasCalifaNuevas(n) && !reglasCalifaNuevas({}), "nuevaPartida escribe reglas_califa: 1; una partida sin él no lo tiene");
-  t(JSON.stringify(Object.keys(n).filter((k) => k.startsWith("reglas_")).sort()) === JSON.stringify(["reglas_armadura", "reglas_caida", "reglas_califa", "reglas_fama", "reglas_razas", "reglas_trasfondo"]), "los interruptores de partida son los de siempre más reglas_califa, reglas_razas y reglas_trasfondo");
+  t(["reglas_armadura", "reglas_caida", "reglas_califa", "reglas_clases", "reglas_fama", "reglas_pergaminos", "reglas_razas", "reglas_trasfondo"].every((k) => k in n), "nuevaPartida escribe los interruptores de siempre más reglas_califa, reglas_razas, reglas_trasfondo, reglas_clases y reglas_pergaminos");
   t(JEFES_FUERA.length === 7 && jefesFuera({}).length === 7 && jefesFuera({ reglas_califa: 1 }).length === 8 && !JEFES_FUERA.some((j) => j.bestiario === KH), "sin interruptor la lista de jefes fuera de zona sigue con 7; con él, 8"); }
 
 // ---- 2. SIN interruptor: todo idéntico a hoy

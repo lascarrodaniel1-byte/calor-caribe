@@ -10,12 +10,14 @@ import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { estadoPorDano, salvar, type DefEstado } from "./estados.js";
 import { distanciaPlano } from "./espacio.js";
 import { reconocerArma } from "./armadura.js";
+import { BASES } from "./equipo.js";
+import { reglasClasesNuevas } from "./reglas_clases_base.js";
 import { ALDESCANSAR, RECURSOS_CLASE, type DefRecurso } from "./recursos.js";
 import { efectos } from "./condiciones.js";
 import { mod, valor } from "./reglas.js";
 import {
-  absorberFusion, AJUSTE, automataEnPie, caAutomata, caFusion, CLASE_ARTIFICIERO, cdIngenio, competenciasExtra, cupoInfusiones, curaReparar, dadoAutomata, dadosGranada, errorCompetencias, ES_METALICO,
-  esArtificiero, NIVEL_FUSION, puedeFusionar, infusionesDe, NOMBRE_GOLPE_AUTOMATA, objetivosGranada, periciasArtificiero, planoDe, PLANOS, planosConocidos, planosMax, pvAutomata, R_ANCLA, R_GRANADA, R_PULSO, R_REPARAR, R_TORRETA,
+  absorberFusion, AJUSTE, automataEnPie, caAutomata, caFusion, CLASE_ARTIFICIERO, cdIngenio, competenciasExtra, cupoInfusionesDe, usoExtraDon, curaReparar, dadoAutomata, dadosGranada, errorCompetencias, ES_METALICO,
+  esArtificiero, NIVEL_FUSION, NIVEL_ARMA_AUTOMATA, NOMBRE_GOLPE_ADICIONAL, puedeArmarAutomata, puedeFusionar, infusionesDe, NOMBRE_GOLPE_AUTOMATA, objetivosGranada, periciasArtificiero, planoDe, PLANOS, planosConocidos, planosMax, pvAutomata, R_ANCLA, R_GRANADA, R_PULSO, R_REPARAR, R_TORRETA,
   textoArtificiero, TIPOS_RESONANCIA, usosAncla, usosGranada, usosPulso, usosReparar, usosTorreta, type Infusion,
 } from "./artificiero_base.js";
 
@@ -31,15 +33,22 @@ function artificiero(partida: Partida, quien: string): Personaje {
   if (!esArtificiero(p)) throw new Error(`${p.nombre} no es un Artificiero.`);
   return p;
 }
+/** Dado y tipo de daño de un arma del inventario, leídos de su ficha del catálogo (p. ej. «1d8 contundente»); sin ficha, el tipo que reconoce armadura.ts y sin dado. */
+function datosArma(item: string): { dado: string; tipo: "contundente" | "cortante" | "perforante" } | undefined {
+  const base = BASES.filter((b) => b.clase === "arma").sort((x, y) => y.nombre.length - x.nombre.length).find((b) => norm(item).includes(norm(b.nombre)));
+  const m = base ? /(\d+d\d+)\s+(contundente|cortante|perforante)/.exec(base.detalle) : null;
+  return m ? { dado: m[1], tipo: m[2] as "contundente" | "cortante" | "perforante" } : undefined;
+}
+const mediaDado = (d: string): number => { const m = /^(\d+)d(\d+)/.exec(d); return m ? Number(m[1]) * (Number(m[2]) + 1) / 2 : 0; };
 const vivoC = (c: Combatiente): boolean => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : c.n.pv === undefined || c.n.pv > 0);
 const sinPoder = (p: Personaje): string | null => (p.pv <= 0 || p.condiciones.includes("muerto") ? `${p.nombre} está a 0 PV o muerto` : efectos(p.condiciones).incapacitado ? `${p.nombre} está incapacitado` : null);
 
 // ------------------------------------------------------------------ recursos con usos (usar_recurso)
 const DEFS: DefRecurso[] = [
-  { nombre: R_GRANADA, desde: 1, max: (p) => usosGranada(p.nivel), recarga: "corto", efecto: (p) => `${p.nombre} prepara una granada. Di a quiénes alcanza: usar_recurso {recurso: «${R_GRANADA}», objetivos: [hasta ${objetivosGranada}]}.` },
-  { nombre: R_ANCLA, desde: 1, max: (p) => usosAncla(p.nivel), recarga: "corto", efecto: (p) => `${p.nombre} lanza el ancla. Di a qué objetivo metálico: usar_recurso {recurso: «${R_ANCLA}», objetivo}.` },
-  { nombre: R_PULSO, desde: 1, max: (p) => usosPulso(p.nivel), recarga: "corto", efecto: (p) => `${p.nombre} descarga el pulso. Di a quiénes (no vivos o metálicos a 9 m): usar_recurso {recurso: «${R_PULSO}», objetivos}.` },
-  { nombre: R_TORRETA, desde: 1, max: (p) => usosTorreta(p.nivel), recarga: "largo", efecto: (p) => `${p.nombre} despliega la torreta. Di su blanco: usar_recurso {recurso: «${R_TORRETA}», objetivo}.` },
+  { nombre: R_GRANADA, desde: 1, max: (p) => usosGranada(p.nivel) + usoExtraDon(p), recarga: "corto", efecto: (p) => `${p.nombre} prepara una granada. Di a quiénes alcanza: usar_recurso {recurso: «${R_GRANADA}», objetivos: [hasta ${objetivosGranada}]}.` },
+  { nombre: R_ANCLA, desde: 1, max: (p) => usosAncla(p.nivel) + usoExtraDon(p), recarga: "corto", efecto: (p) => `${p.nombre} lanza el ancla. Di a qué objetivo metálico: usar_recurso {recurso: «${R_ANCLA}», objetivo}.` },
+  { nombre: R_PULSO, desde: 1, max: (p) => usosPulso(p.nivel) + usoExtraDon(p), recarga: "corto", efecto: (p) => `${p.nombre} descarga el pulso. Di a quiénes (no vivos o metálicos a 9 m): usar_recurso {recurso: «${R_PULSO}», objetivos}.` },
+  { nombre: R_TORRETA, desde: 1, max: (p) => usosTorreta(p.nivel) + usoExtraDon(p), recarga: "largo", efecto: (p) => `${p.nombre} despliega la torreta. Di su blanco: usar_recurso {recurso: «${R_TORRETA}», objetivo}.` },
   { nombre: R_REPARAR, desde: 1, max: (p) => usosReparar(p.nivel), recarga: "corto", efecto: (p) => `${p.nombre} repara. Di qué (objetivo; por defecto, su autómata).` },
 ];
 RECURSOS_CLASE[CLASE_ARTIFICIERO] = DEFS;
@@ -217,7 +226,7 @@ export function pasarAsaltoTorreta(partida: Partida): string[] {
 // ------------------------------------------------------------------ la herramienta `artificiero`
 export interface DatosArtificiero {
   quien: string;
-  accion: "ver" | "infundir" | "quitar" | "planos" | "competencias" | "automata_crear" | "automata_atacar" | "fusionar" | "separar";
+  accion: "ver" | "infundir" | "quitar" | "planos" | "competencias" | "automata_crear" | "automata_atacar" | "automata_arma" | "automata_desarmar" | "fusionar" | "separar";
   plano?: string; objeto?: string; portador?: string; tipo?: string;
   planos?: string[]; competencias?: string[]; pericias?: string[];
   nombre?: string; objetivo?: string;
@@ -275,10 +284,10 @@ export function accionArtificiero(partida: Partida, d: DatosArtificiero): string
       }
       const activas = activasDe(partida, p);
       if (activas.some((a) => a.portador === por && norm(a.i.objeto) === norm(item))) throw new Error(`«${item}» ya lleva una infusión: quítala antes (accion: quitar).`);
-      if (activas.length >= cupoInfusiones(p.nivel)) throw new Error(`${p.nombre} ya sostiene ${activas.length} infusiones (cupo ${cupoInfusiones(p.nivel)} a nivel ${p.nivel}): ${activas.map((a) => `${planoDe(a.i.plano)!.nombre} en ${a.i.objeto}`).join(", ")}. Quita una (accion: quitar) antes de infundir otra.`);
+      if (activas.length >= cupoInfusionesDe(p)) throw new Error(`${p.nombre} ya sostiene ${activas.length} infusiones (cupo ${cupoInfusionesDe(p)} a nivel ${p.nivel}): ${activas.map((a) => `${planoDe(a.i.plano)!.nombre} en ${a.i.objeto}`).join(", ")}. Quita una (accion: quitar) antes de infundir otra.`);
       (por.infusiones ??= []).push({ plano: def.id, objeto: item, por: p.nombre, ...(tipo ? { tipo } : {}), mas: p.nivel });
       if (partida.reloj) partida.reloj.segundos += 3600;
-      return `⚙ ${p.nombre} infunde ${def.nombre} en «${item}» (${por.nombre}): ${def.efecto}${tipo ? ` (${tipo})` : ""}. Dura hasta el próximo descanso largo. Lleva 1 hora de reloj. Infusiones activas: ${activas.length + 1}/${cupoInfusiones(p.nivel)}.`;
+      return `⚙ ${p.nombre} infunde ${def.nombre} en «${item}» (${por.nombre}): ${def.efecto}${tipo ? ` (${tipo})` : ""}. Dura hasta el próximo descanso largo. Lleva 1 hora de reloj. Infusiones activas: ${activas.length + 1}/${cupoInfusionesDe(p)}.`;
     }
     case "quitar": {
       const activas = activasDe(partida, p);
@@ -286,7 +295,7 @@ export function accionArtificiero(partida: Partida, d: DatosArtificiero): string
       if (!a) throw new Error(`${p.nombre} no sostiene esa infusión. Activas: ${activas.map((x) => `${planoDe(x.i.plano)!.nombre} en ${x.i.objeto} (${x.portador.nombre})`).join(", ") || "ninguna"}.`);
       a.portador.infusiones = (a.portador.infusiones ?? []).filter((x) => x !== a.i);
       if (!a.portador.infusiones.length) delete a.portador.infusiones;
-      return `⚙ ${p.nombre} retira ${planoDe(a.i.plano)!.nombre} de «${a.i.objeto}» (${a.portador.nombre}). Infusiones activas: ${activas.length - 1}/${cupoInfusiones(p.nivel)}.`;
+      return `⚙ ${p.nombre} retira ${planoDe(a.i.plano)!.nombre} de «${a.i.objeto}» (${a.portador.nombre}). Infusiones activas: ${activas.length - 1}/${cupoInfusionesDe(p)}.`;
     }
     case "automata_crear": {
       if (p.automata) throw new Error(`${p.nombre} ya tiene a ${p.automata.nombre}.`);
@@ -302,8 +311,38 @@ export function accionArtificiero(partida: Partida, d: DatosArtificiero): string
       const no = sinPoder(p); if (no) throw new Error(`${no}: su autómata no recibe órdenes.`);
       if (!d.objetivo) throw new Error("Di el objetivo (objetivo). El autómata debe estar junto a él: muévelo con plano si hace falta.");
       const m = mod(valor(p, "int"));
-      const r = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${NOMBRE_GOLPE_AUTOMATA}`, atributo: "int", dano: `${dadoAutomata(p.nivel)}${m >= 0 ? "+" : ""}${m}`, tipo_dano: "contundente", adicional_racial: `Autómata de ceniza (${a.nombre})`, sin_contar: true });
-      return `🤖 ${a.nombre} golpea por orden de ${p.nombre} (acción adicional; ataque con competencia + INT):\n${r.texto}`;
+      const arma = a.arma ? datosArma(a.arma) : undefined;
+      const dado = arma && mediaDado(arma.dado) > mediaDado(dadoAutomata(p.nivel)) ? arma.dado : dadoAutomata(p.nivel); // con arma, el mayor de su dado y el del pistón
+      const tipoGolpe: "contundente" | "cortante" | "perforante" = arma && dado === arma.dado ? arma.tipo : "contundente";
+      const r = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${a.arma ?? NOMBRE_GOLPE_AUTOMATA}`, atributo: "int", dano: `${dado}${m >= 0 ? "+" : ""}${m}`, tipo_dano: tipoGolpe, adicional_racial: `Autómata de ceniza (${a.nombre})`, sin_contar: true });
+      let extra = "";
+      if (a.arma && puedeArmarAutomata(p)) { // golpe adicional del arma: un segundo golpe del mismo dado, sin INT (si el blanco ya cayó, no hay más)
+        try { const r2 = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${NOMBRE_GOLPE_ADICIONAL} (${a.arma})`, atributo: "int", dano: arma?.dado ?? dado, tipo_dano: arma?.tipo ?? "contundente", adicional_racial: `Autómata de ceniza (${a.nombre}), golpe adicional`, sin_contar: true }); extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL} del arma:\n${r2.texto}`; }
+        catch { extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL}: el blanco ya no está en pie.`; }
+      }
+      return `🤖 ${a.nombre} golpea por orden de ${p.nombre} (acción adicional; ataque con competencia + INT):\n${r.texto}${extra}`;
+    }
+    case "automata_arma": {
+      const a = p.automata;
+      if (!a) throw new Error(`${p.nombre} no tiene autómata (artificiero {accion: automata_crear}).`);
+      if (!reglasClasesNuevas(p)) throw new Error("Armar al autómata es de las partidas nuevas: esta partida no usa esa regla.");
+      if (!puedeArmarAutomata(p)) throw new Error(`Armar al autómata llega en el nivel ${NIVEL_ARMA_AUTOMATA} (${p.nombre} es de nivel ${p.nivel}).`);
+      if (partida.combate) throw new Error("Equipar un arma al autómata lleva un rato: se hace fuera de combate.");
+      if (a.arma) throw new Error(`${a.nombre} ya lleva ${a.arma}: quítasela antes (accion: automata_desarmar).`);
+      if (!d.objeto) throw new Error("Di el arma (objeto): una pieza del inventario del Artificiero.");
+      const i = p.inventario.findIndex((x) => norm(x) === norm(d.objeto!)) >= 0 ? p.inventario.findIndex((x) => norm(x) === norm(d.objeto!)) : p.inventario.findIndex((x) => norm(x).includes(norm(d.objeto!)));
+      if (i < 0) throw new Error(`${p.nombre} no lleva «${d.objeto}» en el inventario.`);
+      const item = p.inventario[i];
+      if (!reconocerArma(item) || /escudo|rodela|adarga|ballesta|arco|virote|flecha/i.test(item)) throw new Error(`«${item}» no es un arma de cuerpo a cuerpo que el autómata pueda empuñar.`);
+      p.inventario.splice(i, 1); a.arma = item;
+      const da = datosArma(item);
+      return `🤖 ${a.nombre} empuña ${item} (sale del inventario de ${p.nombre}). Golpea con ${da && mediaDado(da.dado) > mediaDado(dadoAutomata(p.nivel)) ? da.dado : dadoAutomata(p.nivel)} + INT y, con cada orden, hace además un ${NOMBRE_GOLPE_ADICIONAL} con ${da?.dado ?? "su dado"} (sin INT). Si cae, el arma sigue en sus manos hasta que lo repares; ${p.nombre} la recupera con automata_desarmar.`;
+    }
+    case "automata_desarmar": {
+      const a = p.automata;
+      if (!a?.arma) throw new Error(`${p.nombre} no tiene a su autómata armado.`);
+      p.inventario.push(a.arma); const arma = a.arma; delete a.arma;
+      return `🤖 ${a.nombre} entrega ${arma}: vuelve al inventario de ${p.nombre}.`;
     }
     case "fusionar": {
       if (!puedeFusionar(p)) throw new Error(`La fusión llega en el nivel ${NIVEL_FUSION} (${p.nombre} es de nivel ${p.nivel}): hasta entonces el autómata ataca o espera a su lado.`);
