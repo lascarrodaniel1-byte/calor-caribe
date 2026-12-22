@@ -27,6 +27,10 @@
 //     --druida       solo la tabla del DRUIDA (BALANCE §44): el grupo con Druida (sustituye al último PJ) con dos políticas (solo, completo: invoca, ordena y lanza) frente al grupo sin él, mismos dados y encuentros (--n-dru N · --niveles-dru 1,5,9,13 · --politicas solo,completo · --ajuste-dru pvMult=0.8,bonoDano=-1)
 //     --subclase     solo la tabla de las SUBCLASES DEL FLAGELANTE (BALANCE §47): el grupo con un Flagelante (último puesto) sin subclase y con cada una (usa sus rasgos al empezar su turno) frente a otras clases en ese puesto, mismos dados y encuentros (--n-sub N · --niveles-sub 5,9,13 · --subclases merced,astral,dragon,borracho · --refs "Degollador,Berserker de Ceniza")
 //     --json ruta    vuelca los resultados en JSON
+//     --dureza       solo la tabla de DUREZA (BALANCE §46): encuentros del sorteo real con las reglas de dureza de las partidas nuevas (nuevaPartida escribe `reglas_dureza`);
+//                    por nivel, tres columnas: «bestiario» (plantillas con criatura; + secuaces), «humanos» (plantillas con `stats`, criatura sintética con la línea del texto del encuentro) y «entero» (el sorteo de combate tal cual)
+//                    (--n-dur N · --niveles-dur 1,5,9,13 · --grupos estandar,nuevas · --modos bestiario,humanos,entero · --dureza-v N fuerza la versión del paquete (1 Moderado, 2 Duro))
+//     --sin-dureza   la partida NO lleva `reglas_dureza` (la base de BALANCE hasta §44 se midió así; sin esta opción las partidas del simulador son las de hoy: Duro)
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
 // Determinismo: los dados del motor salen de crypto.getRandomValues (src/dados.ts); aquí se sustituye por un PRNG mulberry32
@@ -57,6 +61,7 @@ import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
 import { AJUSTE as AJUSTE_DRU, maxActivos as maxActivosDru, gastarEspaciosDru, R_ESPIRITU, R_BESTIA } from "../../src/druida_base.ts";
 import { invocadosDe } from "../../src/druida.ts";
 import { writeFileSync } from "node:fs";
+import { TABLAS } from "../../src/dureza_base.ts";
 
 // ------------------------------------------------------------------ argumentos
 const argv = process.argv.slice(2);
@@ -144,6 +149,10 @@ const ATAQUES_SIM_DRU: { hechizo: string; circulo: number; dano: string; tipo: s
 function montarGrupo(o: OpcionesGrupo): Escena {
   const p = nuevaPartida(); normalizarPartida(p);
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
+  if (flag("sin-dureza")) delete p.reglas_dureza; // la base histórica de BALANCE (§1-§44) se midió sin dureza
+  else if (opt("dureza-v", "")) p.reglas_dureza = Number(opt("dureza-v", ""));
+  if (opt("tabla-cr", "")) TABLAS[p.reglas_dureza ?? 2].criaturas = opt("tabla-cr", "").split(";").map((x) => { const [d, v] = x.split(":"); const q = v.split(",").map(Number); return { desde: Number(d), pv: q[0], atq: q[1], danoPct: q[2], secuaces: q[3] }; }); // --tabla-cr "1:1.1,2,0,0;4:…" (desde:pv,atq,danoPct,secuaces): prueba de tramos sin editar la tabla
+  for (const x of opt("ajuste-hum", "").split(";").filter(Boolean)) { const [d, ...v] = x.split(":")[1].split(",").map(Number); const t = TABLAS[p.reglas_dureza ?? 2].humanos.find((q) => q.desde === Number(x.split(":")[0])); if (t) Object.assign(t, { pv: d, atq: v[0], danoPct: v[1], ca: v[2], mas: v[3] ?? 0 }); } // --ajuste-hum "5:2.5,4,0.6,1,0;9:…" (desde:pv,atq,danoPct,ca,mas): prueba de valores sin editar la tabla
       // Terco: si la dote lo salva (queda en 1 PV) no debe quedar «inconsciente».
       for (const m of String(r.contenido).matchAll(/💪 (.+?) debería caer a 0 PV, pero es Terco/g)) if (p.personajes[m[1]]?.condiciones.includes("inconsciente")) anotar("MOTOR: Terco salva al PJ (1 PV) pero queda «inconsciente» por la herida");
       return r; } catch (e) { anotar(`EXCEPCION en ${n}: ${String((e as Error).message).slice(0, 80)}`); return { contenido: String((e as Error).message), aviso: null, error: true }; } };
@@ -220,7 +229,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
   for (const d of defs) {
-    const r = E("aparecer_criatura", { nombre: d.nombre, plantilla: d.def.nombre, repetir: true });
+    const r = E("aparecer_criatura", { nombre: d.nombre, ...(buscarCriatura(d.def.nombre) ? { plantilla: d.def.nombre } : { definicion: d.def }), repetir: true });
     if (r.error) anotar(`aparecer_criatura rechazado (${d.def.nombre}): ${r.contenido.slice(0, 80)}`);
     ataques[d.nombre] = parsearAtaque(d.def);
   }
@@ -490,17 +499,29 @@ function tablaPrincipal() {
 }
 
 /** Un combate del sorteo real (BALANCE §28): grupo de 4 del nivel, hora al azar (la mitad lleva antorcha) y encuentro de `sortearEncuentro` sin jefes. */
-function encuentroReal(nv: number, i: number, regiones: string[], opc: { personalidad?: string[]; veterania?: string } = {}): { sc: Escena; defs: Criatura[] } {
+function encuentroReal(nv: number, i: number, regiones: string[], opc: { personalidad?: string[]; veterania?: string; composicion?: string[]; modo?: "bestiario" | "humanos" | "entero" } = {}): { sc: Escena; defs: Criatura[] } {
+  const { modo = "bestiario", ...grupo } = opc;
   const luz = azar() < 0.5;
-  const sc = montarGrupo({ nivel: nv, indice: i, luz, ...opc });
+  const sc = montarGrupo({ nivel: nv, indice: i, luz, ...grupo });
   sc.p.reloj = { segundos: Math.floor(azar() * 24) * 3600 + Math.floor(azar() * 3600), auto: false };
   const region = regiones[Math.floor(azar() * regiones.length)];
   let defs: Criatura[] = [];
-  for (let k = 0; k < 15 && !defs.length; k++) {
-    const t = sortearEncuentro(sc.p, { sin_jefe: true, region });
+  for (let k = 0; k < 200 && !defs.length; k++) {
+    const t = sortearEncuentro(sc.p, { sin_jefe: true, region, ...(modo === "bestiario" ? {} : { tipo: "combate" as const }) });
     const m = /plantilla «([^»]+)» \((\d+);/.exec(t);
     const cr = m ? buscarCriatura(m[1]) : undefined;
-    if (cr && m) defs = Array.from({ length: Number(m[2]) }, () => cr);
+    if (cr && m && modo !== "humanos") {
+      defs = Array.from({ length: Number(m[2]) }, () => cr);
+      const sec = /DUREZA: añade (\d+) criaturas de peligro (\d+)/.exec(t); // los secuaces: el DM elige otra plantilla afín; aquí, al azar entre las del peligro pedido
+      if (sec) { const pool = MONSTRUOS.filter((c) => c.peligro === Number(sec[2])); for (let q = 0; q < Number(sec[1]); q++) defs.push(pool[Math.floor(azar() * pool.length)]); }
+    } else if (modo !== "bestiario" && !cr) { // humano o PNJ sin plantilla: criatura sintética con la línea de stats del texto (con la dureza ya escrita en él)
+      const h = /Qué es: (.+?) \(combate(?:, (\d+))?\)/.exec(t), st = /ataque \+(\d+), CA (\d+), (\d+) PV(?:, daño ([0-9d+]+))?/.exec(t), pl = h ? TABLA.find((x) => x.nombre === h[1]) : undefined;
+      if (!pl || !st) continue;
+      const dano = st[4] ?? (pl.peligro <= 1 ? "1d6+1" : pl.peligro === 2 ? "1d8+2" : "2d6+3");
+      const c = { nombre: pl.nombre.slice(0, 30), categoria: "monstruo", peligro: pl.peligro, region: "x", descripcion: "", ca: Number(st[2]), pv: st[3], velocidad: "9 m", atributos: "", ataques: [`Ataque: +${st[1]}, ${dano} cortante`], rasgos: [], habilidades: [] } as unknown as Criatura;
+      defs = Array.from({ length: Number(h![2] ?? 1) }, () => c);
+      delete sc.p.reglas_dureza; // sus stats ya traen la dureza: el motor no la suma otra vez
+    }
   }
   return { sc, defs: defs.length ? defs : [MONSTRUOS[0]] };
 }
@@ -655,6 +676,29 @@ function tablaDruida() {
 
 function tablaDetalle() {
   const nd = Number(opt("n-detalle", RAPIDO ? "6" : "16"));
+/** Dureza (BALANCE §46): por nivel y modo (bestiario / humanos / entero), grupo estándar o con Artificiero + Druida (políticas «completo»). */
+function tablaDureza() {
+  const nm = Number(opt("n-dur", "600"));
+  const niveles = opt("niveles-dur", "1,5,9,13").split(",").map(Number);
+  const grupos = opt("grupos", "estandar,nuevas").split(",");
+  const modos = opt("modos", "bestiario,humanos,entero").split(",") as ("bestiario" | "humanos" | "entero")[];
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  const conNuevas = (i: number) => { const c = [...COMPOSICIONES[i % COMPOSICIONES.length]]; c[2] = "Artificiero"; c[3] = "Druida"; return c; };
+  console.log(`\n=== DUREZA (sorteo real sin jefes; ${flag("sin-dureza") ? "SIN dureza" : `reglas_dureza ${opt("dureza-v", "2")}`}; n=${nm}/celda, veteranía curtido, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% · asaltos · PJ a 0 PV% · PV del grupo al acabar%. Ruido de una celda: ±" + (100 * 1.96 * Math.sqrt(0.25 / nm)).toFixed(1) + " puntos.\n");
+  const salida: Celda[] = [];
+  for (const g of grupos) for (const modo of modos) for (const nv of niveles) {
+    const c = correrCelda(`dur|${g}|${modo}|n${nv}`, `dureza ${g} ${modo} n${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania: "curtido", modo, ...(g === "nuevas" ? { composicion: conNuevas(i) } : {}) });
+      return simularCombate(sc, nombresUnicos(defs), g === "nuevas" ? { druida: "completo", artificiero: "completo" } : {});
+    }, `dur|${modo}|n${nv}`);
+    salida.push(c);
+    console.log(JSON.stringify({ g, modo, nv, n: c.n, vic: +(100 * c.victorias / c.n).toFixed(1), der: c.derrotas, emp: c.empates, as: +c.asaltos.toFixed(2), caidos: +(100 * c.caidos / c.pjs).toFixed(1), pv: +(100 * c.pvFrac).toFixed(1) }));
+  }
+  resultados.dureza = salida;
+  console.log(`(${seg()})`);
+}
+
   console.log(`\n=== DETALLE por criatura (1 criatura sola; n=${nd}/celda) ===`);
   const solo = opt("criatura", "");
   const lista = [...MONSTRUOS, ...JEFES].filter((c) => !solo || c.nombre.toLowerCase().includes(solo.toLowerCase())).sort((a, b) => a.peligro - b.peligro || Number(a.vd?.split("/")[0] ?? 0) - Number(b.vd?.split("/")[0] ?? 0));
@@ -802,7 +846,7 @@ function tablaSubclases() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("subclase");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
@@ -811,6 +855,7 @@ if (flag("artificiero")) tablaArtificiero();
 if (flag("druida")) tablaDruida();
 if (flag("subclase")) tablaSubclases();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
+if (flag("dureza")) tablaDureza();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();
 if (!soloMiedo && (flag("comparar") || soloComparar)) comparar();
 

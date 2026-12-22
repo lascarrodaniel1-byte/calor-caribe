@@ -7,7 +7,7 @@ let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
 const fijos = (v: number) => iniciarRegistroDados(Array.from({ length: 60 }, () => ({ caras: 20, valor: v })));
 function mk(nivel: number, clase = "Degollador") {
-  const p = nuevaPartida(); normalizarPartida(p); const E = (n: string, d: object): any => ejecutar(n, d, p);
+  const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_dureza; /* la dureza (docs/DUREZA.md) no es el tema de esta prueba: cifras de la ficha tal cual */ const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Sil", jugador: "Sil", raza: "Humano del Faro", clase, nivel, pv_max: 80, ca: 12, atributos: { fue: 10, des: 16, con: 12, int: 12, sab: 10, car: 10 }, inventario: ["Armadura de cuero"] });
   E("aparecer_criatura", { nombre: "Hambriento", repetir: true }); E("iniciativa", { participantes: ["Sil", "Hambriento"] });
   E("plano", { escena: "sala", poner: [{ nombre: "Sil" }, { nombre: "Hambriento", ref: "Sil", direccion: "N", metros: 1.5 }] });

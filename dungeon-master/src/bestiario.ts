@@ -1,5 +1,6 @@
 // Bestiario: criaturas de referencia y jefes. Es una BASE: el DM puede crear
 // criaturas y habilidades nuevas con la misma estructura en cualquier momento.
+import { pvConDureza } from "./dureza_base.js";
 import { tesoroPorId } from "./tesoro.js";
 import { TRATOS } from "./tratos_datos.js";
 import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
@@ -2134,7 +2135,7 @@ export function estadoTexto(e: EstadoJefe): string {
 
 export function aparecer(partida: Partida, c: Criatura, alias?: string): string {
   const nombre = alias ?? c.nombre;
-  const pv = /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv);
+  const pv = pvConDureza(partida, c, /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv)); // dureza: PV de las criaturas no jefe según el nivel (solo con `reglas_dureza`)
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
   partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
   return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c, true, false, true)}`;
