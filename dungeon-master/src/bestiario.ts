@@ -2057,7 +2057,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: [
       "Nada y caza en el agua helada: en ella no sufre penalizaciones",
       "Olfato: huele a una presa a más de un kilómetro (indicación para ti: ventaja al rastrear)",
-      "Rompehielos solo sobre hielo o en la orilla (indicación para ti: en tierra firme no la uses). Quien cae al agua queda «en el agua»; sácalo con agua {accion: salir}",
+      "Rompehielos solo sobre hielo o en la orilla (indicación para ti: en tierra firme no la uses; a quien caiga, sácalo luego con agua {accion: salir}). Quien cae al agua queda «en el agua»",
     ],
     habilidades: [
       { nombre: "Rompehielos", descripcion: "Cae con todo su peso y quiebra el hielo bajo una presa: al agua helada.", salvacion: "des", cd: 12, dano: "1d6", tipo_dano: "frío", condicion: "en el agua", estado: "ralentizado", recarga: 5 },
@@ -2167,7 +2167,7 @@ export const BESTIARIO: Criatura[] = [
     rasgos: [
       "Parece una isla (indicación para ti): inmóvil, solo con Percepción o Naturaleza CD 20 se nota que respira; quien desembarca en ella ya está encima",
       "Piel de isla: resistencia al frío",
-      "Traga naves (indicación para ti): mientras tenga en la boca una nave pequeña o mediana, resta 3d10 a su casco cada asalto (nave {accion: danar}); con la habilidad Tragar solo atrapa personas",
+      "Traga naves (indicación para ti: aplícalo con nave {accion: danar}): mientras tenga en la boca una nave pequeña o mediana, resta 3d10 a su casco cada asalto; con la habilidad Tragar solo atrapa personas",
       "Gargantuana: nada por debajo de ella puede derribarla ni agarrarla",
       "Lenta: si la nave tiene buen viento, huir es posible (indicación para ti)",
       "TRAGADO (lo aplica el programa): una criatura Grande o menor a la vez y solo si ya la tiene agarrada; dentro sufre 3d6 de ácido al empezar su turno; sale si en un turno le quita 25 PV quien está dentro, por la presión de fuera (50 en un asalto), abriéndose paso (CD 18) o si ella muere",
@@ -2475,8 +2475,11 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
       if (alFallar) alFallar(p, log);
       if (h.condicion) {
         if (/^debilitad[oa]/i.test(h.condicion) && p.condiciones.some((c) => /^debilitad[oa]/i.test(c))) delete p.debil_activo; // «se sufre de nuevo»: la revisión de Fuerza lo cobra (una vez por instante)
-        agregarCondicion(p.condiciones, h.condicion);
-        log.push(`  Condición: ${h.condicion}.${textoEfectos([h.condicion]) ? ` Efecto: ${textoEfectos([h.condicion])}` : ""}`);
+        // Quien ya está en el agua (herramientas.ts lo mete antes con agua.ts) no la recibe dos veces.
+        if (h.condicion !== "en el agua" || !p.condiciones.some((c) => /^(en el agua|sumergido)/i.test(c))) {
+          agregarCondicion(p.condiciones, h.condicion);
+          log.push(`  Condición: ${h.condicion}.${textoEfectos([h.condicion]) ? ` Efecto: ${textoEfectos([h.condicion])}` : ""}`);
+        }
       }
       if (h.sangrante && !p.condiciones.includes("muerto")) { const x = iniciarHemorragia(p, h.nombre); if (x) log.push("  " + x); }
       if (h.ceniza) {
