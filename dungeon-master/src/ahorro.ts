@@ -136,8 +136,6 @@ export function escenaDe(p: Partida, acciones: AccionEscrita[], c: ContextoEscen
   return { creacion, combate, dialogo, exploracion, viaje, descanso, magia, actores, clases, terminos, grupo: pjs.map((x) => norm(x.nombre)), dicho, correccion: !!c.correccion };
 }
 
-/** El nombre de la escena dominante (para el consumo y las pruebas). */
-
 // ---------------------------------------------------------------- catálogo por escena
 
 const SIEMPRE = ["prueba", "tirar_dados", "modificar_personaje", "condicion", "plano", "ubicacion", "tiempo", "consultar_reglas"];
