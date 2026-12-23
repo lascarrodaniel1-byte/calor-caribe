@@ -93,8 +93,9 @@ function tragado(opts: Parameters<typeof mk>[0] = {}, quien = "Aldo") {
   const a = txt(m.E("danar_criatura", { nombre: "Bakunawa", cantidad: 49, por: "Brea" })); t(tragadoPor(m.A().condiciones) === "Bakunawa" && !/salvación de CON/.test(a), "49 de daño de fuera en un asalto no bastan (umbral 50)");
   iniciarRegistroDados(d20(1)); const b = txt(m.E("danar_criatura", { nombre: "Bakunawa", cantidad: 1, por: "Brea" })); liberarDados();
   t(!tragadoPor(m.A().condiciones) && /FALLA/.test(b) && /derribado/.test(m.A().condiciones.join("|")), "con 50 en un asalto (de fuera), salvación de CON; si falla, lo vomita", b.slice(-140));
-  const m2 = tragado(); iniciarRegistroDados(d20(20, 1)); m2.E("danar_criatura", { nombre: "Bakunawa", cantidad: 60 }); const c = txt(m2.E("danar_criatura", { nombre: "Bakunawa", cantidad: 60 })); liberarDados();
-  t(tragadoPor(m2.A().condiciones) === "Bakunawa" && !/salvación de CON/.test(c), "una sola salvación por asalto: superada, no se repite hasta el siguiente"); }
+  // dos golpes de 50 (= umbral): con 60 y los PV sorteados más bajos (228-239) quedaba a la mitad, se retiraba y lo escupía antes de la salvación
+  const m2 = tragado(); iniciarRegistroDados(d20(20, 1)); const c1 = txt(m2.E("danar_criatura", { nombre: "Bakunawa", cantidad: 50 })); const c = txt(m2.E("danar_criatura", { nombre: "Bakunawa", cantidad: 50 })); liberarDados();
+  t(/salvación de CON/.test(c1) && /aguanta/.test(c1) && tragadoPor(m2.A().condiciones) === "Bakunawa" && !/salvación de CON/.test(c), "una sola salvación por asalto: superada, no se repite hasta el siguiente", c1.slice(-120)); }
 
 // ---- escape 3: Atletismo o Acrobacias CD 20 (maniobra escapar)
 { const m = tragado(); iniciarRegistroDados(d20(1)); const f = txt(m.E("maniobra", { atacante: "Aldo", objetivo: "Bakunawa", tipo: "escapar" })); liberarDados();
