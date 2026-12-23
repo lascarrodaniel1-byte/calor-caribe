@@ -58,7 +58,7 @@ Compañero con **PV 5 + 4 por nivel**, **CA 13 + nivel/4** y **Golpe de pistón*
 
 | Artefacto | Efecto | Usos |
 |---|---|---|
-| Granada de ceniza | hasta 4 objetivos en 3 m, salvación de DES: 2d6 de fuego (+1d6 en 7, 11 y 15), mitad si salvan | 2 por descanso corto (3 desde el 11) |
+| Granada de ceniza | hasta 4 objetivos en 3 m, salvación de DES: 2d6 de fuego (1d6 en el nivel 1 de las partidas nuevas; +1d6 en 7, 11 y 15), mitad si salvan | 2 por descanso corto (3 desde el 11) |
 | Ancla magnética | objetivo METÁLICO (armadura, constructo…): salvación de FUE o retenido 2 asaltos y jalado hasta 4,5 m | 1 por descanso corto (2 desde el 7) |
 | Pulso eléctrico | hasta 2 objetivos no vivos o metálicos a 9 m, salvación de CON: eléctrico y aturdido | 1 por descanso corto (2 desde el 11) |
 | Torreta de campaña | solo en combate: 1d8 perforante automático contra un blanco (a 36 m) al inicio de cada asalto, 3 asaltos (lo aplica `siguiente_asalto`) | 1 por descanso corto (2 desde el 11) |

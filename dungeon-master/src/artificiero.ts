@@ -143,7 +143,7 @@ function granada(partida: Partida, p: Personaje, nombres: string[]): string {
   if (nombres.length > objetivosGranada) throw new Error(`${R_GRANADA}: alcanza a ${objetivosGranada} objetivos como mucho.`);
   const blancos = nombres.map((n) => localizar(partida, n));
   for (const c of blancos) { if (!vivoC(c)) throw new Error(`${c.nombre} ya no está en pie.`); dentro(partida, p, c, 18, "el brazo de lanzar"); }
-  const cd = cdIngenio(p), dados = dadosGranada(p.nivel);
+  const cd = cdIngenio(p), dados = dadosGranada(p.nivel, p);
   const t = tirar(`${dados}d6`);
   const log = [`💥 ${R_GRANADA} de ${p.nombre}: ${dados}d6 de fuego, salvación de DES (CD ${cd}): ${describir(t)}.`];
   for (const c of blancos) {

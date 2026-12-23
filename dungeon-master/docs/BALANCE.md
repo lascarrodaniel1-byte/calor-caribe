@@ -1292,7 +1292,7 @@ Petición: que el don arcano mágico le deje usar infusiones y artefactos «más
 | 13 | +2,8 / +1,3 | +3,0 / +1,0 | +2,8 / +1,3 |
 
   El don y el arma quedan dentro del ruido (no mueven el equilibrio); el mayor efecto del arma está en el daño por asalto, no en la victoria. Con el don a nivel 1 el simulador no lanza nada distinto (la CD no importa en sus combates), así que el don a nivel 1 no cambia nada; la política «don» añade una ronda de Granada.
-- **Aviso (a confirmar)**: el Artificiero a nivel 1 mide **+13,8** (n = 400, `completo`), por encima del +9,0 documentado arriba (n = 600/800, antes de la dureza de las partidas nuevas) y del tope ±10. **No lo causan estos cambios** (el simulador sin don da lo mismo). Probablemente la dureza o el ruido de esa celda (±4,9): conviene remedirlo con n = 1000 antes de confirmar la clase.
+- **Aviso, resuelto en la pasada final** (n = 1000 por semilla, nivel 1, política `completo`; ruido de una celda ±3,1): **sin dureza** (`--sin-dureza`, la base histórica) +8,8 y +8,7 (semillas 1-2): el +9,0 documentado se confirma. **Con Duro** (el simulador de hoy) +9,4, +10,3, +10,6, +10,3 y +11,2 (semillas 1-5; media **+10,4**): la dureza endurece a los rivales (el grupo sin Artificiero baja de 82 % a 77 %) y el Artificiero lo aprovecha. El +13,8 de n = 400 era ruido. Palanca más barata, **solo en partidas nuevas (`reglas_clases`)**: la Granada de ceniza del nivel 1 lanza **1d6** en vez de 2d6 (`dadosGranada(nivel, p)`; desde el nivel 2, igual). Tras ella, con Duro: +7,9, +7,8, +9,1, +8,3 y +9,3 (media **+8,5**), dentro del ±10. Las partidas empezadas antes no cambian.
 - **Hechizos**: paquete fijo Piel de hierro y Vigor de ceniza (ver docs/ARTIFICIERO.md); el simulador no lanza hechizos.
 
 ## 44. Druida, invocador de Velmora (clase nueva; propuesta a confirmar; solo partidas nuevas)
@@ -1354,25 +1354,6 @@ Petición: «que el don arcano del druida le dé dos espacios de conjuro más de
 
 Ver `docs/PERGAMINOS.md`. Probabilidad por intento de botín: saqueo 2 %, hallazgo 8 %, jefe 25 %, × (0,6 + 0,2 × peligro); círculo máximo por peligro 1 / 2 / 2 / 3 / 4. Se mide en `tests/motor/t-pergaminos.ts` (800 saqueos, 150 hallazgos y 100 jefes con dados reales: las frecuencias observadas caen en la banda esperada). No toca el simulador de combate: un pergamino enseña un hechizo que el Hechicero ya tenía por nivel (sueltos de otros tipos, máximo 2-3) o que ocupa el cupo 2/3/4 del Druida; no añade poder sostenido, solo variedad.
 
-## 47. Subclases del Flagelante (decisión del usuario; propuesta a confirmar; solo partidas nuevas)
-
-Reglas en `docs/FLAGELANTE_SUBCLASES.md`. Elección en el nivel real 3 (excepción documentada: `NIVEL_SUBCLASE`), rasgos en los niveles reales 3, 6 (`nvl(4)`), 11 (`nvl(9)`) y 17 (`nvl(15)`). Interruptor `reglas_subclases` (solo `nuevaPartida`). Sin herramientas nuevas (89) y el prompt fijo no crece (59.454: se recortó texto de la clase para la línea nueva).
-
-**Cómo se midió.** `npx tsx tests/balance/simular.ts --subclase --n-sub 600 --niveles-sub 5,9,13,17` (semilla 1, motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; el Flagelante o la clase de referencia ocupa el último puesto del grupo; mismos dados en cada columna). Con subclase, el simulador usa sus rasgos al empezar su turno (Ráfaga astral y Aliento ascendente a los enemigos al alcance, Finta ebria al rival que va a golpear, Bálsamo de dolor al aliado por debajo del 60 % a 2 m e Intercesión al caído); la Mano piadosa, la Sangre dracónica, el alcance y el Tambaleo son pasivos y los aplica el motor. Los niveles 5/9/13 corresponden a los rangos 1/2/3; el 17, al rango 4.
-
-| Nivel (rango) | Flagelante base | Merced | Yo astral | Dragón ascendente | Maestro borracho |
-|---|---|---|---|---|---|
-| 5 (1) | 85 % · PV 66 % | 86 % (+0,5) · 67 % | 85 % (+0,0) · 66 % | 87 % (+1,8) · 68 % | 85 % (+0,0) · 66 % |
-| 9 (2) | 84 % · PV 69 % | 84 % (+0,5) · 72 % | 84 % (+0,5) · 71 % | 85 % (+0,8) · 71 % | 84 % (+0,3) · 70 % |
-| 13 (3) | 91 % · PV 80 % | 92 % (+1,2) · 82 % | 92 % (+1,0) · 81 % | 93 % (+2,0) · 83 % | 91 % (+0,3) · 80 % |
-| 17 (4) | 93 % · PV 83 % | 95 % (+1,2) · 86 % | 96 % (+2,2) · 86 % | 97 % (+3,3) · 87 % | 93 % (−0,2) · 83 % |
-
-Referencias en las mismas semillas (victorias frente al Flagelante base): Degollador −11,3 / −6,7 / −4,2 / −5,2; Berserker −6,3 / −3,7 / −2,0 / −3,8; Mercenario −12,0 / −9,8 / −4,7 / −5,5 (niveles 5/9/13/17). Ruido de una celda con n=600: ±4,0 puntos.
-
-**Lectura.** Meta ±8 puntos respecto a la clase base: se cumple con holgura en los cuatro niveles (la mayor subida, +3,3 del Dragón en el nivel 17, está dentro del ruido). No hace falta moderar ninguna. El Flagelante ya es la clase de mejor resultado de la tabla (por encima de las demás), así que las subclases se dejan deliberadamente suaves: especializan más que suman. El simulador no mide lo que más pesa del Maestro borracho (no hay ataques de oportunidad en él, ni la Finta con ventaja sostenida más allá del turno) ni del Yo astral (el alcance de 4-6 m: no se acerca ni retrocede), de ahí sus cifras casi planas; sí mide el aliento, la Ráfaga y el golpe elemental. La Merced se mide con la curación aplicada a los otros tres PJ del grupo (PV +1,2 a +2,8 puntos).
-
-**Aserciones de catálogo y tamaño.** El prompt fijo sigue en 59.454 caracteres (neto +0): la línea nueva de las subclases (96 caracteres) se compensa con texto recortado de la clase (sin cambiar ninguna regla). `t-regresion` lleva `NIVEL_SUBCLASE` en su lista de excepciones al desplazamiento.
-
 ## 46. Dureza «Duro» con jefes exentos (decisión del usuario; solo partidas nuevas; `reglas_dureza` 2)
 
 Reglas en `docs/DUREZA.md`; código en `src/dureza_base.ts` (PV en `aparecer`, ataque y daño en `atacar`, secuaces y stats de humanos en `sortearEncuentro`). Sin herramientas nuevas; el prompt fijo **no cambia** (`sistemaWeb()` igual que antes de este cambio; la regla va en `consultar_reglas {tema: "combate"}`). Motivo: el mundo era demasiado fácil desde el nivel 5 (victoria 94-100 %, combates de 2-3 asaltos); aquí solo lo medido tras implementar.
@@ -1427,6 +1408,26 @@ Combates sin final en 20 asaltos: ≤ 0,3 % en todas las celdas (los «empates»
 - Jefes: sin cambios (exentos); no se midieron aquí (BALANCE §37).
 
 **Aserciones actualizadas conscientemente:** las pruebas que dependían de la ficha exacta de una criatura de nivel bajo con una partida de `nuevaPartida()` (PV, bono o daño); ver la lista en `tests/README.md` (t-dureza).
+
+## 47. Subclases del Flagelante (decisión del usuario; propuesta a confirmar; solo partidas nuevas)
+
+Reglas en `docs/FLAGELANTE_SUBCLASES.md`. Elección en el nivel real 3 (excepción documentada: `NIVEL_SUBCLASE`), rasgos en los niveles reales 3, 6 (`nvl(4)`), 11 (`nvl(9)`) y 17 (`nvl(15)`). Interruptor `reglas_subclases` (solo `nuevaPartida`). Sin herramientas nuevas (89) y el prompt fijo no crece (59.454: se recortó texto de la clase para la línea nueva).
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --subclase --n-sub 600 --niveles-sub 5,9,13,17` (semilla 1, motor real, encuentros del sorteo real sin jefes, veteranía «curtido»; el Flagelante o la clase de referencia ocupa el último puesto del grupo; mismos dados en cada columna). Con subclase, el simulador usa sus rasgos al empezar su turno (Ráfaga astral y Aliento ascendente a los enemigos al alcance, Finta ebria al rival que va a golpear, Bálsamo de dolor al aliado por debajo del 60 % a 2 m e Intercesión al caído); la Mano piadosa, la Sangre dracónica, el alcance y el Tambaleo son pasivos y los aplica el motor. Los niveles 5/9/13 corresponden a los rangos 1/2/3; el 17, al rango 4.
+
+| Nivel (rango) | Flagelante base | Merced | Yo astral | Dragón ascendente | Maestro borracho |
+|---|---|---|---|---|---|
+| 5 (1) | 85 % · PV 66 % | 86 % (+0,5) · 67 % | 85 % (+0,0) · 66 % | 87 % (+1,8) · 68 % | 85 % (+0,0) · 66 % |
+| 9 (2) | 84 % · PV 69 % | 84 % (+0,5) · 72 % | 84 % (+0,5) · 71 % | 85 % (+0,8) · 71 % | 84 % (+0,3) · 70 % |
+| 13 (3) | 91 % · PV 80 % | 92 % (+1,2) · 82 % | 92 % (+1,0) · 81 % | 93 % (+2,0) · 83 % | 91 % (+0,3) · 80 % |
+| 17 (4) | 93 % · PV 83 % | 95 % (+1,2) · 86 % | 96 % (+2,2) · 86 % | 97 % (+3,3) · 87 % | 93 % (−0,2) · 83 % |
+
+Referencias en las mismas semillas (victorias frente al Flagelante base): Degollador −11,3 / −6,7 / −4,2 / −5,2; Berserker −6,3 / −3,7 / −2,0 / −3,8; Mercenario −12,0 / −9,8 / −4,7 / −5,5 (niveles 5/9/13/17). Ruido de una celda con n=600: ±4,0 puntos.
+
+**Lectura.** Meta ±8 puntos respecto a la clase base: se cumple con holgura en los cuatro niveles (la mayor subida, +3,3 del Dragón en el nivel 17, está dentro del ruido). No hace falta moderar ninguna. El Flagelante ya es la clase de mejor resultado de la tabla (por encima de las demás), así que las subclases se dejan deliberadamente suaves: especializan más que suman. El simulador no mide lo que más pesa del Maestro borracho (no hay ataques de oportunidad en él, ni la Finta con ventaja sostenida más allá del turno) ni del Yo astral (el alcance de 4-6 m: no se acerca ni retrocede), de ahí sus cifras casi planas; sí mide el aliento, la Ráfaga y el golpe elemental. La Merced se mide con la curación aplicada a los otros tres PJ del grupo (PV +1,2 a +2,8 puntos).
+
+**Aserciones de catálogo y tamaño.** El prompt fijo sigue en 59.454 caracteres (neto +0): la línea nueva de las subclases (96 caracteres) se compensa con texto recortado de la clase (sin cambiar ninguna regla). `t-regresion` lleva `NIVEL_SUBCLASE` en su lista de excepciones al desplazamiento.
+
 ## 48. Votos vinculantes a la magia (decisión del usuario; propuesta a confirmar; solo partidas nuevas; `reglas_votos` 1)
 
 Reglas en `docs/VOTOS.md`; código en `src/votos_base.ts` (catálogo, bonos, maldición, ecos) y `src/votos.ts` (botín, sellar/romper/expiar/disolver). Sin herramientas nuevas (89): va en `modificar_personaje {voto}`. Beneficio aplicado por el motor real (ataque en `atacar`, daño, salvaciones, pruebas de habilidad, lanzamiento y CD de hechizos); la maldición resta al atributo en `valor()`.

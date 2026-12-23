@@ -209,5 +209,13 @@ const botines = (P: any, n: number, b: object) => { let con = 0; const ids: stri
   g.E("guardar_personaje", { don_arcano: false, nombre: "Ana", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 1, pv_max: 40, ca: 14, atributos: ATRS, inventario: ["Espada larga"], dote: "Terco" });
   t(g.p("Ana").votos?.[0]?.id === "hierro", "volver a guardar la ficha conserva el voto"); }
 
+// ---- Pasada final: un segundo papel del mismo voto no se gasta, y sin maldición `valor` es la cuenta de siempre (sin tope de 1)
+{ const m = mesa(); m.pj("Ana"); m.p("Ana").inventario.push("Pergamino de voto: Hierro [O5]", "Pergamino de voto: Hierro [O6]");
+  t(/Voto de Hierro|sella/.test(m.voto("Ana", { accion: "sellar", medio: "pergamino", cual: "hierro" })) && m.p("Ana").votos?.length === 1, "sella el primer Hierro");
+  const r = m.voto("Ana", { accion: "sellar", medio: "pergamino" });
+  t(/ERROR/.test(r) && m.p("Ana").votos.length === 1 && m.p("Ana").inventario.filter((x: string) => /Pergamino de voto: Hierro/.test(x)).length === 1, "el segundo papel del mismo voto se rechaza y no se consume", r.slice(0, 120));
+  const q = m.p("Ana"); q.atributos.fue = 0; t(valor(q, "fue") === 0, "sin maldición, un atributo 0 sigue valiendo 0 (no se sube a 1)");
+  q.votos[0].rota = { motivo: "huyó de un combate sin cuartel" }; t(valor(q, "fue") === 1, "con la maldición activa, el atributo no baja de 1"); }
+
 console.log(`\n${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

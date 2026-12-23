@@ -184,6 +184,7 @@ export function accionVoto(partida: Partida, quien: string, d: DatosVoto): strin
     if (papeles.length > 1 && !d.cual) throw new Error(`${p.nombre} lleva varios papeles de voto (${papeles.map((y) => y.x).join(", ")}): di cuál en «cual».`);
     const { x, i, l } = papeles[0] as { x: string; i: number; l: { voto: DefVoto; libro: boolean } };
     if (d.medio === "grimorio" && !((p.clase === "Hechicero" || p.clase === "Druida") && tieneDonMagico(p))) throw new Error(`${p.nombre} no puede leer ${x}: un grimorio de voto solo lo sella un Hechicero o un Druida con el don arcano mágico. Que busque a un oficiante.`);
+    if (votosDe(p).some((v) => v.id === l.voto.id)) throw new Error(`${p.nombre} ya tiene el voto de ${l.voto.nombre}: el papel no se gasta.`); // sin esto, un segundo papel del mismo voto se consumía para nada
     avanzarSiHay(partida, HORAS[d.medio] * 3600);
     sellado = { id: l.voto.id, medio: d.medio, dia: diaDePartida(partida) };
     if (d.medio === "pergamino") { p.inventario.splice(i, 1); lineas.push(`${p.nombre} lee en voz alta ${x} durante ${HORAS.pergamino} h; la cera arde y el pergamino se consume.`); }

@@ -8,7 +8,7 @@ import { nvl } from "../../src/niveles.ts";
 import { caEfectiva } from "../../src/manos.ts";
 import { clase } from "../../src/mundo.ts";
 import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
-import { cupoInfusiones, planosMax, pvAutomata, caFusion, hechizosMax, circuloMaxArt, maxCompetenciasExtra, maxPericiasArt } from "../../src/artificiero_base.ts";
+import { dadosGranada, cupoInfusiones, planosMax, pvAutomata, caFusion, hechizosMax, circuloMaxArt, maxCompetenciasExtra, maxPericiasArt } from "../../src/artificiero_base.ts";
 import { tienePericia } from "../../src/pruebas.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
@@ -171,5 +171,9 @@ t(/desde el nivel 5/.test(consultarReglas("clase", "Artificiero")), "consultar_r
   liberarDados();
   t(herramientas.length === 89, "sigue habiendo 89 herramientas", String(herramientas.length));
   t(sistemaWeb().length <= 59454 + 100, "el prompt fijo no crece más de 100 caracteres", String(sistemaWeb().length)); }
+
+// ---- Granada del nivel 1 (pasada final; BALANCE §43b): 1d6 en las partidas nuevas (reglas_clases), 2d6 en las empezadas antes y sin cambio desde el nivel 2
+{ t(dadosGranada(1, { reglas_clases: 1 }) === 1 && dadosGranada(1, {}) === 2 && dadosGranada(1) === 2, "Granada nivel 1: 1 dado con reglas_clases, 2 sin ellas (partida empezada antes)");
+  t(dadosGranada(2, { reglas_clases: 1 }) === 2 && dadosGranada(nvl(5), { reglas_clases: 1 }) === 3 && dadosGranada(nvl(5)) === 3, "desde el nivel 2 la Granada no cambia"); }
 
 console.log(`\n${ok} ok, ${mal} fallas`); process.exit(mal ? 1 : 0);

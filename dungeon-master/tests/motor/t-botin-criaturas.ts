@@ -76,7 +76,8 @@ t(["Sirena", "Hombre pez"].every((n) => idsDe(n).includes("joyas_ahogados")) && 
   let lobo = 0, gris = 0;
   for (let i = 0; i < 400; i++) { const r = generarBotinDe(normalizarPartidaNueva(), { origen: "saqueo", cantidad: 1, criatura: "Lobo de Ceniza", incluir_viales: false }); if (/Piel de lobo de ceniza/.test(r.dm)) lobo++; if (/Colmillos de lobo de ceniza/.test(r.dm)) gris++; }
   t(lobo > 400 * 0.55 && lobo < 400 * 0.85 && gris > 400 * 0.35 && gris < 400 * 0.65, "las probabilidades se respetan (piel ≈ 70 %, colmillos ≈ 50 %)", `${lobo} ${gris}`);
-  const v = generarBotinDe(normalizarPartidaNueva(), { origen: "saqueo", cantidad: 1, criatura: "Vaerth, el Sin Rostro", incluir_viales: false });
+  // cantidad 0: solo lo que lleva el jefe por su ficha (parte 1). Con cantidad 1 la tabla aleatoria del origen sacaba a veces un «Trofeo de caza» genérico (≈7 % de las veces) y la prueba fallaba sin que nada estuviera roto.
+  const v = generarBotinDe(normalizarPartidaNueva(), { origen: "saqueo", cantidad: 0, criatura: "Vaerth, el Sin Rostro", incluir_viales: false });
   t(!/\(p\d|trofeo/i.test(v.dm), "un jefe de solo reliquias no suelta piezas de catálogo por su ficha");
 }
 function normalizarPartidaNueva() { const p = nuevaPartida(); normalizarPartida(p); return p; }
