@@ -178,6 +178,7 @@ for (const e of datos.escenas) {
   t(/Nadie ha dicho que se mueva/.test(quieto.t) && !quieto.ruta, "sin verbo de moverse: nadie cambia de sitio");
   t(quieto.t.includes("juran no volver"), "los juramentos del grupo viajan siempre");
   t(quieto.t.length < A.LIMITE_PESA + 900, "el bloque es corto", String(quieto.t.length));
+  t(/al aire libre/.test(A.pesaAqui(p, quieto.e, { ...m, diario: "DÓNDE ESTAMOS: en el patio de la posada." })), "el patio de la posada es al raso");
   // En sentido contrario, desde el molino
   E("ubicacion", { lugar: "Molino de Harnsel" });
   const vuelta = de("Regresamos corriendo al Vado.");

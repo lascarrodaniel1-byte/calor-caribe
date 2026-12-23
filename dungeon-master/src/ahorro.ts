@@ -356,15 +356,17 @@ export function lazosDeLaEscena(p: Partida, e: Escena, m: Memoria): string[] {
 }
 
 const BAJO_TECHO = /\b(sala|cuarto|habitacion|posada|taberna|casa|cripta|sotano|interior|dentro|despensa|cocina|establo|granero|cueva|tunel|nave central|capilla|celda)\b/;
-const AL_RASO = /\b(plaza|camino|calle|bosque|puente|patio|exterior|fuera de|orilla|campo|ladera|cruce|muelle|claro)\b/;
+const AL_RASO = /\b(plaza|camino|calle|bosque|puente|patio|exterior|fuera del?|orilla|campo|ladera|cruce|muelle|claro)\b/;
 
 /** El sitio exacto, quién está, la ruta y lo que pesa: viaja en las dos llamadas. */
 export function pesaAqui(p: Partida, e: Escena, m: Memoria): string {
   const aqui = p.mapa?.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined;
   const situado = /DÓNDE ESTAMOS:\s*([^\n]+)/.exec(m.diario ?? "")?.[1];
-  const escena = p.plano?.escena || situado || p.secuencia?.escena || "";
+  const escena = p.plano?.escena || p.secuencia?.escena || situado || ""; // la situación se escribe de tarde en tarde: lo último manda
   const t = norm(escena);
-  const techo = BAJO_TECHO.test(t) ? "bajo techo (lo de fuera no se ve ni se alcanza desde aquí)" : AL_RASO.test(t) ? "al aire libre" : "";
+  // Manda la palabra que sale primero: «en el patio de la posada» es al raso; «la sala de la posada», bajo techo.
+  const dentro = t.search(BAJO_TECHO), raso = t.search(AL_RASO);
+  const techo = raso >= 0 && (dentro < 0 || raso < dentro) ? "al aire libre" : dentro >= 0 ? "bajo techo (lo de fuera no se ve ni se alcanza desde aquí)" : "";
   const presentes = Object.entries(p.plano?.puntos ?? {}).filter(([, x]) => (x as { tipo?: string }).tipo === "pj" || (x as { tipo?: string }).tipo === "pnj").map(([n]) => n);
   const ruta = rutaDe(p, e);
   const lazos = lazosDeLaEscena(p, e, m);
