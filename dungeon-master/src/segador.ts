@@ -13,6 +13,7 @@ import { envejecer } from "./magia.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, RECURSOS_DINAMICOS, recursosDe, usarRecurso, type DefRecurso } from "./recursos.js";
 import { absorberTemporales, AJUSTE_SEGADOR, almaParaQuemar, capacidadAlmas, DEUDA_COBRO, esSegador, etapaDeuda, exigirLibre, FIRMAS, invocacionesDe, maxInvocaciones, multiplicadorDeuda, pagoPorMuerte, puedeQuemar, segadorNuevo, selloDe, type AlmaSellada } from "./segador_base.js";
+import { esSub } from "./segador_subclases_base.js";
 
 import { nvl } from "./niveles.js";
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -54,6 +55,12 @@ export function pagarDeuda(p: Personaje, puntos: number, causa: string): string 
 
 /** A 15, Neter cobra por su cuenta: años de vida, un hueso roto (2d6 de daño) o la guadaña se resiste un día. */
 function cobro(p: Personaje): string {
+  if (p.marca && !p.marca.muerta && esSub(p, "acreedor", 4) && !p.gastados?.["Que pague la marca"]) { // Acreedor: la marca paga en su lugar (el daño lo aplica resolverSubSegador)
+    (p.gastados ??= {})["Que pague la marca"] = 1;
+    p.cobro_marca = true;
+    p.deuda = (p.deuda ?? 0) - 5;
+    return `⛓ Neter va a cobrar, pero la deuda recae en ${p.marca.nombre}: paga la marca. La Deuda baja a ${p.deuda}.`;
+  }
   const d = tirar("1d3").total;
   p.deuda = (p.deuda ?? 0) - 5;
   if (d === 1) {
@@ -87,7 +94,7 @@ RECURSOS_DINAMICOS.push((p) => {
   if (!segadorNuevo(p)) return [];
   const out: DefRecurso[] = [];
   if ((p.invocaciones ?? []).includes("Siega ancha")) out.push({ nombre: "Siega ancha", desde: 1, max: () => 1, recarga: "corto", automatico: "invocacion {accion: usar, nombre: «Siega ancha»}", efecto: () => "" });
-  if (puedeQuemar(p)) out.push({ nombre: R_QUEMAR, desde: 1, max: () => 1, recarga: "corto", gastaEspacios: true, efecto: () => { throw new Error(`Di qué hace con el alma: opcion «curar», «golpe» o «salvacion».`); } });
+  if (puedeQuemar(p) || esSub(p, "sembrador", 2)) out.push({ nombre: R_QUEMAR, desde: 1, max: () => 1, recarga: "corto", gastaEspacios: true, efecto: () => { throw new Error(`Di qué hace con el alma: opcion «curar», «golpe» o «salvacion».`); } });
   if (p.nivel >= nvl(15)) out.push({ nombre: R_AVATAR, desde: 1, max: () => 1, recarga: "largo", adicional: true, efecto: (q, partida) => {
     q.avatar = { asaltos: AJUSTE_SEGADOR.avatarAsaltos, desde: partida?.reloj?.segundos ?? 0 };
     return `${q.nombre} se convierte en el Avatar de la cosecha durante 1 minuto: ataca con ventaja y, si cae a 0 PV, quema un alma y queda en 1. ${sumarDeuda(q, AJUSTE_SEGADOR.deudaAvatar, "el avatar de la cosecha")}`;
@@ -168,8 +175,10 @@ function cosecharNuevo(partida: Partida, p: Personaje, e: DatosAtaque, r: Result
   }
   if (!victima || victima.marca.segado) return "";
   victima.marca.segado = true;
-  const pago = pagoPorMuerte(p.nivel, victima.peligro);
-  let texto = `💀 ${p.nombre} siega el alma de ${victima.nombre}. ` + pagarDeuda(p, pago, `el alma de ${victima.nombre} (peligro ${victima.peligro})`);
+  const marcada = !!p.marca && norm(p.marca.nombre) === norm(victima.nombre); // Acreedor: la marca paga el doble
+  if (marcada) delete p.marca;
+  const pago = pagoPorMuerte(p.nivel, victima.peligro) * (marcada ? 2 : 1);
+  let texto = `💀 ${p.nombre} siega el alma de ${victima.nombre}. ` + pagarDeuda(p, pago, `el alma de ${victima.nombre} (peligro ${victima.peligro}${marcada ? ", marcada: el doble" : ""})`);
   if (!/descarga/i.test(e.arma ?? "") && (p.invocaciones ?? []).includes("Cosecha amarga")) {
     const temp = Math.max(1, mod(valor(p, "car")) + victima.peligro);
     p.pv_temp = Math.max(p.pv_temp ?? 0, temp);
@@ -302,6 +311,7 @@ export function liberarSiMuere(partida: Partida): string[] {
   const out: string[] = [];
   for (const p of Object.values(partida.personajes)) {
     if (esSegador(p) && p.condiciones.includes("muerto")) {
+      for (const n of Object.values(partida.combate?.pnj ?? {})) if (n.invocado?.sombra && n.invocado.dueno === p.nombre) { delete partida.combate!.pnj[n.nombre]; delete partida.plano?.puntos[n.nombre]; out.push(`${n.nombre} se desvanece con su muerte.`); }
       if (p.almas?.length) {
         out.push(`${p.nombre} ha muerto: sus almas selladas quedan libres y la guadaña vuelve a los huesos de Neter.`);
         try { out.push(liberarAlma(partida, { quien: p.nombre })); } catch { /* nada */ }
@@ -423,10 +433,13 @@ function pasoEntreTumbas(partida: Partida, p: Personaje, objetivo?: string): str
 // ------------------------------------------------------------------ quemar almas y cierre de cada acción (partidas nuevas)
 
 /** usar_recurso {recurso: «Quemar un alma», opcion: curar | golpe | salvacion, objetivo?: nombre del alma}. */
-export function rasgoConObjetivoSegador(partida: Partida, p: Personaje, recurso: string, objetivo?: string, opcion?: string): string | undefined {
+export function rasgoConObjetivoSegador(partida: Partida, p: Personaje, recurso: string, objetivo?: string, opcion?: string, objetivos?: string[]): string | undefined {
   if (recurso !== R_QUEMAR) return undefined;
   const que = norm(opcion ?? "");
   if (!["curar", "golpe", "salvacion"].includes(que)) throw new Error(`Di qué hace con el alma: opcion «curar», «golpe» o «salvacion».`);
+  if (!puedeQuemar(p) && que !== "curar") throw new Error(`Hasta el nivel 7, ${p.nombre} solo puede quemar un alma para curar (opcion «curar»).`); // Sembrador (nivel 6)
+  const aliado = que === "curar" && objetivos?.[0] && esSub(p, "sembrador", 2) ? localizar(partida, objetivos[0]) : undefined; // Savia compartida: a quién
+  if (aliado && (aliado.nombre === p.nombre || aliado.tipo === "criatura" || (aliado.tipo === "pnj" && !aliado.n.aliado))) throw new Error(`Savia compartida: ${aliado.nombre} no es un aliado.`);
   const t = partida.combate ? turnoDe(partida, p.nombre) : undefined;
   if (t?.quemo) throw new Error(`${p.nombre} ya quemó un alma este asalto (una por asalto).`);
   const alma = almaParaQuemar(p, objetivo);
@@ -438,6 +451,7 @@ export function rasgoConObjetivoSegador(partida: Partida, p: Personaje, recurso:
   const antes = p.pv;
   p.pv = Math.min(p.pv_max, p.pv + Math.max(1, tirada.total));
   alma.quemada = true;
+  if (esSub(p, "sembrador", 2)) p.savia = { cura: Math.max(1, tirada.total), ...(aliado ? { aliado: aliado.nombre } : {}) };
   return `${p.nombre} quema el alma de ${alma.nombre} y bebe su calor: ${describir(tirada)} → recupera ${p.pv - antes} PV (${p.pv}/${p.pv_max}).`;
 }
 
@@ -460,6 +474,7 @@ export function resolverSegador(partida: Partida, antes: Record<string, { pv: nu
     }
     if (p.guardia_deuda) { delete p.guardia_deuda; out.push(sumarDeuda(p, 1, "la guardia de hueso")); }
     for (const a of (p.almas ?? []).filter((x) => x.quemada)) {
+      if (esSub(p, "pastor", 4)) p.alma_gastada = true; // Pastor de sombras: la sombra se rehace
       if (!a.segada) quitarSello(partida, p, a);
       p.almas = p.almas!.filter((x) => x !== a);
       out.push(a.segada ? `El alma segada de ${a.nombre} se consume.` : `El alma de ${a.nombre} se consume: recupera su ${a.habilidad}.`);

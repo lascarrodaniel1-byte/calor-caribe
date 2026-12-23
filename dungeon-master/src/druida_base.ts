@@ -69,7 +69,7 @@ export const FORMAS: readonly Forma[] = [
 export const formaDe = (x: string): Forma | undefined => FORMAS.find((f) => f.id === norm(x) || norm(f.nombre) === norm(x) || norm(f.nombre).replace(/^espiritu de /, "") === norm(x) || norm(f.id) === norm(x).replace(/^espiritu de /, ""));
 
 /** Datos que lleva un PNJ invocado (PnjCombate.invocado). */
-export interface Invocado { dueno: string; forma: string; ataque: string; dano: string; tipoDano: string; distancia?: boolean; sinEstado?: boolean; segundo?: boolean; cd: number }
+export interface Invocado { dueno: string; forma: string; ataque: string; dano: string; tipoDano: string; distancia?: boolean; sinEstado?: boolean; segundo?: boolean; /** La sombra del Pastor de sombras (Segador): no cuenta para el tope de invocados de la mesa. */ sombra?: boolean; cd: number }
 /** Marca de la acción adicional del dueño al dar órdenes: una sola por asalto da la orden a todos sus invocados. */
 export const ORDEN_ADICIONAL = "Ordenar a sus invocados";
 

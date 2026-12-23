@@ -1564,3 +1564,31 @@ Reglas en `docs/SEGADOR.md`. La Descarga sobrenatural pasa a daño de **fuerza e
 **Lo que el simulador NO mide:** el valor de sellar (quitar habilidades: las criaturas simuladas solo atacan), la opción «salvacion» de Quemar un alma (casi no se tiran salvaciones), Cosecha amarga por separado, el cobro que envejece, las invocaciones de fuera de combate, la economía de almas entre combates ni entregarlas en la tumba, jefes, y combates encadenados (la Deuda empieza en 0 en cada uno). Los avisos «no termina en 20 asaltos» y el rechazo de la Falsa hidra salen también en las columnas de referencia.
 
 Las tablas se midieron antes de fusionar la entrada 148 del README (alcance real y retirada que caduca); repetidas después a niveles 9, 13 y 17 (semilla 1) los deltas cambian como mucho 0,3 puntos, y las de `--oportunidad` salen iguales.
+
+## 50. Subclases del Segador (decisión del usuario; cifras: propuesta a confirmar; solo partidas nuevas; `reglas_segador` 2)
+
+Reglas en `docs/SEGADOR_SUBCLASES.md`. Medición: `tests/balance/simular.ts --subseg` (el grupo de §49 con el Segador nuevo en el último puesto, sin subclase y con cada una; mismos dados y encuentros; dureza de partida nueva; 2 almas guardadas; n=1000 por celda, ruido ±3,1). La tabla principal y `--segador` dan la misma salida que antes del cambio.
+
+Victorias% con semilla 1 / semilla 2 (entre paréntesis, puntos frente a «sin subclase»):
+
+| Nivel | Sin subclase | Filo | Sembrador | Pastor | Acreedor |
+|---|---|---|---|---|---|
+| 5 | 83,8 / 83,8 | 83,8 / 84,1 (0 / +0,3) | 84,0 / 84,2 (+0,2 / +0,4) | 84,7 / 84,8 (+0,9 / +1,0) | 83,8 / 83,8 (0 / 0) |
+| 9 | 84,6 / 85,6 | 84,6 / 85,7 (0 / +0,1) | 84,5 / 86,0 (−0,1 / +0,4) | 84,8 / 86,8 (+0,2 / +1,2) | 84,9 / 85,8 (+0,3 / +0,2) |
+| 13 | 91,7 / 88,4 | 92,2 / 88,4 (+0,5 / 0) | 92,1 / 88,5 (+0,4 / +0,1) | 92,3 / 89,3 (+0,6 / +0,9) | 92,6 / 89,4 (+0,9 / +1,0) |
+| 17 | 94,9 / 94,9 | 95,4 / 95,2 (+0,5 / +0,3) | 95,7 / 95,2 (+0,8 / +0,3) | 96,0 / 95,1 (+1,1 / +0,2) | 96,5 / 96,2 (+1,6 / +1,3) |
+| 9 con `--oportunidad` | 83,3 / 85,3 | 83,3 / 85,3 (0 / 0) | 82,9 / 84,9 (−0,4 / −0,4) | 84,4 / 85,3 (+1,1 / 0) | 83,0 / 85,1 (−0,3 / −0,2) |
+| 13 con `--oportunidad` | 91,3 / 89,2 | 91,8 / 89,2 (+0,5 / 0) | 92,0 / 89,3 (+0,7 / +0,1) | 92,2 / 89,0 (+0,9 / −0,2) | 92,2 / 89,6 (+0,9 / +0,4) |
+
+PV restantes% · Deuda media al acabar · cobros de Neter por 100 combates (semilla 1):
+
+| Nivel | Sin subclase | Filo | Sembrador | Pastor | Acreedor |
+|---|---|---|---|---|---|
+| 5 | 64,9 · 1,2 · 0 | 65,2 · 1,2 · 0 | 64,7 · 1,2 · 0 | 67,4 · 1,3 · 0 | 64,9 · 0,3 · 0 |
+| 9 | 70,9 · 5,6 · 2,5 | 71,1 · 5,3 · 2,4 | 71,0 · 5,8 · 3,8 | 72,9 · 4,8 · 2,1 | 71,0 · 2,1 · 2,1 |
+| 13 | 80,5 · 5,9 · 5,2 | 80,7 · 5,7 · 5,1 | 81,3 · 5,8 · 5,2 | 82,2 · 5,1 · 3,7 | 81,0 · 1,3 · 3,9 |
+| 17 | 85,0 · 9,8 · 1,9 | 85,6 · 9,1 · 0,7 | 85,9 · 10,0 · 2,6 | 86,5 · 9,6 · 1,4 | 86,4 · 2,6 · 0,4 |
+
+**Conclusión: las cuatro están dentro de ±8 (la mayor diferencia es +1,6); no se recortó ninguna cifra.** La tabla discrimina poco: con 83-96% de victorias y un solo puesto de cuatro, un rasgo tiene poco margen. La diferencia más clara está en la Deuda (el Acreedor la deja en la cuarta parte: los pagos dobles) y en los PV (Pastor, +1 a +2,5).
+
+**No lo modela el simulador:** Ojos de la sombra; el valor de la Deuda baja fuera del combate (Sigilo, salvaciones); la Savia o la Raíz de vida entre combates; la elección táctica de a quién marcar, distraer o curar (usa una política fija); las raíces cortando el paso (solo impiden que el retenido se recoloque); y la Cosecha total solo la usa con 3 o más enemigos encima (o sola al entrar en el Avatar). Algunos combates (menos del 1%) no terminan en 20 asaltos, también sin subclase.

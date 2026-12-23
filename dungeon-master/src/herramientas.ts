@@ -9,6 +9,8 @@ import { golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBa
 import { esBarberoC } from "./barbero_base.js";
 import { anotarHerida, cosechar, deudaPorHechizo, entregarAlmas, guadana, hablarConMuertos, invocacion, liberarAlma, liberarSiMuere, pasarAsaltoSegador, prepararDescarga, rasgoConObjetivoSegador, resolverSegador, segundoDeLaSiega, sellarAlma } from "./segador.js";
 import { absorberTemporales, esSegador, exigirLibre } from "./segador_base.js";
+import { cosechaTotal, elegirSubSegador, golpeDeFilo, raicesDeNeter, rasgoConObjetivoSubSegador, resolverSubSegador } from "./segador_subclases.js";
+import { bonoDeudaAfilada, esSub } from "./segador_subclases_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
@@ -210,7 +212,7 @@ const esquemas = {
     agregar_escuelas: z.array(z.enum(ESCUELAS)).optional(),
     agregar_hechizos: z.array(z.string()).optional(),
     pericias: z.array(z.enum(PERICIAS_POSIBLES)).max(4).optional().describe("Solo Cantor de Pira: reemplaza sus habilidades con Pericia (2 hasta el nivel 6, 4 desde el 7)"),
-    subclase: z.string().optional().describe("Solo Flagelante nivel 3+ de partida nueva: su subclase, una sola vez (Merced, Yo astral, Dragón ascendente o Maestro borracho)"),
+    subclase: z.string().optional().describe("Flagelante o Segador nivel 3+ de partida nueva: su subclase, una sola vez y no se cambia (Flagelante: Merced, Yo astral, Dragón ascendente o Maestro borracho; Segador: Filo de la siega, Sembrador, Pastor de sombras o Acreedor)"),
     elemento: z.string().optional().describe("Dragón ascendente: fuego (por defecto), frio, electrico, acido o veneno"),
     voto: z.object({
       accion: z.enum(["sellar", "romper", "expiar", "disolver", "ver"]),
@@ -1234,6 +1236,15 @@ function ataqueCompleto(partida: Partida, e: DatosAtaque): ResultadoAtaque {
       r.texto += `\n${nota}\n${extra.texto}\n${deuda}`;
       r.aviso += `\n${nota}\n${extra.aviso}\n${deuda}`;
     }
+    const filo = golpeDeFilo(partida, e, r); // Segador, Filo de la siega: tras matar, otro golpe (uno por asalto)
+    if (filo) {
+      const nota = `🌾 Segada sin pausa: la guadaña sigue hasta ${filo}.`;
+      try {
+        const extra = ataqueCompleto(partida, { atacante: e.atacante, objetivo: filo, arma: e.arma, dano: e.dano, tipo_dano: e.tipo_dano, atributo: e.atributo, sin_contar: true });
+        r.texto += `\n${nota}\n${extra.texto}`;
+        r.aviso += `\n${nota}\n${extra.aviso}`;
+      } catch (err) { r.texto += `\n(${nota} No pudo: ${(err as Error).message})`; }
+    }
     return r;
   } catch (err) {
     if (turnos && partida.combate) partida.combate.turnos = turnos;
@@ -1283,6 +1294,10 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaqu
   const dolor = aplicarDolor(partida, e);
   e = dolor.e;
   if (dolor.nota) aviso0 = [aviso0, dolor.nota].filter(Boolean).join("\n");
+  { // Segador, Acreedor: la Deuda afila la guadaña
+    const b = segP && !e.a_distancia && e.dano && /guada[ñn]a/i.test(e.arma ?? segP.manos?.principal ?? "") ? bonoDeudaAfilada(segP) : 0;
+    if (b) { e = { ...e, dano: `${e.dano}+${b}` }; aviso0 = [aviso0, `⛓ Deuda afilada: +${b} al daño.`].filter(Boolean).join("\n"); }
+  }
   { // Artificiero: Arma de ceniza infundida (la lleve quien la lleve): +N al ataque y al daño
     const q = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === e.atacante.toLowerCase());
     const b = q ? armaDeCeniza(q, e.arma ?? q.manos?.principal) : 0;
@@ -1321,6 +1336,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaqu
   anotarHerida(partida, e, r);
   const siega = cosechar(partida, e, r);
   if (siega) { r.texto += `\n${siega}`; r.aviso += `\n${siega}`; }
+  const raices = raicesDeNeter(partida, e, r); // Sembrador: donde cae el enemigo brotan raíces
+  if (raices) { r.texto += `\n${raices}`; r.aviso += `\n${raices}`; }
   if (aviso0) {
     r.texto = `${aviso0}\n${r.texto}`;
     r.aviso = `${aviso0}\n${r.aviso}`;
@@ -1439,7 +1456,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   if (mal.length) { r.contenido += `\n${mal.join("\n")}`; r.aviso = [r.aviso, ...mal.map((m) => `🤒 ${m}`)].filter(Boolean).join("\n"); }
   const hambre = revisarSustento(partida); // el reloj puede haber pasado de la hora de comer o beber
   if (hambre.length) { r.contenido += `\n${hambre.join("\n")}`; r.aviso = [r.aviso, ...hambre.map((h) => `🍖 ${h}`)].filter(Boolean).join("\n"); }
-  const libres = [...resolverSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
+  const libres = [...resolverSegador(partida, antes, nombre), ...resolverSubSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
   if (libres.length) { r.contenido += `\n${libres.join("\n")}`; r.aviso = [r.aviso, ...libres].filter(Boolean).join("\n"); }
   const avisos = revisarCaidas(partida, antes);
   if (!avisos.length) return r;
@@ -1535,7 +1552,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
@@ -1598,7 +1615,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const nm = ajustarMaestriaHechicero(p);
           if (nm) cambios.push(`maestría ${nm}`);
         }
-        if (e.subclase !== undefined) cambios.push(elegirSubclase(p, e.subclase, e.elemento)); // Flagelante: subclase (reglas_subclases)
+        if (e.subclase !== undefined) cambios.push(p.clase === "Segador" ? elegirSubSegador(p, e.subclase) : elegirSubclase(p, e.subclase, e.elemento)); // subclase del Flagelante (reglas_subclases) o del Segador (reglas_segador 2)
         if (e.armadura !== undefined) {
           p.armadura = e.armadura;
           cambios.push(`armadura: ${e.armadura.join(", ") || "ninguna"}`);
@@ -2101,7 +2118,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSegador(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
+        const conAvatar = new Set(Object.values(partida.personajes).filter((p) => p.avatar));
+        let texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSegador(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoSubSegador(partida, p, recurso, objetivo, opcion, (d) => ataqueCompleto(partida, d)) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
+        // Segador, Filo de la siega (nivel 14): al entrar en el Avatar, la Cosecha total ocurre sola y no gasta su uso.
+        for (const p of Object.values(partida.personajes)) if (p.avatar && !conAvatar.has(p) && partida.combate && esSub(p, "filo", 4)) {
+          try { texto += `\n${cosechaTotal(partida, p, (d) => ataqueCompleto(partida, d), true).texto}`; } catch (err) { texto += `\n(Cosecha total al entrar en el Avatar: ${(err as Error).message})`; }
+        }
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {

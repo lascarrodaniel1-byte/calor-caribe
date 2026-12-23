@@ -23,7 +23,7 @@ export const R_BALSAMO = "Bálsamo de dolor", R_INTERCESION = "Intercesión", R_
 // ------------------------------------------------------------------ elegir la subclase (modificar_personaje {subclase, elemento?})
 /** Fija la subclase del Flagelante (una sola vez, nivel 3+, solo partidas nuevas). Devuelve la línea de cambios. */
 export function elegirSubclase(p: Personaje, subclase: string, elemento?: string): string {
-  if (p.clase !== "Flagelante") throw new Error(`${p.nombre} no es un Flagelante: solo ellos tienen subclase.`);
+  if (p.clase !== "Flagelante") throw new Error(`${p.nombre} no es un Flagelante: solo el Flagelante y el Segador tienen subclase.`);
   if (!puedeElegirSubclase(p)) throw new Error(p.reglas_subclases ? `${p.nombre} aún no puede elegir subclase (a partir del nivel 3).` : `${p.nombre} es de una partida empezada antes de las subclases: no las tiene.`);
   const id = buscarSubclase(subclase);
   if (!id) throw new Error(`Subclase desconocida «${subclase}». Elige una: ${Object.values(NOMBRES_SUBCLASE).join(", ")}.`);

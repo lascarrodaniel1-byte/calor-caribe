@@ -1,6 +1,6 @@
 # El Segador de Neter
 
-Código: `src/segador_base.ts` (tipos, números, texto de la ficha y ayudas), `src/segador.ts` (guadaña, Descarga, Deuda, almas, invocaciones), ganchos en `src/combate.ts`, `src/reglas.ts` y `src/herramientas.ts`. Pruebas: `tests/motor/t-segador.ts`. Cifras: `docs/BALANCE.md` §49. Sin herramientas nuevas (89) y sin subclases.
+Código: `src/segador_base.ts` (tipos, números, texto de la ficha y ayudas), `src/segador.ts` (guadaña, Descarga, Deuda, almas, invocaciones), ganchos en `src/combate.ts`, `src/reglas.ts` y `src/herramientas.ts`. Pruebas: `tests/motor/t-segador.ts`. Cifras: `docs/BALANCE.md` §49. Sin herramientas nuevas (89). Las cuatro subclases (versión 2 del interruptor) están en `docs/SEGADOR_SUBCLASES.md`.
 
 ## Cambio para todas las partidas (corrección de error)
 

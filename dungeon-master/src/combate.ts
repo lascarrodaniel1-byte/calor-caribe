@@ -26,6 +26,7 @@ import { dolorTambaleo, golpeDragon, menteAstral } from "./subclases_flagelante_
 import { absorberFusion, armaInfundidaMagica, DADO_FILO_BRASA, filoDeBrasa } from "./artificiero_base.js";
 import { ORDEN_ADICIONAL, type Invocado } from "./druida_base.js";
 import { absorberTemporales, AJUSTE_SEGADOR, almaParaQuemar, puedeQuemar, segadorNuevo, selloDe, tieneHambrienta } from "./segador_base.js";
+import { criticoFilo } from "./segador_subclases_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { pxCriatura, registrarBaja } from "./progresion.js";
 import { ajusteAgua, danoEnAgua, esArmaDePunta, esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
@@ -230,6 +231,11 @@ export interface EstadoTurno {
   heridos?: string[];
   /** Segador (partidas nuevas): ya quemó (o preparó) un alma este asalto. */
   quemo?: boolean;
+  /** Subclases del Segador: ya dio el golpe extra del Filo, ya brotaron sus raíces, su sombra ya distrajo y ya traspasó Deuda este asalto. */
+  segoFilo?: boolean;
+  raices?: boolean;
+  distrajo?: boolean;
+  traspaso?: boolean;
   /** Flagelante: ya sacó provecho de la sangre de un enemigo este asalto (curación pasiva). */
   sangre?: boolean;
   /** Flagelante de la Merced: ya curó con su Mano piadosa este asalto. Maestro borracho: el Tambaleo ya desvió el primer golpe cuerpo a cuerpo de este asalto. */
@@ -471,7 +477,7 @@ export function siguienteAsalto(partida: Partida): string {
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
   // Retirarse y correr solo valen en el turno propio: si no, quien mueve antes de actuar seguiría «retirado».
   for (const t of Object.values(c.turnos ?? {})) { delete t.retirada; delete t.corrio; }
-  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.movido; delete t.remolino; }
+  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -490,7 +496,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; delete p.marca; delete p.traspasado; delete p.cobro_marca; delete p.savia; delete p.alma_gastada; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -523,6 +529,7 @@ export function retirarCaido(partida: Partida, j: EstadoJefe): string[] {
   liberarTragados(partida, j.nombre); // quien estaba dentro sale (el aviso lo da presionDeDano)
   registrarBaja(partida, j.nombre, pxCriatura(j.definicion)); // su experiencia se reparte al cerrar el combate
   for (const pj of Object.values(partida.personajes)) if (segadorNuevo(pj)) for (const a of pj.almas ?? []) if (igual(a.nombre, j.nombre)) a.muerto = true; // Segador: su alma pasa a ser «segada»
+  for (const pj of Object.values(partida.personajes)) if (pj.marca && igual(pj.marca.nombre, j.nombre)) pj.marca.muerta = true; // Acreedor: su marca ha muerto (paga al cerrar la acción)
   delete partida.jefes[j.nombre];
   if (partida.combate) partida.combate.orden = partida.combate.orden.filter((o) => !igual(o.nombre, j.nombre));
   return devueltos;
@@ -1260,7 +1267,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     repetido = ` (repite el 1: ${antes})`;
   }
   const natural = t.dados[0];
-  const umbralCritico = at.tipo === "criatura" ? 20 : Math.min(of.critico, at.tipo === "pj" && criticoVeterano(at.p) ? 19 : 20); // Veterano de compañía: 19-20
+  const umbralCritico = at.tipo === "criatura" ? 20 : Math.min(of.critico, at.tipo === "pj" && criticoVeterano(at.p) ? 19 : 20, at.tipo === "pj" && !distancia && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob) ? criticoFilo(at.p) : 20); // Veterano de compañía: 19-20; Filo de la siega contra heridos: 19-20
   let margen = t.total - ca;
 
   let resultado: "torpeza" | "fallo" | "roce" | "impacto" | "critico";

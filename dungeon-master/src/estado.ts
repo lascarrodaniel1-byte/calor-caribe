@@ -194,6 +194,12 @@ export interface Personaje {
   pielHueso?: boolean;
   /** Versión de las reglas nuevas del Segador que copia el personaje de `Partida.reglas_segador` al crearse (docs/SEGADOR.md); sin ella, el Segador es el de siempre. */
   reglas_segador?: number;
+  /** Subclases del Segador (reglas_segador 2; docs/SEGADOR_SUBCLASES.md), solo en combate: la marca del Acreedor, la Deuda que ya traspasó, y lo pendiente de cerrar la acción (cobro que paga la marca, Savia compartida, alma consumida para la sombra). */
+  marca?: { nombre: string; peligro: number; muerta?: boolean };
+  traspasado?: number;
+  cobro_marca?: boolean;
+  savia?: { cura: number; aliado?: string };
+  alma_gastada?: boolean;
   /** Solo con `reglas_segador`: PV temporales (Cosecha amarga), Avatar de la cosecha en curso y lo que tiene preparado (Siega ancha, Guardia de hueso, alma para el próximo golpe o salvación). */
   pv_temp?: number;
   avatar?: { asaltos: number; desde: number };

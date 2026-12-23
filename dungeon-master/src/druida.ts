@@ -62,7 +62,7 @@ function llamar(partida: Partida, p: Personaje, tipo: TipoInvocacion, opcion: st
   if (p.nivel < f.desde) throw new Error(`${f.nombre} (${f.tamano}) pide el nivel ${f.desde}: ${p.nombre} es de nivel ${p.nivel}.`);
   const propios = invocadosDe(partida, p.nombre);
   if (propios.length >= maxActivos(p.nivel)) throw new Error(`${p.nombre} ya sostiene ${propios.length} invocado(s) (${propios.map((n) => n.nombre).join(", ")}): el tope a nivel ${p.nivel} es ${maxActivos(p.nivel)} (2 desde el nivel 7, nunca 3). Espera a que caiga uno.`);
-  if (invocadosDe(partida).length >= MAX_MESA) throw new Error(`Ya hay ${MAX_MESA} invocados en la escena: es el tope de la mesa.`);
+  if (invocadosDe(partida).filter((x) => !x.invocado!.sombra).length >= MAX_MESA) throw new Error(`Ya hay ${MAX_MESA} invocados en la escena: es el tope de la mesa.`);
   const coste = tipo === "espiritu" ? COSTE_ESPIRITU : COSTE_BESTIA;
   const gasto = gastarEspaciosDru(p, 1, coste, `llamar ${f.nombre.toLowerCase()}`); // último control: si no hay espacios, lanza Error y no se crea nada
   const segundo = propios.length >= 1;

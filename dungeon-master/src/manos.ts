@@ -10,7 +10,8 @@ import { nvl } from "./niveles.js";
 import { tiene } from "./dotes_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { reconocerArma } from "./armadura.js";
-import { ajusteCaPorArmadura, llevaArmaduraQueCuenta } from "./armadura_clase_base.js";
+import { ajusteCaPorArmadura, armaduraPuesta, categoriaDePieza, llevaArmaduraQueCuenta } from "./armadura_clase_base.js";
+import { AJUSTE_SUB_SEGADOR, esSub, guadanaEnMano } from "./segador_subclases_base.js";
 import { mod, valor } from "./reglas.js";
 import { bonoCaPulsos, caFusion, fusionActiva } from "./artificiero_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
@@ -108,6 +109,7 @@ export function caEfectiva(p: Personaje): number {
   ca += bonoCaPulsos(p); // Escudo de pulsos (infusión del Artificiero): +1
   if (p.estilo === "defensa" && llevaArmaduraQueCuenta(p)) ca += 1;
   if (p.pielHueso) ca += 2; // invocación del Segador
+  if (esSub(p, "filo", 2) && guadanaEnMano(p) && !armaduraPuesta(p).piezas.some((k) => ["media", "pesada"].includes(categoriaDePieza(k)))) ca += AJUSTE_SUB_SEGADOR.caFilo; // Guardia del filo (Filo de la siega)
   { const b = bonoDesTiburon(p); if (b > 0) ca += mod(valor(p, "des")) - mod(valor(p, "des") - b); } // Tiburón: el +1 DES derivado puede subir el modificador y, con él, la CA de la ficha (armadura pesada: no modelada, el DM la ajusta)
   if (tiene(p, "esgrimista") && p.manos?.principal && propiedades(p.manos.principal)?.sutil && !p.manos.secundaria) ca += 1; // Esgrimista
   if (tiene(p, "maestro_del_escudo") && esEscudo(p.manos?.secundaria) && !p.manos?.dosManos) ca += 1; // Maestro del escudo
