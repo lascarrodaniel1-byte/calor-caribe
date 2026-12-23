@@ -9,6 +9,7 @@ import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFa
 import { pesoPorInfluencia, regenteCaido, notaSinAmo, reglasCalifaNuevas, CALIFA_ID } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
 import { enZhal, esAlzado } from "./zonas.js";
+import { reglasSkandia } from "./skandia_base.js";
 
 export type TipoEncuentro = "combate" | "peligro" | "social" | "hallazgo";
 
@@ -34,6 +35,10 @@ export interface Plantilla {
   exclusiva?: boolean;
   /** Solo en el mar: la plantilla solo entra en el sorteo si el grupo está en el mar, en una costa o puerto, o a bordo de una nave (ver enMar). */
   mar?: boolean;
+  /** Solo en mar abierto: a bordo de una nave, o con un nombre de región o lugar que diga «mar» (un puerto no basta). */
+  altaMar?: boolean;
+  /** La Salida de Skandia en la costa de Velmora: solo entra en el sorteo de partidas con `reglas_skandia`. */
+  skandia?: boolean;
   /** Estaciones en que más abunda (con calendario: peso ×2 en ellas y ×0,5 fuera; sin calendario no cuenta). */
   estaciones?: string[];
   peso: number;
@@ -66,6 +71,13 @@ export function enMar(partida: Partida, region?: string): boolean {
   if (region !== undefined) return false;
   const l = partida.mapa.lugares[partida.mapa.posicion ?? ""];
   return !!l && (l.tipo === "puerto" || PALABRAS_MAR.test(`${l.nombre} ${l.region}`));
+}
+
+/** ¿Está el grupo en mar abierto? A bordo de una nave no hundida, o la región forzada (o, sin ella, el lugar actual) dice «mar». */
+export function enAltaMar(partida: Partida, region?: string): boolean {
+  if (Object.values(partida.personajes).some((p) => p.nave && partida.naves?.[p.nave] && partida.naves[p.nave].estado !== "hundida")) return true;
+  const l = partida.mapa.lugares[partida.mapa.posicion ?? ""];
+  return /\bmar\b/i.test(region ?? (l ? `${l.nombre} ${l.region}` : ""));
 }
 
 export const TABLA: Plantilla[] = [
@@ -139,6 +151,19 @@ export const TABLA: Plantilla[] = [
   { id: "hielo_fiordo", nombre: "Hielo quebradizo sobre un fiordo", familia: "entorno", tipo: "peligro", regiones: ["Skandia"], exclusiva: true, peligro: 1, cuantos: [1, 1], estaciones: ["Primavera", "Otoño"], peso: 3, quienes: "El atajo helado entre dos poblados cruje bajo los pies: bajo el hielo, agua que mata en minutos.", quieren: "(Es el entorno) cuesta equipo y, si sale mal, vidas.", salida: "Sondear con varas, repartir el peso, un rodeo largo o un guía local." },
   { id: "wyverno_skandia", nombre: "Ataque de wyrm: un wyverno sobre el poblado", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 3, cuantos: [1, 1], peso: 2, bestiario: "Wyverno", quienes: "Un wyrm baja desde el cielo gris sobre un poblado, un rebaño o una nave en el fiordo: los gritos y el fuego de las atalayas ya lo anuncian.", quieren: "Un solo cuerpo (una vaca, un guerrero, un marinero) que llevarse al nido.", salida: "Cubierto y en grupo pierde interés; los arqueros de las atalayas y el fuego lo espantan; también se puede ayudar a evacuar." },
   { id: "dragon_skandia", nombre: "Ataque de dragón a una fortaleza", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 4, cuantos: [1, 1], estaciones: ["Invierno"], peso: 1, bestiario: "Dragón joven de ceniza", quienes: "Un dragón de ceniza llega con el hambre del invierno sobre una fortaleza o un poblado: las campanas suenan, los tejados arden y el hielo humea.", quieren: "Comida, y el calor de los hogares y del metal de las fortalezas; ataca lo que se mueve.", salida: "Refugio en piedra, ballestas y arpones contra su vuelo, fuego que no lo daña (es inmune)… y no luchar a la vez contra él y contra el frío; pocos lo derrotan, muchos lo sobreviven." },
+  { id: "oso_blanco_skandia", nombre: "Oso blanco sobre el hielo del fiordo", familia: "fauna", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 2, cuantos: [1, 1], estaciones: ["Invierno", "Primavera"], peso: 5, bestiario: "Oso blanco de los fiordos", quienes: "Un oso blanco que ha olido las provisiones y cruza el hielo hacia el grupo, tanteando dónde cruje.", quieren: "Comer: el invierno también es largo para él.", salida: "Carne o pescado que lanzar, fuego y ruido todos juntos, o salir del hielo a la roca." },
+  { id: "draugr_skandia", nombre: "Draugr en su túmulo", familia: "no-muertos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 3, cuantos: [1, 2], soloUnoHastaNivel: 7, momento: "noche", peso: 7, bestiario: "Draugr", quienes: "Un túmulo abierto, plata a la vista y un muerto de barba escarchada que se levanta a defenderla (a niveles altos, dos hermanos de armas).", quieren: "Que nadie se lleve nada de lo suyo.", salida: "No tocar el ajuar o devolverlo, salir de sus piedras, o darle descanso con el rito de sal y fuego sobre su cuerpo caído." },
+  { id: "trol_escarcha_skandia", nombre: "Trol de escarcha en el paso", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 3, cuantos: [1, 1], estaciones: ["Invierno"], peso: 4, bestiario: "Trol de escarcha", quienes: "Un trol gris azulado agazapado bajo un puente de piedra o en una morrena, muerto de hambre.", quieren: "Carne: la de las bestias de carga le vale igual.", salida: "Fuego a la vista (lo teme porque no se cura de él), entregarle una presa, o rodear el paso." },
+  { id: "jotunn_skandia", nombre: "Jötunn que cobra el paso", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 4, cuantos: [1, 1], estaciones: ["Invierno"], peso: 2, bestiario: "Jötunn", quienes: "Un gigante de hielo sentado en mitad del paso como en su casa: pregunta quién cruza y qué trae.", quieren: "Un tributo digno (ganado, plata, hierro, una buena historia o un juramento) y respeto.", salida: "Hablar y pagar el tributo, ofrecerle un trato o un servicio, o dar la vuelta: no empieza él si se le trata con respeto." },
+  { id: "hafgufa_skandia", nombre: "Hafgufa: una isla que no está en la carta", familia: "monstruos", tipo: "peligro", regiones: ["Skandia"], exclusiva: true, altaMar: true, peligro: 5, cuantos: [1, 1], peso: 1, bestiario: "Hafgufa", quienes: "Un islote con algas y gaviotas donde la carta marca mar abierto; los peces saltan hacia él y el agua huele dulce.", quieren: "Comer: bancos de peces, y lo que venga con ellos.", salida: "Reconocerlo a tiempo y virar, no desembarcar, soltar la pesca por la borda y remar o huir con buen viento.", botin: 'origen: "saqueo", criatura: "Hafgufa", region: "Skandia"' },
+  // criaturas del continente que también viven en las islas
+  { id: "ulfhedinn_skandia", nombre: "Ulfhedinn en un campo de clanes", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 4, cuantos: [1, 2], soloUnoHastaNivel: 7, momento: "noche", peso: 2, bestiario: "Ulfhedinn", quienes: "Un hombre lobo gris y de ojos de brasa que ronda un viejo campo de batalla entre clanes (en pareja, a niveles altos).", quieren: "Nada: siguen en la furia en que murieron.", salida: "Huir hasta un poblado, el rito de sal y fuego sobre el que caiga, o fuego grande." },
+  { id: "hombre_oso_skandia", nombre: "Hombre oso en una cueva de las islas", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 4, cuantos: [1, 1], peso: 1, bestiario: "Hombre oso", quienes: "La cueva donde se pensaba dormir ya tiene dueño: encorvado, de ojos de brasa y olor a ceniza fría.", quieren: "Nada: no tolera a nadie en su cubil.", salida: "Salir de la cueva (no persigue lejos), fuego grande o el rito de sal y fuego sobre su cuerpo caído." },
+  { id: "wendigo_skandia", nombre: "Wendigo del hambre del invierno", familia: "monstruos", tipo: "combate", regiones: ["Skandia"], exclusiva: true, peligro: 4, cuantos: [1, 1], momento: "noche", estaciones: ["Invierno"], peso: 3, bestiario: "Wendigo", quienes: "Algo alto y famélico que sigue al grupo por la nieve sin dejar huellas; los jarls no hablan de las aldeas que se quedaron sin grano.", quieren: "Carne, y que el hambre del grupo se le parezca cada vez más.", salida: "Fuego grande y constante (no cruza una hoguera), no responder a las voces y no viajar con hambre." },
+  // ---- La Salida de Skandia en la costa de Velmora (solo partidas con `reglas_skandia`)
+  { id: "nave_skandia", nombre: "Nave saqueadora de Skandia", familia: "humanos", tipo: "combate", regiones: ["Aldenmar", "Ciénagas", "Hollín"], exclusiva: true, skandia: true, peligro: 2, cuantos: [4, 7], estaciones: ["Otoño"], peso: 0.7, quienes: "Una nave larga de vela remendada toca tierra en una cala o un estuario: skandios flacos con hachas y escudos que vienen a por grano, ganado y plata antes de que el mar de su casa se hiele del todo.", quieren: "Comida y algo de valor que llevar o gastar en casa, con las menos bajas posibles: tienen familias esperando una ración.", salida: "Pagarles un rescate en grano o plata, contratarlos (se alquilan mejor que saquean), parlamentar con quien manda o demostrar que la aldea cuesta más de lo que da: se van.", stats: "ataque +4, CA 13, 16 PV, hachas, escudos y alguna lanza" },
+  { id: "banda_skandia", nombre: "Banda skandia que busca contrato", familia: "humanos", tipo: "social", regiones: ["Aldenmar", "Ciénagas", "Hollín"], exclusiva: true, skandia: true, peligro: 2, cuantos: [3, 5], estaciones: ["Otoño"], peso: 0.7, quienes: "Un grupo de hombres y mujeres de Skandia con sus armas envueltas en piel, que ofrece sus brazos en una taberna, un muelle o un cruce de caminos; alguno piensa probar suerte en la Compañía del Cuervo.", quieren: "Un contrato con paga y techo para pasar el invierno; no quieren pelear gratis.", salida: "Contratarlos, recomendarlos, comprarles pieles, ámbar o hierro frío, o invitarlos a comer y escuchar lo que han visto en el camino.", stats: "ataque +5, CA 13, 22 PV, hachas a dos manos y escudos" },
+  { id: "naufragos_skandia", nombre: "Náufragos skandios hambrientos", familia: "social", tipo: "social", regiones: ["Aldenmar", "Ciénagas", "Hollín"], exclusiva: true, skandia: true, peligro: 1, cuantos: [2, 6], estaciones: ["Otoño"], peso: 0.7, quienes: "Supervivientes de una nave rota, ateridos junto a una hoguera de restos: comen lo que encuentran y esconden el hambre con orgullo. La gente de la costa ya habla de saqueadores.", quieren: "Comer, secarse y no volver a casa con las manos vacías.", salida: "Darles comida y abrigo, buscarles trabajo o pasaje, mediar con los aldeanos; si se les acorrala, pelean por desesperación.", stats: "ataque +3, CA 11, 9 PV, cuchillos y remos" },
 ];
 
 /** Palabras que delatan la familia de un enemigo a partir de su nombre. */
@@ -173,7 +198,7 @@ export const BONUS_REGION: Record<string, BonusRegion> = {
   Agujas: { familias: { monstruos: 2, entorno: 1.6, culto: 1.2 }, jefe: 3, nota: "cumbres y monasterios: wyvernos y dragones, pasos peligrosos y flagelantes fanáticos" },
   // Zonas nuevas (PROPUESTA a confirmar)
   Califato: { familias: { humanos: 2, social: 1.5, entorno: 1.5, monstruos: 1.2 }, jefe: 2, nota: "desierto de caravanas: más bandidos en las vías (rutas de sal, caminos a las Salinas y al oasis), contrabandistas, mercado negro y caravanas de esclavistas, bandidos de las dunas, caravanas de sal y sus escoltas, cazadores de brujas, tormentas de arena y restos de caravanas (sin Hambrientos: el suelo de sal impide que los muertos se alcen)" },
-  Skandia: { familias: { fauna: 1.8, humanos: 1.4, entorno: 1.6, monstruos: 1.3 }, jefe: 3, nota: "islas heladas: lobos, clanes de berserkers, ventiscas y hielo, y de vez en cuando un wyrm o un dragón sobre un poblado" },
+  Skandia: { familias: { fauna: 1.8, humanos: 1.4, entorno: 1.6, monstruos: 1.3, "no-muertos": 1.5 }, jefe: 3, nota: "islas heladas: lobos y osos blancos, clanes de berserkers, ventiscas y hielo, túmulos y troles, y de vez en cuando un gigante, un wyrm o un dragón" },
 };
 
 export function bonusDe(region: string): { clave: string; bonus: BonusRegion } | null {
@@ -372,7 +397,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const ultimas2 = h.slice(-2);
   if (ultimas2.length === 2 && ultimas2[0].familia === ultimas2[1].familia) prohibidas.add(ultimas2[0].familia);
   const pesoInf = pesoPorInfluencia(partida, region);
-  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
+  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
     if (t.momento && noche !== null) w *= (t.momento === "noche") === noche ? 1.6 : 0.3;

@@ -10,6 +10,7 @@ const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 // Qué palabra del texto de botín respalda cada id (si un id no está aquí, la prueba falla: hay que decidir de qué parte del texto sale)
 const CLAVES: Record<string, RegExp> = {
+  piel_oso_blanco: /piel/, colmillos_oso_blanco: /colmillos/, brazalete_tumulo: /brazalete/, plata_tumulo: /plata/, corazon_escarcha: /corazon/, brazalete_jotunn: /brazaletes/, ambar_gris: /ambar/, cofre_hafgufa: /naves/,
   bolsa_cambio: /monedas?|calderilla|oro\b|baratijas|pertenencias/, anillo_difunto: /anillo/, carta_sin_enviar: /carta/, piel_lobo_ceniza: /piel/, colmillos_lobo_ceniza: /colmillos/,
   dientes_ghul: /dientes/, mortaja_ghul: /mortaja/, pendiente_ambar: /joya/, colmillo_ogro: /colmillos/, cinturon_ogro: /cinturon/, higado_troll: /higado/, hiel_bestia: /hiel/,
   aguijon_wyverno: /aguijon/, colmillo_wyverno: /colmillo/, ojo_basilisco: /ojo/, gema_bruta: /gemas?/, puas_manticora: /puas/, mechon_banshee: /mechon/, hueso_gigante: /huesos/,
@@ -37,9 +38,9 @@ const NOMBRES = ["escama", "colmillo", "garra", "pluma", "perla", "huevo", "hiel
 const PALABRA_DE_RELIQUIA: Record<string, string[]> = { "Vaskar, el Lobo del Eclipse": ["colmillo"], "La Madre de los Hambrientos": ["piel"], "El Que Golpea Bajo la Piedra": ["colmillo"], "Kuru, el Cazador de Leyendas": ["colmillo"] };
 const SOLO_RELIQUIAS = ["Ilvara, la Tejedora de Mañanas", "Vaerth, el Sin Rostro"];
 
-t(BESTIARIO.length === 49, "49 criaturas en el bestiario", String(BESTIARIO.length));
-t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 49 tienen botinItems");
-t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 49 conservan el texto de botín (las 10 sin él lo ganan)");
+t(BESTIARIO.length === 54, "54 criaturas en el bestiario", String(BESTIARIO.length));
+t(BESTIARIO.every((c) => Array.isArray(c.botinItems)), "las 54 tienen botinItems");
+t(BESTIARIO.every((c) => !!c.botin && c.botin.length > 5), "las 54 conservan el texto de botín (las 10 sin él lo ganan)");
 t(BESTIARIO.filter((c) => !SOLO_RELIQUIAS.includes(c.nombre)).every((c) => (c.botinItems ?? []).length >= 1), "todas tienen al menos una pieza, salvo los dos jefes de solo reliquias", SOLO_RELIQUIAS.map((n) => BESTIARIO.find((c) => c.nombre === n)?.botinItems?.length).join());
 t(SOLO_RELIQUIAS.every((n) => BESTIARIO.find((c) => c.nombre === n)!.botinItems!.length === 0), "Ilvara y Vaerth: lista vacía a propósito (reliquias con crear_objeto)");
 for (const c of BESTIARIO) {

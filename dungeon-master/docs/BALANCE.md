@@ -1709,3 +1709,29 @@ del nivel 13, dos combates de cada tres dejan a alguien sin fuerzas (el grupo ga
 
 **No modela** la recuperación entre combates, el hambre, la sed ni las enfermedades.
 
+## 54. Criaturas autóctonas de Skandia (aprobado por el usuario; cifras PROPUESTAS)
+
+`tests/balance/simular.ts --criatura NOMBRE --n-detalle 1000 --semilla 1|2`, grupo de 4, dureza de partida nueva. Victorias del grupo (semilla 1 / semilla 2), en los niveles de cada columna.
+
+| Criatura | Peligro | Niveles | Victorias s1 | Victorias s2 |
+|---|---|---|---|---|
+| **Oso blanco** | 2 | 1/3/5 | 93/100/100 | 94/100/100 |
+| Ogro | 2 | 1/3/5 | 90/100/100 | 91/100/100 |
+| Gárgola | 2 | 1/3/5 | 80/100/100 | 80/100/100 |
+| Hombre lagarto | 2 | 1/3/5 | 99/100/100 | 99/100/100 |
+| **Draugr** | 3 | 3/5/7 | 89/100/100 | 89/100/100 |
+| **Trol de escarcha** | 3 | 3/5/7 | 86/100/100 | 87/100/100 |
+| Troll de ciénaga | 3 | 3/5/7 | 76/100/100 | 74/100/100 |
+| Golem de carne | 3 | 3/5/7 | 70/100/100 | 70/100/100 |
+| Wyverno | 3 | 3/5/7 | 100/100/100 | 100/100/100 |
+| **Jötunn** | 4 | 5/9/13 | 51/98/100 | 52/97/100 |
+| Wendigo | 4 | 5/9/13 | 79/100/100 | 76/100/100 |
+| Gigante de hueso | 4 | 5/9/13 | 20/86/100 | 22/85/100 |
+| Ulfhedinn | 4 | 5/9/13 | 5/82/100 | 6/80/100 |
+| **Hafgufa** | 5 | 9/13/17 | 15/85/99 | 13/84/99 |
+| Bakunawa | 5 | 9/13/17 | 10/83/100 | 10/82/99 |
+| Lich | 5 | 9/13/17 | 100/100/100 | 100/100/100 |
+
+La Hafgufa empezó demasiado dura (0/18/73) y se bajó (CA 16, 16d20+48, 3d10+6 y 2d10+6). Las demás quedaron dentro del rango a la primera.
+
+**No modela** habilidades (ni el agua, el frío, la ventisca o la roca), la regeneración del trol, el crecimiento del draugr, el tragado, las naves ni la negociación del Jötunn: las cifras reales con ellas son más duras para el grupo.

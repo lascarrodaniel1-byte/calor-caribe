@@ -123,9 +123,9 @@ export const TEMAS: TemaSaber[] = [
   },
   {
     id: "skandia", nombre: "Skandia, las islas del norte", claves: ["skandia", "islas del norte", "skandio", "skandios"],
-    publico: "Skandia es un archipiélago helado al noroeste: inviernos larguísimos y casi sin verano. De allí vienen los Berserkers.",
-    rumor: "Cuentan que a veces un wyrm o un dragón baja sobre sus poblados y que sus clanes se juran por la sangre y el hacha.",
-    erudito: "Los poblados y fortalezas los mandan jarls de clan; sus naves llegan a Velmora con pieles, hierro frío y mercenarios.",
+    publico: "Skandia es un archipiélago helado al noroeste: inviernos larguísimos y casi sin verano. De allí vienen los Berserkers. El invierno dura 260 de los 360 días: cuando el grano y la pesca no alcanzan, el jarl decide quién se queda y quién se embarca. Antes de que el mar se hiele, sus naves parten al sur a saquear, a alquilarse como mercenarios o a comerciar; en la costa de Velmora temen sus velas en otoño.",
+    rumor: "Cuentan que a veces un wyrm o un dragón baja sobre sus poblados y que sus clanes se juran por la sangre y el hacha; que quien vuelve del sur sin nada pierde el honor, y que los mismos señores de la costa que los maldicen los contratan. En sus islas, dicen, los muertos guardan sus túmulos, hay gigantes que cobran el paso y una isla que traga barcos.",
+    erudito: "Los poblados y fortalezas los mandan jarls de clan; sus naves llegan a Velmora con pieles, ámbar, hierro frío y mercenarios, muchos de ellos para la Compañía del Cuervo. La Salida no es maldad sino bocas que alimentar: quien no vuelve deja una ración más a los suyos.",
   },
   {
     id: "razas", nombre: "Razas: nacidos pálidos, cenizos y demás", claves: ["nacido pálido", "nacidos pálidos", "cenizo", "enano", "elfo marchito", "draconiano"],

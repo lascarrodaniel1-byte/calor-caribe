@@ -23,7 +23,11 @@ export const LORE_SKANDIA = `### ${SKANDIA} (archipiélago al noroeste; solo se 
 - Gobierno y gente (solo lo público): clanes de gente dura, marinera y pescadora, con jarls que mandan cada poblado y fortaleza (los skandios; gentilicio y títulos propuestos). El mayor poblado es el Puerto de Skandia.
 - Berserkers: de aquí son los BERSERKERS. La tradición de elegir y criar a los guerreros de furia nació en estas islas; en Velmora se los ve como mercenarios, exiliados o gente que huyó del hielo.
 - Wyrms y dragones: a veces los atacan. Un wyrm o un dragón baja sobre un poblado o una fortaleza (esporádico, peligro alto) y la gente lo cuenta como una desgracia del invierno.
-- Encuentros típicos: lobos, berserkers, hielo y ventisca, wyverno y dragón joven de ceniza (ataque de wyrm).`;
+- EL INVIERNO EMPUJA: el invierno dura 260 de los 360 días. Cuando el grano y la pesca no alcanzan, el jarl decide quién se queda y quién se embarca.
+- LA SALIDA: en el corto otoño de las islas (días 160 a 199 del año: el final del verano y el principio del otoño en Velmora), antes de que el mar se hiele, las naves parten al sur. Unas saquean la costa, otras se alquilan como mercenarios (muchos acaban en la Compañía del Cuervo) y otras comercian con pieles, ámbar y hierro frío.
+- No es maldad: son bocas que alimentar. Quien vuelve sin nada pierde el honor; quien no vuelve deja una ración más a los suyos. Y en la costa de Velmora, que teme sus velas en otoño, los mismos señores que los maldicen los contratan.
+- Criaturas propias: el oso blanco de los fiordos, el draugr de los túmulos, el trol de escarcha, el jötunn (un gigante de hielo que habla y cobra el paso) y, en el mar del norte, la hafgufa que parece una isla. En los inviernos de hambre también rondan el wendigo, los hombres lobo y los hombres oso.
+- Encuentros típicos: lobos y osos blancos, berserkers, hielo y ventisca, túmulos, troles y gigantes, wyverno y dragón joven de ceniza (ataque de wyrm).`;
 
 /** ¿Es Zhal (el Califato zhalsemenida)? Por el nombre de su región o por cualquiera de sus alias («Zhal», «Califato»…). */
 export function enZhal(region?: string): boolean {

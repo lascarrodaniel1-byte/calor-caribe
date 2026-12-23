@@ -206,7 +206,7 @@ const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
 // ---- 9. qué criaturas son «alzadas»
 {
   const alzadas = BESTIARIO.filter((c) => c.alzado).map((c) => c.nombre).sort();
-  t(alzadas.join("|") === ["Gigante de hueso", "Ghul de las fosas", "Hambriento", "Hombre oso", "La Madre de los Hambrientos", "Ulfhedinn"].sort().join("|"), "alzadas: Hambriento, Ghul de las fosas, Gigante de hueso, Ulfhedinn, Hombre oso y la Madre de los Hambrientos", alzadas.join());
+  t(alzadas.join("|") === ["Draugr", "Gigante de hueso", "Ghul de las fosas", "Hambriento", "Hombre oso", "La Madre de los Hambrientos", "Ulfhedinn"].sort().join("|"), "alzadas: Hambriento, Ghul de las fosas, Gigante de hueso, Ulfhedinn, Hombre oso la Madre de los Hambrientos y el Draugr", alzadas.join());
   const noMuertoTemple = BESTIARIO.filter((c) => /no-muerto/.test(c.temple ?? "") && !c.alzado).map((c) => c.nombre);
   t(noMuertoTemple.join() === "Lich" && !buscarCriatura("Banshee del Velo")!.alzado && !buscarCriatura("Lich")!.alzado, "el resto de no-muertos por temple (Lich) y los espectros (Banshee del Velo) NO se excluyen: no dependen del suelo", noMuertoTemple.join());
   t(BESTIARIO.every((c) => esAlzado(c) === !!c.alzado), "esAlzado coincide con la marca del bestiario en las 50 criaturas");
@@ -243,7 +243,7 @@ const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
   t(ban > 0, "los espectros no están vetados en Zhal (la Banshee puede salir: tipo peligro, 0,25 de peso de región ajena)", String(ban));
   // plantillas
   const alz = TABLA.filter((x) => x.alzados || (x.bestiario && buscarCriatura(x.bestiario)?.alzado)).map((x) => x.id).sort();
-  t(alz.join() === "ghul,hambrientos,hombre_oso,huesos,ulfhedinn", "plantillas de muertos alzados: hambrientos, ghul, huesos, ulfhedinn y hombre oso", alz.join());
+  t(alz.join() === "draugr_skandia,ghul,hambrientos,hombre_oso,hombre_oso_skandia,huesos,ulfhedinn,ulfhedinn_skandia", "plantillas de muertos alzados: hambrientos, ghul, huesos, ulfhedinn y hombre oso (más el draugr y las de Skandia)", alz.join());
   const hc = TABLA.find((x) => x.id === "huesos_caravana")!;
   t(hc.familia === "hallazgo" && hc.tipo === "hallazgo" && !hc.bestiario && !hc.alzados && hc.regiones.join() === "Califato" && hc.exclusiva === true && /no se alzan/.test(hc.quienes), "«Osamentas de una caravana» pasa a hallazgo conservado por la sal: ya no se levanta");
   t(!("no-muertos" in BONUS_REGION.Califato.familias) && /sin Hambrientos/.test(BONUS_REGION.Califato.nota), "el bonus del Califato ya no empuja a los no-muertos");
