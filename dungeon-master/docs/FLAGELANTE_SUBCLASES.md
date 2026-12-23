@@ -1,6 +1,8 @@
 # Subclases del Flagelante
 
-Decisión del usuario; **cifras = propuesta a confirmar** (medidas en `docs/BALANCE.md`, §47 «Subclases del Flagelante»). Solo **partidas nuevas**: `nuevaPartida()` escribe `reglas_subclases: 1` y el personaje lo hereda de su partida al crearse (patrón de `reglas_armadura`). Sin el interruptor no se puede elegir subclase y todo lo de aquí devuelve «nada»: los Flagelantes de partidas empezadas antes, la partida de Varok y Haldor y las pruebas anteriores no cambian. `normalizarPartida` nunca lo activa.
+Decisión del usuario; **cifras = propuesta a confirmar** (medidas en `docs/BALANCE.md`, §47 «Subclases del Flagelante»). Solo **partidas nuevas**: `nuevaPartida()` escribe `reglas_subclases: 2` y el personaje lo hereda de su partida al crearse (patrón de `reglas_armadura`). Sin el interruptor no se puede elegir subclase y todo lo de aquí devuelve «nada»: los Flagelantes de partidas empezadas antes, la partida de Varok y Haldor y las pruebas anteriores no cambian. `normalizarPartida` nunca lo activa.
+
+**Versión 2 (nivel 17 recortado, `docs/BALANCE.md` §54).** Las partidas guardadas con la versión 1 conservan sus cifras exactas; las de abajo son las de la versión 2 y entre paréntesis va la de la versión 1 donde cambió (`RANGO4_V1`). Ningún rango por debajo del 4 cambia.
 
 ## Decisiones confirmadas por el usuario
 
@@ -23,25 +25,25 @@ Decisión del usuario; **cifras = propuesta a confirmar** (medidas en `docs/BALA
 | 3 | 11 | `nvl(9)` |
 | 4 | 17 | `nvl(15)` |
 
-Las cifras viven en `TABLA_SUB` (`src/subclases_flagelante_base.ts`); la mecánica, en `src/subclases_flagelante.ts`. Los usos limitados son recursos normales (`usar_recurso`, ficha «Usos», descanso corto o largo) a través del gancho `RECURSOS_DINAMICOS` de `recursos.ts`. La CD de todos es 8 + competencia + SAB.
+Las cifras viven en `TABLA_SUB` y `RANGO4_V1` (`src/subclases_flagelante_base.ts`); la mecánica, en `src/subclases_flagelante.ts`. Los usos limitados son recursos normales (`usar_recurso`, ficha «Usos», descanso corto o largo) a través del gancho `RECURSOS_DINAMICOS` de `recursos.ts`. La CD de todos es 8 + competencia + SAB.
 
 ## Merced (Piedad): golpes y curación
 
-- **Mano piadosa** (rango 1, pasiva): una vez por asalto, el primer golpe cuerpo a cuerpo que hiere cura al aliado más herido (a 9 m si hay plano; también PNJ aliados): 1d4; **1d6 + SAB** (rango 2); 1d8 + SAB; **2d6 + SAB y a dos aliados** (el segundo, la mitad) en el rango 4. Sin heridos, no se gasta.
-- **Bálsamo de dolor** (rango 2, acción adicional, 2/descanso corto, 3 en el rango 4; `usar_recurso {objetivo}`): toca a un aliado a 2 m: 2d6 / 3d6 / 4d6 + SAB, cierra su hemorragia y quita una condición (dos en el rango 4): envenenado, asustado, cegado, aturdido, ensordecido, hechizado, paralizado, ralentizado, quemado, corroído.
-- **Intercesión** (rango 3, reacción, 1/descanso largo, 2 en el rango 4): un aliado a 9 m, incluso a 0 PV, recupera 3d8 / 4d8 + SAB, se levanta y se cierra su hemorragia.
+- **Mano piadosa** (rango 1, pasiva): una vez por asalto, el primer golpe cuerpo a cuerpo que hiere cura al aliado más herido (a 9 m si hay plano; también PNJ aliados): 1d4; **1d6 + SAB** (rango 2); 1d8 + SAB; en el rango 4, **1d8 + SAB y a dos aliados** (el segundo, la mitad; versión 1: 2d6). Sin heridos, no se gasta.
+- **Bálsamo de dolor** (rango 2, acción adicional, 2/descanso corto; versión 1: 3 en el rango 4; `usar_recurso {objetivo}`): toca a un aliado a 2 m: 2d6 / 3d6 (desde el rango 3; versión 1: 4d6 en el 4) + SAB, cierra su hemorragia y quita una condición (dos en el rango 4): envenenado, asustado, cegado, aturdido, ensordecido, hechizado, paralizado, ralentizado, quemado, corroído.
+- **Intercesión** (rango 3, reacción, 1/descanso largo; versión 1: 2 en el rango 4): un aliado a 9 m, incluso a 0 PV, recupera 3d8 (versión 1: 4d8 en el 4) + SAB, se levanta y se cierra su hemorragia.
 
 ## Yo astral: alcance y Sabiduría
 
 - **Brazos astrales** (rango 1): sus golpes sin armas (Haemajitsu) atacan y dañan con **SAB**; todos sus golpes cuerpo a cuerpo alcanzan **4 m** (6 m desde el rango 3). El puñetazo sin armas sigue funcionando igual (`SIN_ARMAS`, `ajustarAtaque`).
-- **Ráfaga astral** (rango 2, acción adicional, 2/descanso corto, 3 en el rango 4; `usar_recurso {objetivos}`): hasta 2 enemigos (3 en el rango 4) a 9 m, salvación de CON, 2d8 / 3d8 / 4d8 de fuerza (mitad si salva).
+- **Ráfaga astral** (rango 2, acción adicional, 2/descanso corto; versión 1: 3 en el rango 4; `usar_recurso {objetivos}`): hasta 2 enemigos (3 en el rango 4) a 9 m, salvación de CON, 2d8 / 3d8 / 4d8 de fuerza (mitad si salva).
 - **Mente astral** (rango 3): ventaja en las salvaciones contra miedo y hechizos, y el Paso elusivo se tira con el mejor de DES y SAB.
 - Rango 4: **un uso más del Golpe aturdidor**.
 
 ## Dragón ascendente: daño elemental y aliento
 
-- **Sangre dracónica** (rango 1): resistencia a su elemento y **+1d4** (1d6 en el rango 3, 1d8 en el 4) mágico de ese tipo en cada golpe cuerpo a cuerpo. Es un solo dado extra por golpe (comparte la ranura con Descarga, runa de forja, Estigma de Haema y Filo de brasa; no se suma a ellos). Pasa por `aplicarDano`: respeta resistencias e inmunidades del objetivo.
-- **Aliento ascendente** (rango 2, 1/descanso corto, 2 en el rango 4; `usar_recurso {objetivos}`): hasta 3 enemigos a 6 m, salvación de DES, 3d6 / 4d6 / 5d6 del elemento (mitad si salva) y el estado del tipo (quemado, ralentizado…) a quien falla.
+- **Sangre dracónica** (rango 1): resistencia a su elemento y **+1d4** (1d6 desde el rango 3; versión 1: 1d8 en el 4) mágico de ese tipo en cada golpe cuerpo a cuerpo. Es un solo dado extra por golpe (comparte la ranura con Descarga, runa de forja, Estigma de Haema y Filo de brasa; no se suma a ellos). Pasa por `aplicarDano`: respeta resistencias e inmunidades del objetivo.
+- **Aliento ascendente** (rango 2, 1/descanso corto; versión 1: 2 en el rango 4; `usar_recurso {objetivos}`): hasta 3 enemigos a 6 m, salvación de DES, 3d6 / 4d6 / 5d6 del elemento (mitad si salva) y el estado del tipo (quemado, ralentizado…) a quien falla.
 
 ## Maestro borracho: fintas y caos posicional
 

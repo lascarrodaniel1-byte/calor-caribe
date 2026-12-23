@@ -7,8 +7,9 @@ import { nvl } from "../../src/niveles.ts";
 import { recursosDe } from "../../src/recursos.ts";
 import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
 import { perfilDePersonaje, ventajaRacial } from "../../src/rasgos.ts";
+import { consultaDeEstado } from "../../src/navegador.ts";
 import { provocados, instantanea } from "../../src/acciones.ts";
-import { NIVEL_SUBCLASE, TABLA_SUB, VERSION_REGLAS_SUBCLASES, alcanceAstral, buscarElemento, buscarSubclase, rangoSub, reglasSubclasesNuevas, subclaseDe } from "../../src/subclases_flagelante_base.ts";
+import { NIVEL_SUBCLASE, TABLA_SUB, VERSION_REGLAS_SUBCLASES, alcanceAstral, buscarElemento, buscarSubclase, rangoSub, reglasSubclasesNuevas, subclaseDe, blancosRafaga, dadoAliento, dadoBalsamo, dadoIntercesion, dadoRafaga, golpeDragon, manoPiadosa } from "../../src/subclases_flagelante_base.ts";
 
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? JSON.stringify(r));
@@ -19,9 +20,9 @@ const ATRS = { fue: 12, des: 16, con: 14, int: 10, sab: 16, car: 8 };
 const N3 = NIVEL_SUBCLASE, N6 = nvl(4), N11 = nvl(9), N17 = nvl(15);
 
 /** Un Flagelante «Vel» (con o sin interruptor, con subclase), un aliado herido «Aldo» y un Lobo de Ceniza de 500 PV, en combate y en el plano (Aldo a 1,5 m de Vel; el lobo a 1,5 m). */
-function mk(o: { nivel?: number; sub?: string; elemento?: string; nuevas?: boolean; combate?: boolean; lobo?: number } = {}) {
+function mk(o: { nivel?: number; sub?: string; elemento?: string; nuevas?: boolean; /** Otra versión de `reglas_subclases` (una partida guardada de antes). */ version?: number; combate?: boolean; lobo?: number } = {}) {
   const p: Partida = nuevaPartida(); normalizarPartida(p);
-  if (o.nuevas === false) delete p.reglas_subclases;
+  if (o.nuevas === false) delete p.reglas_subclases; else if (o.version) p.reglas_subclases = o.version;
   const E = (n: string, d: object): any => ejecutar(n, d, p);
   E("guardar_personaje", { don_arcano: false, nombre: "Vel", jugador: "Ana", raza: "Humano del Faro", clase: "Flagelante", nivel: o.nivel ?? N3, pv_max: 60, ca: 14, atributos: ATRS, inventario: ["Maza"] });
   E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Bea", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: o.nivel ?? N3, pv_max: 40, ca: 14, atributos: { fue: 16, des: 12, con: 14, int: 10, sab: 10, car: 8 }, inventario: ["Espada larga"] });
@@ -49,22 +50,22 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
 
 // ---- 1. Interruptor por partida
 { const n = nuevaPartida();
-  t(n.reglas_subclases === VERSION_REGLAS_SUBCLASES && reglasSubclasesNuevas(n) && !reglasSubclasesNuevas({}), "nuevaPartida escribe reglas_subclases (1); sin el campo, no hay subclases");
+  t(n.reglas_subclases === VERSION_REGLAS_SUBCLASES && reglasSubclasesNuevas(n) && !reglasSubclasesNuevas({}), "nuevaPartida escribe reglas_subclases (2); sin el campo, no hay subclases");
   const m = mk();
-  t(m.v().reglas_subclases === 1, "el personaje hereda el interruptor de su partida al crearse");
+  t(m.v().reglas_subclases === 2, "el personaje hereda el interruptor de su partida al crearse");
   const v = mk({ nuevas: false });
   t(v.v().reglas_subclases === undefined, "una partida empezada antes: su personaje no lo recibe");
   const copia = JSON.parse(JSON.stringify(v.p)); normalizarPartida(copia);
   t(copia.reglas_subclases === undefined && copia.personajes.Vel.reglas_subclases === undefined, "normalizarPartida nunca lo activa en una partida antigua");
   const copia2 = JSON.parse(JSON.stringify(m.p)); normalizarPartida(copia2);
-  t(copia2.reglas_subclases === 1 && copia2.personajes.Vel.reglas_subclases === 1, "y en una partida nueva sigue ahí tras guardar y cargar");
+  t(copia2.reglas_subclases === 2 && copia2.personajes.Vel.reglas_subclases === 2, "y en una partida nueva sigue ahí tras guardar y cargar");
   const e = lanza(() => v.E("modificar_personaje", { nombre: "Vel", subclase: "Merced" }));
   t(/ERROR/.test(e) && /empezada antes/.test(e) && !v.v().subclase, "sin el interruptor no se puede elegir subclase (error claro, ficha intacta)", e.slice(0, 120));
   const f = v.v(); f.subclase = "dragon"; // aunque alguien escribiera el dato a mano: sin el interruptor no vale
   t(subclaseDe(f) === undefined && rangoSub(f) === 0 && !/Subclase/.test(fichaTexto(f)) && !recursosDe(f).some((r) => /Ráfaga|Aliento ascendente|Bálsamo|Finta/.test(r.def.nombre)), "y aunque el dato exista no hace nada: ni rasgos, ni recursos, ni ficha");
   t(!perfilDePersonaje(f).resiste.some((r) => /dracónica/.test(r.motivo)), "ni resistencia dracónica");
   m.E("guardar_personaje", { don_arcano: false, nombre: "Vel", jugador: "Ana", raza: "Humano del Faro", clase: "Flagelante", nivel: N3, pv_max: 60, ca: 14, atributos: ATRS, inventario: ["Maza"] });
-  t(m.v().reglas_subclases === 1, "volver a guardar la ficha conserva el interruptor");
+  t(m.v().reglas_subclases === 2, "volver a guardar la ficha conserva el interruptor");
 }
 
 // ---- 2. Elección y restricción de nivel
@@ -156,7 +157,7 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(recursosDe(yo.v()).filter((r) => /Bálsamo|Intercesión/.test(r.def.nombre)).every((r) => !r.gastados), "y el intento rechazado no gasta usos");
   // rango 4: la Mano piadosa cura a dos
   const c = mk({ nivel: N17, sub: "Merced" }); c.a().pv = 10; c.v().pv = 20;
-  t(recursosDe(c.v()).find((r) => r.def.nombre === "Intercesión")!.max === 2 && recursosDe(c.v()).find((r) => r.def.nombre === "Bálsamo de dolor")!.max === 3, "rango 4: más usos de Bálsamo e Intercesión");
+  t(recursosDe(c.v()).find((r) => r.def.nombre === "Intercesión")!.max === 1 && recursosDe(c.v()).find((r) => r.def.nombre === "Bálsamo de dolor")!.max === 2, "rango 4: los usos de Bálsamo e Intercesión del rango 3 (BALANCE §54)");
 }
 
 // ---- 4. Yo astral
@@ -208,7 +209,7 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(!/ERROR/.test(ra) && /fuego/.test(ra) && a.j.pv < 500, "Aliento: salvación de DES y daño de fuego a los blancos", ra.split("\n")[0].slice(0, 130));
   t(/ERROR/.test(usa(a, "Aliento ascendente", { objetivos: [a.j.nombre] })), "un uso por descanso corto");
   a.E("descanso", { tipo: "corto" }); t(!/ERROR/.test(usa(a, "Aliento ascendente", { objetivos: [a.j.nombre] })), "el descanso corto lo devuelve");
-  const dd = mk({ nivel: N17, sub: "Dragón ascendente" }); t(recursosDe(dd.v()).find((r) => r.def.nombre === "Aliento ascendente")?.max === 2, "rango 4: 2 usos");
+  const dd = mk({ nivel: N17, sub: "Dragón ascendente" }); t(recursosDe(dd.v()).find((r) => r.def.nombre === "Aliento ascendente")?.max === 1, "rango 4: 1 uso de Aliento (BALANCE §54)");
   const lejos = mk({ nivel: N6, sub: "Dragón ascendente", lobo: 8 }); t(/ERROR/.test(usa(lejos, "Aliento ascendente", { objetivos: [lejos.j.nombre] })), "el aliento llega a 6 m, no más");
 }
 
@@ -260,6 +261,33 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   const s = sistemaWeb();
   t(s.length <= 59454 + 100 && /Subclase \(nivel 3/.test(s) && !/Mano piadosa/.test(s), "el prompt fijo lleva solo una línea y no crece más de 100 caracteres (59.454 antes; hoy +0: se recortó texto de la clase)", String(s.length));
   t(TABLA_SUB.merced.mano.length === 4 && TABLA_SUB.astral.alcance.length === 4 && TABLA_SUB.dragon.golpe.length === 4 && TABLA_SUB.borracho.usosFinta.length === 4, "las tablas son de 4 rangos");
+}
+
+// ---- Cifras del nivel 17 según la versión de la partida (BALANCE §54): la 1 conserva las suyas, también tras guardar y cargar
+{ const CIFRAS = { // [versión 1, versión 2]
+    mano: ["2d6", "1d8"], aliados: [2, 2], balsamo: ["4d6", "3d6"], usosBalsamo: [3, 2], intercesion: ["4d8", "3d8"], usosIntercesion: [2, 1],
+    rafaga: ["4d8", "4d8"], usosRafaga: [3, 2], blancos: [3, 3], aturdir: [2, 2], golpe: ["1d8", "1d6"], aliento: ["5d6", "5d6"], usosAliento: [2, 1],
+  } as const;
+  for (const [k, version] of [[0, 1], [1, 2]] as const) {
+    const ida = (m: M): any => normalizarPartida(JSON.parse(JSON.stringify(m.p))).personajes.Vel;
+    const usos = (q: any, n: string) => recursosDe(q).find((r) => r.def.nombre === n)?.max;
+    const v = `reglas_subclases ${version}`;
+    const me = mk({ nivel: N17, sub: "Merced", version }), q = ida(me);
+    t(q.reglas_subclases === version && manoPiadosa(q)!.dado === CIFRAS.mano[k] && manoPiadosa(q)!.aliados === CIFRAS.aliados[k], `${v}: Mano piadosa ${CIFRAS.mano[k]}`);
+    t(dadoBalsamo(q) === CIFRAS.balsamo[k] && usos(q, "Bálsamo de dolor") === CIFRAS.usosBalsamo[k] && dadoIntercesion(q) === CIFRAS.intercesion[k] && usos(q, "Intercesión") === CIFRAS.usosIntercesion[k], `${v}: Bálsamo e Intercesión`);
+    t(fichaTexto(q).includes(`cura ${CIFRAS.mano[k]}+SAB`) && fichaTexto(q).includes(`Bálsamo de dolor (${CIFRAS.usosBalsamo[k]}/`) && fichaTexto(q).includes(`Intercesión (${CIFRAS.usosIntercesion[k]}/`), `${v}: la ficha lo dice`);
+    const as = ida(mk({ nivel: N17, sub: "Yo astral", version }));
+    t(dadoRafaga(as) === CIFRAS.rafaga[k] && usos(as, "Ráfaga astral") === CIFRAS.usosRafaga[k] && blancosRafaga(as) === CIFRAS.blancos[k] && usos(as, "Golpe aturdidor") === CIFRAS.aturdir[k] && fichaTexto(as).includes(`Ráfaga astral (${CIFRAS.usosRafaga[k]}/descanso corto, ${CIFRAS.rafaga[k]}`), `${v}: Ráfaga astral`);
+    const dr = mk({ nivel: N17, sub: "Dragón ascendente", version }), qd = ida(dr);
+    t(golpeDragon(qd)!.dado === CIFRAS.golpe[k] && dadoAliento(qd) === CIFRAS.aliento[k] && usos(qd, "Aliento ascendente") === CIFRAS.usosAliento[k] && fichaTexto(qd).includes(`+${CIFRAS.golpe[k]} por golpe`), `${v}: Sangre dracónica y Aliento`);
+    t(golpe(dr).r.includes(CIFRAS.golpe[k]), `${v}: el golpe tira ${CIFRAS.golpe[k]}`);
+    const reglas = consultaDeEstado(me.p, "clase", "Flagelante") ?? consultarReglas("clase", "Flagelante");
+    t(reglas.includes("Subclases del Flagelante") && reglas.includes("2d6+SAB y a dos aliados") === (version === 1) && reglas.includes("1d8 en rango 4") === (version === 1), `${v}: consultar_reglas lleva sus cifras`);
+  }
+  for (const nv of [N3, N6, N11, N17 - 1]) for (const sub of ["Merced", "Yo astral", "Dragón ascendente", "Maestro borracho"]) {
+    const [a, b] = [1, 2].map((version) => mk({ nivel: nv, sub, version }).v());
+    t(fichaTexto(a).replace(/reglas_subclases.*/g, "") === fichaTexto(b) && recursosDe(a).map((r) => r.max).join() === recursosDe(b).map((r) => r.max).join(), `${sub} nivel ${nv}: las dos versiones son iguales por debajo del 17`);
+  }
 }
 
 console.log(`\n${ok} ok, ${mal} fallas`);

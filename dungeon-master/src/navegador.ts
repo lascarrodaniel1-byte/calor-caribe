@@ -37,7 +37,8 @@ import { mitigacion, textoRunas } from "./cazador.js";
 import { estadoDelAsalto } from "./combate.js";
 import { REGLAS_ARMADURA_CLASE, reglasArmaduraNuevas } from "./armadura_clase_base.js";
 import { REGLAS_FURIA_ARMADURA } from "./furia_base.js";
-import { conTopeTraspaso } from "./segador_subclases_base.js";
+import { conCifrasSegador } from "./segador_subclases_base.js";
+import { conCifrasSubclases } from "./subclases_flagelante_base.js";
 import { ligaEstado } from "./fuerza_base.js";
 import { REGLAS_FUERZA, REGLAS_FUERZA_1 } from "./fuerza.js";
 import { bloqueSituacion, catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
@@ -123,8 +124,13 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   // Fuerza mermada: la versión 1 (y las partidas sin la regla) conservan su texto.
   if ((t === "descansos" || t === "estados") && !ligaEstado(p)) return consultarReglas(t).replace(REGLAS_FUERZA, () => REGLAS_FUERZA_1);
   if (t === "criatura" && ligaEstado(p)) { const c = buscarCriatura(String(nombre ?? "")); if (c?.drenaje) return fichaCriatura(c, true, true, true, true); }
-  // Segador con subclases: sus reglas llevan el tope de traspaso de la versión de la partida.
-  if (t === "clase" && (p.reglas_segador ?? 0) >= 2 && n.includes("segador")) return conTopeTraspaso(p, consultarReglas("clase", String(nombre)));
+  // Segador con subclases: sus reglas llevan las cifras (tope de traspaso, daño a la marca) de la versión de la partida.
+  if (t === "clase" && (p.reglas_segador ?? 0) >= 2 && n.includes("segador")) return conCifrasSegador(p, consultarReglas("clase", String(nombre)));
+  // Flagelante de una partida con las subclases de la versión 1: las cifras de entonces (y la armadura, si la suya la tiene).
+  if (t === "clase" && p.reglas_subclases === 1 && n) {
+    const base = consultarReglas("clase", String(nombre));
+    if (base.includes("## Subclases del Flagelante")) return conCifrasSubclases(p, reglasArmaduraNuevas(p) ? `${base.replace(REGLAS_FURIA_ARMADURA, "")}\n${REGLAS_ARMADURA_CLASE}` : base);
+  }
   // Reforma de armaduras (solo partidas nuevas): las reglas de armadura por clase viajan con equipo y con las clases a las que afectan; el prompt fijo no las lleva.
   if (reglasArmaduraNuevas(p)) {
     if (t === "equipo") return `${consultarReglas("equipo")}\n\n${REGLAS_ARMADURA_CLASE}`;
