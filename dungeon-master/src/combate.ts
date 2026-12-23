@@ -468,7 +468,9 @@ export function siguienteAsalto(partida: Partida): string {
   const fin = c.ronda === 2 && (c.sorprendidos?.length || c.plan) ? " Se acaban la sorpresa y la ventaja del plan." : "";
   c.sorprendidos = [];
   // Nuevo asalto: la reacción se recupera y lo que duraba "hasta su próximo turno" caduca.
-  // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, retirarse, correr, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
+  // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
+  // Retirarse y correr solo valen en el turno propio: si no, quien mueve antes de actuar seguiría «retirado».
+  for (const t of Object.values(c.turnos ?? {})) { delete t.retirada; delete t.corrio; }
   for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);

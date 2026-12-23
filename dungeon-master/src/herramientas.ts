@@ -13,7 +13,7 @@ import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
 import { mordiscoSangrante } from "./varg.js";
-import { alcanceExtra, elegirSubclase, golpePiadoso, rasgoConObjetivoSubclase } from "./subclases_flagelante.js";
+import { elegirSubclase, golpePiadoso, rasgoConObjetivoSubclase } from "./subclases_flagelante.js";
 import { aplicarDolor, cadenas, curacionPasiva, devolverDolor, golpeDeCestos, pasarAsaltoHaema, pasoElusivo, sangreAjena } from "./flagelante.js";
 import {
   aparecer,
@@ -74,7 +74,7 @@ import { revisarSustento, sustento, viajar } from "./sustento.js";
 import { avisosDeCalendario, clima as ejecutarClima } from "./clima.js";
 import { darExperiencia, eleccionNivel, PX_PNJ, repartirBajas, subirAutomatico, subirNivel } from "./progresion.js";
 import { estabilizar, revisarCaidas, salvacionMuerte } from "./muerte.js";
-import { accionCombate, ACCIONES, instantanea, provocados, reaccion } from "./acciones.js";
+import { accionCombate, ACCIONES, alcanceCuerpo, instantanea, provocados, reaccion } from "./acciones.js";
 import { agregarCondicion, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
@@ -1253,11 +1253,11 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaqu
   const segP = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === e.atacante.toLowerCase());
   if (segP && esSegador(segP) && !e.a_distancia && (/guada[ñn]a/i.test(e.arma ?? "") || (!e.arma && /guada[ñn]a/i.test(segP.manos?.principal ?? ""))))
     e = { ...e, arma: e.arma ?? segP.manos!.principal, atributo: e.atributo ?? "car" };
-  // Con los dos en el plano, el alcance es real: cuerpo a cuerpo (2 m, 3 m con asta) o a distancia (hasta 120 m).
+  // Con los dos en el plano, el alcance es real: cuerpo a cuerpo (alcanceCuerpo) o a distancia (hasta 120 m).
   const dist = e.reaccion ? null : distanciaPlano(partida, e.atacante, e.objetivo); // el ataque de oportunidad se hace justo al salir del alcance
   if (dist) {
-    const asta = /alabarda|guada|lanza|pica|jabalina larga|l[aá]tigo|urumi|cadenas/i.test(e.arma ?? "");
-    const alcance = soplo ? ALCANCE_CERBATANA : /descarga sobrenatural/i.test(e.arma ?? "") ? 36 : /^llama sagrada$/i.test((e.arma ?? "").trim()) ? 18 : e.a_distancia ? 120 : Math.max(asta ? 3 : 2, alcanceExtra(partida, e.atacante));
+    const lanza = /lanza/i.test(e.arma ?? "") ? 3 : 0; // atacar con lanza admite 3 m (no amenaza a esa distancia)
+    const alcance = soplo ? ALCANCE_CERBATANA : /descarga sobrenatural/i.test(e.arma ?? "") ? 36 : /^llama sagrada$/i.test((e.arma ?? "").trim()) ? 18 : e.a_distancia ? 120 : Math.max(lanza, alcanceCuerpo(partida, e.atacante, e.arma));
     if (dist.metros > alcance)
       throw new Error(`${dist.a} está a ${dist.metros} m al ${NOMBRES_DIR[dist.dir]} de ${dist.de}: ${e.a_distancia ? "fuera del alcance de ese ataque" : `fuera de alcance cuerpo a cuerpo (${alcance} m)`}. Muévelo antes con plano (mover hacia) o elige otro ataque.`);
   }

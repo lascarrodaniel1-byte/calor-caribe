@@ -1,7 +1,8 @@
 // Acciones de combate (esquivar, correr, retirarse, ayudar, preparar…), reacciones y ataques de oportunidad de las
 // reglas básicas de D&D 5e. El programa lleva quién ha usado su reacción este asalto, quién esquiva o se retiró y quién
 // ayuda a quién, y avisa cuando un movimiento sobre el plano provoca un ataque de oportunidad.
-import { sinProvocar } from "./subclases_flagelante_base.js";
+import { alcanceAstral, sinProvocar } from "./subclases_flagelante_base.js";
+import { propiedades } from "./manos.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { tiene } from "./dotes_base.js";
 import type { Partida } from "./estado.js";
@@ -15,6 +16,33 @@ export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar"
 export type AccionCombate = (typeof ACCIONES)[number];
 
 const ALCANCE = 2; // metros: el cuerpo a cuerpo normal llega a 1,5 m
+const HOLGURA = ALCANCE - 1.5; // la misma tolerancia para los alcances largos
+
+/** Armas que llegan a 3 m (las de propiedad «alcance», la guadaña del Segador incluida). La lanza corriente no está. */
+const ARMA_LARGA = /alabarda|guada|pica|jabalina larga|l[aá]tigo|urumi|cadenas/i;
+
+/**
+ * Hasta dónde llega cuerpo a cuerpo un combatiente, en metros y con la holgura de la mesa. Sin `arma` mira lo que un personaje
+ * lleva en las manos (solo armas a distancia: el alcance normal). Cuentan los brazos astrales y el «alcance N m» de una ficha.
+ */
+export function alcanceCuerpo(partida: Partida, nombre: string, arma?: string): number {
+  let c: Combatiente;
+  try { c = localizar(partida, nombre); } catch { return ALCANCE; }
+  let armas = arma ? [arma] : [];
+  let metros = 1.5;
+  if (c.tipo === "pj") {
+    if (!arma) armas = [c.p.manos?.principal, c.p.manos?.secundaria].filter((x): x is string => !!x);
+    if (!arma && armas.length && armas.every((x) => propiedades(x)?.municion)) return ALCANCE;
+    metros = Math.max(metros, alcanceAstral(c.p));
+  } else if (c.tipo === "criatura") {
+    for (const a of c.j.definicion.ataques) {
+      const m = /alcance (\d+(?:[.,]\d+)?) ?m\b/i.exec(a);
+      if (m) metros = Math.max(metros, Number(m[1].replace(",", ".")));
+    }
+  }
+  if (armas.some((x) => ARMA_LARGA.test(x) || propiedades(x)?.alcance)) metros = Math.max(metros, 3);
+  return metros + HOLGURA;
+}
 
 function exigirCombate(partida: Partida) {
   if (!partida.combate) throw new Error("No hay ningún combate en curso: empieza con iniciativa.");
@@ -170,7 +198,8 @@ export function provocados(partida: Partida, antes: Record<string, { x: number; 
       const oa = antes[o.nombre] ?? antes[Object.keys(antes).find((x) => igual(x, o.nombre)) ?? ""];
       const od = despues[o.nombre] ?? despues[Object.keys(despues).find((x) => igual(x, o.nombre)) ?? ""];
       if (!oa || !od) continue;
-      if (dist(pa, oa) <= ALCANCE && dist(pd, od) > ALCANCE) {
+      const alcance = alcanceCuerpo(partida, o.nombre);
+      if (dist(pa, oa) <= alcance && dist(pd, od) > alcance) {
         if (puedeActuar(o) !== null || turnoDe(partida, o.nombre).reaccion) continue;
         avisos.push(`⚔ ${m.nombre} sale del alcance de ${o.nombre} sin retirarse: ${o.nombre} puede hacerle un ataque de oportunidad (reaccion {quien: «${o.nombre}», tipo: ataque_oportunidad, objetivo: «${m.nombre}»}).`);
       }
