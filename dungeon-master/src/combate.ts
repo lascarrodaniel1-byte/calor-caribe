@@ -36,7 +36,7 @@ import { ajusteMar, ventajaNaval } from "./naves.js";
 import { bloqueoDeSal } from "./sal.js";
 import { agregarCondicion, condicionInmune, efectos, mismaCondicion, reconocer, textoEfectos, nivelAgotamiento, tragadoPor } from "./condiciones.js";
 import { liberarTragados } from "./tragado.js";
-import { ESTADO_DESCARGA, ESTADO_LLAMA, ESTADOS_RUNA, estadoPorDano, perfilDe as perfilDeCombatiente } from "./estados.js";
+import { ESTADO_DESCARGA, ESTADO_LLAMA, ESTADOS_RUNA, estadoPorDano, drenajeDeAtaque, perfilDe as perfilDeCombatiente } from "./estados.js";
 import { ARMA_COLA, COLA_SUMA_FUE, DANO_CABEZAZO, DANO_COLA, esDraconiano } from "./draconiano.js";
 import { BONO_DISPARO_CERTERO, dadosLlama, esArco, esCegueraDeHumo, RAZA_CENIZO, RAZA_ELFO } from "./razas_buffs.js";
 import { buscarRuna, DADO_RUNA, runaDeArma, SOLO_GRAVE_RUNA, UNA_PRUEBA_RUNA } from "./runas_forja_base.js";
@@ -1630,6 +1630,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         const mi = muerteInstantanea(p, pvAntes, dano);
         if (mi) lineas.push(mi);
       }
+      if (dano > 0 && at.tipo === "criatura") { // drenaje de Fuerza de su ficha (docs/FUERZA.md, solo `reglas_fuerza` 2)
+        const dr = drenajeDeAtaque(partida, at.nombre, at.j.definicion.drenaje, lineaAtaque, p);
+        lineas.push(...dr.lineas);
+        if (dr.aviso) avisoEstado = dr.aviso;
+      }
       // Los ataques solo quitan PV. Un crítico con arma cortante o perforante que hiere abre una hemorragia (1 PV por asalto hasta detenerla).
       if (resultado === "critico" && dano > 0 && (tipoCanon === "cortante" || tipoCanon === "perforante")) {
         const h = iniciarHemorragia(p, `crítico ${tipoCanon}`);
@@ -1649,7 +1654,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       if (llama && combate && !probada) (combate.runas_probadas ??= []).push(claveLlama);
       const e = probada ? { lineas: [], aviso: null } : estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: tipoCanon, final: danoArma, fuente, atributo: d.atributo, critico: resultado === "critico", cd: d.cd_estado, ...(llama ? { def: ESTADO_LLAMA, soloGrave: true } : {}) });
       lineas.push(...e.lineas);
-      if (e.aviso) avisoEstado = e.aviso;
+      if (e.aviso) avisoEstado = avisoEstado ? `${avisoEstado}\n${e.aviso}` : e.aviso;
     }
     if (descargaFinal > 0 && at.tipo === "pj" && !d.sin_estado) { // el paralizado de la Descarga: salvación de CON contra 8 + competencia + CON
       const e = estadoPorDano({ partida, objetivo: ob, atacante: at, tipo: "eléctrico", final: descargaFinal, fuente, critico: resultado === "critico", cd: cdSubespecie(at.p), def: ESTADO_DESCARGA });

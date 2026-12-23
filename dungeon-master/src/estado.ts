@@ -39,7 +39,7 @@ import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
 import { VERSION_REGLAS_PERGAMINOS } from "./pergaminos_base.js";
 import { VERSION_REGLAS_CLASES } from "./reglas_clases_base.js";
-import { mermaFue, rotuloFuerza, VERSION_REGLAS_FUERZA } from "./fuerza_base.js";
+import { ligaEstado, mermaFue, purgarMerma, rotuloFuerza, SIN_FUERZAS, VERSION_REGLAS_FUERZA } from "./fuerza_base.js";
 import { VERSION_REGLAS_TRASFONDO, type Gancho } from "./trasfondo.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
@@ -112,6 +112,8 @@ export interface Personaje {
   sangre_asaltos?: number;
   debil_activo?: boolean;
   debil_marca?: string;
+  /** Instante del último intento de drenaje de Fuerza (uno por asalto y víctima). */
+  drena_marca?: string;
   merma_vista?: number;
   /** Versión de las mejoras de clase (Artificiero y Druida) que copia el personaje de `Partida.reglas_clases` al crearse. */
   reglas_clases?: number;
@@ -396,6 +398,10 @@ export function normalizarPartida(partida: Partida): Partida {
   if (partida.reglas_razas) for (const pj of Object.values(partida.personajes)) pj.reglas_razas ??= partida.reglas_razas; // igual: solo si la partida ya las trae
   if (partida.reglas_subclases) for (const pj of Object.values(partida.personajes)) pj.reglas_subclases ??= partida.reglas_subclases; // igual
   if (partida.reglas_segador) for (const pj of Object.values(partida.personajes)) pj.reglas_segador ??= partida.reglas_segador; // igual
+  for (const pj of Object.values(partida.personajes)) if (ligaEstado(pj)) { // Fuerza mermada v2: sin su estado no queda merma (correcciones e importaciones)
+    purgarMerma(pj);
+    if (!mermaFue(pj) && !pj.robado.fue) pj.condiciones = pj.condiciones.filter((c) => c !== SIN_FUERZAS);
+  }
   return partida;
 }
 

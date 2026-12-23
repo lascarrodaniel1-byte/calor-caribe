@@ -1,7 +1,7 @@
 // Viales: curación, resurrección, veneno y sueño, cada uno con su riesgo.
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
-import { efectos, ESTADOS_TEMPORALES, mismaCondicion, reconocer } from "./condiciones.js";
+import { efectos, ESTADOS_LIMPIABLES, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { cortarHemorragia, infligirSecuela } from "./heridas.js";
 import { raza } from "./mundo.js";
@@ -221,7 +221,7 @@ function esenciaClara(partida: Partida | undefined, p: Personaje, portador: Pers
   if (p.condiciones.includes("muerto")) throw new Error(`${p.nombre} está muerto: la Esencia Clara solo limpia estados temporales. El vial no se gasta.`);
   if (efectos(p.condiciones).incapacitado && (!portador || portador === p)) throw new Error(`${p.nombre} está incapacitado y no puede beberse la Esencia Clara: otro personaje debe dársela (portador distinto del receptor). El vial no se gasta.`);
   if (portador && portador !== p && efectos(portador.condiciones).incapacitado) throw new Error(`${portador.nombre} está incapacitado y no puede dar la Esencia Clara. El vial no se gasta.`);
-  const ids = new Set<string>(ESTADOS_TEMPORALES);
+  const ids = new Set<string>(ESTADOS_LIMPIABLES);
   const quitados = p.condiciones.filter((c) => ids.has(reconocer(c)?.id ?? ""));
   if (!quitados.length) throw new Error(`${p.nombre} no sufre ningún estado temporal (quemado, paralizado, ralentizado, envenenado, ensordecido, cegado, aturdido, corroído, debilitado): el vial no se gasta.`);
   p.condiciones = p.condiciones.filter((c) => !quitados.includes(c));

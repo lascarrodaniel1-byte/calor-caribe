@@ -2,7 +2,7 @@
 // la terminal, empaquetado para el navegador. El DM es Claude a través de la
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
 import { textoOlvidos } from "./canto.js";
-import { describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
+import { buscarCriatura, describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
 import { tiradaPendiente } from "./magia.js";
 import { sustentoVisible, textoSustento } from "./sustento.js";
 import { textoTrampas } from "./trampas.js";
@@ -38,6 +38,8 @@ import { estadoDelAsalto } from "./combate.js";
 import { REGLAS_ARMADURA_CLASE, reglasArmaduraNuevas } from "./armadura_clase_base.js";
 import { REGLAS_FURIA_ARMADURA } from "./furia_base.js";
 import { conTopeTraspaso } from "./segador_subclases_base.js";
+import { ligaEstado } from "./fuerza_base.js";
+import { REGLAS_FUERZA, REGLAS_FUERZA_1 } from "./fuerza.js";
 import { bloqueSituacion, catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
 import { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa } from "./fases.js";
@@ -118,6 +120,9 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
   if ((t === "arcos" || t === "narrativa") && reglasTrasfondo(p)) return `${consultarReglas(t)}\n\n${REGLAS_TRASFONDO}`; // trasfondo y ganchos: solo partidas nuevas
+  // Fuerza mermada: la versión 1 (y las partidas sin la regla) conservan su texto.
+  if ((t === "descansos" || t === "estados") && !ligaEstado(p)) return consultarReglas(t).replace(REGLAS_FUERZA, () => REGLAS_FUERZA_1);
+  if (t === "criatura" && ligaEstado(p)) { const c = buscarCriatura(String(nombre ?? "")); if (c?.drenaje) return fichaCriatura(c, true, true, true, true); }
   // Segador con subclases: sus reglas llevan el tope de traspaso de la versión de la partida.
   if (t === "clase" && (p.reglas_segador ?? 0) >= 2 && n.includes("segador")) return conTopeTraspaso(p, consultarReglas("clase", String(nombre)));
   // Reforma de armaduras (solo partidas nuevas): las reglas de armadura por clase viajan con equipo y con las clases a las que afectan; el prompt fijo no las lleva.
@@ -220,7 +225,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
       `## Criaturas en escena (SECRETO)\n${jefes
         .map(
           (j) =>
-            `${fichaCriatura(j.definicion, describirEnEscena(p, j))}\nESTADO: ${j.pv}/${j.pv_max} PV (${estadoTexto(j)})` +
+            `${fichaCriatura(j.definicion, describirEnEscena(p, j), false, false, ligaEstado(p))}\nESTADO: ${j.pv}/${j.pv_max} PV (${estadoTexto(j)})` +
             (j.presagios.length ? ` · presagios [${j.presagios.join(", ")}]` : "") +
             (j.gastadas.length ? ` · habilidades gastadas: ${j.gastadas.join(", ")}` : "") +
             (j.condiciones?.length ? ` · condiciones: ${j.condiciones.join(", ")}` : "") +

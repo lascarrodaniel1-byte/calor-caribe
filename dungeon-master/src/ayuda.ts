@@ -10,7 +10,7 @@ import { fichaTexto, type Partida, type Personaje } from "./estado.js";
 import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
-import { causasMerma, FUE_DESMAYO, NOMBRE_CAUSA, rotuloFuerza, SIN_FUERZAS } from "./fuerza_base.js";
+import { causasMerma, FUE_DESMAYO, ligaEstado, NOMBRE_CAUSA, rotuloFuerza, SIN_FUERZAS } from "./fuerza_base.js";
 import { valor } from "./reglas.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza, versionRazas } from "./razas_reglas.js";
@@ -252,7 +252,9 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
       `${rotuloFuerza(p, valor(p, "fue")) || "No has perdido Fuerza."} Es temporal: tu puntuación de Fuerza no cambia.`,
       ...causasMerma(p).map(([k, v]) => `· ${NOMBRE_CAUSA[k]}: −${v}`),
       `Todo lo que use Fuerza (atacar, daño, Atletismo, salvaciones) va con la cifra de la derecha. Con ${FUE_DESMAYO} o menos caes inconsciente, sin morir, y despiertas al pasar de ${FUE_DESMAYO}.`,
-      "Se recupera 1 punto con un descanso corto y todo con uno largo, salvo lo que cause un hambre o una sed que sigan; la de una enfermedad, al curarte. Sangrando no se recupera, y la magia curativa no la devuelve.",
+      ligaEstado(p)
+        ? "Cada pérdida va con un estado de tu ficha y vuelve entera en cuanto ese estado se quita: vendar la hemorragia, comer, beber, curar la enfermedad, limpiar el debilitado o la fuerza drenada. La fuerza drenada acaba con un descanso largo (un descanso corto te devuelve 1 punto)."
+        : "Se recupera 1 punto con un descanso corto y todo con uno largo, salvo lo que cause un hambre o una sed que sigan; la de una enfermedad, al curarte. Sangrando no se recupera, y la magia curativa no la devuelve.",
     ] };
   }
 }

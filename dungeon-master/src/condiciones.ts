@@ -55,6 +55,7 @@ export const CATALOGO: Condicion[] = [
   { id: "ralentizado", nombre: "ralentizado", patron: /^ralentizad[oa]/i, regla: "el frío lo entumece: velocidad a la mitad y desventaja en las salvaciones de DES", velocidadMitad: true, salvDesDesv: true },
   { id: "corroido", nombre: "corroído", patron: /^corro[ií]d[oa]/i, regla: "el ácido le come el equipo: −1 a la CA hasta el próximo descanso", caMenos: 1 },
   { id: "debilitado", nombre: "debilitado", patron: /^debilitad[oa]/i, regla: "la energía necrótica lo vacía: desventaja en pruebas de característica", pruebas: "desventaja" },
+  { id: "drenado", nombre: "fuerza drenada", patron: /^fuerza drenada/i, regla: "una criatura le ha arrancado la fuerza: ha perdido puntos de FUE (los lleva el programa) mientras dure; acaba con un descanso largo, la Esencia Clara o los Cuidados de estado, y con ella vuelve la Fuerza" },
   { id: "varada", nombre: "varada", patron: /^varad[oa]/i, regla: "fuera del agua (varada o encallada a la fuerza): la Bakunawa pierde la defensa del mar y es vulnerable al fuego (doble daño)" },
   { id: "enf1", nombre: "enfermedad leve", patron: /^enfermedad leve:/i, regla: "sufre los síntomas de una enfermedad: desventaja en pruebas de característica", pruebas: "desventaja" },
   { id: "enf2", nombre: "enfermedad grave", patron: /^enfermedad grave:/i, regla: "enfermedad grave: desventaja en ataques y en pruebas de característica", ataca: "desventaja", pruebas: "desventaja" },
@@ -72,6 +73,9 @@ const AGOTAMIENTO = /agotamiento\s*(\d)/i;
 
 /** Los estados TEMPORALES (ids del catálogo): los que deja el daño elemental y los de duración corta. Los quita el vial «Esencia Clara»; no entran maldiciones, enfermedades, heridas, agotamiento ni derribado. */
 export const ESTADOS_TEMPORALES = ["quemado", "paralizado", "ralentizado", "envenenado", "ensordecido", "cegado", "aturdido", "corroido", "debilitado"] as const;
+
+/** Lo que limpian la Esencia Clara y los Cuidados de estado: los temporales y «fuerza drenada» (que solo existe con `reglas_fuerza` 2). */
+export const ESTADOS_LIMPIABLES: readonly string[] = [...ESTADOS_TEMPORALES, "drenado"];
 
 /** Condiciones a las que una criatura puede ser inmune como dato de su ficha (`inmunidadesCondicion`). «agotado» cubre agotamiento 1-6 y «dormido», el sueño. «paralizado» cubre también «aturdido» (Pulso de la Orca). */
 export const CONDICIONES_INMUNIDAD = ["asustado", "hechizado", "agotado", "envenenado", "dormido", "paralizado", "cegado", "petrificado", "derribado", "agarrado", "retenido"] as const;

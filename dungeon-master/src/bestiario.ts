@@ -6,10 +6,10 @@ import { TRATOS } from "./tratos_datos.js";
 import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { agregarCondicion, efectos, textoEfectos, type CondicionInmune } from "./condiciones.js";
+import { ligaEstado } from "./fuerza_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { iniciarHemorragia } from "./heridas.js";
-import { mermar, tieneReglasFuerza } from "./fuerza_base.js";
 import { clase, raza } from "./mundo.js";
 import { ATRIBUTOS, marcarMuerto, salvacion, valor, type Atributo } from "./reglas.js";
 
@@ -36,8 +36,6 @@ export interface Habilidad {
   estado?: false | string;
   /** Quien falla la salvación sangra: hemorragia (1 PV por asalto hasta detenerla). */
   sangrante?: boolean;
-  /** Dados de Fuerza que drena a quien falla (p. ej. «1d4»): solo en rasgos que digan debilitar o drenar fuerza (Fuerza mermada, docs/FUERZA.md). */
-  drena_fuerza?: string;
   ceniza?: number;
   /** Recarga: la habilidad vuelve con este número o más en 1d6 (p. ej. 5 = recarga 5-6). */
   recarga?: number;
@@ -163,6 +161,8 @@ export interface Criatura {
   velocidad: string;
   atributos: string;
   ataques: string[];
+  /** Drenaje de Fuerza (docs/FUERZA.md, solo `reglas_fuerza` 2): al herir a un PJ con ese ataque, CON contra `cd` o «fuerza drenada» (`dados` puntos). */
+  drenaje?: { ataque: string; dados: string; cd: number };
   rasgos: string[];
   habilidades: Habilidad[];
   botin?: string;
@@ -301,6 +301,7 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "9 m",
     atributos: "FUE 13 DES 15 CON 10 INT 7 SAB 10 CAR 6",
     ataques: ["Mordisco: +2, 2d6+2 perforante (huele a Podre)", "Garras: +4, 2d4+2 cortante"],
+    drenaje: { ataque: "Mordisco", dados: "1", cd: 10 },
     rasgos: ["Visión en la oscuridad", "No-muerto: inmune al veneno"],
     habilidades: [
       { nombre: "Toque paralizante", descripcion: "Al acertar con las garras.", salvacion: "con", cd: 10, condicion: "paralizado 1 minuto (repite al final de cada turno)" },
@@ -477,6 +478,7 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "0 m, volar 12 m (incorpórea)",
     atributos: "FUE 1 DES 14 CON 10 INT 12 SAB 11 CAR 17",
     ataques: ["Toque marchito (x2): +8, 3d6+3 necrótico"],
+    drenaje: { ataque: "Toque marchito", dados: "1d4", cd: 13 },
     rasgos: ["Incorpórea: resistencia al daño no mágico; inmune al necrótico y al veneno (es un espíritu, no un cuerpo); resistencia al daño psíquico (es duelo y memoria, pero a un espíritu se le puede hablar: no es inmune)"],
     habilidades: [
       { nombre: "Lamento", descripcion: "Una vez al día; todos los que la oigan a 9 m.", salvacion: "con", cd: 13, dano: "3d6", tipo_dano: "psíquico", muerte_si_falla_por: 5 },
@@ -571,6 +573,7 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "9 m",
     atributos: "FUE 11 DES 16 CON 16 INT 21 SAB 14 CAR 18",
     ataques: ["Toque gélido: +11, 3d8+4 necrótico y la víctima queda con agotamiento 1 si falla CON CD 17", "Bastón de hueso: +8, 1d8+2 contundente"],
+    drenaje: { ataque: "Toque gélido", dados: "1d4", cd: 17 },
     rasgos: [
       "Relicario: mientras su relicario exista, si lo destruyen se reforma junto a él en 1d10 días, con todos sus PV. Para acabar con él hay que encontrar y romper el relicario (guárdalo en un lugar ligado a su historia) y darle el rito de sal y fuego a sus restos",
       "No-muerto: inmune al veneno y al necrótico (su cuerpo está vaciado por la magia negra), y a las condiciones asustado, hechizado y agotado y al sueño; no necesita comer, beber ni respirar",
@@ -605,6 +608,7 @@ export const BESTIARIO: Criatura[] = [
     velocidad: "15 m (no deja huellas en la nieve ni en el barro)",
     atributos: "FUE 21 DES 16 CON 18 INT 10 SAB 14 CAR 8",
     ataques: ["Garras (x2): +9, 2d8+5 cortante", "Mordisco: +9, 2d6+5 perforante; se cura la mitad del daño que hace"],
+    drenaje: { ataque: "Mordisco", dados: "1d4", cd: 15 },
     rasgos: [
       "Hambre insaciable: cuanto más come, más hambre tiene; sus víctimas devoradas no se alzan (no hay Podre: se las lleva)",
       "Imitar voces: copia la voz de cualquiera a quien haya oído; ventaja en Engaño contra quien la reconoce",
@@ -2096,7 +2100,10 @@ const sequito = (r: Regente): string => `SÉQUITO (${r.titulo}; nunca va solo): 
  *    (sin descripción, trasfondo, política ni botín: van en consultar_reglas {tema: "criatura"}). La voz del jefe viaja aparte, resumida (trato.ts).
  *  - `conPiezas` (consultar_reglas) añade las piezas del botín y, como `conTrato` (primera aparición), el trato completo.
  */
-export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = false, conTrato = conPiezas): string {
+/** El drenaje de Fuerza de una criatura en una frase (solo se enseña en partidas con `reglas_fuerza` 2). */
+export const lineaDrenaje = (c: Criatura): string => (c.drenaje ? `Drenaje de Fuerza: al herir con ${c.drenaje.ataque}, salvación de CON CD ${c.drenaje.cd} o «fuerza drenada» (−${c.drenaje.dados} FUE); como mucho una vez por asalto por víctima.` : "");
+
+export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = false, conTrato = conPiezas, conDrenaje = false): string {
   const escena = !conDescripcion;
   return [
     `${c.nombre} — ${c.categoria}, peligro ${c.peligro}/5${c.vd ? `, VD ${c.vd}` : ""} (${c.region})`,
@@ -2104,6 +2111,7 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
     `CA ${c.ca} · PV ${c.pv} · Vel. ${c.velocidad} · ${c.atributos}${c.temple ? ` · temple: ${c.temple}` : ""}${c.personalidad?.length ? ` · carácter: ${c.personalidad.join(", ")}` : ""}${c.blindaje?.length ? ` · blindaje: ${c.blindaje.join(", ")}` : ""}`,
     `Ataques: ${c.ataques.join(" | ")}`,
     c.rasgos.length ? `Rasgos: ${c.rasgos.join(" | ")}` : "",
+    conDrenaje && c.drenaje ? `${lineaDrenaje(c)} Lo aplica el programa en atacar.` : "",
     nivelAterrador(c) ? `Terror (lo aplica el programa en atacar): cuenta como rival terrible para los nervios del PJ${nivelAterrador(c) >= 2 ? " y suma «horror» (otra presión)" : ""}; quien no se achanta (arrogante, temerario, fanático, valiente) no lo sufre.${c.habilidades.some((h) => h.presencia) ? " Su presencia es una habilidad: úsala con habilidad_criatura al verla por primera vez." : ""}` : "",
     lineaResistencias(c) ? `Daño por tipo (lo aplica el programa en atacar y en danar_criatura con tipo_dano; no lo restes tú): ${lineaResistencias(c)}.` : "",
     !escena && c.trasfondo
@@ -2143,7 +2151,7 @@ export function aparecer(partida: Partida, c: Criatura, alias?: string): string 
   const pv = pvConDureza(partida, c, /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv)); // dureza: PV de las criaturas no jefe según el nivel (solo con `reglas_dureza`)
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
   partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
-  return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c, true, false, true)}`;
+  return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c, true, false, true, ligaEstado(partida))}`;
 }
 
 /** Ver, usar o renovar los presagios de una criatura que ve el futuro. */
@@ -2321,7 +2329,6 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     }
     if (falla) {
       if (alFallar) alFallar(p, log);
-      if (h.drena_fuerza && tieneReglasFuerza(p)) mermar(p, "drenaje", tirar(h.drena_fuerza).total); // sin `reglas_fuerza` no se tira nada
       if (h.condicion) {
         if (/^debilitad[oa]/i.test(h.condicion) && p.condiciones.some((c) => /^debilitad[oa]/i.test(c))) delete p.debil_activo; // «se sufre de nuevo»: la revisión de Fuerza lo cobra (una vez por instante)
         agregarCondicion(p.condiciones, h.condicion);
