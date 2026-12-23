@@ -1,5 +1,6 @@
 // Fuerza mermada (docs/FUERZA.md, src/fuerza*.ts): cada causa, el límite (desmayo), el despertar, la recuperación, las excepciones,
 // la ida y vuelta por JSON y la partida sin `reglas_fuerza` idéntica. Datos sintéticos; criaturas del bestiario público.
+// Esta es la regresión de la VERSIÓN 1 (partidas ya empezadas con ella); la versión 2 (merma ligada al estado) está en t-fuerza-estado.ts.
 import { fichaCorta, fichaTexto, normalizarPartida, nuevaPartida, type Partida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
@@ -7,7 +8,6 @@ import { salvacion, valor } from "../../src/reglas.ts";
 import { bonoManiobra } from "../../src/maniobras.ts";
 import { motivoNoDote, buscarDote } from "../../src/dotes.ts";
 import { causasMerma, mermaFue, SIN_FUERZAS, TOPE_HEMORRAGIA } from "../../src/fuerza_base.ts";
-import { usarHabilidad } from "../../src/bestiario.ts";
 import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
 import { ayuda, fichaClicable } from "../../src/ayuda.ts";
 
@@ -18,7 +18,7 @@ const d20 = (v: number, n = 12) => iniciarRegistroDados(Array.from({ length: n }
 
 function mk(o: { nuevas?: boolean; clase?: string; fue?: number; nivel?: number } = {}) {
   const p: Partida = nuevaPartida(); normalizarPartida(p);
-  if (o.nuevas === false) delete p.reglas_fuerza;
+  if (o.nuevas === false) delete p.reglas_fuerza; else p.reglas_fuerza = 1;
   const E = (n: string, d: object): any => ejecutar(n, d, p);
   const g = (nombre: string, clase: string, extra: object = {}) => E("guardar_personaje", { don_arcano: false, nombre, jugador: nombre, raza: "Humano del Faro", clase, nivel: o.nivel ?? 5, pv_max: 90, ca: 12, dote: "Cicatrizado", atributos: { ...ATRS, fue: o.fue ?? 16 }, inventario: ["Espada larga", "Vendas", "Raciones de viaje (5)", "Odre de agua (2)"], ...extra });
   g("Tez", o.clase ?? "Mercenario del Cuervo");
@@ -32,7 +32,7 @@ function mk(o: { nuevas?: boolean; clase?: string; fue?: number; nivel?: number 
 
 // 0. Interruptor
 { const { p, tez } = mk();
-  t(p.reglas_fuerza === 1 && tez().reglas_fuerza === 1, "nuevaPartida escribe reglas_fuerza y el personaje lo hereda");
+  t(nuevaPartida().reglas_fuerza === 2 && p.reglas_fuerza === 1 && tez().reglas_fuerza === 1, "nuevaPartida escribe la versión 2; una partida con la 1 la conserva y el personaje la hereda");
   t(!mk({ nuevas: false }).tez().reglas_fuerza, "sin el interruptor, el personaje no lo trae"); }
 
 // 1. Hemorragia: 1 punto cada 3 asaltos, contador que se conserva y se reinicia al detenerla; tope
@@ -63,12 +63,10 @@ function mk(o: { nuevas?: boolean; clase?: string; fue?: number; nivel?: number 
   s.E("siguiente_asalto", {}); s.E("modificar_personaje", { nombre: "Tez", pv_cambio: -1, tipo_dano: "necrótico" });
   t(s.fue() === 13, "otro asalto, otra vez: −1", `${s.fue()}`); liberarDados(); }
 
-// 4. Drenaje (habilidades con drena_fuerza), solo con el interruptor
-{ const s = mk(); iniciarRegistroDados([{ caras: 20, valor: 1 }, { caras: 4, valor: 3 }]);
-  usarHabilidad(undefined, { nombre: "Drenaje de prueba", descripcion: "x", salvacion: "con", cd: 30, drena_fuerza: "1d4" }, [s.tez()]); liberarDados();
-  t(s.tez().mermada?.drenaje === 3 && s.fue() === 13, "drenaje: 1d4 puntos", `${s.fue()}`);
-  const v = mk({ nuevas: false }); usarHabilidad(undefined, { nombre: "Drenaje de prueba", descripcion: "x", salvacion: "con", cd: 30, drena_fuerza: "1d4" }, [v.tez()]);
-  t(v.fue() === 16, "drenaje sin interruptor: nada"); }
+// 4. Drenaje de criaturas: es de la versión 2; con la 1 (o sin regla), la Banshee solo hace daño
+for (const nuevas of [true, false]) { const s = mk({ nuevas }); s.E("aparecer_criatura", { nombre: "B", plantilla: "Banshee del Velo" }); d20(20, 4);
+  const r = s.E("atacar", { atacante: "B", objetivo: "Tez", arma: "Toque marchito", dano: "3d6+3" }); liberarDados();
+  t(!r.error && s.fue() === 16 && !s.tez().condiciones.includes("fuerza drenada") && !s.tez().mermada && !/drena/i.test(r.contenido), `sin versión 2 no drena (${nuevas ? "versión 1" : "sin regla"})`, r.contenido.slice(0, 80)); }
 
 // 5. Famélico y deshidratado: 1 por día completo en el estado
 { const s = mk(); s.E("tiempo", { fijar: { dia: 1, hora: 8 } });

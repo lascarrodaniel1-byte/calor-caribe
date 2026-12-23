@@ -4,7 +4,7 @@ Código: `src/segador_subclases_base.ts` (nombres, cifras, predicados, textos) y
 
 ## Interruptor y elección
 
-- Las subclases piden `reglas_segador` **2** o más (1 = reglas nuevas sin subclases). Las partidas nuevas reciben la **4**. La 3 solo cambió el tope de Deuda traspasada del Acreedor (3 por combate; la versión 2 conserva el 6) y la 4 solo el daño de *Que pague la marca* (1d6; las versiones 2 y 3 conservan 4d6; `docs/BALANCE.md` §53). Solo `nuevaPartida()` la escribe: ninguna partida guardada, tampoco una de la versión 1, cambia sola.
+- Las subclases piden `reglas_segador` **2** o más (1 = reglas nuevas sin subclases). Las partidas nuevas reciben la **4**. La 3 solo cambió el tope de Deuda traspasada del Acreedor (3 por combate; la versión 2 conserva el 6) y la 4 solo el daño de *Que pague la marca* (1d6; las versiones 2 y 3 conservan 4d6; `docs/BALANCE.md` §54). Solo `nuevaPartida()` la escribe: ninguna partida guardada, tampoco una de la versión 1, cambia sola.
 - El DM la fija con `modificar_personaje {nombre, subclase}` en el **nivel 3**. **Una sola vez: no se cambia.** Desde ese nivel la ficha avisa «aún sin elegir».
 - Rasgos en los niveles reales **3, 6, 10 y 14**.
 

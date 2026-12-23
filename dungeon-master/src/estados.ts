@@ -14,6 +14,7 @@ import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { aplicarDano, notaDano } from "./danos.js";
 import type { Partida, Personaje } from "./estado.js";
 import { segDeAsaltos, type EstadoDano } from "./estados_base.js";
+import { drenarFuerza, FUERZA_DRENADA, ligaEstado } from "./fuerza_base.js";
 import { distanciaPlano } from "./espacio.js";
 import { BONO_CAUTERIO, RAZA_CENIZO } from "./razas_buffs.js";
 import { ALCANCE_DESTELLO, ALCANCE_PULSO, objetivosPulso } from "./subespecies.js";
@@ -224,6 +225,22 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   if (!puestos.length) return { lineas, aviso: null };
   lineas.push(`  (Estado por tipo de daño: la salvación fue contra CD ${cd}; no lo apliques tú otra vez. Termina solo; si se aplica de nuevo antes, solo se renueva.)`);
   return { lineas, aviso: `${def.emoji} ${nombre}: ${puestos.map(ETIQUETA_CORTA).join(" + ")}` };
+}
+
+// ------------------------------------------------------------------ drenaje de Fuerza (docs/FUERZA.md)
+
+/** Tras HERIR a un PJ con el ataque que drena: salvación de CON o «fuerza drenada». Una sola salvación por asalto y víctima. Solo `reglas_fuerza` 2. */
+export function drenajeDeAtaque(partida: Partida, quien: string, dr: { ataque: string; dados: string; cd: number } | undefined, linea: string, p: Personaje): ResultadoEstado {
+  const nada: ResultadoEstado = { lineas: [], aviso: null };
+  if (!dr || !ligaEstado(p) || p.condiciones.includes("muerto") || !linea.toLowerCase().startsWith(dr.ataque.toLowerCase())) return nada;
+  const marca = `${partida.reloj?.segundos ?? 0}:${partida.combate?.ronda ?? "-"}`;
+  if (p.drena_marca === marca) return nada;
+  p.drena_marca = marca;
+  const s = salvar({ tipo: "pj", nombre: p.nombre, p }, "con", dr.cd, { contra: FUERZA_DRENADA });
+  if (s.exito) return { lineas: [`🩶 ${p.nombre} resiste el drenaje de ${quien}: ${s.texto}.`], aviso: null };
+  const x = drenarFuerza(p, /d/i.test(dr.dados) ? tirar(dr.dados).total : Number(dr.dados));
+  if (!x) return { lineas: [`🩶 ${quien} no encuentra más fuerza que arrancarle a ${p.nombre}: ${s.texto}.`], aviso: null };
+  return { lineas: [`🩶 ${quien} drena ${x} de Fuerza a ${p.nombre}: ${s.texto}. Queda «${FUERZA_DRENADA}» (el programa ya lo ha aplicado).`], aviso: `🩶 ${p.nombre}: ${FUERZA_DRENADA} (−${x} FUE)` };
 }
 
 // ------------------------------------------------------------------ Destello del Pez linterna

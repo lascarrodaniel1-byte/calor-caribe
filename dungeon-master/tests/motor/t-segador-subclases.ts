@@ -211,7 +211,7 @@ for (const [version, tope] of [[undefined, 3], [2, 6]] as const) { // el tope de
   t(!/NETER COBRA/.test(r) && /paga la marca|recae en Lobo/.test(r) && m.lobo().pv < 500 && m.nix().pv === pv && m.nix().deuda === 11, "al cobrar, paga la marca", r);
   m.nix().deuda = 14; t(/NETER COBRA/.test(txt(m.E("hablar_con_muertos", { quien: "Nix", objetivo: "un cadáver" }))), "solo una vez por descanso largo"); }
 
-// ---- daño a la marca según la versión (BALANCE §53): las partidas de la 2 y la 3 conservan 4d6, también tras JSON
+// ---- daño a la marca según la versión (BALANCE §54): las partidas de la 2 y la 3 conservan 4d6, también tras JSON
 for (const [version, dado] of [[2, "4d6"], [3, "4d6"], [4, "1d6"]] as const) {
   const m = mk({ nivel: N14, sub: "Acreedor", version }); m.usa("Marca del acreedor", { objetivo: "Lobo" }); m.nix().deuda = 14;
   const p = normalizarPartida(JSON.parse(JSON.stringify(m.p)));

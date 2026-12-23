@@ -2,6 +2,7 @@
 // vista con su información general; los jefes aparecen cuando el grupo los conoce (los encuentra o se descubren). Cada
 // ficha crece con la experiencia: enfrentarse a una criatura enseña cómo ataca, derrotarla enseña sus rasgos y
 // debilidades, y el DM puede dar al grupo más conocimiento de lore (capas de saber.ts) o notas con saber {descubrir}.
+import { ligaEstado } from "./fuerza_base.js";
 import { BESTIARIO, buscarCriatura, criaturaDelCatalogo as delCatalogo, type Criatura, type EstadoJefe } from "./bestiario.js";
 import type { PnjCombate } from "./combate.js";
 import type { Partida } from "./estado.js";
@@ -150,7 +151,7 @@ function entradaDe(p: Partida, c: FichaBestiario): EntradaCodice {
     if (c.categoria === "jefe" && tema?.publico) secciones[0].texto = `${primera(c.descripcion)} ${tema.publico}`;
   }
   if (tema?.rumor) secciones.push({ titulo: "Lo que se dice (rumor)", texto: tema.rumor });
-  if (c.ataques.length) secciones.push(r.vistas > 0 ? { titulo: "Cómo ataca", texto: c.ataques.join(" · ") } : { titulo: "Cómo ataca", bloqueada: "Hay que enfrentarse a ella para saberlo." });
+  if (c.ataques.length) secciones.push(r.vistas > 0 ? { titulo: "Cómo ataca", texto: c.ataques.join(" · ") + (ligaEstado(p) && (c as Partial<Criatura>).drenaje ? ` · Su ${(c as Criatura).drenaje!.ataque} arranca la fuerza (una salvación de Constitución lo evita).` : "") } : { titulo: "Cómo ataca", bloqueada: "Hay que enfrentarse a ella para saberlo." });
   if (c.rasgos.length) secciones.push(r.derrotadas > 0 ? { titulo: "Rasgos y puntos débiles", texto: c.rasgos.filter((x) => !/^Origen \(secreto/.test(x) && !(tema && !sabe("secreto") && nombresSecretos(tema).some((n) => norm(x).includes(n)))).join(" · ") } : { titulo: "Rasgos y puntos débiles", bloqueada: "Se descubre al derrotarla (o con la ayuda de un erudito)." });
   const conErudito = r.derrotadas > 0 || sabe("erudito");
   if (tema?.erudito) secciones.push(conErudito ? { titulo: "Lo que dicen los eruditos", texto: tema.erudito } : { titulo: "Lo que dicen los eruditos", bloqueada: "Los escribas y eruditos saben más: derrótala o pregúntales." });

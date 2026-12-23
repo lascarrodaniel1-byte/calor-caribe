@@ -157,7 +157,7 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(recursosDe(yo.v()).filter((r) => /Bálsamo|Intercesión/.test(r.def.nombre)).every((r) => !r.gastados), "y el intento rechazado no gasta usos");
   // rango 4: la Mano piadosa cura a dos
   const c = mk({ nivel: N17, sub: "Merced" }); c.a().pv = 10; c.v().pv = 20;
-  t(recursosDe(c.v()).find((r) => r.def.nombre === "Intercesión")!.max === 1 && recursosDe(c.v()).find((r) => r.def.nombre === "Bálsamo de dolor")!.max === 2, "rango 4: los usos de Bálsamo e Intercesión del rango 3 (BALANCE §53)");
+  t(recursosDe(c.v()).find((r) => r.def.nombre === "Intercesión")!.max === 1 && recursosDe(c.v()).find((r) => r.def.nombre === "Bálsamo de dolor")!.max === 2, "rango 4: los usos de Bálsamo e Intercesión del rango 3 (BALANCE §54)");
 }
 
 // ---- 4. Yo astral
@@ -209,7 +209,7 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(!/ERROR/.test(ra) && /fuego/.test(ra) && a.j.pv < 500, "Aliento: salvación de DES y daño de fuego a los blancos", ra.split("\n")[0].slice(0, 130));
   t(/ERROR/.test(usa(a, "Aliento ascendente", { objetivos: [a.j.nombre] })), "un uso por descanso corto");
   a.E("descanso", { tipo: "corto" }); t(!/ERROR/.test(usa(a, "Aliento ascendente", { objetivos: [a.j.nombre] })), "el descanso corto lo devuelve");
-  const dd = mk({ nivel: N17, sub: "Dragón ascendente" }); t(recursosDe(dd.v()).find((r) => r.def.nombre === "Aliento ascendente")?.max === 1, "rango 4: 1 uso de Aliento (BALANCE §53)");
+  const dd = mk({ nivel: N17, sub: "Dragón ascendente" }); t(recursosDe(dd.v()).find((r) => r.def.nombre === "Aliento ascendente")?.max === 1, "rango 4: 1 uso de Aliento (BALANCE §54)");
   const lejos = mk({ nivel: N6, sub: "Dragón ascendente", lobo: 8 }); t(/ERROR/.test(usa(lejos, "Aliento ascendente", { objetivos: [lejos.j.nombre] })), "el aliento llega a 6 m, no más");
 }
 
@@ -263,7 +263,7 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(TABLA_SUB.merced.mano.length === 4 && TABLA_SUB.astral.alcance.length === 4 && TABLA_SUB.dragon.golpe.length === 4 && TABLA_SUB.borracho.usosFinta.length === 4, "las tablas son de 4 rangos");
 }
 
-// ---- Cifras del nivel 17 según la versión de la partida (BALANCE §53): la 1 conserva las suyas, también tras guardar y cargar
+// ---- Cifras del nivel 17 según la versión de la partida (BALANCE §54): la 1 conserva las suyas, también tras guardar y cargar
 { const CIFRAS = { // [versión 1, versión 2]
     mano: ["2d6", "1d8"], aliados: [2, 2], balsamo: ["4d6", "3d6"], usosBalsamo: [3, 2], intercesion: ["4d8", "3d8"], usosIntercesion: [2, 1],
     rafaga: ["4d8", "4d8"], usosRafaga: [3, 2], blancos: [3, 3], aturdir: [2, 2], golpe: ["1d8", "1d6"], aliento: ["5d6", "5d6"], usosAliento: [2, 1],

@@ -10,7 +10,7 @@ import type { TipoDano } from "./danos.js";
 import { nvl } from "./niveles.js";
 
 export const VERSION_REGLAS_SUBCLASES = 2;
-/** Versión desde la que el rango 4 (nivel 17) de Merced, Yo astral y Dragón ascendente es menor (BALANCE §53): las partidas de la versión 1 conservan `RANGO4_V1`. */
+/** Versión desde la que el rango 4 (nivel 17) de Merced, Yo astral y Dragón ascendente es menor (BALANCE §54): las partidas de la versión 1 conservan `RANGO4_V1`. */
 export const VERSION_SUBCLASES_NV17 = 2;
 /** ¿Aplica esta partida o este personaje las subclases del Flagelante? (Sin el campo: no existen.) */
 export const reglasSubclasesNuevas = (x?: { reglas_subclases?: number }): boolean => (x?.reglas_subclases ?? 0) >= 1;

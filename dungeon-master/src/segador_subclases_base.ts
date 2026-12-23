@@ -12,7 +12,7 @@ import { NIVEL_SUBCLASE } from "./subclases_flagelante_base.js";
 export const VERSION_SEGADOR_SUBCLASES = 2;
 /** Versión desde la que el Acreedor traspasa menos Deuda por combate: las partidas de la versión 2 conservan su tope. */
 export const VERSION_SEGADOR_TRASPASO = 3;
-/** Versión desde la que «Que pague la marca» hace menos daño (BALANCE §53): las partidas de las versiones 2 y 3 conservan el suyo. */
+/** Versión desde la que «Que pague la marca» hace menos daño (BALANCE §54): las partidas de las versiones 2 y 3 conservan el suyo. */
 export const VERSION_SEGADOR_NV17 = 4;
 
 export type IdSubSegador = "filo" | "sembrador" | "pastor" | "acreedor";

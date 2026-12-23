@@ -262,7 +262,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Tope de asaltos (--jefes: los combates largos contra un jefe no deben quedar en empate). */ asaltos?: number; /** Flagelante con subclase (solo --subclase): usa sus rasgos al empezar su turno (Ráfaga astral, Aliento ascendente, Finta ebria, Bálsamo de dolor, Intercesión). */ subclase?: boolean; /** Política del Druida (solo --druida): «solo» pelea con el bastón; «completo» invoca, ordena a sus invocados y lanza Chorro a presión. */ druida?: "solo" | "completo"; /** Política del Segador (solo --segador). */ segador?: PoliticaSegador; /** Solo --subseg: quien está retenido (velocidad 0) no se coloca junto al rival (las raíces del Sembrador). */ retenidos?: boolean; /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Tope de asaltos (--jefes: los combates largos contra un jefe no deben quedar en empate). */ asaltos?: number; /** Flagelante con subclase (solo --subclase): usa sus rasgos al empezar su turno (Ráfaga astral, Aliento ascendente, Finta ebria, Bálsamo de dolor, Intercesión). */ subclase?: boolean; /** Política del Druida (solo --druida): «solo» pelea con el bastón; «completo» invoca, ordena a sus invocados y lanza Chorro a presión. */ druida?: "solo" | "completo"; /** Política del Segador (solo --segador). */ segador?: PoliticaSegador; /** Solo --subseg: quien está retenido (velocidad 0) no se coloca junto al rival (las raíces del Sembrador). */ retenidos?: boolean; /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Solo --drenaje: ataque del primer golpe de cada criatura con ese nombre (el Wendigo muerde y luego araña). */ primero?: Record<string, AtaqueCr>; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -619,8 +619,9 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     atacarCriatura(n);
   };
   const atacarCriatura = (n: string) => {
-    const a = ataques[n];
-    for (let k = 0; k < a.veces && !fin() && (p.jefes[n]?.pv ?? 0) > 0; k++) {
+    const base = ataques[n];
+    for (let k = 0; k < base.veces && !fin() && (p.jefes[n]?.pv ?? 0) > 0; k++) {
+      const a = (k === 0 && opciones.primero?.[n]) || base;
       const alcance = acercarse(n, blancos());
       if (!alcance.length) break;
       const r = llamar("atacar", { atacante: n, objetivo: alcance[0], arma: a.arma, dano: a.dano, ...(a.tipo ? { tipo_dano: a.tipo } : {}) });
@@ -1139,6 +1140,39 @@ function tablaFuerza() {
   console.log(`(${seg()})`);
 }
 
+/** Drenaje de Fuerza (docs/FUERZA.md, BALANCE §53): las cuatro criaturas, mismos grupos y dados sin y con drenaje; ambas columnas con `reglas_fuerza` 2 (--drenaje). */
+function tablaDrenaje() {
+  const nm = Number(opt("n-dre", "1000"));
+  const casos: [string, number[], (i: number) => number][] = [["Ghul de las fosas", [1, 3, 5], (i) => 1 + (i % 2)], ["Banshee del Velo", [5, 7, 9, 13], () => 1], ["Wendigo", [5, 7, 9, 13], () => 1], ["Lich", [9, 13, 17], () => 1]];
+  console.log(`\n=== DRENAJE DE FUERZA (n=${nm}/celda, veteranía curtido, semilla ${SEMILLA}) ===`);
+  console.log("Criatura · nivel | victorias% sin → con (Δ) | PV restantes% sin → con | FUE drenada por combate (grupo) · combates con drenaje% | FUE perdida total | caídos sin fuerzas por 100 combates\n");
+  const salida: Celda[] = [];
+  for (const [nombre, niveles, cuantos] of casos) {
+    const c = buscarCriatura(nombre)!, muerde = c.drenaje!.ataque === "Mordisco" && c.ataques.length > 1 ? parsearAtaque({ ...c, ataques: c.ataques.filter((l) => l.startsWith("Mordisco")) }) : undefined;
+    for (const nv of niveles) {
+      let dren = 0, con_ = 0, total = 0, sinFuerzas = 0;
+      const [sin, con] = [false, true].map((drena) => correrCelda(`dre|${nombre}|${drena}|n${nv}`, `drenaje ${drena ? "con" : "sin"} ${nombre} n${nv}`, nm, (i) => {
+        const sc = montarGrupo({ nivel: nv, indice: i, veterania: "curtido", fuerza: true });
+        const defs = nombresUnicos(Array.from({ length: cuantos(i) }, () => c));
+        const r = simularCombate(sc, defs, {
+          alIniciar: () => { if (!drena) for (const d of defs) { const j = sc.p.jefes[d.nombre]; j.definicion = { ...j.definicion, drenaje: undefined }; } },
+          ...(muerde ? { primero: Object.fromEntries(defs.map((d) => [d.nombre, muerde])) } : {}),
+        });
+        if (drena) {
+          const pj = sc.pjs.map((n) => sc.p.personajes[n]), d = pj.reduce((s, q) => s + (q.mermada?.drenaje ?? 0), 0);
+          dren += d; if (d) con_++; total += pj.reduce((s, q) => s + mermaFue(q), 0); sinFuerzas += pj.filter((q) => q.condiciones.includes(SIN_FUERZAS)).length;
+        }
+        return r;
+      }, `dre|${nombre}|n${nv}`));
+      salida.push(sin, con);
+      const v = (x: Celda) => 100 * x.victorias / x.n, pv = (x: Celda) => 100 * x.pvFrac;
+      console.log(`${pad(nombre, 18)} n${pad(String(nv), 3)} | ${v(sin).toFixed(1)} → ${v(con).toFixed(1)} (${v(con) - v(sin) >= 0 ? "+" : ""}${(v(con) - v(sin)).toFixed(1)}) | ${pv(sin).toFixed(1)} → ${pv(con).toFixed(1)} | ${(dren / nm).toFixed(2)} · ${(100 * con_ / nm).toFixed(1)}% | ${(total / nm).toFixed(2)} | ${(100 * sinFuerzas / nm).toFixed(2)}`);
+    }
+  }
+  resultados.drenaje = salida;
+  console.log(`(${seg()})`);
+}
+
 /** Segador (BALANCE §49): grupo con el Segador en el último puesto contra el mismo grupo con otra clase en ese puesto; mismos dados y encuentros. */
 /** --subseg: cuántas veces actúa cada rasgo (para comprobar que la tabla mide algo). */
 const USOS_SUB: [string, RegExp][] = [["golpe extra", /Segada sin pausa/g], ["Cosecha total", /Cosecha total: /g], ["raíces", /Raíces de Neter brotan/g], ["savia", /Savia compartida: [^n]/g], ["raíz de vida", /Raíz de vida: /g], ["sombras", /se alza junto a/g], ["distracciones", /se cruza ante el enemigo/g], ["marcas", /como deudor de Neter/g], ["pagos dobles", /\(el doble\)|marcada: el doble/g], ["traspasos", /de Deuda a /g], ["la marca paga", /Neter toma lo suyo/g]];
@@ -1262,7 +1296,7 @@ function tablaSegador() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg") || flag("jefes") || flag("fuerza");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg") || flag("jefes") || flag("fuerza") || flag("drenaje");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
@@ -1272,6 +1306,7 @@ if (flag("druida")) tablaDruida();
 if (flag("subclase")) tablaSubclases();
 if (flag("votos")) tablaVotos();
 if (flag("fuerza")) tablaFuerza();
+if (flag("drenaje")) tablaDrenaje();
 if (flag("segador") || flag("subseg")) tablaSegador();
 if (flag("jefes")) tablaJefes();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();

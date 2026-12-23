@@ -2,7 +2,7 @@
 
 Decisión del usuario; **cifras = propuesta a confirmar** (medidas en `docs/BALANCE.md`, §47 «Subclases del Flagelante»). Solo **partidas nuevas**: `nuevaPartida()` escribe `reglas_subclases: 2` y el personaje lo hereda de su partida al crearse (patrón de `reglas_armadura`). Sin el interruptor no se puede elegir subclase y todo lo de aquí devuelve «nada»: los Flagelantes de partidas empezadas antes, la partida de Varok y Haldor y las pruebas anteriores no cambian. `normalizarPartida` nunca lo activa.
 
-**Versión 2 (nivel 17 recortado, `docs/BALANCE.md` §53).** Las partidas guardadas con la versión 1 conservan sus cifras exactas; las de abajo son las de la versión 2 y entre paréntesis va la de la versión 1 donde cambió (`RANGO4_V1`). Ningún rango por debajo del 4 cambia.
+**Versión 2 (nivel 17 recortado, `docs/BALANCE.md` §54).** Las partidas guardadas con la versión 1 conservan sus cifras exactas; las de abajo son las de la versión 2 y entre paréntesis va la de la versión 1 donde cambió (`RANGO4_V1`). Ningún rango por debajo del 4 cambia.
 
 ## Decisiones confirmadas por el usuario
 

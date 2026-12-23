@@ -1568,7 +1568,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         { const rg = nuevoPj ? partida.reglas_segador : previo?.reglas_segador; if (rg) p.reglas_segador = rg; else delete p.reglas_segador; } // Segador: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rf = nuevoPj ? partida.reglas_fuerza : previo?.reglas_fuerza; if (rf) p.reglas_fuerza = rf; else delete p.reglas_fuerza; } // Fuerza mermada: igual, el personaje hereda el interruptor de SU partida al crearse
         if (!nuevoPj && previo) {
-          for (const k of ["mermada", "sangre_asaltos", "debil_activo", "debil_marca", "merma_vista"] as const) if (previo[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = previo[k];
+          for (const k of ["mermada", "sangre_asaltos", "debil_activo", "debil_marca", "merma_vista", "drena_marca"] as const) if (previo[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = previo[k];
           if (mermaFue(previo) && p.atributos.fue === valor(previo, "fue")) p.atributos = { ...p.atributos, fue: previo.atributos.fue }; // quien copia la FUE mermada de la ficha no la convierte en base
         }
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse

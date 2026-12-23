@@ -6,7 +6,7 @@ import { describir, tirar } from "./dados.js";
 import { esBarberoC, KIT_USOS } from "./barbero_base.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, usarRecurso } from "./recursos.js";
-import { ESTADOS_TEMPORALES, reconocer } from "./condiciones.js";
+import { ESTADOS_LIMPIABLES, ESTADOS_TEMPORALES, reconocer } from "./condiciones.js";
 import { ESTADO_FRIO_QUIROFANO, estadoPorDano } from "./estados.js";
 
 import { nvl } from "./niveles.js";
@@ -60,7 +60,7 @@ export function cuidadosDeEstado(partida: Partida, p: Personaje, objetivo: strin
   if (c.tipo === "criatura") throw new Error(`${c.nombre} es una criatura, no un aliado al que atender.`);
   if (c.tipo === "pj" && c.p.condiciones.includes("muerto")) throw new Error(`${c.nombre} está muerto: los cuidados solo limpian estados temporales.`);
   const lista = condsDe(c);
-  const ids = new Set<string>(ESTADOS_TEMPORALES);
+  const ids = new Set<string>(ESTADOS_LIMPIABLES);
   const candidatos = lista.filter((x) => ids.has(reconocer(x)?.id ?? ""));
   if (!candidatos.length) throw new Error(`${c.nombre} no sufre ningún estado temporal (${ESTADOS_TEMPORALES.join(", ")}): el uso no se gasta.`);
   const elegido = estado ? candidatos.find((x) => norm(x).includes(norm(estado)) || (reconocer(x)?.id ?? "") === norm(estado)) : candidatos[0];
