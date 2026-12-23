@@ -12,8 +12,6 @@ export interface TextoGuia {
   destaca: string[];
 }
 
-export const LARGO_GUIA = { lineaMin: 60, lineaMax: 90, lore: 240, etiqueta: 24 } as const;
-
 export const GUIA_RAZAS: Record<string, TextoGuia> = {
   "Humano del Faro": {
     linea: "Humanos tozudos y versátiles de Aldenmar: un poco de todo y una dote desde el principio",

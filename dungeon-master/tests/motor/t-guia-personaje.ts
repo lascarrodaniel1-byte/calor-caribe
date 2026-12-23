@@ -2,10 +2,12 @@
 // largo; lo que se enseña es para jugadores (sin herramientas, secretos ni notas de trabajo), no pierde rasgos y respeta los interruptores de la partida.
 import { nuevaPartida } from "../../src/estado.ts";
 import { CLASES, RAZAS } from "../../src/mundo.ts";
-import { GUIA_CLASES, GUIA_RAZAS, GUIA_SUBCLASES_FLAGELANTE, LARGO_GUIA, type TextoGuia } from "../../src/guia_textos.ts";
+import { GUIA_CLASES, GUIA_RAZAS, GUIA_SUBCLASES_FLAGELANTE, type TextoGuia } from "../../src/guia_textos.ts";
 import { vistaClase, vistaRaza, type Vista } from "../../src/vista_previa.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 
+// Largos máximos (y mínimo de la línea) de los textos del formulario
+const LARGO_GUIA = { lineaMin: 60, lineaMax: 90, lore: 240, etiqueta: 24 } as const;
 const revisar = (que: string, catalogo: { nombre: string }[], guia: Record<string, TextoGuia>) => {
   const faltan = catalogo.filter((x) => !guia[x.nombre]).map((x) => x.nombre);
   const sobran = Object.keys(guia).filter((n) => !catalogo.some((x) => x.nombre === n));
