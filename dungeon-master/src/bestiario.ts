@@ -1,5 +1,6 @@
 // Bestiario: criaturas de referencia y jefes. Es una BASE: el DM puede crear
 // criaturas y habilidades nuevas con la misma estructura en cualquier momento.
+import { restarPV } from "./segador_base.js";
 import { pvConDureza } from "./dureza_base.js";
 import { tesoroPorId } from "./tesoro.js";
 import { TRATOS } from "./tratos_datos.js";
@@ -2319,10 +2320,11 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
         const pvAntes = p.pv;
         const res = aplicarDanoAPersonaje(p, danoTotal.total, h.tipo_dano, { mitadSalvacion });
         const d = res.final;
-        p.pv = Math.max(0, p.pv - d);
+        const { resto, texto } = restarPV(p, d);
         if (res.detalle.length) log.push(`  ${notaDano(res.detalle).trim()}`);
-        if (estabaEnSuelo && d > 0) { const t = danoEnSuelo(p, d, false); if (t) log.push("  " + t); }
-        else { const mi = muerteInstantanea(p, pvAntes, d); if (mi) log.push("  " + mi); }
+        if (texto) log.push(`  ${texto}`);
+        if (estabaEnSuelo && resto > 0) { const t = danoEnSuelo(p, resto, false); if (t) log.push("  " + t); }
+        else { const mi = muerteInstantanea(p, pvAntes, resto); if (mi) log.push("  " + mi); }
         log.push(`  Recibe ${d} de daño (PV ${p.pv}).${p.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
         if (alDanar && h.tipo_dano && d > 0 && p.pv > 0) alDanar(p, { tipo: h.tipo_dano, final: d, falla }, log); // estado por tipo de daño (estados.ts)
       }

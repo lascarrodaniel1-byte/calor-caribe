@@ -2,6 +2,7 @@
 // cobertura total— y sufre daño eléctrico al empezar su turno. Sale por una de tres vías: lo escupe (daño suficiente desde dentro o
 // presión de los aliados de fuera), se abre paso (maniobra escapar: Atletismo o Acrobacias) o la criatura cae o se sumerge.
 // Todo se deriva de la condición del personaje («tragado (por Bakunawa)»): no hay otro estado que sincronizar.
+import { restarPV } from "./segador_base.js";
 import { agregarCondicion, reconocer, tragadoPor } from "./condiciones.js";
 import { describir, tirar } from "./dados.js";
 import type { EstadoJefe, Traga } from "./bestiario.js";
@@ -55,9 +56,10 @@ export function danoDeTragados(partida: Partida): string[] {
       const t = tirar(c.dano);
       const res = aplicarDanoAPersonaje(p, t.total, c.tipo_dano), nota = notaDano(res.detalle);
       const suelo = p.pv <= 0;
-      p.pv = Math.max(0, p.pv - res.final);
+      const { resto, texto } = restarPV(p, res.final);
+      if (texto) out.push(`  ${texto}`);
       out.push(`🎲⚡ ${p.nombre}, tragado por ${j.nombre}, sufre ${describir(t)} de daño ${c.tipo_dano} al empezar su turno${nota}: PV ${p.pv}/${p.pv_max}.`);
-      if (suelo && res.final > 0) { const s = danoEnSuelo(p, Math.min(res.final, Math.max(1, p.pv_max - 1)), false); if (s) out.push(`  ${s}`); } // sin muerte instantánea
+      if (suelo && resto > 0) { const s = danoEnSuelo(p, Math.min(resto, Math.max(1, p.pv_max - 1)), false); if (s) out.push(`  ${s}`); } // sin muerte instantánea
       else if (p.pv === 0) out.push(`  ¡${p.nombre} cae a 0 PV dentro! Sigue tragado: sus aliados deben presionar a ${j.nombre} (${c.umbral_asalto}+ de daño en un asalto) o él seguirá sufriéndolo.`);
     }
   }

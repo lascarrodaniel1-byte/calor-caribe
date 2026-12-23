@@ -1,4 +1,5 @@
 // Viales: curación, resurrección, veneno y sueño, cada uno con su riesgo.
+import { restarPV } from "./segador_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { efectos, ESTADOS_LIMPIABLES, mismaCondicion, reconocer } from "./condiciones.js";
@@ -159,10 +160,11 @@ function hiel(partida: Partida | undefined, p: Personaje | undefined, objetivo: 
   if (!exito) efectos.push("envenenado 1 hora (desventaja en ataques y pruebas)");
   if (!exito && margen <= -5) efectos.push("paralizado 1 minuto (repite la salvación al final de cada turno)");
   if (p) {
-    p.pv = Math.max(0, p.pv - final);
+    const temp = restarPV(p, final).texto;
     if (!exito) ponerEstadoHiel(partida, p, "envenenado (Hiel: 1 hora)", 3600);
     if (!exito && margen <= -5) ponerEstadoHiel(partida, p, "paralizado (Hiel: 1 minuto)", 60);
     efectos.push(`PV ${p.pv}`);
+    if (temp) efectos.push(temp);
   }
   log.push(`Hiel de Víbora Gris (${via}): ${efectos.join("; ")}.`);
 }

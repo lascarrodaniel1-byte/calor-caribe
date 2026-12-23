@@ -3,7 +3,7 @@
 // los muertos y sella las almas de los vivos a los que hiere (les quita su habilidad firma). Todo poder suma Deuda con
 // Neter, que pesa más cuanto más poder tiene y se paga con almas.
 import type { Partida, Personaje } from "./estado.js";
-import { localizar, turnoDe, type Combatiente, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
+import { localizar, NombreAmbiguo, turnoDe, type Combatiente, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
 import { terminarFuria } from "./furia.js";
 import { motivoNoActua } from "./condiciones.js";
@@ -12,7 +12,7 @@ import { anotarNota } from "./heridas.js";
 import { envejecer } from "./magia.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, RECURSOS_DINAMICOS, recursosDe, usarRecurso, type DefRecurso } from "./recursos.js";
-import { absorberTemporales, AJUSTE_SEGADOR, almaParaQuemar, capacidadAlmas, DEUDA_COBRO, esSegador, etapaDeuda, exigirLibre, FIRMAS, invocacionesDe, maxInvocaciones, multiplicadorDeuda, pagoPorMuerte, puedeQuemar, segadorNuevo, selloDe, type AlmaSellada } from "./segador_base.js";
+import { AJUSTE_SEGADOR, almaParaQuemar, capacidadAlmas, DEUDA_COBRO, esSegador, etapaDeuda, exigirLibre, FIRMAS, invocacionesDe, maxInvocaciones, multiplicadorDeuda, pagoPorMuerte, puedeQuemar, segadorNuevo, selloDe, type AlmaSellada, restarPV } from "./segador_base.js";
 import { esSub } from "./segador_subclases_base.js";
 
 import { nvl } from "./niveles.js";
@@ -70,9 +70,9 @@ function cobro(p: Personaje): string {
   }
   if (d === 2) {
     const dano = tirar("2d6").total;
-    p.pv = Math.max(0, p.pv - dano);
+    const t = restarPV(p, dano).texto;
     anotarNota(p, "un hueso se le partió desde dentro (Neter cobra)");
-    return `☠ NETER COBRA: un hueso se le parte desde dentro: ${dano} de daño (PV ${p.pv}/${p.pv_max}). La Deuda baja a ${p.deuda}.`;
+    return `☠ NETER COBRA: un hueso se le parte desde dentro: ${dano} de daño (PV ${p.pv}/${p.pv_max}).${t ? ` ${t}` : ""} La Deuda baja a ${p.deuda}.`;
   }
   if (!p.condiciones.includes("guadaña fría (1 día)")) p.condiciones.push("guadaña fría (1 día)");
   p.inventario = p.inventario.filter((x) => !new RegExp(GUADANA, "i").test(x));
@@ -399,8 +399,10 @@ export function invocacion(partida: Partida, d: { quien: string; accion: "ver" |
     case "Siega ancha": {
       const uso = recursosDe(p).find((x) => x.def.nombre === nombre)!;
       if (uso.gastados >= uso.max) throw new Error(`${p.nombre} ya gastó la Siega ancha (0/1); la recupera con un descanso corto.`);
-      p.siega = d.objetivo ?? "";
-      return `${p.nombre} prepara la siega ancha: su próximo golpe de guadaña que acierte alcanzará también a ${d.objetivo ?? "otro enemigo cercano"} (se gasta y suma Deuda al hacerlo).`;
+      let objetivo = d.objetivo;
+      if (objetivo) try { objetivo = localizar(partida, objetivo).nombre; } catch (e) { if (e instanceof NombreAmbiguo) throw e; } // el golpe compara nombres completos
+      p.siega = objetivo ?? "";
+      return `${p.nombre} prepara la siega ancha: su próximo golpe de guadaña que acierte alcanzará también a ${objetivo ?? "otro enemigo cercano"} (se gasta y suma Deuda al hacerlo).`;
     }
     case "Cosecha amarga": return `La Cosecha amarga de ${p.nombre} es pasiva: al matar con la guadaña gana PV temporales (CAR + peligro).`;
     case "Paso entre tumbas": return pasoEntreTumbas(partida, p, d.objetivo);
@@ -455,18 +457,12 @@ export function rasgoConObjetivoSegador(partida: Partida, p: Personaje, recurso:
   return `${p.nombre} quema el alma de ${alma.nombre} y bebe su calor: ${describir(tirada)} → recupera ${p.pv - antes} PV (${p.pv}/${p.pv_max}).`;
 }
 
-/** Cierra cada acción (antes de las caídas a 0): PV temporales, Avatar, Deuda de la Guardia y almas quemadas. `antes` = PV antes de la acción. */
-export function resolverSegador(partida: Partida, antes: Record<string, { pv: number }>, herramienta: string): string[] {
+/** Cierra cada acción (antes de las caídas a 0): Avatar, Deuda de la Guardia y almas quemadas. `antes` = PV antes de la acción. */
+export function resolverSegador(partida: Partida, antes: Record<string, { pv: number }>): string[] {
   const out: string[] = [];
   for (const p of Object.values(partida.personajes)) {
     if (!segadorNuevo(p)) continue;
     const previo = antes[p.nombre];
-    // Daño que no pasó por el ataque (hechizos, criaturas, estados…): los PV temporales lo cubren igual.
-    if (previo && herramienta !== "guardar_personaje" && p.pv_temp && p.pv < previo.pv) {
-      const abs = absorberTemporales(p, previo.pv - p.pv);
-      p.pv = previo.pv - abs.resto;
-      if (abs.texto) out.push(`${abs.texto} PV ${p.pv}/${p.pv_max}.`);
-    }
     if (p.avatar && !partida.combate && (partida.reloj?.segundos ?? 0) - p.avatar.desde > 60) { delete p.avatar; out.push(`${p.nombre}: se apaga el Avatar de la cosecha.`); }
     if (p.avatar && p.pv <= 0 && previo && previo.pv > 0 && !p.condiciones.includes("muerto")) {
       const alma = almaParaQuemar(p);

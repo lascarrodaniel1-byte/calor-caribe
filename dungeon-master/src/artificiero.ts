@@ -1,5 +1,6 @@
 // Artificiero: ingeniero de reliquias. Infusiones (objetos del grupo con efecto hasta el descanso largo), autómata de ceniza (compañero y armadura),
 // artefactos con usos (usar_recurso), Reparar y competencias de oficio. Datos y reglas puras en artificiero_base.ts; reglas de jugador y del DM en docs/ARTIFICIERO.md.
+import { restarPV } from "./segador_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { atacar, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
 import { describir, tirar } from "./dados.js";
@@ -66,9 +67,10 @@ function danarA(partida: Partida, c: Combatiente, total: number, tipo: TipoDano,
     if (res.detalle.length) lineas.push(notaDano(res.detalle).trim());
     const abs = absorberFusion(q, res.final);
     if (abs.texto) lineas.push(abs.texto);
-    q.pv = Math.max(0, q.pv - abs.resto);
-    if (suelo && abs.resto > 0) { const x = danoEnSuelo(q, abs.resto, false); if (x) lineas.push(x); } else { const mi = muerteInstantanea(q, antes, abs.resto); if (mi) lineas.push(mi); }
-    lineas.push(`${q.nombre}: −${abs.resto} PV → ${q.pv}/${q.pv_max}.${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
+    const { resto, texto } = restarPV(q, abs.resto);
+    if (texto) lineas.push(texto);
+    if (suelo && resto > 0) { const x = danoEnSuelo(q, resto, false); if (x) lineas.push(x); } else { const mi = muerteInstantanea(q, antes, resto); if (mi) lineas.push(mi); }
+    lineas.push(`${q.nombre}: −${resto} PV → ${q.pv}/${q.pv_max}.${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
     return { final: res.final, lineas };
   }
   if (c.tipo === "criatura") {

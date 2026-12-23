@@ -1,5 +1,6 @@
 // Enfermedades de Velmora: se contraen por exposición (agua sucia, ratas, ceniza, mordiscos de muertos), incuban, avanzan por días
 // con salvaciones de CON (el reloj las cuenta solo), empeoran o se curan, y algunas se contagian. Se tratan con medicina, hierbas o magia.
+import { restarPV } from "./segador_base.js";
 import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -119,7 +120,7 @@ export function procesarEnfermedades(partida: Partida): string[] {
           ponerCondicion(p);
           continue;
         }
-        if (d.danoDia) { const dano = tirar(d.danoDia).total; p.pv = Math.max(0, p.pv - dano); out.push(`${p.nombre} pierde ${dano} PV por ${d.nombre}.`); }
+        if (d.danoDia) { const dano = tirar(d.danoDia).total; const t = restarPV(p, dano).texto; out.push(`${p.nombre} pierde ${dano} PV por ${d.nombre}.${t ? ` ${t}` : ""}`); }
         const bono = e.bono_veces ? e.bono ?? 0 : 0;
         if (e.bono_veces) e.bono_veces--;
         const s = salvacion(p, "con", d.cd, { extra: extraSalvacion(p) + bono, ventaja: tiene(p, "cicatrizado") });

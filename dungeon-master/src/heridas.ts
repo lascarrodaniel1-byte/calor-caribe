@@ -1,6 +1,7 @@
 // Heridas de lectura y hemorragia. Los ataques solo quitan PV: las heridas son notas narrativas sin efecto mecánico
 // (lugar o descripción y, si se quiere, una fecha) y lo único que sangra de verdad es el ESTADO «hemorragia»
 // (condición del catálogo): 1 PV por asalto hasta detenerla. Toda la aleatoriedad pasa por dados.ts.
+import { restarPV } from "./segador_base.js";
 import { tiene as tieneDote } from "./dotes_base.js";
 import { describir, tirar } from "./dados.js";
 import type { Personaje } from "./estado.js";
@@ -82,15 +83,15 @@ export function sangrar(p: Personaje, asaltos: number): string {
   if (p.furia?.activa && p.nivel >= nvl(5)) return `🔥 La furia de ${p.nombre} contiene su hemorragia mientras dura (sigue sangrando al terminar).`;
   if (sangreFria(p)) return `🩸 ${p.nombre} sangra, pero su sangre fría le deja la hemorragia en nada: no pierde PV.`;
   const lineas: string[] = [];
-  let perdidos = 0;
+  let perdidos = 0, temporales = 0;
   for (let i = 0; i < asaltos && !p.condiciones.includes("muerto"); i++) {
     contarSangrado(p);
-    if (p.pv > 0) { p.pv--; perdidos++; continue; }
+    if (p.pv > 0) { if (restarPV(p, 1).resto) perdidos++; else temporales++; continue; }
     const t = danoEnSuelo(p, 1, false);
     if (t) lineas.push(t);
     if (p.condiciones.includes("muerto")) break;
   }
-  const cabeza = `🩸 ${p.nombre} sangra${asaltos > 1 ? ` ${asaltos} asalto(s)` : ""}: −${perdidos} PV (PV ${p.pv}/${p.pv_max}).`;
+  const cabeza = `🩸 ${p.nombre} sangra${asaltos > 1 ? ` ${asaltos} asalto(s)` : ""}: −${perdidos} PV (PV ${p.pv}/${p.pv_max}).${temporales ? ` 🦴 Sus PV temporales absorben ${temporales}.` : ""}`;
   return [cabeza, ...(p.pv === 0 && !p.condiciones.includes("muerto") ? ["¡A 0 PV y desangrándose: cada asalto es un fallo contra la muerte!"] : []), ...lineas].join("\n");
 }
 

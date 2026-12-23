@@ -1,6 +1,7 @@
 // Estados por tipo de daño (docs/DANOS.md, «Estados por tipo de daño»; BALANCE §18): un golpe elemental que causa daño FINAL > 0 puede dejar un estado
 // (fuego → quemado, eléctrico → paralizado…), con SALVACIÓN contra una CD fija derivada del atacante. Todo el mapa es PROPUESTA A CONFIRMAR.
 // Usa el catálogo de condiciones (condiciones.ts): no inventa efectos que el motor no sepa aplicar.
+import { restarPV } from "./segador_base.js";
 import { esHemorragia, sangra, sangrar } from "./heridas.js";
 import { describir, tirar } from "./dados.js";
 import { condicionInmune, mismaCondicion, reconocer } from "./condiciones.js";
@@ -316,9 +317,10 @@ export function alientoDeAcido(partida: Partida, p: Personaje, objetivos: string
     if (c.tipo === "pj") {
       const q = c.p, suelo = q.pv <= 0, antes = q.pv;
       const res = aplicarDanoAPersonaje(q, t.total, "ácido", { mitadSalvacion: !falla });
-      final = res.final; q.pv = Math.max(0, q.pv - final);
+      final = res.final; const { resto, texto } = restarPV(q, final);
       if (res.detalle.length) log.push(`  ${notaDano(res.detalle).trim()}`);
-      if (suelo && final > 0) { const x = danoEnSuelo(q, final, false); if (x) log.push(`  ${x}`); } else { const mi = muerteInstantanea(q, antes, final); if (mi) log.push(`  ${mi}`); }
+      if (texto) log.push(`  ${texto}`);
+      if (suelo && resto > 0) { const x = danoEnSuelo(q, resto, false); if (x) log.push(`  ${x}`); } else { const mi = muerteInstantanea(q, antes, resto); if (mi) log.push(`  ${mi}`); }
       log.push(`  Recibe ${final} de daño (PV ${q.pv}/${q.pv_max}).${q.pv === 0 ? " ¡Cae a 0 PV!" : ""}`);
     } else if (c.tipo === "criatura") {
       const dt = danarConTipo(c.j, falla ? t.total : Math.floor(t.total / 2), "ácido", undefined, ronda(partida));
@@ -361,9 +363,9 @@ function danarArde(partida: Partida, c: Combatiente): string | null {
     const p = c.p;
     const res = aplicarDanoAPersonaje(p, t.total, "fuego");
     const suelo = p.pv <= 0;
-    p.pv = Math.max(0, p.pv - res.final);
-    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${p.pv_max}).`;
-    if (suelo && res.final > 0) { const x = danoEnSuelo(p, res.final, false); if (x) s += ` ${x}`; }
+    const { resto, texto } = restarPV(p, res.final);
+    let s = `🔥 ${p.nombre} arde: ${describir(t)} de fuego${res.final !== t.total ? ` → ${res.final}` : ""} (PV ${p.pv}/${p.pv_max}).${texto ? ` ${texto}` : ""}`;
+    if (suelo && resto > 0) { const x = danoEnSuelo(p, resto, false); if (x) s += ` ${x}`; }
     return s;
   }
   if (c.tipo === "criatura") {

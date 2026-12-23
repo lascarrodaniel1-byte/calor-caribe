@@ -91,6 +91,13 @@ export function absorberTemporales(p: Personaje, dano: number): { resto: number;
   return { resto: dano - toma, texto: `🦴 PV temporales de ${p.nombre}: absorben ${toma} (quedan ${p.pv_temp ?? 0}).` };
 }
 
+/** Resta daño a los PV gastando antes los temporales. `resto` es lo que llegó a los PV (lo que cuenta para caer o morir). */
+export function restarPV(p: Personaje, dano: number): { resto: number; texto: string } {
+  const a = absorberTemporales(p, dano);
+  p.pv = Math.max(0, p.pv - a.resto);
+  return a;
+}
+
 /** Alma que se consume sin decir cuál: antes las segadas (ya no hay habilidad que devolver) y, entre iguales, la de menor valor. */
 export function almaParaQuemar(p: Personaje, nombre?: string): AlmaSellada | undefined {
   const n = nombre ? norm(nombre) : "";

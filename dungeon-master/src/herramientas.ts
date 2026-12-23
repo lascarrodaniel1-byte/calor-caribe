@@ -1462,7 +1462,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   if (mal.length) { r.contenido += `\n${mal.join("\n")}`; r.aviso = [r.aviso, ...mal.map((m) => `🤒 ${m}`)].filter(Boolean).join("\n"); }
   const hambre = revisarSustento(partida); // el reloj puede haber pasado de la hora de comer o beber
   if (hambre.length) { r.contenido += `\n${hambre.join("\n")}`; r.aviso = [r.aviso, ...hambre.map((h) => `🍖 ${h}`)].filter(Boolean).join("\n"); }
-  const libres = [...resolverSegador(partida, antes, nombre), ...resolverSubSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
+  const libres = [...resolverSegador(partida, antes), ...resolverSubSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
   if (libres.length) { r.contenido += `\n${libres.join("\n")}`; r.aviso = [r.aviso, ...libres].filter(Boolean).join("\n"); }
   const fuerza = revisarFuerza(partida); // Fuerza mermada: avisos, desmayo y despertar (solo con `reglas_fuerza`)
   if (fuerza.length) { r.contenido += `\n${fuerza.join("\n")}`; r.aviso = [r.aviso, ...fuerza].filter(Boolean).join("\n"); }

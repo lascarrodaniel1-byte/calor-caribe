@@ -2,7 +2,7 @@
 // o la mente de quien lo lanza (calor, aliento, sangre, cordura o años de vida),
 // mayor cuanto más alto es su círculo. Los catalizadores absorben ese precio.
 import { tiene } from "./dotes_base.js";
-import { exigirLibre } from "./segador_base.js";
+import { exigirLibre, restarPV } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { levantarse } from "./muerte.js";
 import { describir, tirar } from "./dados.js";
@@ -659,8 +659,8 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     if (coste > 0) {
       if (tributo === "sangre") {
         const pv = tirar(`${coste}d4`).total;
-        p.pv = Math.max(0, p.pv - pv);
-        log.push(`Precio en sangre: pierde ${pv} PV (PV ${p.pv}).`);
+        const t = restarPV(p, pv).texto;
+        log.push(`Precio en sangre: pierde ${pv} PV (PV ${p.pv}).${t ? ` ${t}` : ""}`);
       } else if (tributo !== "anios") {
         m[tributo] += coste;
         log.push(`Precio: +${coste} de ${tributo} (total ${m[tributo]}).`);
@@ -764,8 +764,8 @@ function reves(p: Personaje, escuela: Escuela, log: string[]) {
     adivinacion: "Ve demasiado",
   };
   const t = tirar("2d6");
-  p.pv = Math.max(0, p.pv - t.total);
-  log.push(`Revés de la magia: ${efectos[escuela]} (${t.total} de daño, PV ${p.pv}).`);
+  const temp = restarPV(p, t.total).texto;
+  log.push(`Revés de la magia: ${efectos[escuela]} (${t.total} de daño, PV ${p.pv}).${temp ? ` ${temp}` : ""}`);
 }
 
 /** Recuperación de calor y aliento con el paso de los asaltos y los días. */
