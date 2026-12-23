@@ -41,6 +41,7 @@ import { VERSION_REGLAS_PERGAMINOS } from "./pergaminos_base.js";
 import { VERSION_REGLAS_CLASES } from "./reglas_clases_base.js";
 import { ligaEstado, mermaFue, purgarMerma, rotuloFuerza, SIN_FUERZAS, VERSION_REGLAS_FUERZA } from "./fuerza_base.js";
 import { VERSION_REGLAS_TRASFONDO, type Gancho } from "./trasfondo.js";
+import { VERSION_REGLAS_SKANDIA } from "./skandia_base.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
@@ -266,6 +267,8 @@ export interface Partida {
   reglas_fuerza?: number;
   /** Interruptor de las reglas nuevas del Segador (docs/SEGADOR.md): solo `nuevaPartida` lo escribe; sin él, el Segador es el de siempre. */
   reglas_segador?: number;
+  /** Interruptor de la Salida de Skandia en la costa de Velmora (docs/MUNDO.md): solo `nuevaPartida` lo escribe; sin él, esos encuentros no salen. */
+  reglas_skandia?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -334,7 +337,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**

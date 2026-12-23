@@ -1827,7 +1827,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         registrarEnemigo(partida, def.nombre);
         let texto = aparecer(partida, def, e.nombre);
         if (esAlzado(def) && enZhal(partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region)) texto += `\n${avisoAlzadoEnZhal(def.nombre, e.motivo)}`; // aviso, no error: el DM puede forzarlo con un motivo narrativo
-        if (def.solo_mar && !enMar(partida)) texto += `\n⚠ ${def.nombre} SOLO vive en el mar: no sale a tierra (0 m en tierra). Colócala en el agua o a pocos metros de la orilla y no la hagas perseguir a nadie tierra adentro (solo el Aliento de marea llega lejos).`;
+        if (def.solo_mar && !enMar(partida)) texto += `\n⚠ ${def.nombre} SOLO vive en el mar: no sale a tierra (0 m en tierra). Colócala en el agua o a pocos metros de la orilla y no la hagas perseguir a nadie tierra adentro${def.habilidades.some((h) => h.nombre === "Aliento de marea") ? " (solo el Aliento de marea llega lejos)" : ""}.`;
         // Si ya hay un combate en marcha, la criatura tira su iniciativa y entra en el orden.
         if (partida.combate) {
           try { texto += "\n" + agregarAlCombate(partida, [e.nombre]); } catch { /* sin datos suficientes para tirar: lo hará el DM con iniciativa {sumar:true} */ }

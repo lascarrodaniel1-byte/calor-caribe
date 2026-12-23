@@ -121,8 +121,30 @@ Monstruo de las **Dunas de huesos** y los desiertos de Zhal: un gusano Gargantua
 - **Tierra:** archipiélago al noroeste, de roca y turba bajo la nieve, con una isla mayor de montaña blanca, fiordos y fortalezas de piedra oscura. **Inviernos larguísimos** (260 días de 360, casi sin verano), ventiscas, nieve profunda y luz muy corta en invierno; auroras en las noches despejadas (descriptivo).
 - **Gobierno y gente (solo lo público):** clanes de gente dura, marinera y pescadora, con **jarls** que mandan cada poblado y fortaleza (los **skandios**: gentilicio y títulos propuestos). El mayor poblado es el Puerto de Skandia. **Sin facciones ni regentes nuevos con secretos.**
 - **Berserkers:** de aquí viene la tradición de los Berserkers de Ceniza; en Velmora llegaron como mercenarios, exiliados o náufragos del hielo (los detalles, propuesta).
-- **Wyrms y dragones:** a veces atacan un poblado o una fortaleza (esporádico, peligro alto): plantillas `wyverno_skandia` (peligro 3) y `dragon_skandia` (peligro 4, invierno, peso 1). **No se crean criaturas nuevas:** se reutilizan el Wyverno y el Dragón joven de ceniza del bestiario.
+- **Wyrms y dragones:** a veces atacan un poblado o una fortaleza (esporádico, peligro alto): plantillas `wyverno_skandia` (peligro 3) y `dragon_skandia` (peligro 4, invierno, peso 1), con el Wyverno y el Dragón joven de ceniza del bestiario.
 - **Idioma:** el «skandio» **queda como propuesta sin implementar**.
+
+### El invierno empuja (lore público)
+
+El invierno dura 260 de los 360 días. Cuando el grano y la pesca no alcanzan, el jarl decide quién se queda y quién se embarca. **La Salida:** antes de que el mar se hiele, las naves parten al sur; unas saquean la costa, otras se alquilan como mercenarios (muchos en la Compañía del Cuervo) y otras comercian con pieles, ámbar y hierro frío. No es maldad: son bocas que alimentar. Quien vuelve sin nada pierde el honor; quien no vuelve deja una ración más a los suyos. En la costa de Velmora temen sus velas en otoño, y los mismos señores que los maldicen los contratan.
+
+**Fechas (calendario del motor, días del año):** el otoño de Skandia son los días **160-199**; en Velmora eso es el final del verano (160-180) y el principio del otoño (181-199). Las naves salen en el otoño de las islas, tocan la costa entre el fin del verano y el otoño de Velmora y no pueden volver hasta la primavera de Skandia (día 100): los contratados invernan en Velmora.
+
+### Criaturas autóctonas (PROPUESTA; solo en Skandia)
+
+| Criatura | Peligro · VD | Encuentro | Lo esencial |
+|---|---|---|---|
+| Oso blanco de los fiordos | 2 · 3 | `oso_blanco_skandia` (invierno y primavera, peso 5) | nada; «Rompehielos» tira al agua («en el agua» + ralentizado) |
+| Draugr | 3 · 6 | `draugr_skandia` (de noche, peso 7, 1-2) | muerto alzado; resiste lo físico no mágico salvo hierro frío, al que es vulnerable; crece a media vida (lo lleva el DM); rito de sal y fuego |
+| Trol de escarcha | 3 · 6 | `trol_escarcha_skandia` (invierno, peso 4) | regenera 10 PV salvo fuego (lo aplica el DM, como el Troll de ciénaga); inmune al frío |
+| Jötunn | 4 · 10 | `jotunn_skandia` (invierno, peso 2) | roca y ventisca; habla, negocia y acepta tributo (lo lleva el DM) |
+| Hafgufa | 5 · 16 | `hafgufa_skandia` (solo en mar abierto, peso 1) | parece una isla; ola, vaho y tragado (una persona); el daño a la nave lo aplica el DM con `nave` |
+
+El **Ulfhedinn**, el **Hombre oso** y el **Wendigo** (de las hambrunas del Largo Invierno) también salen en las islas (`ulfhedinn_skandia`, `hombre_oso_skandia`, `wendigo_skandia`). Sin ilustraciones: se muestra el recurso por defecto.
+
+### La Salida en la costa de Velmora (solo partidas nuevas, `reglas_skandia` 1)
+
+Tres encuentros en Aldenmar y las Ciénagas de Hollín, peso 0,7 cada uno (otoño ×2, resto ×0,5): `nave_skandia` (saqueadores; se pagan, se contratan o se les disuade), `banda_skandia` (buscan contrato) y `naufragos_skandia` (hambrientos; se les puede ayudar). Los skandios son gente, no villanos. A nivel 5 rondan el 10 % de los sorteos en el otoño de Aldenmar y el 3 % en primavera (Hollín, 6 % y 1 %). Sin el interruptor, el sorteo fuera de Skandia es idéntico al anterior.
 
 ## Falsa hidra (Ciénagas de Hollín y ríos; propuesta a confirmar)
 
@@ -152,6 +174,8 @@ Las plantillas nuevas llevan `exclusiva: true`: **solo entran en el sorteo en su
 | `hielo_fiordo` | Skandia | entorno | 1 | hielo quebradizo sobre un fiordo |
 | `wyverno_skandia` | Skandia | monstruos | 3 | ataque de wyrm: Wyverno (bestiario) |
 | `dragon_skandia` | Skandia | monstruos | 4 | ataque de dragón: Dragón joven de ceniza (bestiario), invierno, peso 1 |
+| `oso_blanco_skandia`, `draugr_skandia`, `trol_escarcha_skandia`, `jotunn_skandia`, `hafgufa_skandia` | Skandia | fauna / no-muertos / monstruos | 2-5 | las cinco autóctonas |
+| `ulfhedinn_skandia`, `hombre_oso_skandia`, `wendigo_skandia` | Skandia | monstruos | 4 | criaturas del continente |
 
 Cada región tiene su bonus de familias en `BONUS_REGION` (`Califato`, `Skandia`). Se corrigió además un detalle de redondeo del sorteo: una tirada de 1000 ya no puede elegir una plantilla vetada por el tope de peligro (antes solo podía caer en la última de la tabla, que siempre era de peligro 1).
 
