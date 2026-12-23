@@ -2,6 +2,11 @@
 
 Decisión del usuario; **cifras = propuesta a confirmar** (medidas en `docs/BALANCE.md`, §47 «Subclases del Flagelante»). Solo **partidas nuevas**: `nuevaPartida()` escribe `reglas_subclases: 1` y el personaje lo hereda de su partida al crearse (patrón de `reglas_armadura`). Sin el interruptor no se puede elegir subclase y todo lo de aquí devuelve «nada»: los Flagelantes de partidas empezadas antes, la partida de Varok y Haldor y las pruebas anteriores no cambian. `normalizarPartida` nunca lo activa.
 
+## Decisiones confirmadas por el usuario
+
+- La subclase se elige **una sola vez y no se cambia**.
+- La Merced **cura a otros, pero no a sí misma** (Mano piadosa, Bálsamo de dolor e Intercesión). El Contacto con la sangre, del Flagelante base, la sigue curando como a cualquier Flagelante.
+
 ## Cómo se elige
 
 - **Nivel real 3** (`NIVEL_SUBCLASE`, excepción documentada al desplazamiento de `nvl()`, como la Presa marcada del Cazador: un hueco hasta el nivel 7 sería peor).
@@ -44,6 +49,10 @@ Las cifras viven en `TABLA_SUB` (`src/subclases_flagelante_base.ts`); la mecáni
 - **Finta ebria** (rango 2, acción adicional, 3/descanso corto, 4 en el rango 4; `usar_recurso {objetivo}`): Acrobacias contra el mejor de Atletismo o Acrobacias del enemigo a su alcance; si gana, su siguiente ataque contra él tiene **ventaja** (la que ya existe como «ayuda»).
 - **Remolino de borracho** (rango 3, acción adicional, 2/descanso corto, 3 en el rango 4): como la finta y, si gana, desplaza al enemigo **3 m** (4,5 m en el rango 4) lejos de él (no a criaturas de peligro 4 o más).
 - **Tambaleo** (rango 3): con dolor 3 o más (2 en el rango 4), el **primer ataque cuerpo a cuerpo de cada asalto** contra él tiene desventaja.
+
+## Equilibrio con ataques de oportunidad
+
+`tests/balance/simular.ts --subclase --oportunidad` mide con movimiento y ataques de oportunidad (modelo, supuestos y cifras en `docs/BALANCE.md`, §47.1). Con n=1000 por celda, niveles 5, 9, 13 y 17 y dos semillas, con y sin dureza, las cuatro subclases quedan dentro de ±8 puntos de victoria del Flagelante base (máximo +2,9, Dragón en el 17). El **Maestro borracho sigue casi plano** (de −0,3 a +1,2): en ese modelo hay pocos ataques de oportunidad y el Remolino no le suma. El simulador no mide sus usos tácticos fuera del combate en campo abierto (pasillos, rescates, rodear).
 
 ## Dónde está cada cosa
 

@@ -130,7 +130,6 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(/ERROR/.test(r3) && /ya gastó/.test(r3), "sin usos no se puede", r3.slice(0, 100));
   b.E("descanso", { tipo: "corto" });
   t(!/ERROR/.test(usa(b, "Bálsamo de dolor", { objetivo: "Aldo" })), "el descanso corto devuelve los usos");
-  t(/ERROR/.test(usa(b, "Bálsamo de dolor", { objetivo: "Vel" })) || true, "(no se cura a sí mismo)");
   const lejos = mk({ nivel: N6, sub: "Merced" }); lejos.E("plano", { poner: [{ nombre: "Aldo", ref: "Vel", direccion: "E", metros: 8 }] }); lejos.a().pv = 10;
   const rl = usa(lejos, "Bálsamo de dolor", { objetivo: "Aldo" });
   t(/ERROR/.test(rl) && /llega a 2 m/.test(rl), "tiene que estar a su alcance (2 m)", rl.slice(0, 100));
@@ -147,6 +146,14 @@ const nuevoAsalto = (m: M) => { m.E("siguiente_asalto", {}); };
   t(recursosDe(largo.v()).find((r) => r.def.nombre === "Intercesión")!.gastados === 1, "el descanso corto NO devuelve la Intercesión");
   largo.E("descanso", { tipo: "largo" });
   t(recursosDe(largo.v()).find((r) => r.def.nombre === "Intercesión")!.gastados === 0, "el largo, sí");
+  // decisión confirmada por el usuario: la Merced cura a otros, nunca a sí misma
+  const yo = mk({ nivel: N17, sub: "Merced" }); yo.v().pv = 10;
+  const g6 = golpe(yo);
+  t(!/Mano piadosa/.test(g6.r), "la Mano piadosa no cura a la propia Merced, aunque sea el único herido (su Contacto con la sangre es del Flagelante base y sigue igual)");
+  const antesYo = yo.v().pv;
+  const rb = usa(yo, "Bálsamo de dolor", { objetivo: "Vel" }), ri0 = usa(yo, "Intercesión", { objetivo: "Vel" });
+  t(/ERROR/.test(rb) && /otro aliado/.test(rb) && /ERROR/.test(ri0) && /otro aliado/.test(ri0) && yo.v().pv === antesYo, "ni el Bálsamo de dolor ni la Intercesión se usan sobre sí misma", rb.slice(0, 100));
+  t(recursosDe(yo.v()).filter((r) => /Bálsamo|Intercesión/.test(r.def.nombre)).every((r) => !r.gastados), "y el intento rechazado no gasta usos");
   // rango 4: la Mano piadosa cura a dos
   const c = mk({ nivel: N17, sub: "Merced" }); c.a().pv = 10; c.v().pv = 20;
   t(recursosDe(c.v()).find((r) => r.def.nombre === "Intercesión")!.max === 2 && recursosDe(c.v()).find((r) => r.def.nombre === "Bálsamo de dolor")!.max === 3, "rango 4: más usos de Bálsamo e Intercesión");

@@ -32,6 +32,9 @@
 //     --dureza       solo la tabla de DUREZA (BALANCE §46): encuentros del sorteo real con las reglas de dureza de las partidas nuevas (nuevaPartida escribe `reglas_dureza`);
 //                    por nivel, tres columnas: «bestiario» (plantillas con criatura; + secuaces), «humanos» (plantillas con `stats`, criatura sintética con la línea del texto del encuentro) y «entero» (el sorteo de combate tal cual)
 //                    (--n-dur N · --niveles-dur 1,5,9,13 · --grupos estandar,nuevas · --modos bestiario,humanos,entero · --dureza-v N fuerza la versión del paquete (1 Moderado, 2 Duro))
+//     --oportunidad  modelo de MOVIMIENTO y ATAQUES DE OPORTUNIDAD (BALANCE §47; apagado por defecto: sin él la salida es la de siempre). Vale para cualquier tabla y para los dos bandos:
+//                    velocidad real (plano {mover}), trabado = dentro del alcance del rival, cambio de objetivo (lanzador/tirador o rival a la mitad de PV), retirada del malherido y un ataque de
+//                    oportunidad por asalto y combatiente (provocados() del motor + el alcance de 4-6 m del Yo astral). El Maestro borracho usa además el Remolino (--sin-remolino lo quita)
 //     --sin-dureza   la partida NO lleva `reglas_dureza` (la base de BALANCE hasta §44 se midió así; sin esta opción las partidas del simulador son las de hoy: Duro)
 //   Depuración: BALANCE_DEBUG=1 (rechazos y combates sin final) · BALANCE_TRACE=1 (cada ataque, resumido)
 //
@@ -42,8 +45,8 @@
 //  - Nadie lanza hechizos ni usa habilidades especiales (ni PJ ni criaturas: aliento, canto de sirena, regeneración manual,
 //    habilidad_criatura, presagios, guaridas…). Los Hechiceros pelean con su bastón: son un lastre.
 //  - Nadie usa maniobras (agarrar, empujar…), ni furia explícita, ni curación, ni descansos, ni objetos, ni Segundo aliento.
-//  - Política fija: se coloca (teletransporte en el plano) junto al enemigo más cercano y ataca al de menos PV al alcance.
-//  - Sin aproximación, sin ataques de oportunidad, sin cobertura, sin sorpresa, sin terreno.
+//  - Política fija (sin --oportunidad): se coloca (teletransporte en el plano) junto al enemigo más cercano y ataca al de menos PV al alcance; sin aproximación ni ataques de oportunidad.
+//  - Sin cobertura, sin sorpresa, sin terreno.
 //  - Un PJ a 0 PV queda fuera (no se tiran salvaciones contra la muerte ni lo estabilizan).
 //  - Sin objetos mágicos ni mejoras de equipo por nivel: la CA de los PJ es fija por clase (tabla CA_CLASE).
 import { nuevaPartida, normalizarPartida, type Partida, type Personaje } from "../../src/estado.ts";
@@ -57,7 +60,12 @@ import { PERSONALIDADES } from "../../src/personalidades.ts";
 import { rumbo } from "../../src/espacio.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
-import { blancosRafaga } from "../../src/subclases_flagelante_base.ts";
+import { blancosRafaga, sinProvocar } from "../../src/subclases_flagelante_base.ts";
+import { alcanceExtra } from "../../src/subclases_flagelante.ts";
+import { instantanea, provocados } from "../../src/acciones.ts";
+import { localizar, puedeActuar, turnoDe } from "../../src/combate.ts";
+import { velocidadDe } from "../../src/velocidad.ts";
+import { arteDeCombatiente, maestriaDe } from "../../src/estilos_base.ts";
 import { tributoVoto } from "../../src/votos_base.ts";
 import { gradoHaema, TABLA_CESTOS, TABLA_HAEMA } from "../../src/runas_haema_base.ts";
 import { AJUSTE as AJUSTE_ART } from "../../src/artificiero_base.ts";
@@ -74,6 +82,12 @@ const RAPIDO = flag("rapido");
 const N = Number(opt("n", RAPIDO ? "20" : "60"));
 const SEMILLA = Number(opt("semilla", "1"));
 const SOLO_PRIMERO = flag("solo-primero");
+const OPORTUNIDAD = flag("oportunidad");
+/** --oportunidad: PV (fracción) a partir de los que un combatiente se considera malherido y se retira; clases que cuentan como lanzador/tirador. */
+const MALHERIDO = 0.25;
+const LANZADORES = new Set(["Hechicero", "Cantor de Pira", "Druida", "Artificiero"]);
+/** Contadores del modelo de movimiento (suma de toda la ejecución; se imprimen al final). */
+const MOV = { ataques: 0, impactosPosibles: 0, retiradas: 0, destrabadas: 0, cambios: 0, remolinos: 0, discrepancias: 0, porQuien: {} as Record<string, number> };
 const NIVELES = opt("niveles", "1,5,9,13").split(",").map(Number);
 const MAX_ASALTOS = 20;
 
@@ -223,6 +237,13 @@ const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 &
 
 function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   const { E, pjs } = sc;
+  if (OPORTUNIDAD) { // misma formación, escrita directamente en el plano: plano {poner} de «Lobo 2» borra a «Lobo» (coincidencia parcial de nombres) y con movimiento real nadie podría volver a alcanzarlo
+    const puntos: Record<string, { x: number; y: number; tipo: "pj" | "pnj" }> = {};
+    [[0, 0], [1.5, 0], [0, 1.5], [1.5, 1.5]].forEach(([x, y], i) => { if (pjs[i]) puntos[pjs[i]] = { x, y, tipo: "pj" }; });
+    enemigos.forEach((n, i) => { puntos[n] = { x: 2 * i, y: -metros, tipo: "pnj" }; });
+    sc.p.plano = { escena: "arena", puntos };
+    return;
+  }
   E("plano", { escena: "arena", poner: [{ nombre: pjs[0] }] });
   const rel: [string, string, string][] = [[pjs[1], pjs[0], "E"], [pjs[2], pjs[0], "S"], [pjs[3], pjs[1], "S"]];
   E("plano", { poner: rel.map(([n, ref, dir]) => ({ nombre: n, ref, direccion: dir, metros: 1.5 })) });
@@ -233,6 +254,8 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
+  const tirador: Record<string, boolean> = {}; // criaturas con algún ataque a distancia en su ficha (solo lo usa --oportunidad)
+  for (const d of defs) tirador[d.nombre] = d.def.ataques.some((l) => /a distancia|\d+\/\d+ m/i.test(l));
   for (const d of defs) {
     const r = E("aparecer_criatura", { nombre: d.nombre, ...(buscarCriatura(d.def.nombre) ? { plantilla: d.def.nombre } : { definicion: d.def }), repetir: true });
     if (r.error) anotar(`aparecer_criatura rechazado (${d.def.nombre}): ${r.contenido.slice(0, 80)}`);
@@ -281,6 +304,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   };
   /** Se coloca junto al rival más cercano y devuelve los rivales al alcance (≤ 2 m), el de menos PV primero. */
   const acercarse = (yo: string, rivales: string[]): string[] => {
+    if (OPORTUNIDAD) return colocar(yo, rivales);
     if (!rivales.length) return [];
     let cerca = rivales.slice().sort((a, b) => dist(yo, a) - dist(yo, b))[0];
     if (dist(yo, cerca) > 1.9) {
@@ -289,6 +313,89 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     }
     return rivales.filter((r) => dist(yo, r) <= 2).sort((a, b) => pvDe(a) - pvDe(b));
   };
+  // ---------------------------------------------------------------- movimiento y ataques de oportunidad (solo --oportunidad; BALANCE §47)
+  /** Alcance cuerpo a cuerpo: 2 m, o el de los brazos astrales (la función real del motor). */
+  const alcanceDe = (n: string) => Math.max(2, alcanceExtra(p, n));
+  const fracPV = (n: string) => pvDe(n) / Math.max(1, p.personajes[n]?.pv_max ?? p.jefes[n]?.pv_max ?? p.combate?.pnj?.[n]?.pv_max ?? 1);
+  const puedeAun = (n: string) => pvDe(n) > 0 && puedeActuar(localizar(p, n)) === null;
+  const rivalesDe = (n: string) => (nombres.includes(n) ? blancos() : vivosEnem());
+  /** Trabado: rivales que pueden actuar y me tienen dentro de SU alcance. */
+  const trabadoCon = (n: string) => rivalesDe(n).filter((r) => puedeAun(r) && dist(n, r) <= alcanceDe(r));
+  /** ¿Se mueve sin provocar? (los mismos predicados que usa provocados() del motor). */
+  const exento = (n: string) => { const c = localizar(p, n); return !!turnoDe(p, n).retirada || (!!arteDeCombatiente(c, "danza") && maestriaDe(c) === 3) || (c.tipo === "pj" && sinProvocar(c.p)); };
+  /** Quién tendría ataque de oportunidad si «n» acabara en «hasta». */
+  const amenazas = (n: string, hasta: { x: number; y: number }) => exento(n) ? [] : trabadoCon(n).filter((r) => { const q = pos(r)!; return !turnoDe(p, r).reaccion && Math.hypot(hasta.x - q.x, hasta.y - q.y) > alcanceDe(r); });
+  const restante = (n: string) => Math.max(0, velocidadDe(p, localizar(p, n)).metros - (turnoDe(p, n).movido ?? 0));
+  /** Se mueve con plano {mover} (el motor recorta a la velocidad) y se resuelven los ataques de oportunidad. */
+  const moverYCobrar = (n: string, como: { hacia?: string; de?: string; metros: number }) => {
+    if (como.metros < 0.5) return; // el mínimo de plano {mover}
+    for (const k of nombres) if (!p.jefes[k]) delete p.plano!.puntos[k]; // los caídos salen del plano (si no, su punto se confunde con otro de nombre parecido)
+    const antes = instantanea(p);
+    const previsto = trabadoCon(n); // trabados ANTES de moverse (para el alcance largo)
+    const encima = como.de && dist(n, como.de) < 0.05; // en el mismo punto no hay «lejos de»: sale hacia el norte
+    const r = E("plano", { mover: [{ nombre: n, ...(encima ? { direccion: DIRECCIONES[0], metros: como.metros } : como) }] });
+    if (r.error) { anotar(`plano mover rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`); return; }
+    // Hasta 2 m decide el motor (provocados); con más alcance (Yo astral) el motor aún usa 2 m, así que se comprueba aquí con el alcance real.
+    const normales = [...r.contenido.matchAll(/sale del alcance de (.+?) sin retirarse/g)].map((m) => m[1]).filter((o) => alcanceDe(o) <= 2);
+    const largos = exento(n) ? [] : previsto.filter((o) => alcanceDe(o) > 2 && !turnoDe(p, o).reaccion && dist(n, o) > alcanceDe(o));
+    for (const o of new Set([...normales, ...largos])) {
+      if (pvDe(n) <= 0 || !puedeAun(o) || turnoDe(p, o).reaccion) continue;
+      const q = p.personajes[o], a = ataques[o];
+      let d: Record<string, unknown> = {};
+      if (q) { const t = sc.plantillas[o], am = Math.max(mod(q.atributos.fue), mod(q.atributos.des)); d = { arma: t.principalArma, dano: `${t.dado}${am >= 0 ? "+" : ""}${am}` }; }
+      else if (a) d = { arma: a.arma, dano: a.dano, ...(a.tipo ? { tipo_dano: a.tipo } : {}) };
+      const g = llamar("atacar", { atacante: o, objetivo: n, ...d, reaccion: true });
+      if (!g.error) { MOV.ataques++; const k = q ? q.clase : nombres.includes(o) ? "criaturas" : "invocados"; MOV.porQuien[k] = (MOV.porQuien[k] ?? 0) + 1; contragolpes(g.contenido); }
+    }
+    if (provocados(p, antes).length && exento(n)) MOV.discrepancias++; // el motor y el simulador deben coincidir en quién está exento
+  };
+  const esLanzador = (n: string) => (p.personajes[n] ? LANZADORES.has(p.personajes[n].clase) : !!tirador[n]);
+  /** Prioridad de blanco, la misma para los dos bandos: lanzador o tirador primero y, después, el de menos PV. */
+  const porPrioridad = (a: string, b: string) => Number(esLanzador(b)) - Number(esLanzador(a)) || pvDe(a) - pvDe(b);
+  /** Elige blanco, se mueve si hace falta y devuelve los rivales al alcance, el elegido primero. */
+  const colocar = (yo: string, rivales: string[]): string[] => {
+    if (!rivales.length || pvDe(yo) <= 0) return [];
+    const R = alcanceDe(yo), parada = R - 0.5;
+    const enAlcance = () => rivales.filter((r) => pvDe(r) > 0 && dist(yo, r) <= R).sort(porPrioridad);
+    const marcado = turnoDe(p, yo).ayuda?.contra; // Finta ebria, ayudar: se prefiere al blanco marcado
+    const q = rivales.slice().sort(porPrioridad);
+    let ahora = enAlcance();
+    const quedan = restante(yo);
+    const llego = (r: string) => dist(yo, r) <= parada + quedan;
+    let meta: string | undefined;
+    if (marcado && ahora.includes(marcado)) return [marcado, ...ahora.filter((x) => x !== marcado)];
+    if (marcado && q.includes(marcado) && llego(marcado)) meta = marcado;
+    else if (quedados.has(yo) && !trabadoCon(yo).length && sanos(yo)) return ahora; // se retiró: no vuelve a la refriega mientras quede un aliado entero
+    else if (!ahora.length) meta = q.find(llego) ?? rivales.slice().sort((a, b) => dist(yo, a) - dist(yo, b))[0];
+    else {
+      const a = ahora[0], b = q.find((r) => !ahora.includes(r) && llego(r));
+      if (b && ((esLanzador(b) && !esLanzador(a)) || pvDe(b) <= pvDe(a) / 2)) {
+        const x = pos(yo)!, y = pos(b)!, d = dist(yo, b), f = Math.max(0, d - parada) / d;
+        if (!amenazas(yo, { x: x.x + (y.x - x.x) * f, y: x.y + (y.y - x.y) * f }).length || fracPV(yo) > 0.5) { meta = b; MOV.cambios++; } // solo se arriesga a un golpe de oportunidad con más de la mitad de PV
+      }
+    }
+    if (!meta) return ahora;
+    if (dist(yo, meta) > R) moverYCobrar(yo, { hacia: meta, metros: Math.min(quedan, dist(yo, meta) - parada) });
+    if (pvDe(yo) <= 0) return [];
+    ahora = enAlcance();
+    return ahora.includes(meta) ? [meta, ...ahora.filter((x) => x !== meta)] : ahora;
+  };
+  /** Aliados de «n» en pie y no malheridos. */
+  const sanos = (n: string) => (nombres.includes(n) ? vivosEnem() : vivosPJ()).some((x) => x !== n && fracPV(x) > MALHERIDO);
+  const quedados = new Set<string>(); // ya se retiraron (una vez por combate)
+  /** ¿Le toca retirarse? Malherido, trabado, sin haberlo hecho antes y con algún aliado entero. */
+  const debeRetirarse = (n: string) => OPORTUNIDAD && !quedados.has(n) && pvDe(n) > 0 && fracPV(n) <= MALHERIDO && trabadoCon(n).length > 0 && sanos(n) && restante(n) > 0;
+  /** Se aleja del rival más cercano. Si nadie le cobraría el movimiento, ataca antes (golpea); si no, primero se destraba (accion_combate retirarse, gasta su acción). */
+  const retirarse = (n: string, golpea: () => void) => {
+    const huye = () => { const c = trabadoCon(n).sort((a, b) => dist(n, a) - dist(n, b))[0]; if (c) moverYCobrar(n, { de: c, metros: restante(n) }); };
+    quedados.add(n); MOV.retiradas++;
+    const x = pos(n)!, c = trabadoCon(n).sort((a, b) => dist(n, a) - dist(n, b))[0], y = pos(c)!, d = dist(n, c), m = restante(n);
+    const [ux, uy] = d < 0.05 ? [0, -1] : [(x.x - y.x) / d, (x.y - y.y) / d];
+    if (!amenazas(n, { x: x.x + ux * m, y: x.y + uy * m }).length) { golpea(); if (pvDe(n) > 0 && !fin()) huye(); }
+    else { const r = E("accion_combate", { quien: n, accion: "retirarse" }); if (r.error) { anotar(`retirarse rechazado: ${r.contenido.slice(0, 80)}`); golpea(); return; } MOV.destrabadas++; huye(); }
+  };
+  /** Al empezar su turno caduca la retirada del anterior (el motor solo la borra cuando ataca o usa una acción: ver BALANCE §47). */
+  const empiezaTurno = (n: string) => { if (OPORTUNIDAD) delete turnoDe(p, n).retirada; };
   const contragolpes = (txt: string) => {
     for (const m of txt.matchAll(/atacar \{atacante: «([^»]+)», objetivo: «([^»]+)», reaccion: true/g)) {
       const [, quien, contra] = m;
@@ -321,13 +428,20 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const turnoPJ = (n: string) => {
     const pj = p.personajes[n], t = sc.plantillas[n];
     if (!vivoPJ(pj)) return;
+    empiezaTurno(n);
     if (opciones.cestos && pj.clase === "Flagelante" && !pj.cestos) E("usar_recurso", { quien: n, recurso: "Cestos de sangre" }); // si ya no quedan usos o ya usó la acción adicional, el motor lo rechaza y no pasa nada
     if (opciones.subclase && pj.clase === "Flagelante" && pj.subclase) { // rasgos de subclase al empezar el turno; el motor rechaza lo que no toca (sin usos, sin rango, fuera de alcance) y no pasa nada
       const U = (d: object) => E("usar_recurso", { quien: n, ...d });
       const vivos = vivosEnem().sort((a, b) => pvDe(a) - pvDe(b));
       if (pj.subclase === "astral" && vivos.length) { const o = vivos.filter((x) => dist(n, x) <= 9).slice(0, blancosRafaga(pj)); if (o.length) U({ recurso: "Ráfaga astral", objetivos: o }); }
       else if (pj.subclase === "dragon" && vivos.length) { const o = vivos.filter((x) => dist(n, x) <= 6).slice(0, 3); if (o.length) U({ recurso: "Aliento ascendente", objetivos: o }); }
-      else if (pj.subclase === "borracho" && vivos.length) { const o = acercarse(n, vivos)[0]; if (o) U({ recurso: "Finta ebria", objetivo: o }); }
+      else if (pj.subclase === "borracho" && vivos.length) {
+        const o = acercarse(n, vivos)[0];
+        if (o) { // con --oportunidad usa además el Remolino (rango 3): la finta que desplaza; si no le quedan usos, la Finta
+          if (OPORTUNIDAD && !flag("sin-remolino") && !U({ recurso: "Remolino de borracho", objetivo: o }).error) MOV.remolinos++;
+          else U({ recurso: "Finta ebria", objetivo: o });
+        }
+      }
       else if (pj.subclase === "merced") {
         const caido = pjs.find((x) => x !== n && !p.personajes[x].condiciones.includes("muerto") && p.personajes[x].pv <= 0);
         if (caido) U({ recurso: "Intercesión", objetivo: caido });
@@ -335,6 +449,12 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
         if (herido) U({ recurso: "Bálsamo de dolor", objetivo: herido });
       }
     }
+    if (pj.pv <= 0) return; // (un ataque de oportunidad al acercarse)
+    if (debeRetirarse(n)) { retirarse(n, () => atacarPJ(n)); return; }
+    atacarPJ(n);
+  };
+  const atacarPJ = (n: string) => {
+    const pj = p.personajes[n], t = sc.plantillas[n];
     const am = Math.max(mod(pj.atributos.fue), mod(pj.atributos.des)); // el motor ataca con el mayor de FUE o DES
     const dano = `${t.dado}${am >= 0 ? "+" : ""}${am}`;
     let granadaUsada = false;
@@ -389,7 +509,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
       if (r.error) break;
       contragolpes(r.contenido);
     }
-    if (t.dosArmas && !cantoUsado && ultimo && (p.jefes[ultimo]?.pv ?? 0) > 0 && vivoPJ(pj) && !fin()) {
+    if (t.dosArmas && !cantoUsado && ultimo && (p.jefes[ultimo]?.pv ?? 0) > 0 && vivoPJ(pj) && !fin() && (!OPORTUNIDAD || dist(n, ultimo) <= alcanceDe(n))) {
       const r = llamar("atacar", { atacante: n, objetivo: ultimo, mano_secundaria: true, dano: `${t.dadoSec}${am >= 0 ? "+" : ""}${am}` });
       if (!r.error) contragolpes(r.contenido);
     }
@@ -397,8 +517,13 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   const turnoCriatura = (n: string) => {
     const j = p.jefes[n];
     if (!j || j.pv <= 0) return;
+    empiezaTurno(n);
+    if (debeRetirarse(n)) { retirarse(n, () => atacarCriatura(n)); return; }
+    atacarCriatura(n);
+  };
+  const atacarCriatura = (n: string) => {
     const a = ataques[n];
-    for (let k = 0; k < a.veces && !fin(); k++) {
+    for (let k = 0; k < a.veces && !fin() && (p.jefes[n]?.pv ?? 0) > 0; k++) {
       const alcance = acercarse(n, blancos());
       if (!alcance.length) break;
       const r = llamar("atacar", { atacante: n, objetivo: alcance[0], arma: a.arma, dano: a.dano, ...(a.tipo ? { tipo_dano: a.tipo } : {}) });
@@ -822,7 +947,7 @@ function tablaFlagelante() {
   resultados.flagelante = salida;
 }
 
-/** Subclases del Flagelante (BALANCE §46): el grupo con un Flagelante (sustituye al último PJ) sin subclase y con cada una, contra el mismo grupo con otras clases en ese puesto; mismos dados y encuentros. */
+/** Subclases del Flagelante (BALANCE §47): el grupo con un Flagelante (sustituye al último PJ) sin subclase y con cada una, contra el mismo grupo con otras clases en ese puesto; mismos dados y encuentros. */
 function tablaSubclases() {
   const nm = Number(opt("n-sub", String(Math.max(N, RAPIDO ? 200 : 600))));
   const niveles = opt("niveles-sub", "5,9,13").split(",").map(Number);
@@ -902,4 +1027,5 @@ console.log(anomalias.size ? `\nANOMALÍAS (${anomalias.size}):\n${[...anomalias
 resultados.errores = errores;
 const j = opt("json", "");
 if (j) writeFileSync(j, JSON.stringify(resultados, null, 1));
+if (OPORTUNIDAD) console.log(`\nMOVIMIENTO (--oportunidad): ataques de oportunidad ${MOV.ataques} (${Object.entries(MOV.porQuien).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}) · retiradas ${MOV.retiradas} (${MOV.destrabadas} destrabándose) · cambios de objetivo ${MOV.cambios} · Remolinos ${MOV.remolinos} · discrepancias con provocados() ${MOV.discrepancias}`);
 console.log(`\nTiempo total: ${seg()}`);
