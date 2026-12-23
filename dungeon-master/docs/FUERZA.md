@@ -44,7 +44,8 @@ Lo aplica el programa en `atacar` cuando la criatura **hiere** (daño mayor que 
 | Ghul de las fosas | Mordisco | 1 | 10 | la de su Toque paralizante |
 
 El Wendigo tiene Garras (x2) y Mordisco: drena el mordisco, el ataque con el que se alimenta. El texto del bestiario solo lo
-menciona en partidas con la regla. Una criatura inventada por el DM no drena.
+menciona en partidas con la regla. Una criatura inventada por el DM no drena. Un PNJ del combate con ficha de criatura
+(`pnj[].criatura`) drena igual que ella.
 
 ## Límite
 Habiendo perdido Fuerza, con FUE efectiva 3 o menos: **«inconsciente (sin fuerzas)»**. Es una causa propia: no muere, no hace
