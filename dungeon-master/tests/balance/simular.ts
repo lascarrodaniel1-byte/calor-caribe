@@ -63,8 +63,7 @@ import { nvl } from "../../src/niveles.ts";
 import { AJUSTE_SEGADOR, DEUDA_COBRO, maxInvocaciones, multiplicadorDeuda, segadorNuevo } from "../../src/segador_base.ts";
 import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
-import { blancosRafaga, sinProvocar } from "../../src/subclases_flagelante_base.ts";
-import { alcanceExtra } from "../../src/subclases_flagelante.ts";
+import { alcanceAstral, blancosRafaga, sinProvocar } from "../../src/subclases_flagelante_base.ts";
 import { instantanea, provocados } from "../../src/acciones.ts";
 import { localizar, puedeActuar, turnoDe } from "../../src/combate.ts";
 import { velocidadDe } from "../../src/velocidad.ts";
@@ -321,7 +320,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   };
   // ---------------------------------------------------------------- movimiento y ataques de oportunidad (solo --oportunidad; BALANCE §47)
   /** Alcance cuerpo a cuerpo: 2 m, o el de los brazos astrales (la función real del motor). */
-  const alcanceDe = (n: string) => Math.max(2, alcanceExtra(p, n), p.personajes[n] && /guada[ñn]a de neter/i.test(p.personajes[n].manos?.principal ?? "") ? 3 : 0);
+  const alcanceDe = (n: string) => Math.max(2, p.personajes[n] ? alcanceAstral(p.personajes[n]) : 0, p.personajes[n] && /guada[ñn]a de neter/i.test(p.personajes[n].manos?.principal ?? "") ? 3 : 0);
   const fracPV = (n: string) => pvDe(n) / Math.max(1, p.personajes[n]?.pv_max ?? p.jefes[n]?.pv_max ?? p.combate?.pnj?.[n]?.pv_max ?? 1);
   const puedeAun = (n: string) => pvDe(n) > 0 && puedeActuar(localizar(p, n)) === null;
   const rivalesDe = (n: string) => (nombres.includes(n) ? blancos() : vivosEnem());
