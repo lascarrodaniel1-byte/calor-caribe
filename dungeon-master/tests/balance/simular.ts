@@ -71,7 +71,7 @@ import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { alcanceAstral, blancosRafaga, sinProvocar } from "../../src/subclases_flagelante_base.ts";
 import { instantanea, provocados } from "../../src/acciones.ts";
-import { localizar, puedeActuar, turnoDe } from "../../src/combate.ts";
+import { localizar, puedeActuar, turnoDe, ataquesDeCriatura } from "../../src/combate.ts";
 import { velocidadDe } from "../../src/velocidad.ts";
 import { arteDeCombatiente, maestriaDe } from "../../src/estilos_base.ts";
 import { tributoVoto } from "../../src/votos_base.ts";
@@ -620,7 +620,9 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
   };
   const atacarCriatura = (n: string) => {
     const base = ataques[n];
-    for (let k = 0; k < base.veces && !fin() && (p.jefes[n]?.pv ?? 0) > 0; k++) {
+    // Una cabeza cortada es un ataque menos (cabezas.ts): sin este tope el motor rechazaba los sobrantes («Falsa hidra ya ha actuado»).
+    const veces = () => { const j = p.jefes[n]; return j?.definicion.cabezas ? Math.min(base.veces, ataquesDeCriatura(j.definicion, j.cabezas)) : base.veces; };
+    for (let k = 0; !fin() && (p.jefes[n]?.pv ?? 0) > 0 && k < veces(); k++) {
       const a = (k === 0 && opciones.primero?.[n]) || base;
       const alcance = acercarse(n, blancos());
       if (!alcance.length) break;
