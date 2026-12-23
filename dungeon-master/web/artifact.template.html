@@ -585,6 +585,7 @@
         <small class="nota-linea" id="linea-nota"></small>
       </div>
       <label class="control" for="repaso" title="Tras cada turno, el DM repasa si registró lo que narró y lo que el programa detecta que falta, y completa lo que falte. Gasta un poco más.">Repaso <input type="checkbox" id="repaso" checked></label>
+      <label class="control" for="voluntario" id="control-voluntario" title="Mientras estés conectado, los turnos de toda la mesa los narra tu página y gastan TUS usos de Claude; los demás no gastan. Solo tú puedes ofrecerte, y puedes dejarlo cuando quieras." hidden>🎙 Narrar todo con mis usos <input type="checkbox" id="voluntario"></label>
       <button class="boton sobrio" id="ver-tutorial" type="button">Cómo jugar</button>
       <button class="boton sobrio" id="ver-consumo" type="button" hidden title="Cuánto cuesta el DM: herramientas por turno, las más llamadas y de qué se compone lo que se le envía (solo lectura)">📊 Consumo del DM</button>
       <button class="boton sobrio" id="exportar-partida" type="button" hidden title="Guarda esta partida en un archivo para poder retomarla más tarde">📤 Exportar partida</button>
@@ -597,6 +598,7 @@
   <button class="franja" id="franja-mapa" type="button"><span id="franja-texto">📍 Sin ubicación todavía</span><span>Ver mapa</span></button>
 
   <div class="objetivo-barra" id="objetivo-barra" role="status" aria-live="polite" hidden></div>
+  <div class="objetivo-barra" id="barra-voluntario" role="status" hidden></div>
 
   <div class="cuerpo">
     <div class="arte-escena" id="arte-escena" role="status" aria-label="Criatura que aparece" hidden></div>
@@ -1036,6 +1038,11 @@
   // Mis usos de Claude se agotaron (hasta cuándo, en mi reloj): mientras tanto narran los demás.
   let sinUsos = 0;
   const agotado = () => sinUsos > Date.now();
+  // «Narrar con mis usos»: cada cual se ofrece solo a sí mismo, y dura lo que dure esta pestaña (una recarga lo conserva; cerrar, no).
+  let voluntarioDesde = 0;
+  try { voluntarioDesde = Number(sessionStorage.getItem("velmora-voluntario")) || 0; } catch { /* sin almacenamiento: empieza apagado */ }
+  const voluntarioActivo = () => { const t = ahora(); return jugadores.filter((j) => j.voluntario && !j.sinUsos && T.activo(j, t)).sort((a, b) => a.voluntario - b.voluntario || (a.id < b.id ? -1 : 1))[0] || null; };
+  const voluntarioAjeno = () => { const v = voluntarioActivo(); return v && v.id !== miId ? v : null; };
   const ERRORES_DE_USOS = { rate_limited: 600000, quota_exceeded: 600000, sampling_disabled: 3600000 };
   let reintentoPendiente = false; // mi acción quedó esperando porque otro narraba: hay que volver a intentarlo al terminar
   let titular = "";         // quién somos al pedir el turno de narrador
@@ -1176,7 +1183,7 @@
         btn.className = "boton";
         btn.type = "button";
         btn.textContent = "Que el DM responda";
-        btn.onclick = () => narrarCola();
+        btn.onclick = () => narrarCola(true); // pedirlo a mano es decidir gastar los usos propios
         c.append(btn);
       }
       frag.append(c);
@@ -1284,7 +1291,7 @@
         const sentados = await reintentar(() => db.collection("jugadores").get());
         entrada = Math.max(Date.now(), ...sentados.docs.map((d) => Number(d.data().entrada) || 0).map((x) => x + 1));
       }
-      await db.doc("jugadores/" + miId).set({ nombre, entrada, visto: Date.now(), ...(agotado() ? { sinUsos: 1 } : {}) });
+      await db.doc("jugadores/" + miId).set({ nombre, entrada, visto: Date.now(), ...(agotado() ? { sinUsos: 1 } : voluntarioDesde ? { voluntario: voluntarioDesde } : {}) });
     }).catch(() => { /* sin permiso: ya avisa enviar() */ }));
     return true;
   }
@@ -1439,6 +1446,11 @@
     const conectados = lista.filter((j) => T.activo(j, t));
     const turnos_ = porTurnos();
     const toca = quienToca();
+    const vol = voluntarioActivo();
+    $("control-voluntario").hidden = !sample || soloLectura || !nombre;
+    $("voluntario").checked = !!voluntarioDesde;
+    $("barra-voluntario").hidden = !vol;
+    $("barra-voluntario").textContent = !vol ? "" : vol.id === miId ? "🎙 Narras tú: tus usos de Claude pagan los turnos de toda la mesa (se quita en ☰)." : `🎙 Narra ${vol.nombre} para toda la mesa: paga los turnos con sus usos de Claude.`;
     $("num-mesa").textContent = String(conectados.length || 1);
     $("ver-mesa").title = `${conectados.length || 1} conectado(s) ahora mismo`;
     $("modo-turnos").checked = orden.modo !== "libre";
@@ -1456,6 +1468,7 @@
       if (turnos_ && toca?.id === j.id) { const e = document.createElement("span"); e.className = "etiqueta"; e.textContent = turnoVivo ? "responde el DM" : "su turno"; li.append(e); }
       if (!T.activo(j, t)) { const e = document.createElement("span"); e.className = "etiqueta"; e.textContent = "ausente"; e.title = "Su personaje lo lleva el DM mientras no esté"; li.append(e); }
       else if (j.sinUsos) { const e = document.createElement("span"); e.className = "etiqueta"; e.textContent = "sin usos"; e.title = "Se le agotaron los usos de Claude: narran los demás"; li.append(e); }
+      if (vol?.id === j.id) { const e = document.createElement("span"); e.className = "etiqueta"; e.textContent = "🎙 narra"; e.title = "Sus usos de Claude pagan los turnos de toda la mesa"; li.append(e); }
       ul.append(li);
     }
     marcarFichasAusentes();
@@ -2526,8 +2539,28 @@
     return false;
   }
   /** Si mi acción se quedó esperando, y ya nadie narra, se vuelve a intentar sola (sin tener que pulsar nada). */
+  // ---- narrador voluntario: el primero que se ofreció, mientras siga conectado y con usos
+  const ESPERA_VOLUNTARIO = 40000; // si en este tiempo no recoge la acción (pestaña dormida, fallo), narra quien la mandó, como siempre
+  let esperaVoluntario = 0; // desde cuándo espero a que el voluntario narre lo que yo iba a narrar
+  const intentadasVoluntario = new Set(); // lo que ya intenté como voluntario: un fallo no se reintenta en bucle gastando usos
+  function revisarVoluntario() {
+    if (narrandoYo || turnoVivo) { if (esperaVoluntario) esperaVoluntario = Date.now(); return; }
+    if (!pendientes.length) { esperaVoluntario = 0; return; }
+    if (soloLectura || !sample || agotado()) return;
+    if (voluntarioActivo()?.id === miId) {
+      const nuevas = pendientes.filter((p) => p.jid !== miId && !idsNarradas.has(p.id) && !intentadasVoluntario.has(p.id));
+      if (!nuevas.length) return;
+      for (const p of nuevas) intentadasVoluntario.add(p.id);
+      setTimeout(() => { if (!narrandoYo && !turnoVivo) narrarCola(); }, 300);
+    } else if (esperaVoluntario && (!voluntarioAjeno() || Date.now() - esperaVoluntario >= ESPERA_VOLUNTARIO)) {
+      // Se fue, se le acabaron los usos o no responde: vuelve el comportamiento de siempre.
+      esperaVoluntario = 0;
+      setTimeout(() => { if (!narrandoYo && !turnoVivo) narrarCola(true); }, 400 + Math.random() * 600);
+    }
+  }
   function comprobarReintento() {
     if (sinUsos && !agotado()) { sinUsos = 0; registrarme(); } // ya pasó el tiempo: vuelvo a intentarlo yo
+    revisarVoluntario();
     relevoDeNarrador();
     comprobarEntregaTardia();
     if (agotado()) return;
@@ -2588,8 +2621,11 @@
   // Entre pedir el turno de narrador y marcar `narrandoYo` hay esperas (red): sin este cerrojo síncrono, dos disparadores a la vez
   // (botón + temporizador, relevo, entrega tardía…) pasaban los dos, y como el candado se renueva con el mismo titular, ambos narraban lo mismo.
   let arrancandoNarrar = false;
-  async function narrarCola() {
+  async function narrarCola(forzado) {
     if (!db || narrandoYo || arrancandoNarrar || soloLectura) return;
+    // Hay un voluntario conectado y no soy yo: no gasto; espero a que lo narre.
+    if (!forzado && voluntarioAjeno()) { esperaVoluntario ||= Date.now(); return; }
+    esperaVoluntario = 0;
     if (!sample) { privados.push("Esta vista no puede usar Claude. Abre la página en claude.ai (navegador o app)."); pintar(); return; }
     const ref = db.doc("mesa/turno");
     const holder = (uid || "anon") + ":" + pestana;
@@ -3111,6 +3147,7 @@
     } finally {
       if (!repetir) soltarTurnoNarrador(ref, holder);
     }
+    if (voluntarioAjeno()) { soltarTurnoNarrador(ref, holder); esperaVoluntario = Date.now(); return ""; } // la corrección va en la cola: la repite el voluntario
     narrarCola(); // el turno de narrador ya es nuestro: se repite la acción con la corrección
     return "";
   }
@@ -4034,7 +4071,13 @@
     // Quién se ha sentado a la mesa y de quién es el turno.
     miId = (uid || miId || "j" + Math.random().toString(36).slice(2, 12)).replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 60);
     anotar("velmora-id", miId);
-    suscribir((ok, err) => db.collection("jugadores").onSnapshot(ok, err), (snap) => { jugadores = leerJugadores(snap.docs); pintarMesa(); });
+    suscribir((ok, err) => db.collection("jugadores").onSnapshot(ok, err), (snap) => { jugadores = leerJugadores(snap.docs); pintarMesa(); revisarVoluntario(); });
+    $("voluntario").addEventListener("change", () => {
+      voluntarioDesde = $("voluntario").checked ? Date.now() : 0;
+      try { sessionStorage.setItem("velmora-voluntario", String(voluntarioDesde)); } catch { /* sin almacenamiento */ }
+      if (!voluntarioDesde) intentadasVoluntario.clear();
+      registrarme();
+    });
     suscribir((ok, err) => db.doc("mesa/config").onSnapshot(ok, err), (snap) => { nivelMesa = snap.exists ? snap.data() : null; pintarNivel(); });
     suscribir((ok, err) => db.doc("mesa/control").onSnapshot(ok, err), (snap) => { controles = (snap.exists && snap.data().c) || {}; marcarFichasAusentes(); pintarMesa(); });
     suscribir((ok, err) => db.doc("mesa/orden").onSnapshot(ok, err), (snap) => { orden = leerOrden(snap.exists ? snap : null); pintarMesa(); comprobarEntregaTardia(); });
