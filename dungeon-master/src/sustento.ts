@@ -4,6 +4,7 @@ import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import type { Partida, Personaje } from "./estado.js";
 import { salvacion, marcarMuerto, mod, valor } from "./reglas.js";
 import { factorSedArmadura } from "./armadura_clase_base.js";
+import { mermar, tieneReglasFuerza } from "./fuerza_base.js";
 import { textoReloj } from "./espacio.js";
 import { alAireLibre, condicionesDe, diaDePartida, factorHambreDe, factorSedDe, factorViajeGrupo, lluviaAbierta, regionActual } from "./clima.js";
 
@@ -93,6 +94,9 @@ export interface Sustento {
   vistoClima?: number;
   /** Última revisión de la sed extra por la armadura pesada. */
   vistoArmadura?: number;
+  /** Fuerza mermada: días de famélico y de deshidratado ya cobrados (docs/FUERZA.md). */
+  fuerzaHambre?: number;
+  fuerzaSed?: number;
   /** Tritón: ¿está sacándole la sed la lluvia (para no repetir el aviso)? */
   lluvia?: boolean;
   /** Tritón: última vez que el reloj se revisó y última vez que se mojó del todo. */
@@ -131,6 +135,16 @@ function ponerEstados(p: Personaje, horasSinComer: number, horasSinBeber: number
   return avisos;
 }
 
+/** Fuerza mermada: −1 por cada día completo famélico (y deshidratado); el contador se reinicia al comer (o beber). */
+function cobrarFuerza(p: Personaje, s: Sustento, horasSinComer: number, horasSinBeber: number): void {
+  if (!tieneReglasFuerza(p)) return;
+  const dias = (h: number, lim: number) => Math.max(0, Math.floor((h - lim) / 24));
+  for (const [causa, campo, n] of [["hambre", "fuerzaHambre", dias(horasSinComer, diasSinComer(p) * 24)], ["sed", "fuerzaSed", dias(horasSinBeber, DIAS_SIN_BEBER * 24)]] as const) {
+    mermar(p, causa, n - (s[campo] ?? 0));
+    if (n) s[campo] = n; else delete s[campo];
+  }
+}
+
 /** Revisa el hambre y la sed con el reloj; devuelve lo que ha pasado desde la última vez. */
 export function revisarSustento(partida: Partida): string[] {
   if (!partida.reloj) return [];
@@ -150,6 +164,7 @@ export function revisarSustento(partida: Partida): string[] {
     s.hambre = Math.max(s.hambre, excesoH);
     s.sed = Math.max(s.sed, excesoS);
     if (!p.condiciones.includes("muerto")) out.push(...ponerEstados(p, segSinComer(s, ahora) / 3600, segSinBeber(p, s, ahora) / 3600));
+    cobrarFuerza(p, s, segSinComer(s, ahora) / 3600, segSinBeber(p, s, ahora) / 3600);
     out.push(...piel);
   }
   return out;

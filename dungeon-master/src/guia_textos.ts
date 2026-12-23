@@ -93,7 +93,7 @@ export const GUIA_CLASES: Record<string, TextoGuia> = {
   },
   Hechicero: {
     linea: "El único mago de verdad: estudió en una escuela y domina un tipo de magia",
-    lore: "Las escuelas de hechicería solo admiten a nobles y ricos, y todas tienen licencia de la Inquisición. Sin licencia, un mago es un hereje.",
+    lore: "Las escuelas de hechicería enseñan la magia con licencia de la Inquisición y solo admiten a nobles, ricos y quien nace con el don. La magia negra (sombra y necromancia) no la tiene: quien la practica es un hereje.",
     destaca: ["Hechizos", "Saber", "A distancia"],
   },
   "Barbero-Cirujano": {

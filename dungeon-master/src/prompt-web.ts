@@ -50,6 +50,7 @@ import { REGLAS_DESCANSOS, REGLAS_RECURSOS } from "./recursos.js";
 import { REGLAS_MANIOBRAS } from "./maniobras.js";
 import { REGLAS_PROGRESION } from "./progresion.js";
 import { REGLAS_MUERTE } from "./muerte.js";
+import { REGLAS_FUERZA } from "./fuerza.js";
 import { REGLAS_ACCIONES } from "./acciones.js";
 import { REGLAS_CONDICIONES } from "./condiciones.js";
 import { REGLAS_REGENTES } from "./regentes.js";
@@ -279,7 +280,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "buscados":
       return REGLAS_BUSCADOS;
     case "estados":
-      return REGLAS_ESTADOS;
+      return `${REGLAS_ESTADOS}\n\n${REGLAS_FUERZA}`;
     case "behelits":
       return REGLAS_BEHELIT;
     case "bestiario":
@@ -289,7 +290,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "clima":
       return REGLAS_CLIMA;
     case "descansos":
-      return REGLAS_DESCANSOS;
+      return `${REGLAS_DESCANSOS}\n\n${REGLAS_FUERZA}`;
     case "naves":
       return REGLAS_NAVES;
     case "agua":

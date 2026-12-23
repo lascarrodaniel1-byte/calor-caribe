@@ -1,0 +1,31 @@
+// Fuerza mermada en la ficha (docs/FUERZA.md): la pastilla «FUE 16 → 14 (enfermedad)», pulsable con su explicación, a 360 px.
+import { lanzar, MOCK, salida, paginaDe } from "./_comun.mjs";
+const S = await paginaDe();
+let fallos = 0;
+const t = (c, m, x = "") => { console.log(c ? "ok  " : "FALLA", m, x); if (!c) fallos++; };
+const errs = [];
+const b = await lanzar();
+const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true });
+const pg = await ctx.newPage();
+pg.on("pageerror", (e) => errs.push(e.message));
+await pg.addInitScript({ path: MOCK });
+await pg.goto("file://" + S + "/mesa-de-velmora.html"); await pg.waitForTimeout(800);
+await pg.click("#form-tutorial button[type=submit]"); await pg.fill("#nombre", "Ana"); await pg.click("#form-nombre button"); await pg.waitForTimeout(500);
+await pg.evaluate(async () => {
+  const V = window.Velmora; const p = V.nuevaPartida(); V.normalizarPartida(p);
+  V.ejecutar("guardar_personaje", { don_arcano: false, nombre: "Tez", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 3, pv_max: 30, ca: 14, atributos: { fue: 16, des: 12, con: 14, int: 10, sab: 10, car: 8 }, inventario: ["Espada larga"] }, p);
+  V.ejecutar("modificar_personaje", { nombre: "Tez", agregar_condiciones: ["enfermedad grave: Peste de las ratas (bubones)"] }, p);
+  await window.__db.doc("mesa/estado").set({ partida: p, cronica: "", actualizado: Date.now() });
+});
+await pg.waitForTimeout(1300);
+const chip = pg.locator('button.chip[data-tipo="fuerza"]').first();
+t((await chip.count()) === 1 && (await chip.textContent()) === "FUE 16 → 14 (enfermedad)", "la ficha enseña «FUE 16 → 14 (enfermedad)»");
+await pg.evaluate(() => document.querySelector('#lista-fichas .chip[data-tipo="fuerza"][data-pj="Tez"]')?.click());
+await pg.waitForTimeout(200);
+const texto = await pg.textContent("#ayuda-pop");
+t(/Fuerza mermada/.test(texto) && /enfermedad: −2/.test(texto) && /descanso corto/.test(texto), "al pulsarla, explica la causa y cómo se recupera", texto.slice(0, 80));
+t(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "360 px sin desbordes");
+await pg.screenshot({ path: salida("fuerza-360.png") });
+await ctx.close(); await b.close();
+console.log("errores de página:", errs.length, errs.slice(0, 3));
+process.exit(fallos || errs.length ? 1 : 0);

@@ -13,6 +13,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
 import { armaduraPuesta } from "./armadura_clase_base.js";
 import { iniciarHemorragia } from "./heridas.js";
+import { mermaFue } from "./fuerza_base.js";
 import { bonoFuriaLuna } from "./razas_reglas.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
 import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js";
@@ -1031,6 +1032,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const p = at.p;
     const attr = d.atributo ?? (distancia ? "des" : valor(p, "des") > valor(p, "fue") ? "des" : "fue");
     const mAttr = mod(valor(p, attr));
+    const merma = mermaFue(p);
+    if (merma && d.dano && attr === "fue") { // Fuerza mermada: si el daño llega con el modificador de antes de la pérdida, se corrige
+      const sin = mod(valor(p, "fue") + merma), m = /([+-]\s*\d+)\s*$/.exec(d.dano);
+      if (m && sin !== mAttr && Number(m[1].replace(/\s/g, "")) === sin) { d = { ...d, dano: d.dano.slice(0, m.index) + signo(mAttr) }; desglose.push(`daño corregido por Fuerza mermada: ${signo(mAttr)}`); }
+    }
     const comp = competencia(p);
     const extraTemple = distancia ? tp.distancia : tp.cuerpo;
     const extraClase = distancia ? estilo.distancia : estilo.cuerpo;

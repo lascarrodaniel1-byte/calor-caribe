@@ -9,6 +9,7 @@ import { agregarCondicion, efectos, textoEfectos, type CondicionInmune } from ".
 import { describir, tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { iniciarHemorragia } from "./heridas.js";
+import { mermar, tieneReglasFuerza } from "./fuerza_base.js";
 import { clase, raza } from "./mundo.js";
 import { ATRIBUTOS, marcarMuerto, salvacion, valor, type Atributo } from "./reglas.js";
 
@@ -35,6 +36,8 @@ export interface Habilidad {
   estado?: false | string;
   /** Quien falla la salvación sangra: hemorragia (1 PV por asalto hasta detenerla). */
   sangrante?: boolean;
+  /** Dados de Fuerza que drena a quien falla (p. ej. «1d4»): solo en rasgos que digan debilitar o drenar fuerza (Fuerza mermada, docs/FUERZA.md). */
+  drena_fuerza?: string;
   ceniza?: number;
   /** Recarga: la habilidad vuelve con este número o más en 1d6 (p. ej. 5 = recarga 5-6). */
   recarga?: number;
@@ -2318,7 +2321,9 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     }
     if (falla) {
       if (alFallar) alFallar(p, log);
+      if (h.drena_fuerza && tieneReglasFuerza(p)) mermar(p, "drenaje", tirar(h.drena_fuerza).total); // sin `reglas_fuerza` no se tira nada
       if (h.condicion) {
+        if (/^debilitad[oa]/i.test(h.condicion) && p.condiciones.some((c) => /^debilitad[oa]/i.test(c))) delete p.debil_activo; // «se sufre de nuevo»: la revisión de Fuerza lo cobra (una vez por instante)
         agregarCondicion(p.condiciones, h.condicion);
         log.push(`  Condición: ${h.condicion}.${textoEfectos([h.condicion]) ? ` Efecto: ${textoEfectos([h.condicion])}` : ""}`);
       }

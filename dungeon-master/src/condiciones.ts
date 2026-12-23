@@ -2,6 +2,8 @@
 // programa reconoce las del catálogo (por su nombre, aunque lleve una nota: «paralizado 1 minuto») y las aplica
 // solo en ataques, salvaciones y pruebas. Las condiciones que no están en el catálogo siguen siendo texto libre.
 
+import { SIN_FUERZAS } from "./fuerza_base.js";
+
 export interface Condicion {
   id: string;
   nombre: string;
@@ -214,6 +216,7 @@ export function agregarCondicion(lista: string[], texto: string): boolean {
 /** Quita de una lista las condiciones que corresponden al mismo nombre del catálogo (para no duplicar). */
 export function mismaCondicion(a: string, b: string): boolean {
   if (a.toLowerCase() === b.toLowerCase()) return true;
+  if (a === SIN_FUERZAS || b === SIN_FUERZAS) return false; // el desmayo por Fuerza mermada es causa propia: no tapa ni se confunde con otra inconsciencia
   const ca = reconocer(a);
   const cb = reconocer(b);
   if (ca && cb) return ca.id === cb.id;

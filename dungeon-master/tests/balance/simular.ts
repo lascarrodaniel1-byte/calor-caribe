@@ -50,6 +50,7 @@
 //  - Sin cobertura, sin sorpresa, sin terreno.
 //  - Un PJ a 0 PV queda fuera (no se tiran salvaciones contra la muerte ni lo estabilizan).
 //  - Sin objetos mágicos ni mejoras de equipo por nivel: la CA de los PJ es fija por clase (tabla CA_CLASE).
+import { mermaFue, SIN_FUERZAS } from "../../src/fuerza_base.ts";
 import { nuevaPartida, normalizarPartida, type Partida, type Personaje } from "../../src/estado.ts";
 import { ejecutar, type Resultado } from "../../src/herramientas.ts";
 import { BESTIARIO, buscarCriatura, type Criatura } from "../../src/bestiario.ts";
@@ -161,7 +162,7 @@ function pvMax(c: string, nivel: number, con: number): number {
   return Math.max(1, d + m + (nivel - 1) * (Math.floor(d / 2) + 1 + m));
 }
 
-interface OpcionesGrupo { /** Segador con las reglas de antes (sin `reglas_segador`; solo --segador). */ segadorViejo?: boolean; nivel: number; indice: number; /** Votos vinculantes activos de los cuatro PJ (solo --votos): ids del catálogo. */ votos?: string[]; /** Subclase del Flagelante (solo --subclase): id o nombre, y el elemento del Dragón ascendente. */ subclase?: string; /** Subclase del Segador (solo --subseg). */ subSegador?: string; elemento?: string; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean; /** Rasgos de personalidad de los cuatro PJ. */ personalidad?: string[]; /** Veteranía de los cuatro PJ (por defecto, la del nivel). */ veterania?: string }
+interface OpcionesGrupo { /** Fuerza mermada (solo --fuerza). */ fuerza?: boolean; /** Segador con las reglas de antes (sin `reglas_segador`; solo --segador). */ segadorViejo?: boolean; nivel: number; indice: number; /** Votos vinculantes activos de los cuatro PJ (solo --votos): ids del catálogo. */ votos?: string[]; /** Subclase del Flagelante (solo --subclase): id o nombre, y el elemento del Dragón ascendente. */ subclase?: string; /** Subclase del Segador (solo --subseg). */ subSegador?: string; elemento?: string; razas?: string[]; composicion?: string[]; /** Una antorcha en el inventario del primer PJ (el grupo lleva luz). */ luz?: boolean; /** Rasgos de personalidad de los cuatro PJ. */ personalidad?: string[]; /** Veteranía de los cuatro PJ (por defecto, la del nivel). */ veterania?: string }
 interface Escena { p: Partida; E: (n: string, d: object) => Resultado; pjs: string[]; plantillas: Record<string, Plantilla> }
 const errores: Record<string, number> = {}; // errores de integración agrupados
 const anotar = (clave: string) => { errores[clave] = (errores[clave] ?? 0) + 1; };
@@ -173,6 +174,7 @@ const ATAQUES_SIM_DRU: { hechizo: string; circulo: number; dano: string; tipo: s
 function montarGrupo(o: OpcionesGrupo): Escena {
   const p = nuevaPartida(); normalizarPartida(p);
   if (o.segadorViejo) delete p.reglas_segador;
+  if (!o.fuerza) delete p.reglas_fuerza; // Fuerza mermada: solo se mide con --fuerza; las demás tablas quedan como estaban
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
   if (flag("sin-dureza")) delete p.reglas_dureza; // la base histórica de BALANCE (§1-§44) se midió sin dureza
   else if (opt("dureza-v", "")) p.reglas_dureza = Number(opt("dureza-v", ""));
@@ -241,7 +243,7 @@ export interface Resultado1 {
   porClase?: Record<string, { caido: boolean; pv: number; dano: number }>;
 }
 /** Activo = vivo, con PV y consciente. (Terco no deja inconsciente a quien salva: ver docs/BALANCE.md.) */
-const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente");
+const vivoPJ = (p: Personaje) => !p.condiciones.includes("muerto") && p.pv > 0 && !p.condiciones.includes("inconsciente") && !p.condiciones.includes(SIN_FUERZAS);
 
 function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   const { E, pjs } = sc;
@@ -658,7 +660,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
 
 // ------------------------------------------------------------------ Segador
 /** El ataque del PJ usa el mayor de FUE o DES; el Segador con su guadaña, CAR. */
-function modAtaque(pj: Personaje): number { return pj.clase === "Segador" ? mod(pj.atributos.car) : Math.max(mod(pj.atributos.fue), mod(pj.atributos.des)); }
+function modAtaque(pj: Personaje): number { return pj.clase === "Segador" ? mod(pj.atributos.car) : Math.max(mod(pj.atributos.fue - mermaFue(pj)), mod(pj.atributos.des)); }
 interface PoliticaSegador {
   /** Reglas de antes (sin `reglas_segador`). */ viejo?: boolean;
   /** Gasta aunque Neter vaya a cobrar (por defecto no llega a 15). */ sinFreno?: boolean;
@@ -736,7 +738,7 @@ function tablaPrincipal() {
 }
 
 /** Un combate del sorteo real (BALANCE §28): grupo de 4 del nivel, hora al azar (la mitad lleva antorcha) y encuentro de `sortearEncuentro` sin jefes. */
-function encuentroReal(nv: number, i: number, regiones: string[], opc: { personalidad?: string[]; veterania?: string; composicion?: string[]; modo?: "bestiario" | "humanos" | "entero" } = {}): { sc: Escena; defs: Criatura[] } {
+function encuentroReal(nv: number, i: number, regiones: string[], opc: { personalidad?: string[]; veterania?: string; composicion?: string[]; fuerza?: boolean; modo?: "bestiario" | "humanos" | "entero" } = {}): { sc: Escena; defs: Criatura[] } {
   const { modo = "bestiario", ...grupo } = opc;
   const luz = azar() < 0.5;
   const sc = montarGrupo({ nivel: nv, indice: i, luz, ...grupo });
@@ -1108,6 +1110,33 @@ function tablaVotos() {
   console.log(`(${seg()})`);
 }
 
+/** Fuerza mermada (docs/FUERZA.md): el mismo encuentro y los mismos dados sin y con `reglas_fuerza`, sobre la dureza de partida nueva (--fuerza). */
+function tablaFuerza() {
+  const nm = Number(opt("n-fue", "1000"));
+  const niveles = opt("niveles-fue", "1,5,9,13").split(",").map(Number);
+  const regiones = [...new Set(TABLA.flatMap((t) => t.regiones))];
+  console.log(`\n=== FUERZA MERMADA (sorteo real sin jefes, modo entero; n=${nm}/celda, veteranía curtido, semilla ${SEMILLA}) ===`);
+  console.log("Nivel | victorias% sin → con (Δ) | PV restantes% sin → con | puntos de FUE perdidos por combate (grupo) · combates con alguna pérdida% | caídos sin fuerzas por 100 combates\n");
+  const salida: Celda[] = [];
+  for (const nv of niveles) {
+    let puntos = 0, conPerdida = 0, sinFuerzas = 0;
+    const [sin, con] = [false, true].map((fuerza) => correrCelda(`fue|${fuerza}|n${nv}`, `fuerza ${fuerza ? "con" : "sin"} n${nv}`, nm, (i) => {
+      const { sc, defs } = encuentroReal(nv, i, regiones, { veterania: "curtido", modo: "entero", fuerza });
+      const r = simularCombate(sc, nombresUnicos(defs), {});
+      if (fuerza) {
+        const pj = sc.pjs.map((n) => sc.p.personajes[n]), m = pj.reduce((s, q) => s + mermaFue(q), 0);
+        puntos += m; if (m) conPerdida++; sinFuerzas += pj.filter((q) => q.condiciones.includes(SIN_FUERZAS)).length;
+      }
+      return r;
+    }, `fue|n${nv}`));
+    salida.push(sin, con);
+    const v = (c: Celda) => 100 * c.victorias / c.n, pv = (c: Celda) => 100 * c.pvFrac;
+    console.log(`${pad(String(nv), 5)} | ${v(sin).toFixed(1)} → ${v(con).toFixed(1)} (${v(con) - v(sin) >= 0 ? "+" : ""}${(v(con) - v(sin)).toFixed(1)}) | ${pv(sin).toFixed(1)} → ${pv(con).toFixed(1)} | ${(puntos / nm).toFixed(2)} · ${(100 * conPerdida / nm).toFixed(1)}% | ${(100 * sinFuerzas / nm).toFixed(2)}`);
+  }
+  resultados.fuerza = salida;
+  console.log(`(${seg()})`);
+}
+
 /** Segador (BALANCE §49): grupo con el Segador en el último puesto contra el mismo grupo con otra clase en ese puesto; mismos dados y encuentros. */
 /** --subseg: cuántas veces actúa cada rasgo (para comprobar que la tabla mide algo). */
 const USOS_SUB: [string, RegExp][] = [["golpe extra", /Segada sin pausa/g], ["Cosecha total", /Cosecha total: /g], ["raíces", /Raíces de Neter brotan/g], ["savia", /Savia compartida: [^n]/g], ["raíz de vida", /Raíz de vida: /g], ["sombras", /se alza junto a/g], ["distracciones", /se cruza ante el enemigo/g], ["marcas", /como deudor de Neter/g], ["pagos dobles", /\(el doble\)|marcada: el doble/g], ["traspasos", /de Deuda a /g], ["la marca paga", /Neter toma lo suyo/g]];
@@ -1175,7 +1204,7 @@ function tablaSegador() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg") || flag("fuerza");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
@@ -1184,6 +1213,7 @@ if (flag("artificiero")) tablaArtificiero();
 if (flag("druida")) tablaDruida();
 if (flag("subclase")) tablaSubclases();
 if (flag("votos")) tablaVotos();
+if (flag("fuerza")) tablaFuerza();
 if (flag("segador") || flag("subseg")) tablaSegador();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (flag("dureza")) tablaDureza();

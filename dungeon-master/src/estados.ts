@@ -185,6 +185,7 @@ export function estadoPorDano(d: DatosEstadoDano): ResultadoEstado {
   const previo = reg.find((x) => x.nombre === nombre && x.id === idPrimero);
   if (previo?.inmuneHasta !== undefined && previo.inmuneHasta >= ronda(partida)) return { lineas: [`${def.emoji} ${nombre} acaba de recuperarse de ${primero.condicion}: este asalto es inmune a ese estado.`], aviso: null };
   if (lista.some((x) => mismaCondicion(x, primero.condicion))) {
+    if (ob.tipo === "pj" && idPrimero === "debilitado") delete ob.p.debil_activo; // Fuerza mermada: «se sufre de nuevo» (la revisión de tras la herramienta lo cobra, una vez por instante)
     if (previo && !CONTROL.has(idPrimero) && primero.duracion !== "descanso") { // renueva: solo alarga el que ya se tenía por este medio
       const nuevo = hastaDe(partida, primero.duracion, d.atacante, ob);
       if (nuevo !== undefined && (previo.hasta ?? 0) < nuevo) previo.hasta = nuevo;

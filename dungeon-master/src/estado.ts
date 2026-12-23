@@ -39,6 +39,7 @@ import { VERSION_REGLAS_CAIDA, VERSION_REGLAS_CALIFA } from "./regentes.js";
 import { VERSION_REGLAS_RAZAS } from "./razas_reglas.js";
 import { VERSION_REGLAS_PERGAMINOS } from "./pergaminos_base.js";
 import { VERSION_REGLAS_CLASES } from "./reglas_clases_base.js";
+import { mermaFue, rotuloFuerza, VERSION_REGLAS_FUERZA } from "./fuerza_base.js";
 import { VERSION_REGLAS_TRASFONDO, type Gancho } from "./trasfondo.js";
 import { armaduraBloqueaFuria, avisoFichaFuria } from "./furia_base.js";
 import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js";
@@ -104,6 +105,14 @@ export interface Personaje {
   reglas_armadura?: number;
   /** Versión de las reglas de raza nuevas: la copia el personaje de `Partida.reglas_razas` al crearse. Sin ella, su raza es la de siempre. */
   reglas_razas?: number;
+  /** Fuerza mermada (docs/FUERZA.md): el personaje lo copia de `Partida.reglas_fuerza` al crearse. Sin él, nunca pierde Fuerza por estas reglas. */
+  reglas_fuerza?: number;
+  /** Puntos de Fuerza perdidos por causa (temporales; `atributos.fue` no se toca) y contadores de la regla. */
+  mermada?: import("./fuerza_base.js").Mermada;
+  sangre_asaltos?: number;
+  debil_activo?: boolean;
+  debil_marca?: string;
+  merma_vista?: number;
   /** Versión de las mejoras de clase (Artificiero y Druida) que copia el personaje de `Partida.reglas_clases` al crearse. */
   reglas_clases?: number;
   /** Versión de las subclases del Flagelante que copia el personaje de `Partida.reglas_subclases` al crearse; sin ella no tiene subclase ni puede elegirla. */
@@ -251,6 +260,8 @@ export interface Partida {
   reglas_trasfondo?: number;
   /** Interruptor de las subclases del Flagelante (docs/FLAGELANTE_SUBCLASES.md): solo `nuevaPartida` lo escribe; sin él, los Flagelantes no tienen subclase y todo sigue como era. */
   reglas_subclases?: number;
+  /** Interruptor de la Fuerza mermada (docs/FUERZA.md): solo `nuevaPartida` lo escribe; sin él, nadie pierde Fuerza. */
+  reglas_fuerza?: number;
   /** Interruptor de las reglas nuevas del Segador (docs/SEGADOR.md): solo `nuevaPartida` lo escribe; sin él, el Segador es el de siempre. */
   reglas_segador?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
@@ -321,7 +332,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -398,6 +409,7 @@ export function fichaCorta(p: Personaje): string {
     `${p.nombre}${p.jugador ? ` (${p.jugador})` : ""} — ${p.raza} ${p.clase} nv. ${p.nivel} · PV ${p.pv}/${p.pv_max} · CA ${caTexto(p)}` +
     (nombresQueNoCuentan(p).length ? ` · 🚫 no cuenta: ${nombresQueNoCuentan(p).join(", ")}` : "") +
     (marcaVotos(p) ? ` · ${marcaVotos(p)}` : "") +
+    (mermaFue(p) ? ` · ${rotuloFuerza(p, valor(p, "fue"))}` : "") +
     (p.condiciones.length ? ` · ${p.condiciones.join(", ")}` : "") +
     (heridas ? ` · Heridas: ${heridas}` : "") +
     (p.secuelas.length ? ` · ${p.secuelas.length} secuela(s)` : "")
@@ -421,6 +433,7 @@ export function fichaTexto(p: Personaje): string {
       (["fue", "des", "con", "int", "sab", "car"] as const)
         .map((k) => {
           const v = valor(p, k);
+          if (k === "fue" && mermaFue(p)) return `${rotuloFuerza(p, v)} [${mod(v)}]`;
           const marcas = [p.robado[k] ? `robado −${p.robado[k]}` : "", k === "des" && bonoDesTiburon(p) ? `Tiburón +${bonoDesTiburon(p)}` : "", penalizacionVoto(p, k) ? `maldición del voto −${penalizacionVoto(p, k)}` : ""].filter(Boolean);
           return `${k.toUpperCase()} ${v}(${mod(v)})${marcas.length ? ` [${marcas.join(", ")}]` : ""}`;
         })

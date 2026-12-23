@@ -9,6 +9,7 @@ import { danoEnSuelo } from "./muerte.js";
 import { dadosDelLargo, recuperarDados } from "./dadosgolpe.js";
 import { nvl } from "./niveles.js";
 import { marcarMuerto, valor } from "./reglas.js";
+import { contarSangrado, recuperarFuerza, reiniciarSangrado } from "./fuerza_base.js";
 
 /** Una herida de LECTURA: texto libre («costilla rota», «tajo en el antebrazo») y, si se quiere, cuándo ocurrió. Sin efecto mecánico. */
 export interface Herida {
@@ -63,6 +64,7 @@ export const sangra = (p: Personaje): boolean => p.condiciones.some(esHemorragia
 export function iniciarHemorragia(p: Personaje, causa?: string): string {
   if (p.condiciones.includes("muerto") || sangra(p)) return "";
   p.condiciones.push("hemorragia");
+  reiniciarSangrado(p);
   return `🩸 ${p.nombre} sangra${causa ? ` (${causa})` : ""}: hemorragia, 1 PV por asalto hasta detenerla (detener_hemorragia, un vendaje o cualquier curación mágica).`;
 }
 
@@ -70,6 +72,7 @@ export function iniciarHemorragia(p: Personaje, causa?: string): string {
 export function cortarHemorragia(p: Personaje): boolean {
   const antes = p.condiciones.length;
   p.condiciones = p.condiciones.filter((c) => !esHemorragia(c));
+  if (p.condiciones.length < antes) reiniciarSangrado(p);
   return p.condiciones.length < antes;
 }
 
@@ -81,6 +84,7 @@ export function sangrar(p: Personaje, asaltos: number): string {
   const lineas: string[] = [];
   let perdidos = 0;
   for (let i = 0; i < asaltos && !p.condiciones.includes("muerto"); i++) {
+    contarSangrado(p);
     if (p.pv > 0) { p.pv--; perdidos++; continue; }
     const t = danoEnSuelo(p, 1, false);
     if (t) lineas.push(t);
@@ -171,5 +175,8 @@ export function pasarTiempo(p: Personaje, dias: number, calidad: Calidad, diasSi
   p.pv = Math.min(p.pv_max, p.pv + pvDia * diasCura);
   // Con reposo o enfermería cada día equivale a un descanso largo para los dados de golpe (mitad de los totales, mín. 1).
   const dg = calidad === "reposo" || calidad === "enfermeria" ? recuperarDados(p, dadosDelLargo(p) * diasCura) : 0;
+  // Fuerza mermada: con reposo o enfermería cada día es un descanso largo; en precario, uno corto.
+  if (diasCura > 0 && (calidad === "reposo" || calidad === "enfermeria")) recuperarFuerza(p, "largo");
+  else if (calidad === "precario") for (let i = 0; i < Math.min(diasCura, 30); i++) recuperarFuerza(p, "corto");
   return `Tras ${dias} día(s) (${calidad}): PV ${p.pv}/${p.pv_max}${diasSinCura && diasCura < dias ? " (el día del descanso largo no cura otra vez)" : ""}${dg ? `; recupera ${dg} dado(s) de golpe` : ""}.`;
 }

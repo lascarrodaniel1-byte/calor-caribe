@@ -73,6 +73,8 @@ import { agua, pasarAsaltoAgua } from "./agua.js";
 import { montura, revisarMonturas } from "./montura.js";
 import { marcarTiempo, nave, pasarAsaltoNave, procesarTiempo } from "./naves.js";
 import { revisarSustento, sustento, viajar } from "./sustento.js";
+import { revisarFuerza } from "./fuerza.js";
+import { mermaFue } from "./fuerza_base.js";
 import { avisosDeCalendario, clima as ejecutarClima } from "./clima.js";
 import { darExperiencia, eleccionNivel, PX_PNJ, repartirBajas, subirAutomatico, subirNivel } from "./progresion.js";
 import { estabilizar, revisarCaidas, salvacionMuerte } from "./muerte.js";
@@ -94,7 +96,7 @@ import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
 import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
-import { ATRIBUTOS, competencia, signo } from "./reglas.js";
+import { ATRIBUTOS, competencia, signo, valor } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -1377,7 +1379,7 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
   if (!seg || !partida.reloj) return [];
   const antes = partida.reloj.segundos;
   partida.reloj.segundos += seg;
-  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida)];
+  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida)];
 }
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
@@ -1458,6 +1460,8 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   if (hambre.length) { r.contenido += `\n${hambre.join("\n")}`; r.aviso = [r.aviso, ...hambre.map((h) => `🍖 ${h}`)].filter(Boolean).join("\n"); }
   const libres = [...resolverSegador(partida, antes, nombre), ...resolverSubSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
   if (libres.length) { r.contenido += `\n${libres.join("\n")}`; r.aviso = [r.aviso, ...libres].filter(Boolean).join("\n"); }
+  const fuerza = revisarFuerza(partida); // Fuerza mermada: avisos, desmayo y despertar (solo con `reglas_fuerza`)
+  if (fuerza.length) { r.contenido += `\n${fuerza.join("\n")}`; r.aviso = [r.aviso, ...fuerza].filter(Boolean).join("\n"); }
   const avisos = revisarCaidas(partida, antes);
   if (!avisos.length) return r;
   return { ...r, contenido: `${r.contenido}\n${avisos.join("\n")}`, aviso: [r.aviso, ...avisos.map((a) => a.split(/\.\s/)[0].replace(/\.?$/, "."))].filter(Boolean).join("\n") };
@@ -1558,6 +1562,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rs = nuevoPj ? partida.reglas_subclases : previo?.reglas_subclases; if (rs) p.reglas_subclases = rs; else delete p.reglas_subclases; } // subclases del Flagelante: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rg = nuevoPj ? partida.reglas_segador : previo?.reglas_segador; if (rg) p.reglas_segador = rg; else delete p.reglas_segador; } // Segador: igual, el personaje hereda el interruptor de SU partida al crearse
+        { const rf = nuevoPj ? partida.reglas_fuerza : previo?.reglas_fuerza; if (rf) p.reglas_fuerza = rf; else delete p.reglas_fuerza; } // Fuerza mermada: igual, el personaje hereda el interruptor de SU partida al crearse
+        if (!nuevoPj && previo) {
+          for (const k of ["mermada", "sangre_asaltos", "debil_activo", "debil_marca", "merma_vista"] as const) if (previo[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = previo[k];
+          if (mermaFue(previo) && p.atributos.fue === valor(previo, "fue")) p.atributos = { ...p.atributos, fue: previo.atributos.fue }; // quien copia la FUE mermada de la ficha no la convierte en base
+        }
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
         let txt_trasfondo = "";
         delete p.trasfondo; delete p.ganchos;

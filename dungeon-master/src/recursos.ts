@@ -16,6 +16,7 @@ import { USO_ALIENTO } from "./draconiano.js";
 import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { bonoFuriaLuna, curaLamerFija, DADO_LAMER, NOMBRE_FURIA_LUNA, NOMBRE_LAMER, RAZA_VARG, reglasRazasNuevas, usosFuriaLuna } from "./razas_reglas.js";
 import { cortarHemorragia, sangra } from "./heridas.js";
+import { recuperarFuerza } from "./fuerza_base.js";
 import { mod, valor } from "./reglas.js";
 import { ecoVoto, tributoVoto } from "./votos_base.js";
 
@@ -204,6 +205,7 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
     for (const x of rec) if (x.gastados) delete p.gastados![x.def.grupo ?? x.def.nombre];
     for (const g of ALDESCANSAR) g(p, d.tipo);
     descansarMagia(p, 0, "normal"); // el calor y el aliento bajan con la calma
+    recuperarFuerza(p, d.tipo); // Fuerza mermada (docs/FUERZA.md); sangrando, nada
     if (d.tipo === "largo") {
       if (partida.reloj) p.largo_dia = Math.floor(partida.reloj.segundos / 86400);
       if (sangra(p)) lineas.push(`${p.nombre}: sangra; un descanso no detiene la hemorragia (detener_hemorragia primero): no recupera PV ni dados de golpe.`);

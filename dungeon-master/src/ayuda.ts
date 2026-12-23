@@ -10,6 +10,8 @@ import { fichaTexto, type Partida, type Personaje } from "./estado.js";
 import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
+import { causasMerma, FUE_DESMAYO, NOMBRE_CAUSA, rotuloFuerza, SIN_FUERZAS } from "./fuerza_base.js";
+import { valor } from "./reglas.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza, versionRazas } from "./razas_reglas.js";
 import { textoRunasHaema } from "./runas_haema_base.js";
@@ -27,7 +29,7 @@ import { PERSONALIDADES } from "./personalidades.js";
 import { ayudaVoto, nombreVoto, votosDe } from "./votos_base.js";
 import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
 
-export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo" | "personalidad" | "rasgo";
+export type TipoAyuda = "raza" | "clase" | "objeto" | "hechizo" | "dote" | "recurso" | "condicion" | "herida" | "don" | "rasgos" | "idioma" | "nivel" | "sustento" | "estilo" | "personalidad" | "rasgo" | "fuerza";
 export interface Segmento { t: string; k?: { tipo: TipoAyuda; nombre: string } }
 export interface Tabla { cabecera: string[]; filas: string[][]; /** Fila (0 = la primera) que se resalta: el nivel actual. */ resaltar?: number }
 export interface Ayuda { titulo: string; cuerpo: string[]; tabla?: Tabla }
@@ -51,6 +53,7 @@ export function fichaClicable(p: Personaje): Segmento[][] {
   for (const id of artesDe(p)) { const e = ESTILOS.find((x) => x.id === id); if (e) poner(`${e.nombre} (${NOMBRE_MAESTRIA[maestria(p)]})`, "estilo", id); }
   for (const v of votosDe(p)) { const n = nombreVoto(v); if (n) poner(n, "rasgo"); } // voto vinculante: pulsar enseña beneficio, carga y maldición
   for (const k of Object.keys(ayudaPropia(p))) poner(k, "rasgo"); // rasgos propios del Druida, el Artificiero y el Segador (partidas nuevas), con su texto breve
+  poner(rotuloFuerza(p, valor(p, "fue")), "fuerza");
   poner("Rasgos de nivel", "rasgos");
   poner(`nv. ${p.nivel}`, "nivel");
   poner(`Experiencia: ${pxActual(p)}`, "nivel");
@@ -212,6 +215,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
       const m = /^agotamiento\s*(\d)/i.exec(nombre);
       if (m) return { titulo: nombre, cuerpo: REGLA_AGOTAMIENTO.slice(0, Number(m[1])).map((x) => `· ${x}`) };
       const c = reconocer(nombre) ?? CATALOGO.find((x) => nombre.toLowerCase().includes(x.nombre));
+      if (nombre === SIN_FUERZAS) return { titulo: nombre, cuerpo: [`Te has quedado sin fuerzas (FUE ${valor(p, "fue")}): inconsciente, pero no mueres ni haces salvaciones contra muerte. Despiertas al pasar de ${FUE_DESMAYO}.`] };
       if (c) return { titulo: nombre, cuerpo: [c.regla + "."] };
       const e = ENFERMEDADES.find((x) => nombre.toLowerCase().includes(x.nombre.toLowerCase()));
       if (e) return { titulo: nombre, cuerpo: [`${e.nombre}: ${e.cura}.`] };
@@ -244,5 +248,11 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     }
     case "rasgo": { const vv = votosDe(p).find((v) => nombreVoto(v) === nombre); if (vv) return { titulo: nombre, cuerpo: ayudaVoto(p, vv) }; const t = ayudaPropia(p)[nombre]; return { titulo: nombre, cuerpo: [t ?? "Rasgo de clase sin descripción."] }; }
     case "rasgos": return ayudaClase(p);
+    case "fuerza": return { titulo: "Fuerza mermada", cuerpo: [
+      `${rotuloFuerza(p, valor(p, "fue")) || "No has perdido Fuerza."} Es temporal: tu puntuación de Fuerza no cambia.`,
+      ...causasMerma(p).map(([k, v]) => `· ${NOMBRE_CAUSA[k]}: −${v}`),
+      `Todo lo que use Fuerza (atacar, daño, Atletismo, salvaciones) va con la cifra de la derecha. Con ${FUE_DESMAYO} o menos caes inconsciente, sin morir, y despiertas al pasar de ${FUE_DESMAYO}.`,
+      "Se recupera 1 punto con un descanso corto y todo con uno largo, salvo lo que cause un hambre o una sed que sigan; la de una enfermedad, al curarte. Sangrando no se recupera, y la magia curativa no la devuelve.",
+    ] };
   }
 }

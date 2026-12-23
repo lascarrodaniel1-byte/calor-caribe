@@ -1592,3 +1592,18 @@ PV restantes% · Deuda media al acabar · cobros de Neter por 100 combates (semi
 **Conclusión: las cuatro están dentro de ±8 (la mayor diferencia es +1,6); no se recortó ninguna cifra.** La tabla discrimina poco: con 83-96% de victorias y un solo puesto de cuatro, un rasgo tiene poco margen. La diferencia más clara está en la Deuda (el Acreedor la deja en la cuarta parte: los pagos dobles) y en los PV (Pastor, +1 a +2,5).
 
 **No lo modela el simulador:** Ojos de la sombra; el valor de la Deuda baja fuera del combate (Sigilo, salvaciones); la Savia o la Raíz de vida entre combates; la elección táctica de a quién marcar, distraer o curar (usa una política fija); las raíces cortando el paso (solo impiden que el retenido se recoloque); y la Cosecha total solo la usa con 3 o más enemigos encima (o sola al entrar en el Avatar). Algunos combates (menos del 1%) no terminan en 20 asaltos, también sin subclase.
+
+## 51. Fuerza mermada (decisión del usuario; solo partidas nuevas; `reglas_fuerza` 1)
+
+`npx tsx tests/balance/simular.ts --fuerza --semilla 1` (y 2). Mismo sorteo sin jefes y mismos dados, sin y con la regla, sobre la
+dureza de partida nueva; n=1000 por celda, veteranía curtido.
+
+| Nivel | Victorias % sin → con (s.1 / s.2) | PV restantes % sin → con (s.1 / s.2) | FUE perdida por combate, grupo (s.1 / s.2) | Combates con pérdida % | Caídos sin fuerzas por 100 |
+|---|---|---|---|---|---|
+| 1 | 81,6 → 81,6 / 81,4 → 81,4 | 52,1 → 52,1 / 52,2 → 52,2 | 0,06 / 0,05 | 5,5 / 5,1 | 0 |
+| 5 | 85,2 → 85,2 / 85,0 → 85,0 | 59,0 → 59,0 / 59,5 → 59,4 | 0,10 / 0,10 | 9,2 / 9,2 | 0 |
+| 9 | 85,1 → 85,1 / 86,2 → 86,1 | 62,9 → 62,9 / 64,8 → 64,8 | 0,20 / 0,17 | 16,4 / 15,0 | 0 |
+| 13 | 87,4 → 87,4 / 89,0 → 89,0 | 69,2 → 69,2 / 70,9 → 70,9 | 0,20 / 0,21 | 17,4 / 18,3 | 0 |
+
+Dentro de un combate la regla apenas pesa: no se ajusta nada. **No modela** lo que se acumula entre combates sin descanso largo, el
+hambre, la sed ni las enfermedades, que es donde puede llegar a notarse.

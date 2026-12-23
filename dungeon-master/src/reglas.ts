@@ -11,6 +11,7 @@ import { tieneArte } from "./estilos_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 import { desventajaSalvacionDes } from "./armadura_clase_base.js";
 import { bonoVoto, penalizacionVoto } from "./votos_base.js";
+import { mermaFue } from "./fuerza_base.js";
 export type Atributo = "fue" | "des" | "con" | "int" | "sab" | "car";
 export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 
@@ -20,7 +21,9 @@ export const mod = (v: number) => Math.floor((v - 10) / 2);
 /** Atributo efectivo: algunas criaturas roban atributos. */
 export function valor(p: Personaje, a: Atributo): number {
   const pv_ = penalizacionVoto(p, a); // la maldición de un voto roto baja el atributo (mínimo 1); sin ella, la cuenta de siempre (un atributo bajo de una partida antigua no se toca)
-  const base = (pv_ ? Math.max(1, p.atributos[a] - pv_) : p.atributos[a]) - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0); // Tiburón: +1 DES en los niveles 5 y 13 (con nvl), derivado al vuelo y con tope
+  let base = (pv_ ? Math.max(1, p.atributos[a] - pv_) : p.atributos[a]) - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0); // Tiburón: +1 DES en los niveles 5 y 13 (con nvl), derivado al vuelo y con tope
+  const merma = a === "fue" ? mermaFue(p) : 0; // Fuerza mermada (docs/FUERZA.md): temporal, nunca toca la base
+  if (merma) base = Math.max(Math.min(1, base), base - merma);
   // La furia del Berserker: la mitad de INT y CAR a cambio de +2 al modificador de FUE mientras dura.
   if (p.furia?.activa) {
     if (a === "int" || a === "car") return Math.floor(base / 2);

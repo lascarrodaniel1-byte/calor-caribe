@@ -7,6 +7,7 @@
 //    El Flagelante solo cuenta con SU armadura especial (hábito, vendajes, cilicio) y sus cicatrices; el Berserker, con sus pieles especiales además de cuero y pieles.
 //  · INTERRUPTOR POR PARTIDA: todo esto depende de `reglas_armadura` (Partida y Personaje). Una partida empezada antes NO lo trae y sigue con las reglas antiguas: sin él,
 //    armaduraPuesta devuelve lo mismo que armaduraDe y ninguna función de aquí cambia nada. `normalizarPartida` nunca lo activa; solo `nuevaPartida` lo pone.
+import { mermaFue } from "./fuerza_base.js";
 import { PIEZAS, armaduraDe, deducirPiezas } from "./armadura.js";
 import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 import type { Personaje } from "./estado.js";
@@ -16,7 +17,7 @@ import { CLASE_DRUIDA } from "./druida_base.js";
 import { bonoDesTiburon } from "./subespecies.js";
 
 // Atributo efectivo y su modificador, sin importar reglas.ts (que arrastra media docena de módulos y cierra un ciclo): robado y Tiburón, sin la furia (el Berserker no lleva pesada).
-const valor = (p: Personaje, a: "fue" | "des" | "con" | "sab"): number => p.atributos[a] - (p.robado?.[a] ?? 0) + (a === "des" ? bonoDesTiburon(p) : 0);
+const valor = (p: Personaje, a: "fue" | "des" | "con" | "sab"): number => p.atributos[a] - (p.robado?.[a] ?? 0) - (a === "fue" ? mermaFue(p) : 0) + (a === "des" ? bonoDesTiburon(p) : 0);
 const mod = (v: number): number => Math.floor((v - 10) / 2);
 
 /** Versión de las reglas de armadura que reciben las partidas NUEVAS. */
