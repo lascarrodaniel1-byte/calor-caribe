@@ -1,5 +1,6 @@
 // Formulario de personaje: el jugador rellena todo de una vez y el DM recibe una ficha completa,
 // con los valores ya calculados (bono racial, PV), para guardarla sin hacer más preguntas.
+import { ORIGEN_SALIDA } from "./guia_textos.js";
 import { buscarDote, DOTES } from "./dotes.js";
 import { PERSONALIDADES, VETERANIAS } from "./combate.js";
 import { buscarHechizo, buscarTipo, TIPOS_MAGIA } from "./magia.js";
@@ -126,6 +127,8 @@ export const DATOS_FORMULARIO = {
   ],
   estilos: Object.fromEntries(CLASES.map((c) => [c.nombre, estilosDeClase(c.nombre).map((e) => ({ id: e.id, nombre: e.nombre, centro: e.centro, principio: e.principio, fijo: c.nombre === "Flagelante" && e.id === "haemajitsu" }))])),
   serie: SERIE_ESTANDAR,
+  /** Solo Berserker y Mercenario: las propuestas de trasfondo de la Salida. */
+  salida: ORIGEN_SALIDA,
   dotes: DOTES.map((d) => ({ id: d.id, nombre: d.nombre, efecto: d.efecto, requisito: `${d.requisito.atributos.map((a) => a.toUpperCase()).join(" o ")} ${d.requisito.minimo}${d.requisito.clase ? `, solo ${d.requisito.clase}` : ""}`, opciones: d.opciones ?? [] })),
 };
 
