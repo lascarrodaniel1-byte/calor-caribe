@@ -1,0 +1,608 @@
+// Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
+// el turno son DOS llamadas pequeñas y sin herramientas:
+//   1. DECIDIR: reglas, catálogo y estado mecánico de la escena → un JSON con las acciones del motor (las ejecuta el programa);
+//   2. NARRAR: tono, memoria relevante, estado narrativo y los resultados → el relato, más los registros que nacen de él.
+// Todo se elige de forma determinista con el estado y las acciones escritas; lo que no viaja queda nombrado y se pide con consultar_reglas.
+// Interruptor: OPTIMIZACION_USO.ahorro (fases.ts), APAGADO por defecto. Nada de este módulo cambia el modo actual.
+import type { Partida } from "./estado.js";
+import { herramientas } from "./herramientas.js";
+import {
+  ACCIONES_DE_CLASE, BASE, COMBATE, HERIDAS, INTERPRETACION, MUNDO, REGLAS_DE_CLASE, RESTO, lineaDeAccion, razasYClasesCortas,
+} from "./prompt-web.js";
+
+import { accionesAhora } from "./fases.js";
+import { REGLAS_ESPACIO_TIEMPO } from "./espacio.js";
+import { REGLAS_PRUEBAS } from "./pruebas.js";
+import { REGLAS_ENCUENTROS } from "./encuentros.js";
+import { REGLAS_CONDICIONES } from "./condiciones.js";
+import { REGLAS_ACCIONES } from "./acciones.js";
+import { REGLAS_MUERTE } from "./muerte.js";
+import { REGLAS_PROGRESION } from "./progresion.js";
+import { REGLAS_MANIOBRAS } from "./maniobras.js";
+import { REGLAS_ARTES } from "./estilos.js";
+import { REGLAS_RECURSOS } from "./recursos.js";
+import { REGLAS_HECHICERO } from "./magia.js";
+import { REGLAS_MANOS } from "./manos.js";
+import { REGLAS_SUSTENTO } from "./sustento.js";
+import { REGLAS_IDIOMAS } from "./idiomas.js";
+import { REGLAS_DOTES } from "./dotes.js";
+import { GUIA_FAMA, REGLAS_LEYENDA } from "./leyenda.js";
+import { REGLAS_REGENTES } from "./regentes.js";
+import { REGLAS_NARRATIVA_BASE } from "./narrativa.js";
+import { REGLAS_SECUENCIA } from "./secuencia.js";
+
+// ---------------------------------------------------------------- la escena
+
+export interface AccionEscrita { nombre: string; texto: string }
+export interface ContextoEscena {
+  /** El jugador que actúa (por turnos) y los personajes que lleva prestados. */
+  actuante?: string;
+  controla?: string[];
+  /** Jugadores aún sin ficha (creación). */
+  sinFicha?: string[];
+  /** Texto de los dos últimos turnos (acciones y narración), para saber de quién y de qué se habla. */
+  reciente?: string;
+  correccion?: boolean;
+}
+
+export interface Escena {
+  creacion: boolean;
+  combate: boolean;
+  dialogo: boolean;
+  exploracion: boolean;
+  viaje: boolean;
+  descanso: boolean;
+  magia: boolean;
+  /** Personajes que actúan en este turno y sus clases. */
+  actores: string[];
+  clases: string[];
+  /** Nombres propios y conocidos que se mencionan en la escena (sin tildes, en minúsculas). */
+  terminos: string[];
+  /** Los personajes del grupo (normalizados): un compromiso de uno de ellos pesa más al elegir recuerdos. */
+  grupo: string[];
+  /** Texto de las acciones, normalizado. */
+  dicho: string;
+  correccion: boolean;
+}
+
+export const norm = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+const RE = {
+  combate: /\b(atac|golpe|disparo|disparar|apunalo|apunal|corto|clavo|embist|remato|lanzo (?:un|mi|el) (?:cuchillo|dardo|hacha|lanza|frasco)|estocada|tajo|flecha|virote|peleo|lucho|me defiendo|esquiv|empujo|agarro|derrib)/,
+  dialogo: /(«|"|—|\bpregunt|\bdigo\b|\ble digo|\brespond|\bhablo|\bhablar|\bconvenz|\bconvencer|\bnegoci|\bsaludo|\bgrito\b|\bpido\b|\binterrog|\bmiento\b|\bamenaz|\bintimid|\bregate|\bofrezco)/,
+  exploracion: /\b(miro|mirar|observ|examin|registr|busc|revis|escuch|olfate|rastre|investig|abro|abrir|entro|entrar|subo|trepo|bajo|salto|exploro|leo\b|leer|toco|inspeccion|vigil|me escondo|sigilo|forz)/,
+  viaje: /\b(viaj|camino hacia|caminamos|partimos|parto\b|zarp|naveg|cabalg|marcha|ponemos en camino|vamos a|vamos hacia|nos vamos|me dirijo|nos dirigimos|regresamos|volvemos a|ruta)/,
+  descanso: /\b(descans|duerm|acamp|campamento|guardia|reposo|como algo|comemos|bebo|bebemos|racion|curo|vendo mis heridas|vendar)/,
+  magia: /\b(hechiz|conjur|lanzo|magia|runa|invoc|canalizo|bola de|rayo|plegaria|rito)/,
+};
+
+const vivos = (p: Partida) => Object.values(p.jefes ?? {}).filter((j) => j.pv > 0);
+
+/** Los personajes que actúan: el del jugador que tiene la palabra (y los que lleva prestados) o, en libre, los de quienes escribieron. */
+function actoresDe(p: Partida, acciones: AccionEscrita[], c: ContextoEscena): string[] {
+  const pjs = Object.values(p.personajes ?? {});
+  const quienes = new Set([c.actuante, ...acciones.map((a) => a.nombre)].filter(Boolean).map((x) => norm(x!)));
+  const out = pjs.filter((x) => quienes.has(norm(x.jugador ?? "")) || quienes.has(norm(x.nombre))).map((x) => x.nombre);
+  for (const n of c.controla ?? []) if (p.personajes[n] && !out.includes(n)) out.push(n);
+  return out.length ? out : pjs.map((x) => x.nombre);
+}
+
+/** Palabras (oficios y tipos de sitio) que encabezan muchos nombres y no identifican a ninguno. */
+const GENERICAS = /^(mercenari[oa]|boticari[oa]|alguacil|guardia|contratista|cirujan[oa]|mendig[oa]|capitan|herman[oa]|padre|madre|maestr[oa]|senor|senora|viud[oa]|hombre|mujer|puerta|puerto|casa|plaza|torre|puente|camino|posada|taberna|mercado|cripta|templo|aldea|ciudad|bosque|ruinas?|cueva|campamento|fortaleza|muralla|santa|santo|vieja|viejo|gran)$/;
+/** Nombres conocidos de la partida que se mencionan en el texto de la escena, más los nombres propios escritos en las acciones. */
+export function terminosDe(p: Partida, acciones: AccionEscrita[], reciente = ""): string[] {
+  const escrito = acciones.map((a) => a.texto).join(" \n ");
+  const propios = norm([
+    escrito, reciente, p.secuencia?.escena ?? "",
+    Object.keys(p.plano?.puntos ?? {}).join(" "),
+    (p.combate?.orden ?? []).map((o) => o.nombre).join(" "),
+    vivos(p).map((j) => j.nombre).join(" "),
+    p.mapa?.posicion ? p.mapa.lugares?.[p.mapa.posicion]?.nombre ?? "" : "",
+  ].join(" \n "));
+  const conocidos = [
+    ...Object.keys(p.pnjs ?? {}),
+    ...Object.values(p.mapa?.lugares ?? {}).map((l) => l.nombre),
+    ...Object.values(p.objetos ?? {}).map((o) => o.nombre),
+    ...(p.trama?.arcos ?? []).map((a) => a.nombre),
+    ...vivos(p).map((j) => j.nombre),
+  ];
+  const out = new Set<string>();
+  for (const n of conocidos) {
+    const k = norm(n).trim();
+    const corta = k.split(/\s+/)[0];
+    if (k && (propios.includes(k) || (corta.length >= 4 && !GENERICAS.test(corta) && new RegExp(`\\b${corta.replace(/[^a-z0-9]/g, "")}\\b`).test(propios)))) out.add(k);
+  }
+  // Nombres propios que escribe el jugador y el motor aún no tiene registrados (salen quizá en capítulos antiguos).
+  for (const m of escrito.matchAll(/(?<![.!?¿¡]\s)(?<!^)\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}\b/g)) out.add(norm(m[0]));
+  for (const x of Object.values(p.personajes ?? {})) { out.delete(norm(x.nombre)); out.delete(norm(x.jugador ?? "")); }
+  return [...out];
+}
+
+export function escenaDe(p: Partida, acciones: AccionEscrita[], c: ContextoEscena = {}): Escena {
+  const dicho = norm(acciones.map((a) => a.texto).join(" \n "));
+  const pjs = Object.values(p.personajes ?? {});
+  const actores = actoresDe(p, acciones, c);
+  const clases = [...new Set(actores.map((n) => p.personajes[n]?.clase).filter(Boolean) as string[])];
+  const creacion = !pjs.length || !!c.sinFicha?.length || acciones.some((a) => a.texto.startsWith("FICHA DE PERSONAJE"));
+  const combate = !!p.combate || vivos(p).length > 0 || RE.combate.test(dicho);
+  const lanzador = pjs.some((x) => x.clase === "Hechicero" || (x.magia?.hechizos?.length ?? 0) > 0 || x.don === "magico");
+  const magia = lanzador && RE.magia.test(dicho);
+  const viaje = RE.viaje.test(dicho) || !!(p.secuencia?.pendientes ?? []).some((x) => /de camino|viaj/i.test(x));
+  const descanso = RE.descanso.test(dicho);
+  const terminos = terminosDe(p, acciones, c.reciente);
+  const nombraPnj = Object.keys(p.pnjs ?? {}).some((n) => terminos.includes(norm(n)));
+  const dialogo = RE.dialogo.test(acciones.map((a) => a.texto.toLowerCase()).join(" ")) || RE.dialogo.test(dicho) || nombraPnj;
+  const exploracion = RE.exploracion.test(dicho) || (!combate && !dialogo && !viaje && !descanso && !creacion);
+  return { creacion, combate, dialogo, exploracion, viaje, descanso, magia, actores, clases, terminos, grupo: pjs.map((x) => norm(x.nombre)), dicho, correccion: !!c.correccion };
+}
+
+/** El nombre de la escena dominante (para el consumo y las pruebas). */
+
+// ---------------------------------------------------------------- catálogo por escena
+
+const SIEMPRE = ["prueba", "tirar_dados", "modificar_personaje", "condicion", "plano", "ubicacion", "tiempo", "consultar_reglas"];
+const POR_ESCENA: Record<string, string[]> = {
+  combate: ["atacar", "iniciativa", "aparecer_criatura", "danar_criatura", "habilidad_criatura", "siguiente_asalto", "terminar_combate", "accion_combate", "reaccion", "maniobra", "empunar", "anotar_herida", "detener_hemorragia", "salvacion_muerte", "estabilizar", "usar_recurso"],
+  dialogo: ["saber", "idioma", "buscados", "crear_objeto", "pnj"],
+  exploracion: ["encuentro", "aparecer_criatura", "iniciativa", "generar_botin", "crear_objeto", "examinar_objeto", "caida", "maniobra", "empunar", "saber"],
+  viaje: ["viajar", "encuentro", "sustento", "descanso", "clima", "pasar_tiempo", "aparecer_criatura", "iniciativa"],
+  descanso: ["descanso", "sustento", "pasar_tiempo", "detener_hemorragia", "estabilizar", "usar_recurso", "usar_vial"],
+  magia: ["lanzar_hechizo", "comprender_magia", "aprender_tipo", "inventar_hechizo", "usar_recurso", "danar_criatura"],
+  creacion: ["tirar_don_arcano", "guardar_personaje", "dote", "idioma"],
+};
+const DE_CLASE_GENERAL: Record<string, string[]> = {
+  "Mercenario del Cuervo": ["usar_recurso", "estilo_combate"],
+  "Caballero Juramentado": ["usar_recurso", "estilo_combate", "lanzar_hechizo"],
+  "Cazador de Brujas": ["estilo_combate", "sal"],
+  "Berserker de Ceniza": ["usar_recurso"],
+  Flagelante: ["arte_marcial", "grabar_runa", "usar_recurso"],
+  "Cantor de Pira": ["usar_recurso", "lanzar_hechizo"],
+  Druida: ["usar_recurso", "lanzar_hechizo"],
+  Artificiero: ["usar_recurso", "lanzar_hechizo"],
+  Hechicero: ["lanzar_hechizo", "usar_recurso"],
+};
+/** Lo que el jugador escribe activa la firma de la acción aunque la escena no la traiga. */
+const POR_PALABRA: [RegExp, string[]][] = [
+  [/\b(compr|vend[eio]|pago|paga|dinero|oro\b|monedas?)/, ["generar_botin", "crear_objeto"]],
+  [/\b(saqu|botin|registro el cadaver|registro los cuerpos|cofre)/, ["generar_botin", "examinar_objeto"]],
+  [/\b(vial|antidoto|brebaje|pocion|bebo la|sangre de santo|amapola)/, ["usar_vial"]],
+  [/\b(cae|caigo|salto|trepo|precipicio)/, ["caida"]],
+  [/\b(presagi)/, ["presagio_criatura"]],
+  [/\b(juro|juramento|voto)\b/, ["juramento", "romper_juramento"]],
+  [/\bruna/, ["grabar_runa", "papeles"]],
+  [/\b(barco|nave|bote|timon|zarp|naveg)/, ["nave"]],
+  [/\btrampa/, ["trampa"]],
+  [/\b(nado|nadar|buceo|sumerj|ahog)/, ["agua"]],
+  [/\b(montura|caballo|monto|cabalg)/, ["montura"]],
+  [/\b(enferm|fiebre|peste|contagi)/, ["enfermedad"]],
+  [/\bbehelit/, ["behelit"]],
+  [/\b(arte marcial|estilo|maestro)/, ["arte_marcial", "estilo_combate"]],
+  [/\b(halcon|raton|mascota)/, ["mascota"]],
+  [/\b(rastr|maldicion)/, ["rastro_magico"]],
+  [/\b(nivel|dote|mejora|subo de)/, ["eleccion_nivel", "subir_nivel", "dote", "experiencia"]],
+  [/\b(buscad|cartel|recompensa|contrato|capturo|entrego)/, ["buscados"]],
+  [/\b(mision|encargo|cumplid|terminado el trabajo)/, ["experiencia"]],
+  [/\b(concurso|mariscal)/, ["concurso_compania"]],
+  [/\b(hazana|leyenda|fama)/, ["hazana", "coronar_leyenda"]],
+  [/\b(sal\b|frascos? de sal)/, ["sal"]],
+  [/\b(empuno|desenvain|saco (?:mi|la|el)|cambio de arma|escudo)/, ["empunar"]],
+];
+
+const activos = (e: Escena) => (["creacion", "combate", "dialogo", "exploracion", "viaje", "descanso", "magia"] as const).filter((k) => e[k]);
+const pendienteDeNivel = (p: Partida, e: Escena) => e.actores.some((n) => (p.personajes[n]?.eleccion_pendiente?.length ?? 0) > 0);
+
+/** Las acciones que llevan firma completa en esta escena. Las demás salen solo por nombre. */
+export function accionesDeEscena(p: Partida, e: Escena): string[] {
+  const s = new Set<string>(SIEMPRE);
+  for (const k of activos(e)) for (const a of POR_ESCENA[k]) s.add(a);
+  if (!e.creacion) for (const c of e.clases) { for (const a of ACCIONES_DE_CLASE[c] ?? []) s.add(a); for (const a of DE_CLASE_GENERAL[c] ?? []) s.add(a); }
+  for (const [re, acc] of POR_PALABRA) if (re.test(e.dicho)) for (const a of acc) s.add(a);
+  if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);
+  if (e.correccion) s.add("reabrir_tiradas");
+  if (avisoRegentes(p)) s.add("regente");
+  if (p.behelit?.oferta) s.add("behelit");
+  for (const a of accionesAhora(p)) s.delete(a); // su firma ya viaja en el bloque «SITUACIÓN»
+  return herramientas.map((h) => h.name).concat("consultar_reglas").filter((n) => s.has(n));
+}
+
+const EXTRA_CATALOGO = `- actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
+- consultar_reglas(tema, nombre?) — tema: ficha, pnj, lugar, notas, memoria (con nombre: lo que tus anales, detalles y notas dicen de eso), accion (con nombre: esquema de la acción), clase (con nombre), criatura (con nombre), ambientacion, razas_clases, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, votos, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, compania, fama, espacio, pruebas, encuentros, condiciones, acciones, muerte, progresion, maniobras, recursos, manos, sustento, idiomas, dotes, leyenda, regentes.`;
+
+export function catalogoDeEscena(p: Partida, e: Escena): string {
+  const con = new Set(accionesDeEscena(p, e));
+  const enBloque = new Set(accionesAhora(p));
+  const lineas = herramientas.filter((h) => con.has(h.name)).map(lineaDeAccion);
+  const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
+  return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;
+}
+
+// ---------------------------------------------------------------- reglas por escena
+
+/** Las líneas (viñetas) de un bloque que empiezan por alguno de los prefijos, tal cual: así no hay dos versiones de la misma regla. */
+export function lineasDe(bloque: string, ...prefijos: string[]): string {
+  const l = bloque.split("\n");
+  return prefijos.map((x) => {
+    const r = l.find((y) => y.startsWith(x));
+    if (!r) throw new Error(`Falta la línea «${x}»`);
+    return r;
+  }).join("\n");
+}
+
+/** Temas de reglas que el modo ahorro puede dejar fuera, con su texto (consultar_reglas {tema}). */
+const TEMAS: Record<string, () => string> = {
+  espacio: () => REGLAS_ESPACIO_TIEMPO, pruebas: () => REGLAS_PRUEBAS, encuentros: () => REGLAS_ENCUENTROS, condiciones: () => REGLAS_CONDICIONES,
+  acciones: () => `${REGLAS_ACCIONES}\n\n${COMBATE}\n\n${HERIDAS}`, muerte: () => REGLAS_MUERTE, progresion: () => REGLAS_PROGRESION,
+  maniobras: () => REGLAS_MANIOBRAS, recursos: () => REGLAS_RECURSOS, manos: () => REGLAS_MANOS,
+  sustento: () => REGLAS_SUSTENTO, idiomas: () => REGLAS_IDIOMAS, dotes: () => REGLAS_DOTES, leyenda: () => `${REGLAS_LEYENDA}\n\n${GUIA_FAMA}`, regentes: () => REGLAS_REGENTES,
+};
+
+const avisoRegentes = (p: Partida) => {
+  const e = p.regentes;
+  return !!e && e.sinJugada >= 10;
+};
+const hayCaido = (p: Partida) => Object.values(p.personajes ?? {}).some((x) => x.pv <= 0 && !x.condiciones.includes("muerto"));
+
+/** Los temas de reglas que sí viajan en la llamada de decisión. */
+export function temasDeEscena(p: Partida, e: Escena): string[] {
+  const s = new Set<string>(["pruebas", "espacio"]);
+  if (e.combate) for (const t of ["acciones", "condiciones", "manos", "maniobras", "muerte", "recursos"]) s.add(t);
+  if (e.exploracion) for (const t of ["encuentros", "maniobras"]) s.add(t);
+  if (e.viaje) for (const t of ["encuentros", "sustento"]) s.add(t);
+  if (e.descanso) for (const t of ["recursos", "sustento"]) s.add(t);
+  if (e.creacion) for (const t of ["dotes", "idiomas", "sustento"]) s.add(t);
+  if (hayCaido(p)) s.add("muerte");
+  if (pendienteDeNivel(p, e) || /\b(nivel|dote)\b/.test(e.dicho)) { s.add("progresion"); s.add("dotes"); }
+  if (/\b(idioma|lengua|entiendo)/.test(e.dicho)) s.add("idiomas");
+  if (/\b(hazana|leyenda|fama)/.test(e.dicho)) s.add("leyenda");
+  if (avisoRegentes(p)) s.add("regentes");
+  return Object.keys(TEMAS).filter((t) => s.has(t));
+}
+
+const lineaNoCargadas = (p: Partida, cargados: string[], clases: string[]) => {
+  const fuera = Object.keys(TEMAS).filter((t) => !cargados.includes(t));
+  const otras = Object.keys(REGLAS_DE_CLASE).filter((c) => !clases.includes(c));
+  return `## Reglas que no van en este turno\nPídelas con consultar_reglas {tema} si hacen falta: ${fuera.join(", ")}. Las de clase, con {tema: "clase", nombre} (${otras.join(", ")}).`;
+};
+
+const DECIDIR = `Eres el árbitro del Dungeon Master de una campaña de dark fantasy (reglas de D&D 5e, en español). En este paso NO narras: solo decides qué acciones del motor hacen falta para resolver lo que intentan los jugadores (y, en combate, los turnos de enemigos, PNJ y ausentes que te tocan según «TURNOS DE COMBATE»). Otro paso narrará con los resultados.`;
+
+/** Lo que en la comparación a ciegas falló al decidir por separado (mover al grupo sin que lo dijera, viajar sin las reglas de viaje). */
+const ANTES_DE_RESOLVER = `## Antes de resolver
+- Cada acción ocurre donde está su personaje. Si el objetivo no está a la vista o al alcance (otra sala, otro lugar), no la resuelvas ni muevas a nadie: quien narra lo explicará. Nunca cambies de sitio a un personaje que no lo haya dicho.
+- Ir de un lugar a otro se resuelve con viajar (horas según la distancia real del mapa, ritmo y terreno) y ubicacion con viajando_hacia, nunca con tiempo suelto. Si el camino pasa por un puente, un paso u otro sitio conocido, el grupo pasa por ahí (y se detiene si hay algo que decidir, p. ej. algo que juraron no hacer). En camino, mira si toca encuentro.`;
+
+const FORMATO_DECIDIR = `## Cómo responder (obligatorio)
+Responde SOLO con un objeto JSON, sin texto ni comentarios: {"acciones":[{"accion":"prueba","datos":{…}}],"otra":false}
+- Mete en la lista, en orden, TODO lo que puedas resolver ya (tirada, ataques propios y enemigos, movimientos en el plano, reloj, lugar, ficha). Los ataques llevan su daño (dano) para que se aplique solo.
+- "otra": true SOLO si hay algo que no puedes decidir sin ver el resultado de estas (p. ej. qué pasa si la prueba sale, o a quién ataca el enemigo que quede). El programa te devolverá los resultados y pedirás lo que falte.
+- Si no hace falta ninguna acción (charla, mirar algo evidente, sin incertidumbre ni coste): {"acciones":[]}
+- No registres lo que solo vaya a nacer del relato (PNJ nuevos, notas, promesas, trama): eso lo anota quien narra.`;
+
+/** La parte fija (estable mientras no cambie la escena) de la llamada de decisión. */
+export function sistemaDecidir(p: Partida, e: Escena): string {
+  const temas = temasDeEscena(p, e);
+  const partes: string[] = [
+    DECIDIR,
+    ANTES_DE_RESOLVER,
+    "## Arbitraje\n" + [
+      lineasDe(BASE, "- Pruebas, habilidades", "- NO inventes heridas", "- Las fichas guardadas"),
+      lineasDe(INTERPRETACION, "- Quién es quién", "- Lo que escribe un jugador", "- Si una acción encadena", "- Toda acción de resultado"),
+    ].join("\n"),
+  ];
+  if (e.creacion) partes.push(lineasDe(BASE, "- Inicio, en orden") + "\n" + lineasDe(INTERPRETACION, "- FORMULARIO DE PERSONAJE", "- GÉNERO", "- Al crear un personaje"), razasYClasesCortas());
+  for (const t of temas) partes.push(TEMAS[t]!());
+  if (!e.creacion) for (const c of e.clases) if (REGLAS_DE_CLASE[c]) partes.push(REGLAS_DE_CLASE[c]);
+  if (e.magia || e.clases.includes("Hechicero")) partes.push(REGLAS_HECHICERO);
+  if (artesEnJuego(p, e)) partes.push(REGLAS_ARTES);
+  const resto = [
+    e.combate && "- Criaturas y jefes", e.dialogo && "- Qué sabe cada PNJ", (e.magia || e.clases.includes("Hechicero")) && "- Magia con",
+    (e.viaje || e.exploracion) && "- Mapa", (e.viaje || e.descanso || e.magia || e.combate) && "- Detalles",
+    (e.combate || /\b(vial|pocion|antidoto|botin|saque)/.test(e.dicho)) && "- Viales", (!!p.behelit?.oferta || /behelit/.test(e.dicho)) && "- Behelits",
+  ].filter(Boolean) as string[];
+  if (resto.length) partes.push("## Sistemas\n" + lineasDe(RESTO, ...resto));
+  partes.push(lineaNoCargadas(p, temas, e.creacion ? [] : e.clases), catalogoDeEscena(p, e), FORMATO_DECIDIR);
+  return partes.join("\n\n");
+}
+
+const artesEnJuego = (p: Partida, e: Escena) =>
+  e.combate && (e.clases.includes("Flagelante") || Object.values(p.personajes ?? {}).some((x) => e.actores.includes(x.nombre) && (x.artes?.length ?? 0) > 0) || vivos(p).some((j) => (j.definicion?.artes?.length ?? 0) > 0));
+
+/** Acciones que la llamada de narración puede escribir como registro (nada que tire dados). */
+export const ACCIONES_DE_REGISTRO = ["pnj", "anotar_mundo", "trama", "plano", "ubicacion", "modificar_personaje", "anotar_herida", "tiempo", "crear_objeto", "actualizar_cronica"];
+
+const FORMATO_NARRAR = `## Registro y peticiones (los jugadores no lo ven)
+Tras el relato, si de él nace algo que deba recordarse (un PNJ nuevo o que cambia, un nombre, una promesa, una deuda, un precio, un objeto que cambia de manos, un sitio al que se llega, un movimiento, un avance de la trama), escríbelo así, antes de la marca de secuencia:
+<<registro [{"accion":"pnj","datos":{…}},{"accion":"anotar_mundo","datos":{"nota":"…"}}]>>
+- Solo registras lo que el relato dice y lo que NO esté ya en «LO QUE YA SE HA RESUELTO». Sin nada nuevo, no escribas el bloque.
+- Si para narrar te falta una tirada, un ataque, una regla o un recuerdo que no tienes, NO lo inventes: responde ÚNICAMENTE con <<motor [{"accion":"prueba","datos":{…}}]>> (vale consultar_reglas) y el programa te devolverá el resultado.`;
+
+const SECRETOS_Y_COHERENCIA = `## Coherencia y secretos
+- LO QUE YA SE HA RESUELTO es lo que pasó: cuéntalo tal cual (éxitos, fallos, golpes, caídas), sin cambiar un resultado ni añadir heridas, muertes, hallazgos u objetos que no estén ahí. Si no hubo tirada, no des por logrado algo incierto.
+- SECRETOS: la crónica, la trama interna, los motivos, las criaturas, los objetos y lo que un PNJ esconde son solo tuyos; no los digas ni los dejes adivinar antes de que los personajes los descubran.
+- No contradigas los anales, la situación, los detalles, las notas, la ficha ni el plano; lo que cambie, cuéntalo como cambio. No inventes pasado que no esté en tu memoria: si no lo tienes, pídelo con consultar_reglas {tema: "memoria", nombre}.
+- Tu memoria: ANALES (capítulos vividos, canon), SITUACIÓN ACTUAL, DETALLES, notas de campaña y turnos recientes se escriben solos; la crónica (actualizar_cronica, menos de 2500 caracteres, entera) es para tus secretos y planes.`;
+
+/** Firmas resumidas de lo que la narración registra (los nombres de los campos son los del motor; t-ahorro lo comprueba). */
+export const FIRMAS_REGISTRO = `## Firmas del registro (? = opcional)
+- pnj(nombre, rol?, voz?, quiere?, actitud?, estado?, en_escena?, dijo?, agenda?, arco?, saber?: vulgo|letrado|alto)
+- anotar_mundo(nota, reemplaza?, olvidar?)
+- trama(objetivo?, proximo_paso?, revelar_pista?, abrir_arco?, premisa?, quien?, quiere?, porque?, si_nadie_lo_frena?, situacion?, avanzar_arco?, fase?: nudo|desenlace, hito?, cerrar_arco?, conseguido?, costo?, amenaza?, avanzar_amenaza?)
+- plano(escena?, poner?: [{nombre, tipo?, ref?, direccion?: N|NE|E|SE|S|SO|O|NO, metros?, nota?}], mover?: [{nombre, direccion?, metros?, hacia?, de?}], quitar?: [texto])
+- ubicacion(lugar, region?, tipo?, descripcion?, cerca_de?, direccion?: N|NE|E|SE|S|SO|O|NO, distancia?: pegado|cerca|lejos|muy_lejos, viajando_hacia?, progreso?: 0-1)
+- modificar_personaje(nombre, oro_cambio?, agregar_objetos?, quitar_objetos?, agregar_condiciones?, quitar_condiciones?, pv_cambio?, notas?)
+- anotar_herida(nombre, texto?, quitar?, cita?) · tiempo(avanzar?: {minutos?, horas?, dias?}, fijar?: {dia, hora, minuto}, motivo?, cita?) · crear_objeto(nombre, calidad: defectuoso|normal|de calidad|encantado|maldito|reliquia|legendario, apariencia, verdad?, precio?) · actualizar_cronica(texto)`;
+
+/** La parte fija de la llamada de narración: tono, límites, formato, continuidad, secretos y registro. */
+export function sistemaNarrar(p: Partida, e: Escena, conAventuras = false): string {
+  const partes: string[] = [
+    BASE.split("\n")[0],
+    [
+      lineasDe(BASE, "- Narras, interpretas", "- LÍMITE DE NARRACIÓN", "- Decisiones con consecuencias", "- Las acciones de varios", "- Formato:"),
+      lineasDe(INTERPRETACION, "- Quién es quién", "- Lo que escribe un jugador", "- No hables al jugador", "- GÉNERO", "- La ficha, las notas", "- Si no entiendes"),
+      conAventuras ? lineasDe(INTERPRETACION, "- Con «AVENTURAS") : "",
+    ].filter(Boolean).join("\n"),
+    SECRETOS_Y_COHERENCIA,
+  ];
+  if (e.creacion) partes.push(lineasDe(BASE, "- Inicio, en orden") + "\n" + lineasDe(INTERPRETACION, "- FORMULARIO DE PERSONAJE", "- Al crear un personaje"), razasYClasesCortas());
+  partes.push(MUNDO, REGLAS_NARRATIVA_BASE);
+  if (e.combate) partes.push(lineasDe(COMBATE, "- En combate la mesa sigue la iniciativa"), lineasDe(HERIDAS, "- Las heridas son notas"));
+  if (e.magia) partes.push(lineasDe(RESTO, "- Magia con"));
+  if (e.viaje || e.exploracion) partes.push(lineasDe(RESTO, "- Mapa"));
+  partes.push(FIRMAS_REGISTRO, FORMATO_NARRAR, REGLAS_SECUENCIA);
+  return partes.join("\n\n");
+}
+
+// ---------------------------------------------------------------- memoria y estado relevantes
+
+const nombra = (t: string, x: string) => { const corta = x.split(/\s+/)[0]; return t.includes(x) || (corta.length >= 4 && !GENERICAS.test(corta) && new RegExp(`\\b${corta.replace(/[^a-z0-9]/g, "")}\\b`).test(t)); };
+const menciona = (texto: string, terminos: string[]) => { const t = norm(texto); return terminos.some((x) => nombra(t, x)); };
+/** Cuánto toca un recuerdo a la escena: manda lo que el jugador nombra; luego quien actúa; luego el resto de la escena. */
+const peso = (texto: string, e: Escena) => {
+  const t = norm(texto);
+  return e.terminos.reduce((n, x) => n + (nombra(t, x) ? (nombra(e.dicho, x) ? 10 : 1) : 0), 0) + (e.actores.some((a) => t.includes(norm(a))) ? 3 : 0) + (e.grupo.some((a) => t.includes(a)) ? 2 : 0);
+};
+/** Los `max` que más pesan (a igualdad, los más nuevos), en su orden original. */
+function losQueMasTocan(lista: string[], e: Escena, max: number, minimo: (x: string) => boolean): string[] {
+  const elegidos = new Set(lista.map((x, i) => ({ x, i, p: peso(x, e) })).filter((y) => minimo(y.x)).sort((a, b) => b.p - a.p || b.i - a.i).slice(0, max).map((y) => y.i));
+  return lista.filter((_, i) => elegidos.has(i));
+}
+const COMPROMISO = /\b(promet|promes|jur[oóa]|deuda|debe[ns]?\b|pacto|trato|plazo|antes de|secreto|a cambio)/i;
+const corta = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
+
+/** Nombres propios de un texto (para el índice de lo omitido). */
+export function nombresDe(textos: string[], max = 25): string[] {
+  const c = new Map<string, number>();
+  for (const t of textos) for (const m of t.matchAll(/(?<=[a-záéíóúñ,;] )[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}(?: [A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,})?/g)) c.set(m[0], (c.get(m[0]) ?? 0) + 1);
+  return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, max).map((x) => x[0]);
+}
+
+export interface Memoria { diario: string; anales: string[]; detalles: string[]; cronica: string; aventuras?: string }
+
+export const ANALES_ENTEROS = 2;
+export const DETALLES_RECIENTES = 10;
+
+/** La memoria que viaja al narrar: entero lo reciente, la situación y la crónica; de lo demás, lo que menciona algo de la escena, y un índice de lo omitido. */
+export function memoriaRelevante(m: Memoria, e: Escena): { texto: string; omitidos: { anales: number; detalles: number } } {
+  const corteA = Math.max(0, m.anales.length - ANALES_ENTEROS);
+  const porNombre = losQueMasTocan(m.anales.slice(0, corteA), e, 3, (c) => menciona(c, e.terminos));
+  const anales = m.anales.map((c, i) => ({ c, i })).filter((x) => x.i >= corteA || porNombre.includes(x.c));
+  const corteD = Math.max(0, m.detalles.length - DETALLES_RECIENTES);
+  const hallados = losQueMasTocan(m.detalles.slice(0, corteD), e, 10, (d) => menciona(d, e.terminos) || COMPROMISO.test(d));
+  const detalles = [...hallados, ...m.detalles.slice(corteD)];
+  const fueraA = m.anales.filter((_, i) => !anales.some((x) => x.i === i));
+  const fueraD = m.detalles.filter((d) => !detalles.includes(d));
+  const indice = nombresDe([...fueraA, ...fueraD]);
+  const omitido = fueraA.length || fueraD.length
+    ? `(Omitidos ${fueraA.length} capítulos y ${fueraD.length} detalles que no tocan esta escena${indice.length ? `; hablan de: ${indice.join(", ")}` : ""}. Para leerlos: <<motor [{"accion":"consultar_reglas","datos":{"tema":"memoria","nombre":"…"}}]>>.)\n`
+    : "";
+  return {
+    texto:
+      `# ANALES DE LA AVENTURA (capítulos ya vividos; es canon, respétalo)\n${omitido}${anales.length ? anales.map((x) => `${x.i + 1}. ${x.c}`).join("\n") : "(aún vacíos: la aventura acaba de empezar)"}\n\n` +
+      `# SITUACIÓN ACTUAL (antes de los turnos recientes)\n${m.diario || "(aún vacía)"}\n\n` +
+      (detalles.length ? `# DETALLES MENORES (nombres, precios, objetos, aspecto, frases; respétalos)\n${detalles.map((x) => `- ${x}`).join("\n")}\n\n` : "") +
+      (m.aventuras ? `${m.aventuras}\n\n` : "") +
+      `# CRÓNICA (tus notas privadas de DM)\n${m.cronica || "(vacía)"}\n\n`,
+    omitidos: { anales: fueraA.length, detalles: fueraD.length },
+  };
+}
+
+/** Notas vigentes que viajan: las 5 últimas, las que más tocan la escena (hasta 6) y los compromisos y secretos (hasta 8 más). */
+export function notasRelevantes(notas: string[], e: Escena): string[] {
+  const corte = Math.max(0, notas.length - 5);
+  const viejas = notas.slice(0, corte);
+  const nombradas = losQueMasTocan(viejas, e, 6, (n) => menciona(n, e.terminos));
+  const compromisos = losQueMasTocan(viejas, e, 8, (n) => !nombradas.includes(n) && COMPROMISO.test(n));
+  return [...viejas.filter((n) => nombradas.includes(n) || compromisos.includes(n)), ...notas.slice(corte)];
+}
+
+/** PNJ que viajan con su ficha: nombrados, en el plano o el combate, o tocados en los dos últimos turnos. Los demás, por nombre. */
+export function partidaRelevante(p: Partida, e: Escena): { partida: Partida; otrosPnj: string[]; notasFuera: number; otrosLugares: string[] } {
+  const total = p.secuencia?.total ?? 0;
+  const enPlano = norm([...Object.keys(p.plano?.puntos ?? {}), ...(p.combate?.orden ?? []).map((o) => o.nombre), ...Object.keys(p.combate?.pnj ?? {})].join(" | "));
+  const dentro = Object.entries(p.pnjs ?? {}).filter(([, x]) => menciona(x.nombre, e.terminos) || enPlano.includes(norm(x.nombre)) || (x.en_escena && x.visto !== undefined && total - x.visto <= 1));
+  const nombres = new Set(dentro.map(([k]) => k));
+  const otrosPnj = Object.entries(p.pnjs ?? {}).filter(([k]) => !nombres.has(k)).map(([, x]) => `${x.nombre} (${corta(x.rol || "?", 30)}${x.estado && x.estado !== "vivo" ? `, ${corta(x.estado, 20)}` : ""})`);
+  const notas = notasRelevantes(p.notas_mundo ?? [], e);
+  const { lugares, otrosLugares } = lugaresRelevantes(p, e);
+  return { partida: { ...p, pnjs: Object.fromEntries(dentro), notas_mundo: notas, mapa: { ...p.mapa, lugares } } as Partida, otrosPnj, notasFuera: (p.notas_mundo?.length ?? 0) - notas.length, otrosLugares };
+}
+
+/** Del mapa viajan el sitio actual (y los extremos del viaje), los que se mencionan, los 4 últimos añadidos y los 4 más cercanos; los demás, por nombre. */
+function lugaresRelevantes(p: Partida, e: Escena) {
+  const todos = Object.values(p.mapa?.lugares ?? {});
+  const pos = p.mapa?.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined;
+  const dentro = new Set<string>([pos?.id, p.mapa?.ruta?.desde, p.mapa?.ruta?.hasta, ...todos.slice(-4).map((l) => l.id)].filter(Boolean) as string[]);
+  for (const l of todos) if (menciona(l.nombre, e.terminos)) dentro.add(l.id);
+  if (pos) for (const l of [...todos].filter((x) => x.id !== pos.id).sort((a, b) => (a.x - pos.x) ** 2 + (a.y - pos.y) ** 2 - (b.x - pos.x) ** 2 - (b.y - pos.y) ** 2).slice(0, 4)) dentro.add(l.id);
+  return { lugares: Object.fromEntries(Object.entries(p.mapa?.lugares ?? {}).filter(([, l]) => dentro.has(l.id))), otrosLugares: todos.filter((l) => !dentro.has(l.id)).map((l) => l.nombre) };
+}
+
+const secciones = (t: string) => t.split(/\n\n(?=## )/);
+export interface Fuera { otrosPnj: string[]; notasFuera: number; otrosLugares: string[] }
+const lineaOtros = ({ otrosPnj: otros, notasFuera, otrosLugares }: Fuera) =>
+  (otrosLugares.length ? `\n\n## Otros lugares conocidos (detalle: consultar_reglas {tema: "lugar", nombre}; reutiliza su nombre)\n${otrosLugares.join("; ")}` : "") +
+  (otros.length ? `\n\n## Otros PNJ de la partida (detalle: consultar_reglas {tema: "pnj", nombre})\n${otros.join("; ")}` : "") +
+  (notasFuera > 0 ? `\n\n(Hay ${notasFuera} notas de campaña más que no tocan esta escena: consultar_reglas {tema: "memoria", nombre} o {tema: "notas"}.)` : "");
+
+const FUERA_DECIDIR = /^## (Secuencia de turnos|Libro de sucesos|Trasfondo y ganchos)/;
+const FUERA_NARRAR = /^## (Rasgos que el MOTOR|Variedad de enemigos|Secuencia de turnos)/;
+
+/** El estado para decidir: mecánica de la escena. `estado` es la salida de estadoParaDM de la partida relevante. */
+export function estadoDecidir(estado: string, p: Partida, e: Escena, fuera: Fuera): string {
+  let s = secciones(estado).filter((x) => !FUERA_DECIDIR.test(x));
+  if (!e.viaje && !e.exploracion) s = s.filter((x) => !/^## Variedad de enemigos/.test(x));
+  if (!avisoRegentes(p)) s = s.filter((x) => !/^## Regentes/.test(x));
+  s = s.map((x) => {
+    // De la trama, para arbitrar basta saber el objetivo y la amenaza; las notas, solo las de la escena; el mapa entero solo al moverse.
+    if (/^## Trama/.test(x)) return x.split("\n").filter((l) => /^(## |Objetivo|Próximo paso|Amenaza|Qué está pasando)/.test(l)).join("\n");
+    if (/^## Mapa/.test(x) && !e.viaje && !e.exploracion) return x.split("\nFronteras")[0];
+    if (/^## Notas de campaña/.test(x)) { const l = x.split("\n"); const utiles = l.filter((y) => y.startsWith("- ") && menciona(y, e.terminos)).slice(-6); return utiles.length ? [l[0], ...utiles].join("\n") : ""; }
+    return x;
+  }).filter(Boolean);
+  // Los demás PNJ no hacen falta para arbitrar (su ficha, con consultar_reglas {tema: "pnj"}); los lugares, solo al moverse (para reutilizar el nombre).
+  return s.join("\n\n") + lineaOtros({ otrosPnj: [], notasFuera: 0, otrosLugares: e.viaje || e.exploracion ? fuera.otrosLugares : [] });
+}
+
+/** El estado para narrar: sin cifras de combate de las criaturas ni lo que solo sirve para arbitrar. */
+export function estadoNarrar(estado: string, p: Partida, e: Escena, fuera: Fuera): string {
+  let s = secciones(estado).filter((x) => !FUERA_NARRAR.test(x));
+  if (!avisoRegentes(p)) s = s.filter((x) => !/^## Regentes/.test(x));
+  s = s.map((x) => {
+    if (/^## Libro de sucesos/.test(x)) { const l = x.split("\n"); return [l[0], ...l.slice(1).slice(-4)].join("\n"); }
+    // Sin viaje ni exploración: el mapa, sin fronteras ni descripciones largas.
+    if (/^## Mapa/.test(x) && !e.viaje && !e.exploracion) return x.split("\n").filter((l) => !/^Fronteras de los regentes/.test(l)).map((l) => (l.startsWith("- ") ? corta(l, 80) : l)).join("\n");
+    if (/^## Criaturas en escena/.test(x)) return x.split("\n").filter((l) => !/^(CA \d|Ataques:|Rasgos:|Habilidades especiales|Terror \(|Daño por tipo)/.test(l)).join("\n");
+    return x;
+  });
+  return s.join("\n\n") + lineaOtros(fuera);
+}
+
+// ---------------------------------------------------------------- consultas
+
+/** consultar_reglas en modo ahorro: los temas que dejó fuera y la memoria por nombre. Null = lo resuelve la consulta de siempre. */
+export function consultaAhorro(p: Partida, m: Memoria, tema: unknown, nombre?: unknown): string | null {
+  const t = norm(String(tema ?? "")).trim();
+  if (t === "memoria") {
+    const n = norm(String(nombre ?? "")).trim();
+    if (n.length < 3) return `Indica en nombre a quién o qué buscas. Capítulos: ${m.anales.length}; detalles: ${m.detalles.length}; notas: ${p.notas_mundo?.length ?? 0}.`;
+    const hay = [
+      ...m.anales.map((c, i) => [`Capítulo ${i + 1}`, c] as const),
+      ...m.detalles.map((d) => ["Detalle", d] as const),
+      ...(p.notas_mundo ?? []).map((d) => ["Nota", d] as const),
+    ].filter(([, x]) => menciona(x, [n]));
+    const pnj = Object.values(p.pnjs ?? {}).find((x) => menciona(x.nombre, [n]));
+    const out = [...hay.slice(-20).map(([k, x]) => `- ${k}: ${x}`), pnj ? `- PNJ: ${pnj.nombre} (${pnj.rol}). Actitud: ${pnj.actitud || "?"}. Quiere: ${pnj.quiere || "?"}.${pnj.dicho.length ? ` Ya ha dicho: ${pnj.dicho.slice(-6).join(" / ")}` : ""}` : ""].filter(Boolean);
+    return out.length ? out.join("\n").slice(0, 5000) : `Nada en la memoria sobre "${nombre}": si hace falta, es nuevo (no inventes un pasado).`;
+  }
+  return Object.prototype.hasOwnProperty.call(TEMAS, t) ? TEMAS[t]!() : null;
+}
+
+// ---------------------------------------------------------------- lectura de lo que responde el modelo
+
+export interface AccionPedida { accion: string; datos: Record<string, unknown> }
+
+/** El primer valor JSON (objeto o lista) que empieza en `desde` o después; null si no se puede leer. */
+export function leerJson(t: string, desde = 0): { valor: unknown; fin: number } | null {
+  const i = t.slice(desde).search(/[[{]/);
+  if (i < 0) return null;
+  const ini = desde + i;
+  let hondo = 0, cadena = false;
+  for (let k = ini; k < t.length; k++) {
+    const c = t[k];
+    if (cadena) { if (c === "\\") k++; else if (c === '"') cadena = false; continue; }
+    if (c === '"') cadena = true;
+    else if (c === "{" || c === "[") hondo++;
+    else if (c === "}" || c === "]") {
+      if (--hondo === 0) {
+        try { return { valor: JSON.parse(t.slice(ini, k + 1)), fin: k + 1 }; } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
+const comoAcciones = (v: unknown): AccionPedida[] | null => {
+  if (!Array.isArray(v)) return null;
+  if (!v.every((x) => x && typeof x === "object" && typeof (x as { accion?: unknown }).accion === "string")) return null;
+  return v.map((x) => ({ accion: (x as AccionPedida).accion, datos: (x as AccionPedida).datos && typeof (x as AccionPedida).datos === "object" ? (x as AccionPedida).datos : {} }));
+};
+
+/** La respuesta de la llamada de decisión. Null = no es un JSON válido (el programa usa entonces el turno normal). */
+export function leerDecision(texto: string): { acciones: AccionPedida[]; otra: boolean } | null {
+  const j = leerJson(String(texto ?? ""));
+  if (!j) return null;
+  const v = j.valor as { acciones?: unknown; otra?: unknown };
+  const acciones = comoAcciones(Array.isArray(v) ? v : v?.acciones);
+  return acciones ? { acciones, otra: !Array.isArray(v) && v.otra === true } : null;
+}
+
+/** Separa del relato los bloques <<registro […]>> y <<motor […]>>. El texto limpio conserva la marca de secuencia. */
+export function leerNarracion(texto: string): { texto: string; registro: AccionPedida[]; motor: AccionPedida[]; malos: number } {
+  let resto = String(texto ?? "");
+  const registro: AccionPedida[] = [], motor: AccionPedida[] = [];
+  let malos = 0;
+  for (;;) {
+    const m = /<<\s*(registro|motor)\b/i.exec(resto);
+    if (!m) break;
+    const j = leerJson(resto, m.index + m[0].length);
+    const acc = j && comoAcciones(j.valor);
+    let fin: number;
+    if (j && acc) {
+      (m[1].toLowerCase() === "motor" ? motor : registro).push(...acc);
+      const c = resto.slice(j.fin).match(/^\s*>>/);
+      fin = j.fin + (c ? c[0].length : 0);
+    } else {
+      malos++;
+      const c = resto.indexOf(">>", m.index);
+      fin = c < 0 ? resto.length : c + 2;
+    }
+    resto = resto.slice(0, m.index) + resto.slice(fin);
+  }
+  return { texto: resto.replace(/\n{3,}/g, "\n\n").trim(), registro, motor, malos };
+}
+
+/** Mientras el relato llega a trozos, los bloques internos (completos o a medias) no se enseñan. */
+export function ocultarBloques(texto: string): string {
+  const i = texto.indexOf("<<");
+  if (i >= 0) return texto.slice(0, i).trimEnd();
+  return texto.endsWith("<") ? texto.slice(0, -1).trimEnd() : texto;
+}
+
+export interface Resuelto { accion: string; datos?: unknown; resultado: string; error?: boolean }
+
+/** Lo que ya se ejecutó, para el siguiente paso (sin las reglas consultadas, que solo sirven para decidir). */
+export function textoResuelto(r: Resuelto[], conReglas = false): string {
+  const l = r.filter((x) => conReglas || x.accion !== "consultar_reglas" || (x.datos as { tema?: string })?.tema === "memoria").map((x) => `- ${x.accion}${x.datos ? ` ${corta(JSON.stringify(x.datos), 220)}` : ""} → ${x.error ? "NO SE HIZO: " : ""}${corta(String(x.resultado), x.accion === "consultar_reglas" ? 3000 : 600)}`);
+  return `# LO QUE YA SE HA RESUELTO (resultados del motor; ya está hecho, no lo repitas)\n${l.join("\n") || "(sin tiradas ni cambios: nada incierto se ha resuelto)"}`;
+}
+
+/** Para la ronda de continuación basta lo justo: qué eres, el formato, el catálogo y el estado de quien actúa y de lo que está en juego (las reglas ya se aplicaron y el motor valida cada acción). */
+export function sistemaContinuar(p: Partida, e: Escena): string {
+  return [DECIDIR, lineasDe(INTERPRETACION, "- Si una acción encadena", "- Toda acción de resultado"), catalogoDeEscena(p, e), FORMATO_DECIDIR].join("\n\n");
+}
+const EN_JUEGO = /^## (TABLERO|PLANO|Personajes jugadores|Combate en curso|Criaturas en escena|Rasgos que el MOTOR|Runas|Círculo de sal|Trampas|Naves|Bajo el agua|Guaridas)/;
+export const estadoContinuar = (estado: string): string => secciones(estado).filter((x) => EN_JUEGO.test(x)).join("\n\n");
+
+/** ¿Hace falta otra ronda de decisión? Solo si el modelo lo pide, una acción falló o consultó algo. */
+export const otraRonda = (otra: boolean, r: Resuelto[]) => otra || r.some((x) => x.error || x.accion === "consultar_reglas");
+export const MAX_RONDAS_DECIDIR = 3;
+
+// ---------------------------------------------------------------- repaso mínimo
+
+/** Solo las pistas que casi nunca son falsa alarma: reloj, botín sin aplicar, dinero con cifra, heridas y PNJ con nombre sin registrar. */
+export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre)/.test(x));
+
+export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: string; llamadas: string[]; pistas: string[] }): string {
+  const fichas = Object.values(p.personajes ?? {}).map((x) => `- ${x.nombre} (${x.jugador ?? "?"}): PV ${x.pv}/${x.pv_max}, ${x.oro} po, condiciones: ${x.condiciones.join(", ") || "ninguna"}; inventario: ${x.inventario.join(", ")}`).join("\n");
+  return [
+    "# REPASO DE REGISTRO (no narres: solo registra)",
+    'Compara lo narrado con el estado y responde SOLO con un JSON {"acciones":[{"accion":…,"datos":{…}}]} con lo que falte registrar, sin tiradas ni ataques ni inventar nada. Si no falta nada: {"acciones":[]}.',
+    `\n## Posibles omisiones\n${d.pistas.map((x) => `- ${x}`).join("\n")}`,
+    `\n## Acción de los jugadores\n${d.acciones}`,
+    `\n## Lo narrado\n${corta(d.texto.split("<<")[0], 4000)}`,
+    `\n## Ya registrado en el turno\n${d.llamadas.join(", ") || "(nada)"}`,
+    `\n## Fichas\n${fichas}`,
+    `\n${FIRMAS_REGISTRO}`,
+  ].join("\n");
+}
+

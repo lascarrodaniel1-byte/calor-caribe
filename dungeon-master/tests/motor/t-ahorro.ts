@@ -1,0 +1,158 @@
+// Modo «ahorro» (docs/OPTIMIZACION.md §11, src/ahorro.ts). «Imprescindibles»: por cada escena, las reglas, los PNJ, los compromisos, los secretos y los
+// estados que hacen falta VIAJAN en alguna de las dos llamadas o quedan al alcance con consultar_reglas. Además: ninguna acción queda inalcanzable,
+// las firmas del registro usan campos que existen, la lectura de las respuestas aguanta texto sucio y el modo actual no se toca.
+import { nuevaPartida } from "../../src/estado.ts";
+import { ejecutar, herramientas } from "../../src/herramientas.ts";
+import { estadoParaDM, consultaDeEstado, bloqueSituacion } from "../../src/navegador.ts";
+import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
+import { OPTIMIZACION_USO } from "../../src/fases.ts";
+import * as A from "../../src/ahorro.ts";
+import { escenas } from "../auditoria/ahorro-partidas.ts";
+import { REGLAS_PRUEBAS } from "../../src/pruebas.ts";
+import { REGLAS_ESPACIO_TIEMPO } from "../../src/espacio.ts";
+import { REGLAS_ACCIONES } from "../../src/acciones.ts";
+import { REGLAS_CONDICIONES } from "../../src/condiciones.ts";
+import { REGLAS_MUERTE } from "../../src/muerte.ts";
+import { REGLAS_MANOS } from "../../src/manos.ts";
+import { REGLAS_MANIOBRAS } from "../../src/maniobras.ts";
+import { REGLAS_ENCUENTROS } from "../../src/encuentros.ts";
+import { REGLAS_SUSTENTO } from "../../src/sustento.ts";
+import { REGLAS_HECHICERO } from "../../src/magia.ts";
+import { REGLAS_NAVES } from "../../src/naves.ts";
+
+let ok = 0, mal = 0;
+const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
+
+t(OPTIMIZACION_USO.ahorro === false, "el modo ahorro viene APAGADO");
+t(sistemaWeb().length === 59454, "sistemaWeb() sigue en 59.454 car.", String(sistemaWeb().length));
+t(herramientas.length === 89, "89 herramientas", String(herramientas.length));
+
+const clon = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const datos = escenas();
+
+/** Lo que se mandaría en las dos llamadas (como lo arma la página, sin el historial). */
+function turno(p: any, accion: string, mem: A.Memoria, jugador = "Ana", extra: A.ContextoEscena = {}) {
+  const acciones = [{ nombre: jugador, texto: accion }];
+  const esc = A.escenaDe(p, acciones, { actuante: jugador, ...extra });
+  const r = A.partidaRelevante(p, esc);
+  const base = estadoParaDM(r.partida, jugador, extra.sinFicha ?? []);
+  const decidir = `${A.sistemaDecidir(p, esc)}\n${bloqueSituacion(p)}\n${A.estadoDecidir(base, p, esc, r)}`;
+  const memoria = A.memoriaRelevante(mem, esc);
+  const narrar = `${A.sistemaNarrar(p, esc)}\n${memoria.texto}${bloqueSituacion(p)}\n${A.estadoNarrar(base, p, esc, r)}`;
+  return { esc, decidir, narrar, todo: `${decidir}\n${narrar}`, r };
+}
+const trae = (texto: string, trozo: string) => texto.includes(trozo);
+
+// ---- 1. Imprescindibles por escena, con hechos sembrados en la partida
+const SECRETO = "SECRETO-DM: el alguacil Orvak envenena el pozo por orden de la viuda.";
+const PROMESA = "Aldo prometió a la boticaria Meriela devolver el jarabe antes de la tercera campana.";
+const CAPITULO = "En el molino de Harnsel juraron no volver a entrar sin la llave de hueso.";
+const DETALLE = "Harnsel: molino con la rueda rota y olor a sebo.";
+const mem = clon(datos.memoria);
+mem.cronica = `${SECRETO} ${mem.cronica}`.slice(0, 3200);
+mem.anales = [CAPITULO, ...mem.anales];
+mem.detalles = [DETALLE, ...mem.detalles];
+
+const REGLAS_DE_ESCENA: Record<string, [string, string][]> = {
+  dialogo: [["pruebas", REGLAS_PRUEBAS], ["espacio y tiempo", REGLAS_ESPACIO_TIEMPO]],
+  exploracion: [["pruebas", REGLAS_PRUEBAS], ["encuentros", REGLAS_ENCUENTROS], ["maniobras", REGLAS_MANIOBRAS]],
+  combate: [["pruebas", REGLAS_PRUEBAS], ["acciones y reacciones", REGLAS_ACCIONES], ["condiciones", REGLAS_CONDICIONES], ["muerte", REGLAS_MUERTE], ["manos", REGLAS_MANOS], ["maniobras", REGLAS_MANIOBRAS]],
+  magia: [["hechicero", REGLAS_HECHICERO], ["pruebas", REGLAS_PRUEBAS]],
+  viaje: [["sustento", REGLAS_SUSTENTO], ["encuentros", REGLAS_ENCUENTROS]],
+  creacion: [["pruebas", REGLAS_PRUEBAS]],
+};
+const FIRMAS: Record<string, string[]> = {
+  dialogo: ["prueba", "saber", "pnj"], exploracion: ["prueba", "generar_botin", "encuentro"],
+  combate: ["atacar", "iniciativa", "danar_criatura", "habilidad_criatura", "condicion", "reaccion", "salvacion_muerte", "plano"],
+  magia: ["lanzar_hechizo", "comprender_magia"], viaje: ["viajar", "ubicacion", "tiempo", "sustento"], creacion: ["tirar_don_arcano", "guardar_personaje"],
+};
+
+for (const e of datos.escenas) {
+  const p: any = clon(e.partida);
+  const promesa = PROMESA.replace("Aldo", p.personajes.Aldo ? "Aldo" : "Bruna"); // en la creación, Aldo aún no existe
+  p.notas_mundo = [promesa, ...p.notas_mundo]; // la más antigua: solo entra por compromiso o por nombre
+  if (e.nombre !== "creacion") { p.personajes.Aldo.condiciones = ["envenenado"]; p.personajes.Aldo.pv = 7; }
+  const nombrePnj = Object.keys(p.pnjs)[30];
+  p.pnjs[nombrePnj].quiere = "QUIERE-RESERVADO";
+  const accion = `${e.accion} Me acuerdo de ${nombrePnj} y de Harnsel.`;
+  const sinFicha = e.nombre === "creacion" ? ["Ana"] : [];
+  const x = turno(p, accion, mem, "Ana", { sinFicha });
+  const n = e.nombre;
+  t(!!(x.esc as any)[n], `${n}: la escena se reconoce`);
+  for (const [nombre, regla] of REGLAS_DE_ESCENA[n]) t(trae(x.decidir, regla), `${n}: la regla de ${nombre} viaja al decidir`);
+  for (const a of FIRMAS[n]) t(new RegExp(`^- ${a}\\(`, "m").test(x.decidir), `${n}: firma de ${a}`);
+  t(trae(x.narrar, SECRETO), `${n}: el secreto de la crónica viaja al narrar`);
+  t(!trae(x.decidir, SECRETO), `${n}: la crónica no viaja al decidir`);
+  t(trae(x.narrar, promesa), `${n}: el compromiso antiguo viaja`);
+  t(trae(x.todo, "QUIERE-RESERVADO") && trae(x.narrar, nombrePnj), `${n}: el PNJ nombrado viaja entero`);
+  if (n !== "creacion") {
+    t(trae(x.decidir, "envenenado") && trae(x.narrar, "envenenado"), `${n}: el estado de quien actúa viaja`);
+    t(/PV 7\/|7\/\d+ PV|PV: 7|7 PV/.test(x.decidir), `${n}: los PV de quien actúa viajan`);
+  }
+  t(trae(x.narrar, CAPITULO), `${n}: el capítulo antiguo del sitio nombrado viaja`);
+  t(trae(x.narrar, DETALLE), `${n}: el detalle antiguo del sitio nombrado viaja`);
+  t(trae(x.narrar, mem.diario) && trae(x.narrar, mem.anales.at(-1)!) && trae(x.narrar, mem.detalles.at(-1)!), `${n}: lo reciente y la situación viajan enteros`);
+  t(/NUNCA/.test(x.narrar) && /Nunca decides lo que hacen/.test(x.narrar) && /SECRETOS:/.test(x.narrar), `${n}: límites y secretos en la narración`);
+  // Lo que no viaja está al alcance.
+  for (const k of Object.keys(p.pnjs)) if (!x.narrar.includes(k)) { t(false, `${n}: PNJ sin nombrar en la narración`, k); break; }
+  const olvidado = mem.detalles.find((d) => !x.narrar.includes(d));
+  t(!!olvidado && A.consultaAhorro(p, mem, "memoria", olvidado!.split(" ")[0])!.length > 20, `${n}: lo omitido de la memoria se puede pedir`);
+  const notaFuera = p.notas_mundo.find((d: string) => !x.narrar.includes(d));
+  t(!notaFuera || consultaDeEstado(p, "notas")!.includes(notaFuera), `${n}: las notas omitidas salen con consultar_reglas`);
+  // Toda acción: con firma, en el bloque de situación o nombrada.
+  const faltan = herramientas.map((h) => h.name).filter((a) => !new RegExp(`(^- ${a}\\(|[ ,:]${a}[,.(])`, "m").test(x.decidir));
+  t(!faltan.length, `${n}: ninguna acción inalcanzable`, faltan.join(","));
+  t(A.FIRMAS_REGISTRO.length < 2000 && x.narrar.includes(A.FIRMAS_REGISTRO), `${n}: la narración lleva las firmas del registro`);
+}
+
+// ---- 2. Situaciones: la regla y la firma llegan cuando el estado las pide
+{
+  const p: any = clon(datos.escenas[0].partida);
+  ejecutar("nave", { accion: "crear", nombre: "La Sardina", tipo: "bote" }, p);
+  const x = turno(p, "Subo a la nave y miro el casco.", mem);
+  t(!Object.keys(p.naves ?? {}).length || (trae(x.decidir, REGLAS_NAVES) && /^- nave\(/m.test(x.decidir)), "con una nave: regla y firma viajan", String(Object.keys(p.naves ?? {}).length));
+}
+
+// ---- 3. Temas que el modo deja fuera: todos se pueden pedir
+{
+  const p = nuevaPartida();
+  for (const tema of ["espacio", "pruebas", "encuentros", "condiciones", "acciones", "muerte", "progresion", "maniobras", "recursos", "manos", "sustento", "idiomas", "dotes", "leyenda", "regentes"]) t((A.consultaAhorro(p, mem, tema) ?? "").length > 200, `consultar_reglas {tema: "${tema}"}`);
+  t(A.consultaAhorro(p, mem, "combate") === null && consultarReglas("combate").length > 500, "los temas de siempre siguen por su camino");
+  t(/Indica en nombre/.test(A.consultaAhorro(p, mem, "memoria")!), "memoria sin nombre: pide uno");
+  t(/es nuevo/.test(A.consultaAhorro(p, mem, "memoria", "Zzyzx")!), "memoria sin resultados: no inventar pasado");
+}
+
+// ---- 4. Las firmas del registro usan campos que existen en el motor
+{
+  for (const l of A.FIRMAS_REGISTRO.split("\n").slice(1).flatMap((x) => x.replace(/^- /, "").split(" · "))) {
+    const m = /^(\w+)\((.*)\)$/.exec(l.trim());
+    if (!m) { t(false, "firma ilegible", l); continue; }
+    if (m[1] === "actualizar_cronica") continue;
+    const h = herramientas.find((x) => x.name === m[1]) as any;
+    const props = Object.keys(h.input_schema.properties);
+    const campos = m[2].replace(/\[\{[^\]]*\}\]|\{[^}]*\}|\[[^\]]*\]/g, "").split(",").map((x) => x.trim().split(/[?:]/)[0]).filter(Boolean);
+    const malos = campos.filter((c) => !props.includes(c));
+    t(!malos.length, `${m[1]}: campos del registro`, malos.join(","));
+  }
+  t(A.ACCIONES_DE_REGISTRO.every((a) => a === "actualizar_cronica" || herramientas.some((h) => h.name === a)), "las acciones de registro existen");
+}
+
+// ---- 5. Lectura de las respuestas
+{
+  const d = A.leerDecision('Claro:\n```json\n{"acciones":[{"accion":"prueba","datos":{"quien":"Aldo","motivo":"} ]\\" >>"}}],"otra":true}\n```');
+  t(!!d && d.acciones.length === 1 && d.otra && d.acciones[0].datos.quien === "Aldo", "decisión con texto alrededor y llaves dentro de cadenas");
+  t(A.leerDecision('{"acciones":[]}')!.acciones.length === 0, "sin acciones");
+  t(A.leerDecision("Aldo ataca.") === null && A.leerDecision('{"acciones":[') === null && A.leerDecision('{"x":1}') === null, "respuestas que no son una decisión");
+  const n = A.leerNarracion('La puerta cede.\n<<registro [{"accion":"anotar_mundo","datos":{"nota":"a >> b"}}]>>\n<<secuencia\nresultado: cede\n>>');
+  t(n.registro.length === 1 && n.registro[0].datos.nota === "a >> b" && !n.texto.includes("registro") && n.texto.includes("<<secuencia"), "narración: se separa el registro y queda la secuencia", JSON.stringify(n.texto));
+  const m = A.leerNarracion('<<motor [{"accion":"prueba","datos":{}}]>>');
+  t(m.motor.length === 1 && m.texto === "", "petición de motor");
+  const rota = A.leerNarracion("Sigue lloviendo.\n<<registro [{oops}]>>");
+  t(rota.texto === "Sigue lloviendo." && rota.malos === 1 && !rota.registro.length, "registro ilegible: se quita sin romper el relato");
+  t(A.ocultarBloques("La puerta cede.\n<<regis") === "La puerta cede." && A.ocultarBloques("La puerta <") === "La puerta", "a medias no se enseña nada interno");
+  t(A.otraRonda(false, [{ accion: "prueba", resultado: "x" }]) === false && A.otraRonda(true, []) && A.otraRonda(false, [{ accion: "atacar", resultado: "no", error: true }]) && A.otraRonda(false, [{ accion: "consultar_reglas", resultado: "…" }]), "otra ronda: solo si se pide, falla o consulta");
+  t(A.pistasFuertes(["Se habla de dinero (x)", "Alguien gana, da, compra o pierde objetos", "El grupo parece cambiar de lugar", "Alguien sale herido, envenenado"]).length === 2, "repaso: solo las pistas fuertes");
+}
+
+console.log(`\n${ok} ok, ${mal} fallas`);
+process.exit(mal ? 1 : 0);

@@ -14,6 +14,7 @@ import { textoEnfermedades } from "./enfermedades.js";
 import { textoAgua } from "./agua.js";
 import { textoNaves } from "./naves.js";
 import { fichaCorta, fichaTexto, normalizarPartida, nuevaPartida, type Partida } from "./estado.js";
+import * as ahorro from "./ahorro.js";
 import * as secuencia from "./secuencia.js";
 import { limpiarNarracion } from "./secuencia.js";
 import * as dados from "./dados.js";
@@ -273,7 +274,7 @@ export function estadoParaRepaso(p: Partida, foco?: string, sinFicha?: string[],
   return partes.join("\n\n");
 }
 
-export { clima, linea };
+export { ahorro, clima, linea };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
 export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, claveDeTirada, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };

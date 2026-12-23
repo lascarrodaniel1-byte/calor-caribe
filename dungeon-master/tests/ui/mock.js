@@ -30,6 +30,8 @@
   window.claude = { use: async (n) => (n === "db" ? db : n === "user" ? { id: async () => "u1", isOwner: async () => true, canEdit: async () => true, can: async () => true } : n === "sample" ? sample : n === "downloads" ? { save: async (r) => { (window.__descargas = window.__descargas || []).push({ filename: r.filename, data: r.data }); return { status: "saved" }; } } : null) };
   const sample = async (entrada, opts) => {
     window.__llamadas.push(opts.repaso ? "repaso" : "turno");
+    // Respuesta a medida de una prueba (modo ahorro, mediciones): si devuelve undefined, sigue el comportamiento de siempre.
+    if (window.__responder) { const r = await window.__responder(entrada, opts); if (r !== undefined) return r; }
     (window.__tiers = window.__tiers || []).push({ tier: opts.modelTier, repaso: !!opts.repaso, narrar: !opts.tools && !opts.repaso });
     if (!opts.repaso) { (window.__entradas = window.__entradas || []).push(typeof entrada === "string" ? entrada : JSON.stringify(entrada)); }
     if (opts.repaso) {

@@ -18,6 +18,8 @@ export const OPTIMIZACION_USO = {
   catalogoPorFases: true,
   /** R1: las reglas de situación y los esquemas de las acciones activas viajan en el ÚLTIMO mensaje (el que cambia cada turno) mientras la situación está en el estado; el prefijo fijo no cambia con ellas. A `false`: van en el prefijo (versión anterior, con `situacionesPegajosas`). */
   situacionesEnFinal: true,
+  /** Modo «ahorro» (docs/OPTIMIZACION.md §11, src/ahorro.ts): dos llamadas pequeñas (decidir y narrar) con reglas, catálogo y memoria elegidos por escena. APAGADO: a `false`, el turno es exactamente el de siempre. */
+  ahorro: false,
 };
 
 export const SITUACIONES = ["naves", "agua", "enfermedades", "trampas", "montura", "guarida"] as const;

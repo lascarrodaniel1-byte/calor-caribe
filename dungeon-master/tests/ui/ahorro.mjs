@@ -1,0 +1,95 @@
+// Modo «ahorro» (docs/OPTIMIZACION.md §11): apagado por defecto; encendido, el turno son dos llamadas sin herramientas (decidir en JSON y narrar),
+// el programa ejecuta lo decidido y el registro de la narración, los bloques internos no se ven, se pide otra ronda solo cuando hace falta,
+// una decisión ilegible vuelve al turno de siempre y el repaso solo salta con pista fuerte.
+import { lanzar, fixture, MOCK, paginaDe } from "./_comun.mjs";
+import { readFileSync } from "node:fs";
+const S = await paginaDe();
+const partida = JSON.parse(readFileSync(fixture("partida-mesa.json"), "utf8"));
+const b = await lanzar();
+let fallos = 0, erroresPagina = 0;
+const t = (c, m, x = "") => { console.log(c ? "ok  " : "FALLA", m, x); if (!c) fallos++; };
+
+async function turno({ ahorro = true, decisiones = [], narraciones = [], repaso = '{"acciones":[]}' }) {
+  const pg = await b.newPage({ viewport: { width: 1280, height: 860 } });
+  pg.on("pageerror", (e) => { erroresPagina++; console.log("  error de página:", e.message.slice(0, 200)); });
+  await pg.addInitScript({ path: MOCK });
+  await pg.goto("file://" + S + "/mesa-de-velmora.html"); await pg.waitForTimeout(700);
+  await pg.click("#form-tutorial button[type=submit]").catch(() => {}); await pg.fill("#nombre", "Ana"); await pg.click("#form-nombre button"); await pg.waitForTimeout(400);
+  const porDefecto = await pg.evaluate(() => window.Velmora.OPTIMIZACION_USO.ahorro);
+  await pg.evaluate(async ([p, t0, ahorro, decisiones, narraciones, repaso]) => {
+    window.Velmora.OPTIMIZACION_USO.ahorro = ahorro;
+    window.__sec = [];
+    window.__responder = (entrada, opts) => {
+      const texto = typeof entrada === "string" ? entrada : entrada.map((m) => m.content).join("\n");
+      const tipo = opts.repaso ? "repaso" : opts.tools ? "herramientas" : /Cómo responder \(obligatorio\)/.test(texto) || /responde con otro JSON/.test(texto) ? "decidir" : "narrar";
+      window.__sec.push({ tipo, car: texto.length, herramientas: !!opts.tools, nivel: opts.modelTier, texto });
+      if (tipo === "herramientas") return undefined; // el turno de siempre del simulador
+      const r = tipo === "repaso" ? repaso : tipo === "decidir" ? (decisiones.shift() ?? '{"acciones":[]}') : (narraciones.shift() ?? "La posada huele a cerveza y a sebo quemado.");
+      opts.onText?.({ text: r });
+      return { text: r, truncated: false };
+    };
+    await window.__db.doc("mesa/estado").set({ partida: p, cronica: "Nota privada.", actualizado: t0 });
+  }, [partida, Date.now(), ahorro, decisiones, narraciones, repaso]);
+  await pg.waitForTimeout(900);
+  await pg.fill("#accion", "Miro alrededor con calma"); await pg.keyboard.press("Enter");
+  await pg.waitForFunction(() => [...window.__store.keys()].some((k) => k.startsWith("consumo/")), null, { timeout: 15000 }).catch(() => {});
+  await pg.waitForTimeout(500);
+  const r = await pg.evaluate(() => {
+    const doc = (col) => [...window.__store.entries()].filter(([k]) => k.startsWith(col + "/")).map(([, v]) => v);
+    return { sec: window.__sec, consumo: doc("consumo")[0] || {}, turnos: doc("turnos"), errores: doc("errores"), estado: window.__store.get("mesa/estado"), pantalla: document.body.innerText };
+  });
+  await pg.close();
+  return { porDefecto, ...r };
+}
+const nota = (r) => JSON.stringify(r.estado?.partida?.notas_mundo ?? []);
+const relato = (r) => r.turnos.map((x) => x.texto).join("\n");
+
+// 1. Apagado: el turno de siempre (una llamada con la herramienta)
+let r = await turno({ ahorro: false });
+t(r.porDefecto === false, "el modo ahorro viene apagado");
+t(r.sec.length === 1 && r.sec[0].herramientas && !r.consumo.modo, "apagado: una llamada con herramientas, como siempre", r.sec.map((x) => x.tipo).join(","));
+const enteroActual = r.sec[0].car;
+
+// 2. Encendido: decidir, ejecutar, narrar, registrar
+r = await turno({
+  decisiones: ['{"acciones":[{"accion":"tirar_dados","datos":{"expresion":"1d20","motivo":"vigilar"}}]}'],
+  narraciones: ['La plaza está vacía y la ceniza cae despacio.\n<<registro [{"accion":"anotar_mundo","datos":{"nota":"NOTA-DE-REGISTRO: la plaza estaba vacía."}}]>>'],
+});
+t(r.sec.map((x) => x.tipo).join(",") === "decidir,narrar" && r.sec.every((x) => !x.herramientas), "dos llamadas sin herramientas: decidir y narrar", r.sec.map((x) => x.tipo).join(","));
+t(r.sec[1].texto.includes("LO QUE YA SE HA RESUELTO") && r.sec[1].texto.includes("vigilar"), "la narración recibe el resultado de la tirada");
+t(!r.sec[0].texto.includes("Nota privada.") && r.sec[1].texto.includes("Nota privada."), "la crónica va al narrar y no al decidir");
+t(r.sec[0].car < enteroActual && r.sec[1].car < enteroActual, "cada llamada pesa menos que la de siempre", `${r.sec[0].car} y ${r.sec[1].car} frente a ${enteroActual}`);
+t(relato(r).includes("La plaza está vacía") && !/<<registro|<<motor/.test(relato(r) + r.pantalla), "el relato se publica sin los bloques internos");
+t(nota(r).includes("NOTA-DE-REGISTRO"), "el registro de la narración se aplica a la partida");
+t(r.consumo.modo === "ahorro" && r.consumo.llamadas === 2 && r.consumo.entrada >= r.sec[0].car + r.sec[1].car - 200, "consumo: modo, llamadas y entrada sumada", JSON.stringify({ m: r.consumo.modo, l: r.consumo.llamadas, e: r.consumo.entrada }));
+
+// 3. Ronda de continuación cuando la decisión la pide
+r = await turno({ decisiones: ['{"acciones":[{"accion":"tirar_dados","datos":{"expresion":"1d6","motivo":"primero"}}],"otra":true}', '{"acciones":[{"accion":"tirar_dados","datos":{"expresion":"1d4","motivo":"segundo"}}]}'] });
+t(r.sec.map((x) => x.tipo).join(",") === "decidir,decidir,narrar", "otra:true abre una segunda ronda de decisión", r.sec.map((x) => x.tipo).join(","));
+t(r.sec[1].car < r.sec[0].car && r.sec[2].texto.includes("primero") && r.sec[2].texto.includes("segundo"), "la continuación es más corta y la narración recibe las dos", `${r.sec[1].car} < ${r.sec[0].car}`);
+
+// 4. Decisión ilegible: el turno de siempre, sin perder la acción
+r = await turno({ decisiones: ["Aldo mira alrededor."] });
+t(r.sec.map((x) => x.tipo).join(",") === "decidir,herramientas" && relato(r).includes("posada"), "una decisión que no es JSON vuelve al turno normal", r.sec.map((x) => x.tipo).join(","));
+t(r.errores.some((e) => /ahorro/.test(JSON.stringify(e))), "y queda anotado en errores");
+
+// 5. La narración pide una tirada que faltaba
+r = await turno({ narraciones: ['<<motor [{"accion":"tirar_dados","datos":{"expresion":"1d8","motivo":"faltaba"}}]>>', "La puerta cede con un crujido largo."] });
+t(r.sec.map((x) => x.tipo).join(",") === "decidir,narrar,narrar" && r.sec[2].texto.includes("faltaba") && relato(r).includes("La puerta cede") && !/<<motor/.test(relato(r)), "<<motor>> se ejecuta y se vuelve a narrar", r.sec.map((x) => x.tipo).join(","));
+
+// 6. En el registro solo caben acciones de registro; lo rechazado va al repaso, que es mínimo y sin herramientas
+r = await turno({
+  narraciones: ['El tabernero asiente sin decir nada.\n<<registro [{"accion":"tirar_dados","datos":{"expresion":"1d20","motivo":"COLADA"}}]>>'],
+  repaso: '{"acciones":[{"accion":"anotar_mundo","datos":{"nota":"NOTA-DEL-REPASO: el tabernero calla."}}]}',
+});
+const rep = r.sec.find((x) => x.tipo === "repaso");
+t(!!rep && !rep.herramientas && rep.car < 25000 && rep.texto.includes("tirar_dados"), "lo que no se pudo registrar va a un repaso corto, sin herramientas", rep ? String(rep.car) : "sin repaso");
+t(nota(r).includes("NOTA-DEL-REPASO"), "lo que decide el repaso se aplica");
+
+// 7. Sin pista fuerte no hay repaso
+r = await turno({});
+t(!r.sec.some((x) => x.tipo === "repaso"), "sin pistas, sin repaso", r.sec.map((x) => x.tipo).join(","));
+
+await b.close();
+console.log("errores de página:", erroresPagina);
+process.exit(fallos || erroresPagina ? 1 : 0);

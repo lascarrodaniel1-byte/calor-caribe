@@ -2048,6 +2048,9 @@
     return V.turnos.bloqueAusentes(partida, presentes, volvieron, controles);
   }
 
+  const textoCorreccionDM = (correccion) => `# CORRECCIÓN DE LOS JUGADORES (hazles caso)\nTu respuesta anterior a esta acción tenía un error y se ha BORRADO con todos sus efectos (heridas, objetos, notas, ubicación): todo está como antes de ella.\nLo que estaba mal: ${correccion.texto || "no lo han dicho: revisa el tablero y la secuencia y evita cualquier contradicción."}\nLo que dijiste y NO debes repetir: «${correccion.malo}»\nRehaz el turno respetando la corrección y el tablero. ${correccion.tiradas?.length ? "LAS TIRADAS NO SE REPITEN: los dados que ya salieron vuelven a salir igual, en el mismo orden (corregir no sirve para intentar otra suerte ni para librarse de lo que ya pasó). Solo si el dato corregido es CLAVE para la acción que se tiró (por ejemplo, se tiró contra el objetivo equivocado o sin una circunstancia que cambiaba la ventaja o la dificultad) llama a reabrir_tiradas con el motivo, y los dados saldrán nuevos. Si el error era de narración, de consecuencia o de resultado, no la uses y respeta el resultado de los dados." : "Las tiradas se vuelven a hacer (esa respuesta no guardó sus dados)."}\n\n`;
+  let ultimoAusentes = ""; // el bloque de ausentes de la última entrada armada (lo reutiliza el modo ahorro)
+
   function construirEntrada(acciones, infoTurno, correccion) {
     // Lo antiguo ya está en el diario; aquí van enteros los turnos que aún no se han compactado.
     // Nunca se descarta un turno sin compactar (si la compactación falló, van todos, los viejos más recortados).
@@ -2066,9 +2069,9 @@
         return f.length ? `# FRASES QUE YA HAS USADO (no las repitas; si un PNJ vuelve sobre lo mismo, que lo diga distinto y añada algo nuevo o reaccione a la insistencia)\n${f.map((x) => `- ${x}`).join("\n")}\n\n` : "";
       })() +
       (infoTurno ? `${T.bloqueTurnos(infoTurno)}\n\n` : "") +
-      (() => { const b = bloqueDeAusentes(infoTurno?.actuante); return b ? `${b}\n\n` : ""; })() +
+      (() => { const b = (ultimoAusentes = bloqueDeAusentes(infoTurno?.actuante)); return b ? `${b}\n\n` : ""; })() +
       (correccion
-        ? `# CORRECCIÓN DE LOS JUGADORES (hazles caso)\nTu respuesta anterior a esta acción tenía un error y se ha BORRADO con todos sus efectos (heridas, objetos, notas, ubicación): todo está como antes de ella.\nLo que estaba mal: ${correccion.texto || "no lo han dicho: revisa el tablero y la secuencia y evita cualquier contradicción."}\nLo que dijiste y NO debes repetir: «${correccion.malo}»\nRehaz el turno respetando la corrección y el tablero. ${correccion.tiradas?.length ? "LAS TIRADAS NO SE REPITEN: los dados que ya salieron vuelven a salir igual, en el mismo orden (corregir no sirve para intentar otra suerte ni para librarse de lo que ya pasó). Solo si el dato corregido es CLAVE para la acción que se tiró (por ejemplo, se tiró contra el objetivo equivocado o sin una circunstancia que cambiaba la ventaja o la dificultad) llama a reabrir_tiradas con el motivo, y los dados saldrán nuevos. Si el error era de narración, de consecuencia o de resultado, no la uses y respeta el resultado de los dados." : "Las tiradas se vuelven a hacer (esa respuesta no guardó sus dados)."}\n\n`
+        ? textoCorreccionDM(correccion)
         : "") +
       `# ACCIONES NUEVAS\n${textoAcciones(acciones)}`;
     // Los mensajes del DM llevan SOLO su narración; los resultados del motor van aparte, en un mensaje del programa (ver armarHistorial).
@@ -2082,6 +2085,81 @@
   }
   /** Jugadores activos sin ficha (o, sin lista de jugadores, yo): lo que el estado del DM llama «aún sin ficha». */
   const sinFichaAhora = () => (jugadores.length ? jugadores.filter((j) => T.activo(j, ahora()) && !tieneFicha(partida, j.nombre)).map((j) => j.nombre) : (nombre && !tieneFicha(partida, nombre) ? [nombre] : []));
+
+  // ------------------------------------------------------------ modo «ahorro» (V.OPTIMIZACION_USO.ahorro, APAGADO por defecto; docs/OPTIMIZACION.md §11)
+  // Dos llamadas pequeñas sin herramientas: DECIDIR (un JSON de acciones que ejecuta `motor`) y NARRAR (relato + registros). Devuelve null si la
+  // decisión no se pudo leer y no se ejecutó nada: entonces el turno sigue por el camino de siempre.
+  const memoriaAhorro = () => ({ diario, anales, detalles, cronica: cronicaDM, aventuras: aventurasPrevias.length ? V.aventuras.textoAventurasPrevias(aventurasPrevias) : "" });
+  async function turnoAhorro({ acciones, infoTurno, correccion, copia, motor, soloRegistro, nivel, signal, onText, consumo }) {
+    const A = V.ahorro;
+    const reciente = turnos.slice(-2).map(textoTurno).join("\n").slice(-4000);
+    const esc = A.escenaDe(copia, acciones, { actuante: infoTurno?.actuante, controla: (infoTurno?.controla || []).map((x) => x.personaje), sinFicha: sinFichaAhora(), reciente, correccion: !!correccion });
+    const estadoDe = () => {
+      const r = A.partidaRelevante(copia, esc);
+      return { r, base: V.estadoParaDM(r.partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa) };
+    };
+    const situacion = () => { try { return V.bloqueSituacion(copia); } catch { return ""; } };
+    const delTurno = () => [infoTurno ? T.bloqueTurnos(infoTurno) : "", ultimoAusentes, correccion ? textoCorreccionDM(correccion).trim() : ""];
+    const pedir = async (msgs, extra) => {
+      const res = await conCorte(sample(msgs, { modelTier: nivel, signal, ...extra }), signal);
+      consumo.llamadas++; consumo.entrada += tamanoEntrada(msgs); consumo.salida += String(res.text || "").length;
+      ultimaActividad = Date.now();
+      return res;
+    };
+    const resueltos = [];
+    const ejecutarPedidas = (lista) => {
+      const r = motor.execute({ acciones: lista }).map((x, i) => ({ ...x, datos: lista[i].datos }));
+      resueltos.push(...r);
+      return r;
+    };
+    // 1. DECIDIR
+    const { r, base } = estadoDe();
+    const previos = turnos.slice(-2).map((t) => textoTurno(t).slice(-900)).join("\n\n");
+    const msgs = [
+      { role: "user", content: A.sistemaDecidir(copia, esc) },
+      { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoDecidir(base, copia, esc, r), memoriaAhorro().diario ? "# SITUACIÓN ACTUAL\n" + memoriaAhorro().diario.slice(0, 3000) : "", previos ? "# LOS DOS ÚLTIMOS TURNOS\n" + previos : "", ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n") },
+    ];
+    let lote = msgs;
+    for (let ronda = 0; ronda < A.MAX_RONDAS_DECIDIR; ronda++) {
+      const res = await pedir(lote);
+      const d = A.leerDecision(res.text);
+      if (!d) {
+        registrarError("dm", "modo ahorro: la decisión no era un JSON válido", { code: "ahorro_json" });
+        if (!resueltos.length) return null;
+        break;
+      }
+      if (!d.acciones.length) break;
+      const hecho = ejecutarPedidas(d.acciones);
+      if (!A.otraRonda(d.otra, hecho)) break;
+      // La continuación va con menos contexto: el estado de ahora (ya cambiado), las acciones y todo lo resuelto.
+      const { base: ahoraBase } = estadoDe();
+      lote = [
+        { role: "user", content: A.sistemaContinuar(copia, esc) },
+        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
+      ];
+    }
+    // 2. NARRAR (con una vuelta más si le falta una tirada o un recuerdo)
+    const sistemaN = A.sistemaNarrar(copia, esc, aventurasPrevias.length > 0 && !(copia.trama?.arcos?.length));
+    const fallidos = [];
+    for (let vuelta = 0; ; vuelta++) {
+      const { r: rn, base: bn } = estadoDe();
+      const mem = A.memoriaRelevante({ ...memoriaAhorro(), aventuras: copia.trama?.arcos?.length ? "" : memoriaAhorro().aventuras }, esc);
+      const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
+      const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
+        frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
+        ...delTurno(), A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n");
+      const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
+      const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
+      const n = A.leerNarracion(res.text);
+      if (n.motor.length && vuelta === 0) { ejecutarPedidas(n.motor); continue; }
+      if (n.registro.length) {
+        soloRegistro(true);
+        try { for (const x of ejecutarPedidas(n.registro)) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }
+        finally { soloRegistro(false); }
+      }
+      return { res: { text: n.texto, truncated: res.truncated, modelTierApplied: res.modelTierApplied }, fallidos };
+    }
+  }
 
   // Salen del motor, para que ninguna acción nueva se quede fuera.
   const NOMBRES_ACCIONES = [...V.NOMBRES_ACCIONES, "actualizar_cronica", "consultar_reglas"];
@@ -2248,6 +2326,7 @@
       if (uso.length) doc.uso = Object.fromEntries(uso.map(([k, n]) => [String(k).slice(0, 30), n | 0]));
       if (d.partes) doc.partes = Object.fromEntries(V.PARTES_CONSUMO.map((k) => [k, d.partes[k] | 0]));
       if (Number.isFinite(d.vueltas)) { doc.vueltas = d.vueltas | 0; doc.acc = d.acc | 0; }
+      if (d.modo) { doc.modo = String(d.modo); doc.llamadas = d.llamadas | 0; } // modo ahorro: `entrada` suma todas las llamadas del turno
       db.doc("consumo/c" + t.toString(36) + Math.random().toString(36).slice(2, 5)).set(doc).catch(() => {});
       // Poda: cada 20 anotaciones se conservan como mucho ~200 documentos.
       if (++consumoEscrito % 20 === 0) {
@@ -2643,6 +2722,7 @@
     let texto = "";
     const consumo = { entrada: 0, salida: 0, repaso: false, sinNarracion: false, uso: {}, vueltas: 0, acc: 0, partes: null }; // para registrarConsumo (vueltas = llamadas a `motor` de la narración; acc = acciones que llevaron)
     let enRepaso = false;
+    let enRegistro = false; // modo ahorro: ejecutando los registros que escribió la narración (nada que tire dados)
     const avisos = [];
     let intentoAbierto = true; // false al acabar o descartarse: ni las herramientas de un intento ya cortado ni sus escrituras «en vivo» pisan el siguiente
     const tiradasHechas = new Map(); // tirada idéntica ya hecha en este turno → su resultado (ver V.claveDeTirada)
@@ -2698,15 +2778,18 @@
         if (!intentoAbierto) throw new Error("Este turno ya terminó o se cortó: no se ejecuta nada más.");
         const lista = Array.isArray(input?.acciones) ? input.acciones : [];
         if (!lista.length) throw new Error("Pasa al menos una acción en 'acciones'.");
-        if (!enRepaso) { consumo.vueltas++; consumo.acc += lista.length; }
+        if (!enRepaso && !enRegistro) { consumo.vueltas++; consumo.acc += lista.length; }
         return lista.map(({ accion, datos }) => {
           try { const k = String(accion).slice(0, 30); consumo.uso[k] = (consumo.uso[k] || 0) + 1; } catch { /* medición: nunca rompe el turno */ }
           if (accion === "consultar_reglas") {
             const deEstado = V.consultaDeEstado(copia, datos?.tema, datos?.nombre); // ficha, pnj, lugar, notas: salen de la partida
             if (deEstado !== null) return { accion, resultado: deEstado };
+            const deAhorro = V.OPTIMIZACION_USO.ahorro ? V.ahorro.consultaAhorro(copia, memoriaAhorro(), datos?.tema, datos?.nombre) : null; // memoria y temas que el modo ahorro deja fuera
+            if (deAhorro !== null) return { accion, resultado: deAhorro };
             try { return { accion, resultado: V.consultarReglas(datos?.tema, datos?.nombre) }; }
             catch (err) { return { accion, resultado: String(err?.message || err), error: true }; }
           }
+          if (enRegistro && (!V.ahorro.ACCIONES_DE_REGISTRO.includes(accion) || V.rechazoDeRepaso(accion === "actualizar_cronica" ? "trama" : String(accion), datos))) return { accion, resultado: "Aquí solo se registra lo narrado: nada de tiradas, ataques ni daño.", error: true };
           if (accion === "actualizar_cronica") {
             cronicaNueva = String(datos?.texto ?? "").slice(0, 3200); // las instrucciones piden < 2500
             return { accion, resultado: "Crónica actualizada." };
@@ -2757,16 +2840,25 @@
       if (copia.combate) delete copia.combate.avisoAsalto; // el aviso del asalto anterior ya le llegó al DM en esta entrada
       consumo.entrada = tamanoEntrada(entradaDM);
       consumo.partes = desgloseEntrada;
-      const res = await conCorte(sample(entradaDM, {
+      const alLlegar = ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* un fallo al pintar no debe romper la respuesta del DM */ } };
+      let res = null, fallidosAhorro = [];
+      if (V.OPTIMIZACION_USO.ahorro) {
+        consumo.entrada = 0; consumo.partes = null; consumo.modo = "ahorro"; consumo.llamadas = 0;
+        const a = await turnoAhorro({ acciones, infoTurno, correccion, copia, motor, soloRegistro: (v) => { enRegistro = v; }, nivel: nivelT.nivel, signal: ctl.signal, onText: alLlegar, consumo });
+        if (a) { res = a.res; fallidosAhorro = a.fallidos; }
+        else { consumo.entrada += tamanoEntrada(entradaDM); consumo.llamadas++; }
+      }
+      // El camino de siempre: una llamada con la herramienta «motor» (también es el respaldo del modo ahorro).
+      res ??= await conCorte(sample(entradaDM, {
         tools: [motor],
         modelTier: nivelT.nivel,
         signal: ctl.signal,
         // La marca de secuencia del final no se enseña a los jugadores, ni siquiera mientras se escribe.
-        onText: ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* un fallo al pintar no debe romper la respuesta del DM */ } },
+        onText: alLlegar,
       }), ctl.signal);
       let marca = V.secuencia.extraerMarca(res.text);
       marca.limpio = texto = V.limpiarNarracion(marca.limpio); // si el modelo copió los resultados del motor, no pasan al relato
-      consumo.salida = (res.text || "").length;
+      if (consumo.modo !== "ahorro") consumo.salida = (res.text || "").length;
       // Red de seguridad: si el DM resolvió las tiradas pero terminó sin escribir la narración, se le pide una vez más (sin herramientas).
       if (texto.trim().length < 15 && !ctl.signal.aborted) {
         registrarError("dm", "el DM terminó el turno sin narración (se le pide de nuevo)", { code: "sin_narracion" });
@@ -2800,7 +2892,9 @@
       });
       // REPASO: una segunda pasada, corta, en la que el DM registra lo que narró y no anotó (lugar, hora, PNJ, objetos, oro, heridas, promesas).
       // Solo se repasa cuando el programa detecta algo que la narración cuenta y el DM no registró: sin pistas no hay segunda llamada.
-      const pistas = $("repaso").checked && sample && !ctl.signal.aborted ? V.pistasDeRepaso(copia, { texto, llamadas: llamadasTurno, relojAntes }) : [];
+      let pistas = $("repaso").checked && sample && !ctl.signal.aborted ? V.pistasDeRepaso(copia, { texto, llamadas: llamadasTurno, relojAntes }) : [];
+      // Modo ahorro: solo las pistas fuertes (y los registros que fallaron), y un repaso de una sola llamada con lo mínimo.
+      if (V.OPTIMIZACION_USO.ahorro && $("repaso").checked && !ctl.signal.aborted) pistas = [...V.ahorro.pistasFuertes(pistas), ...fallidosAhorro];
       if (pistas.length) {
         consumo.repaso = true;
         const ctlR = new AbortController();
@@ -2810,7 +2904,13 @@
         try {
           const antesRepaso = llamadasTurno.length;
           enRepaso = true;
-          await conCorte(sample(V.promptRepaso({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, estado: V.estadoParaRepaso(copia, focoDe(infoTurno)) }), { tools: [motor], modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
+          if (V.OPTIMIZACION_USO.ahorro) {
+            const pedido = V.ahorro.promptRepasoMinimo(copia, { acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas });
+            const rr = await conCorte(sample(pedido, { modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
+            consumo.llamadas++; consumo.entrada += pedido.length;
+            const d = V.ahorro.leerDecision(rr.text);
+            if (d?.acciones.length) motor.execute({ acciones: d.acciones });
+          } else await conCorte(sample(V.promptRepaso({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, estado: V.estadoParaRepaso(copia, focoDe(infoTurno)) }), { tools: [motor], modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
           // Queda anotado cuándo el repaso tuvo que completar el registro: así se ve cuánto se le olvida al DM.
           if (llamadasTurno.length > antesRepaso && db) db.doc("repasos/r" + Date.now().toString(36)).set({ ts: Date.now(), pistas, completo: llamadasTurno.slice(antesRepaso) }).catch(() => {});
         } catch { /* si el repaso falla o se pasa de tiempo no pasa nada: el turno ya está narrado */ }
@@ -2868,7 +2968,7 @@
         await comprobarNoRepetido(turnoDoc.ids, turnoId);
         await reintentar(() => db.doc("mesa/estado").set({ partida: sinHistorial, cronica: cronicaNueva, actualizado: version, pendiente }));
       } finally { soltarGuardado(); }
-      registrarConsumo({ jugador: infoTurno?.actuante || [...new Set(acciones.map((a) => a.nombre))].join(", "), entrada: consumo.entrada, salida: consumo.salida, herramientas: llamadasTurno.length, uso: consumo.uso, partes: consumo.partes, vueltas: consumo.vueltas, acc: consumo.acc, repaso: consumo.repaso, sinNarracion: consumo.sinNarracion, nivel: res.modelTierApplied || nivelT.nivel, origen: nivelT.origen });
+      registrarConsumo({ jugador: infoTurno?.actuante || [...new Set(acciones.map((a) => a.nombre))].join(", "), entrada: consumo.entrada, salida: consumo.salida, herramientas: llamadasTurno.length, uso: consumo.uso, partes: consumo.partes, vueltas: consumo.vueltas, acc: consumo.acc, modo: consumo.modo, llamadas: consumo.llamadas, repaso: consumo.repaso, sinNarracion: consumo.sinNarracion, nivel: res.modelTierApplied || nivelT.nivel, origen: nivelT.origen });
       partida = copia;
       cronicaDM = cronicaNueva;
       versionEstado = version;
