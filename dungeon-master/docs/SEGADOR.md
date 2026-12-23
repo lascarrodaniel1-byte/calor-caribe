@@ -41,4 +41,4 @@ Niveles reales en el código con `nvl()`: 4 = `nvl(2)`, 7 = `nvl(5)`, 11 = `nvl(
 - **Guadaña hambrienta** sí ocupa el único dado extra por golpe (cede ante runas, Estigma, Filo de brasa y Aliento de dragón). No se aplica a la Descarga.
 - **Avatar**: es una acción adicional; el alma que quema para aguantar no cuenta para «una por asalto»; no evita la muerte instantánea por daño masivo. Fuera de combate se apaga pasado un minuto de reloj.
 - Un alma cuyo dueño **sale de la escena sin morir** (huye, acaba el combate) sigue sellada, no segada.
-- El daño de la Deuda que paga un PNJ es peligro 1.
+- Para la Deuda, un PNJ sin ficha cuenta como peligro 1.

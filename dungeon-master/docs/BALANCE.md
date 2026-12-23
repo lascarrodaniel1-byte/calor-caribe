@@ -1508,3 +1508,57 @@ Temple, Pobreza, Hilo, Verdad, Vigilia y Camino dan **+0,0** en el simulador: su
 **Botín.** `t-votos` mide con dados reales (1.200 botines por celda): jefe de peligro 4 ≈ 14 % de los botines llevan un papel de voto (banda 8-22 %), hallazgo de peligro 3 ≈ 3 % (1,2-6,5 %); saqueos, tiendas, peligro 1, categorías sin «documento» y equipo pedido: 0. El 75 % pergaminos y el 25 % grimorios.
 
 **Aserciones y tamaño.** El prompt fijo `sistemaWeb()` **no crece: 59.454 caracteres (neto +0)**; el catálogo compacto (`catalogoCompacto()`) crece 119 caracteres (29.086 → 29.205: el tema `votos` , la firma de `voto` y una línea en la descripción de `modificar_personaje`). Todo el detalle va en `consultar_reglas {tema: "votos"}` y en los retornos de herramienta; `t-votos` fija el tope de `sistemaWeb()` en 59.454 + 100.
+
+## 49. Segador de Neter: reglas nuevas (decisión del usuario; números a confirmar; solo partidas nuevas; `reglas_segador` 1)
+
+Reglas en `docs/SEGADOR.md`. La Descarga sobrenatural pasa a daño de **fuerza en todas las partidas** (antes contundente: la armadura la frenaba).
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --segador` (n = 1000 por celda, semillas 1 y 2, encuentros del sorteo real sin jefes, veteranía «curtido»; con la dureza de partida nueva y con `--sin-dureza`). El Segador ocupa el último puesto del grupo; «sin Segador» es la media de Degollador, Berserker de Ceniza y Mercenario del Cuervo en ese puesto, con los mismos dados. Celdas de Actual y Nuevo: diferencia en puntos de victoria contra «sin Segador». Ruido de una celda: ±3,1 puntos. El «actual» usa sus invocaciones de siempre y la Descarga ya de fuerza.
+
+**Política del simulador.** Descarga si no tiene a nadie a 3 m; si no, guadaña. Avatar en su primer turno; Quemar un alma cada asalto que puede (curarse con media vida o menos, si no +2d8 al golpe); Guardia declarada; Siega con 2+ enemigos; sella un alma (nivel 7+) cuando no le queda ninguna. «Con freno»: no gasta lo que lo llevaría a 15 de Deuda; «sin freno» gasta igual. «2 almas guardadas»: empieza el combate con dos almas segadas (caso favorable al Segador).
+
+**Con la dureza de partida nueva** (semilla 1 / semilla 2)
+
+| Nivel | Sin Segador | Actual | Nuevo (2 almas guardadas) | Nuevo (0 almas) | Deuda media: nuevo (0 almas) | Cobros /100 combates nuevo · sin freno |
+|---|---|---|---|---|---|---|
+| 1 | 79,5 % / 78,8 % | −2,0 / −1,0 | −2,0 / −1,0 | −2,0 / −1,0 | 0,5 (0,5) | 0,0 · 0,0 |
+| 5 | 83,7 % / 83,3 % | +0,3 / −0,2 | −0,1 / +0,3 | −0,1 / +0,3 | 1,2 (1,2) | 0,0 · 0,0 |
+| 9 | 83,8 % / 85,4 % | +0,2 / −0,6 | +0,9 / +0,1 | +0,4 / +0,1 | 5,6 (6,2) | 2,1 · 32,2 |
+| 13 | 91,0 % / 87,8 % | −0,2 / −0,1 | +0,6 / +0,6 | +0,5 / +0,7 | 6,0 (6,9) | 5,2 · 42,2 |
+| 17 | 93,0 % / 92,8 % | −0,2 / −0,1 | +1,8 / +1,9 | +2,0 / +1,7 | 10,0 (10,5) | 1,6 · 131,0 |
+
+**Sin dureza (--sin-dureza)** (semilla 1 / semilla 2)
+
+| Nivel | Sin Segador | Actual | Nuevo (2 almas guardadas) | Nuevo (0 almas) | Deuda media: nuevo (0 almas) | Cobros /100 combates nuevo · sin freno |
+|---|---|---|---|---|---|---|
+| 1 | 82,3 % / 82,1 % | −1,7 / −1,3 | −1,7 / −1,3 | −1,7 / −1,3 | 0,5 (0,5) | 0,0 · 0,0 |
+| 5 | 95,7 % / 96,0 % | −0,2 / −1,5 | −1,0 / −1,8 | −1,0 / −1,8 | 1,3 (1,3) | 0,0 · 0,0 |
+| 9 | 99,3 % / 99,2 % | −0,1 / −0,2 | +0,1 / +0,0 | −0,1 / −0,2 | 2,6 (2,9) | 0,1 · 1,9 |
+| 13 | 99,9 % / 99,9 % | −0,1 / +0,0 | +0,0 / +0,1 | +0,1 / −0,1 | 4,8 (5,7) | 0,2 · 2,8 |
+| 17 | 100,0 % / 100,0 % | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 | 10,8 (11,2) | 0,0 · 64,4 |
+
+**Meta (±8 puntos del grupo sin él): se cumple en todas las celdas**; el máximo es ±2,0. No se recortó nada. El Segador actual también estaba dentro.
+
+**Con `--oportunidad`** (movimiento real y ataques de oportunidad, §47.1; n = 1000, semillas 1 / 2, dureza nueva): nivel 9, actual −0,1 / −0,2 y nuevo +0,0 / +0,7 (PV restantes +1,8 / +2,3 sobre sin Segador); nivel 13, actual −0,2 / −0,1 y nuevo +0,4 / +1,5 (PV +2,5 / +2,8). La guadaña usa su alcance de 3 m. El **Paso entre tumbas** casi no se usa (20 saltos en 8.000 combates con él): la política solo salta si hay un aliado sin rivales a 3 m, así que su valor **no queda medido**.
+
+**Efecto de cada pieza** (nuevo menos nuevo sin ella; victorias / PV restantes, en puntos; media de las dos semillas). «Deuda» compara con un Segador al que se le borra la Deuda cada turno: negativo = lo que cuesta.
+
+| Nivel (con dureza) | Deuda | Invocaciones nuevas | Quemar un alma | Guadaña hambrienta | Avatar |
+|---|---|---|---|---|---|
+| 1 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 5 | +0,0 / +0,0 | +0,0 / +0,5 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 9 | −0,4 / −0,0 | +0,4 / +0,6 | −0,1 / +1,5 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 13 | −0,9 / −0,6 | +0,0 / +0,2 | −0,0 / +0,8 | +0,4 / +0,2 | +0,0 / +0,0 |
+| 17 | −1,2 / −0,3 | −0,1 / +0,4 | −0,4 / +0,5 | +0,7 / +0,7 | +0,2 / +0,6 |
+
+| Nivel (sin dureza) | Deuda | Invocaciones nuevas | Quemar un alma | Guadaña hambrienta | Avatar |
+|---|---|---|---|---|---|
+| 1 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 5 | +0,0 / +0,0 | −0,5 / −0,2 | +0,0 / +0,0 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 9 | +0,1 / −0,0 | +0,2 / +0,2 | +0,2 / +0,6 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 13 | −0,0 / −0,1 | +0,0 / +0,0 | +0,0 / +0,3 | +0,0 / +0,0 | +0,0 / +0,0 |
+| 17 | +0,0 / +0,1 | +0,0 / +0,1 | +0,0 / +0,3 | +0,0 / +0,1 | +0,0 / +0,2 |
+
+**Lectura.** El Segador aporta aguante más que victorias: en los niveles 9-17 con dureza el grupo acaba con 1,5-2,6 puntos más de PV que sin él (en el nivel 1, unos 2 menos). La Guadaña hambrienta suma hasta +0,7 puntos de victoria al 17; la Deuda resta hasta 1,2 (desventaja en salvaciones de SAB a partir de 10). El freno importa: sin él, Neter cobra hasta 1,3 veces por combate al nivel 17 (Avatar 10 + Piel de hueso 4 ya dejan la Deuda en 14) y le quita la guadaña o PV.
+
+**Lo que el simulador NO mide:** el valor de sellar (quitar habilidades: las criaturas simuladas solo atacan), la opción «salvacion» de Quemar un alma (casi no se tiran salvaciones), Cosecha amarga por separado, el cobro que envejece, las invocaciones de fuera de combate, la economía de almas entre combates ni entregarlas en la tumba, jefes, y combates encadenados (la Deuda empieza en 0 en cada uno). Los avisos «no termina en 20 asaltos» y el rechazo de la Falsa hidra salen también en las columnas de referencia.
