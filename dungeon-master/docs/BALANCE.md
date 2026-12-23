@@ -1409,7 +1409,9 @@ Combates sin final en 20 asaltos: ≤ 0,3 % en todas las celdas (los «empates»
 
 **Aserciones actualizadas conscientemente:** las pruebas que dependían de la ficha exacta de una criatura de nivel bajo con una partida de `nuevaPartida()` (PV, bono o daño); ver la lista en `tests/README.md` (t-dureza).
 
-## 47. Subclases del Flagelante (decisión del usuario; propuesta a confirmar; solo partidas nuevas)
+## 47. Subclases del Flagelante (decisión del usuario; cifras: propuesta a confirmar; solo partidas nuevas)
+
+**Decisiones confirmadas por el usuario:** la subclase se elige una sola vez y no se cambia; la Merced cura a otros pero no a sí misma.
 
 Reglas en `docs/FLAGELANTE_SUBCLASES.md`. Elección en el nivel real 3 (excepción documentada: `NIVEL_SUBCLASE`), rasgos en los niveles reales 3, 6 (`nvl(4)`), 11 (`nvl(9)`) y 17 (`nvl(15)`). Interruptor `reglas_subclases` (solo `nuevaPartida`). Sin herramientas nuevas (89) y el prompt fijo no crece (59.454: se recortó texto de la clase para la línea nueva).
 
@@ -1422,11 +1424,67 @@ Reglas en `docs/FLAGELANTE_SUBCLASES.md`. Elección en el nivel real 3 (excepci�
 | 13 (3) | 91 % · PV 80 % | 92 % (+1,2) · 82 % | 92 % (+1,0) · 81 % | 93 % (+2,0) · 83 % | 91 % (+0,3) · 80 % |
 | 17 (4) | 93 % · PV 83 % | 95 % (+1,2) · 86 % | 96 % (+2,2) · 86 % | 97 % (+3,3) · 87 % | 93 % (−0,2) · 83 % |
 
-Referencias en las mismas semillas (victorias frente al Flagelante base): Degollador −11,3 / −6,7 / −4,2 / −5,2; Berserker −6,3 / −3,7 / −2,0 / −3,8; Mercenario −12,0 / −9,8 / −4,7 / −5,5 (niveles 5/9/13/17). Ruido de una celda con n=600: ±4,0 puntos.
+Referencias en las mismas semillas (victorias frente al Flagelante base): Degollador −11,3 / −6,7 / −4,2 / −5,2; Berserker −6,3 / −3,7 / −2,0 / −3,8; Mercenario −12,0 / −9,8 / −4,7 / −5,5 (niveles 5/9/13/17). Ruido de una celda con n=600: ±4,0 puntos. (Las referencias usan 3 PJ en parte de los combates: ver el aviso del final de §47.1.)
 
 **Lectura.** Meta ±8 puntos respecto a la clase base: se cumple con holgura en los cuatro niveles (la mayor subida, +3,3 del Dragón en el nivel 17, está dentro del ruido). No hace falta moderar ninguna. El Flagelante ya es la clase de mejor resultado de la tabla (por encima de las demás), así que las subclases se dejan deliberadamente suaves: especializan más que suman. El simulador no mide lo que más pesa del Maestro borracho (no hay ataques de oportunidad en él, ni la Finta con ventaja sostenida más allá del turno) ni del Yo astral (el alcance de 4-6 m: no se acerca ni retrocede), de ahí sus cifras casi planas; sí mide el aliento, la Ráfaga y el golpe elemental. La Merced se mide con la curación aplicada a los otros tres PJ del grupo (PV +1,2 a +2,8 puntos).
 
 **Aserciones de catálogo y tamaño.** El prompt fijo sigue en 59.454 caracteres (neto +0): la línea nueva de las subclases (96 caracteres) se compensa con texto recortado de la clase (sin cambiar ninguna regla). `t-regresion` lleva `NIVEL_SUBCLASE` en su lista de excepciones al desplazamiento.
+
+### 47.1 Con movimiento y ataques de oportunidad (`--oportunidad`)
+
+Opción del simulador, **apagada por defecto**: sin ella la salida es idéntica a la anterior con la misma semilla (comprobado en la tabla principal, `--subclase`, `--druida` y `--artificiero --comparar`), así que las cifras históricas de BALANCE siguen siendo reproducibles. No cambia el motor ni ninguna regla. El mismo modelo vale para los dos bandos y todas las clases y subclases.
+
+**Modelo.**
+- Movimiento real con `plano {mover}` (el motor lo recorta a la velocidad de cada uno). Nadie corre.
+- **Trabado:** un rival que puede actuar te tiene dentro de **su** alcance (2 m; 4 o 6 m el Yo astral). Quien se acerca se detiene a su propio alcance menos 0,5 m (el Yo astral, a 3,5 o 5,5 m).
+- **Blanco:** primero lanzadores y tiradores (Hechicero, Cantor, Druida, Artificiero; criaturas con un ataque a distancia en su ficha) y después el de menos PV; se prefiere el marcado por la Finta. Estando trabado solo cambia a otro blanco fuera de su alcance si es un lanzador o tiene la mitad de PV o menos, y solo se arriesga a un ataque de oportunidad con más del 50 % de sus PV.
+- **Retirada:** con 25 % de PV o menos, trabado y con algún aliado por encima de ese umbral, una vez por combate. Si nadie le cobraría el movimiento, ataca y se aleja; si no, gasta la acción en `retirarse` y se aleja. Después no vuelve a la refriega (salvo que lo alcancen) mientras quede un aliado entero.
+- **Ataque de oportunidad:** al salir del alcance, un ataque cuerpo a cuerpo con la reacción (`atacar {reaccion: true}`), uno por asalto y combatiente. Hasta 2 m decide `provocados()` del motor; para el alcance largo del Yo astral el simulador lo comprueba con las mismas excepciones (Paso tambaleante, Danza marchita, retirada).
+- El Maestro borracho usa además el **Remolino** (sin usos, la Finta); `--sin-remolino` lo quita.
+
+**Cómo se midió.** `npx tsx tests/balance/simular.ts --subclase --n-sub 1000 --niveles-sub 5,9,13,17 --refs , --oportunidad --semilla 1` (y 2), con la dureza de partida nueva y con `--sin-dureza`. Ruido de una celda: ±3,1 puntos. Cada celda es Δ victorias (Δ PV restantes) frente al Flagelante base, semilla 1 / semilla 2.
+
+**Con dureza (partida nueva):**
+
+| Nivel | Base: victorias · PV (s1 / s2) | Merced | Yo astral | Dragón ascendente | Maestro borracho |
+|---|---|---|---|---|---|
+| 5 | 84,6 · 66,2 / 84,3 · 68,0 | +0,1 (+1,6) / +0,4 (+2,0) | −0,2 (−1,5) / +1,0 (−1,6) | +0,8 (+1,7) / +1,6 (+1,2) | +0,5 (+1,0) / +1,2 (+0,3) |
+| 9 | 84,8 · 70,4 / 87,0 · 73,1 | −0,3 (+3,7) / +0,2 (+3,5) | −0,3 (−0,1) / +0,5 (+0,3) | +0,9 (+2,9) / +1,2 (+2,1) | +0,3 (+0,8) / +0,6 (+0,8) |
+| 13 | 91,2 · 79,1 / 90,8 · 80,1 | +0,8 (+3,6) / +0,7 (+3,2) | +0,1 (+0,3) / +1,0 (+0,6) | +1,9 (+2,7) / +1,5 (+2,8) | −0,1 (−0,2) / +1,1 (+0,3) |
+| 17 | 93,3 · 83,6 / 95,0 · 85,4 | +1,2 (+3,6) / +1,1 (+3,4) | +1,9 (+1,7) / +1,0 (+0,9) | +2,9 (+3,2) / +1,8 (+2,9) | +0,9 (+0,1) / +0,4 (−0,3) |
+
+**Sin dureza:**
+
+| Nivel | Base: victorias · PV (s1 / s2) | Merced | Yo astral | Dragón ascendente | Maestro borracho |
+|---|---|---|---|---|---|
+| 5 | 95,2 · 86,5 / 95,8 · 86,4 | 0,0 (+0,6) / −0,2 (+0,7) | −0,5 (−2,0) / −1,0 (−1,3) | +0,8 (+1,0) / −0,2 (+0,7) | +0,1 (+0,3) / +0,2 (+0,2) |
+| 9 | 99,6 · 93,6 / 99,9 · 94,4 | −0,1 (+1,3) / −0,1 (+1,2) | −0,4 (−1,5) / 0,0 (−0,8) | +0,2 (+0,9) / 0,0 (+1,1) | −0,3 (+0,2) / 0,0 (+0,5) |
+| 13 | 100,0 · 96,8 / 100,0 · 97,0 | 0,0 (+1,0) / 0,0 (+1,0) | −0,1 (−0,7) / −0,1 (−0,7) | 0,0 (+0,5) / 0,0 (+0,5) | −0,1 (0,0) / 0,0 (0,0) |
+| 17 | 100,0 · 97,8 / 100,0 · 97,9 | 0,0 (+0,8) / 0,0 (+0,9) | 0,0 (−0,4) / 0,0 (−0,3) | 0,0 (+0,6) / 0,0 (+0,5) | 0,0 (+0,1) / 0,0 (−0,1) |
+
+**Para comparar, los mismos comandos sin `--oportunidad`, con dureza:**
+
+| Nivel | Base: victorias · PV (s1 / s2) | Merced | Yo astral | Dragón ascendente | Maestro borracho |
+|---|---|---|---|---|---|
+| 5 | 85,2 · 66,2 / 85,0 · 67,2 | +0,5 (+2,4) / +1,0 (+3,1) | 0,0 (0,0) / 0,0 (0,0) | +1,5 (+1,8) / +1,2 (+1,7) | 0,0 (0,0) / 0,0 (0,0) |
+| 9 | 85,1 · 70,5 / 88,3 · 73,6 | +0,5 (+4,9) / 0,0 (+4,5) | +0,3 (+1,2) / +0,5 (+1,1) | +0,9 (+2,2) / +1,1 (+1,7) | +0,4 (+0,3) / 0,0 (−0,5) |
+| 13 | 90,5 · 78,8 / 91,0 · 79,7 | +1,5 (+4,9) / +1,4 (+4,6) | +0,9 (+1,6) / +0,5 (+1,2) | +1,9 (+3,0) / +1,9 (+2,3) | +0,7 (+0,3) / +0,5 (+0,1) |
+| 17 | 93,2 · 82,6 / 94,7 · 84,7 | +2,0 (+5,6) / +1,3 (+5,0) | +2,6 (+3,2) / +1,7 (+2,8) | +3,5 (+4,7) / +1,9 (+3,3) | +0,3 (+0,7) / +0,1 (+0,4) |
+
+**Sin dureza y sin `--oportunidad`:**
+
+| Nivel | Base: victorias · PV (s1 / s2) | Merced | Yo astral | Dragón ascendente | Maestro borracho |
+|---|---|---|---|---|---|
+| 5 | 96,6 · 87,9 / 95,8 · 87,4 | −0,3 (+0,8) / 0,0 (+0,9) | 0,0 (0,0) / 0,0 (0,0) | +0,4 (+1,0) / +0,3 (+0,9) | 0,0 (0,0) / 0,0 (0,0) |
+| 9 | 99,0 · 93,7 / 99,8 · 95,2 | +0,1 (+1,6) / −0,1 (+1,2) | +0,1 (+0,5) / 0,0 (+0,4) | +0,2 (+0,7) / +0,1 (+0,7) | −0,2 (0,0) / 0,0 (+0,3) |
+| 13 | 99,9 · 96,8 / 100,0 · 96,9 | +0,1 (+1,1) / 0,0 (+1,1) | 0,0 (+0,4) / 0,0 (+0,3) | 0,0 (+0,5) / 0,0 (+0,5) | 0,0 (+0,1) / 0,0 (0,0) |
+| 17 | 100,0 · 97,7 / 100,0 · 97,9 | 0,0 (+1,0) / 0,0 (+0,9) | 0,0 (+0,3) / 0,0 (+0,3) | 0,0 (+0,6) / 0,0 (+0,4) | 0,0 (0,0) / 0,0 (0,0) |
+
+**Lectura.** Las cuatro subclases quedan dentro de ±8 puntos en los cuatro niveles (máximo +3,5 sin el modelo, +2,9 con él: Dragón, nivel 17). **El Maestro borracho sigue casi plano** (de −0,3 a +1,2 puntos de victoria), y el Remolino no le suma (`--sin-remolino`, niveles 13 y 17: +0,6 a +0,9 con dureza). En este modelo los ataques de oportunidad son pocos (alrededor de 1 por combate), así que moverse sin provocar vale poco. El Yo astral pierde hasta 2 puntos de PV en algunas celdas sin dureza; en victorias no se mueve más allá del ruido salvo −1,0 en una celda. Sin dureza el grupo gana el 95-100 % y esa columna casi no distingue nada. No se propone ningún ajuste de cifras.
+
+**Supuestos y límites.** Los umbrales (25 %, 50 %, mitad de PV) son una política elegida, no una regla, y no se ha medido su sensibilidad. Sin cobertura, terreno, flanqueo, carrera, sorpresa ni ataques a distancia de las criaturas; nadie se mueve para curar (el Bálsamo solo llega si el herido ya está a 2 m); la retirada caducada del turno anterior la borra el simulador al empezar el turno (el motor la conserva hasta que el combatiente ataca o actúa). Con el modelo, algunos combates no terminan en 20 asaltos (hasta 12 de 1000 por celda; cuentan como no victoria). En este modo la formación inicial se escribe directamente en el plano, porque `plano {poner}` de «Lobo 2» borra el punto de «Lobo».
+
+**Aviso sobre las referencias de la tabla de arriba.** En `--subclase` las columnas de Degollador, Berserker y Mercenario usan un grupo de **3** PJ en 2 de las 5 composiciones (se quita al Flagelante y a la clase de referencia antes de completar), así que su desventaja frente al Flagelante base está inflada y la frase «el Flagelante es la clase de mejor resultado» no queda probada. No afecta a las comparaciones entre columnas de Flagelante (siempre 4 PJ).
 
 ## 48. Votos vinculantes a la magia (decisión del usuario; propuesta a confirmar; solo partidas nuevas; `reglas_votos` 1)
 
