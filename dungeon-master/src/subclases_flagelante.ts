@@ -13,7 +13,7 @@ import { bonoManiobra } from "./maniobras.js";
 import { levantarse } from "./muerte.js";
 import { RECURSOS_DINAMICOS, type DefRecurso } from "./recursos.js";
 import { competencia, mod, signo, valor } from "./reglas.js";
-import { NOMBRES_SUBCLASE, blancosRafaga, buscarElemento, buscarSubclase, dadoAliento, dadoBalsamo, dadoIntercesion, dadoRafaga, elementoDragon, manoPiadosa, metrosRemolino, puedeElegirSubclase, rangoSub, subclaseDe, usosAliento, usosBalsamo, usosFinta, usosIntercesion, usosRafaga, usosRemolino, alcanceAstral } from "./subclases_flagelante_base.js";
+import { NOMBRES_SUBCLASE, blancosRafaga, buscarElemento, buscarSubclase, dadoAliento, dadoBalsamo, dadoIntercesion, dadoRafaga, elementoDragon, manoPiadosa, metrosRemolino, puedeElegirSubclase, rangoSub, subclaseDe, usosAliento, usosBalsamo, usosFinta, usosIntercesion, usosRafaga, usosRemolino } from "./subclases_flagelante_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const cdSub = (p: Personaje) => 8 + competencia(p) + mod(valor(p, "sab"));
@@ -205,10 +205,4 @@ export function rasgoConObjetivoSubclase(partida: Partida, p: Personaje, recurso
     case R_ALIENTO: return areaConSalvacion(partida, p, { nombre: R_ALIENTO, emoji: "🐉", objetivos: lista, maxBlancos: 3, alcance: 6, atributo: "des", dado: dadoAliento(p), tipo: elementoDragon(p), estado: true });
     default: return undefined;
   }
-}
-
-/** Alcance cuerpo a cuerpo extra del Yo astral (m) para quien ataca; 0 si no lo es. */
-export function alcanceExtra(partida: Partida, atacante: string): number {
-  const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(atacante));
-  return p ? alcanceAstral(p) : 0;
 }

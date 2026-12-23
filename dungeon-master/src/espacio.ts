@@ -30,11 +30,8 @@ export function rumbo(a: { x: number; y: number }, b: { x: number; y: number }):
   return { dir: DIRECCIONES[Math.round(((ang + 360) % 360) / 45) % 8], metros: r1(Math.hypot(dx, dy)) };
 }
 
-function buscar(plano: Plano, nombre: string): string | undefined {
-  const n = sinTildes(nombre);
-  const claves = Object.keys(plano.puntos);
-  return claves.find((k) => sinTildes(k) === n) ?? claves.find((k) => sinTildes(k).includes(n) || n.includes(sinTildes(k)));
-}
+const palabras = (t: string) => ` ${sinTildes(t).split(/[^a-z0-9]+/).filter(Boolean).join(" ")} `;
+const numeros = (t: string) => (t.match(/\d+/g) ?? []).join(" ");
 
 /** Nombre canónico (personaje por su nombre o su jugador) y tipo del que se coloca. */
 function identificar(partida: Partida, nombre: string): { nombre: string; tipo: Punto["tipo"] } {
@@ -43,6 +40,53 @@ function identificar(partida: Partida, nombre: string): { nombre: string; tipo: 
   for (const k of Object.keys(partida.pnjs ?? {})) if (sinTildes(k) === n) return { nombre: k, tipo: "pnj" };
   for (const k of [...Object.keys(partida.combate?.pnj ?? {}), ...Object.values(partida.jefes ?? {}).map((j) => j.nombre)]) if (sinTildes(k) === n) return { nombre: k, tipo: "pnj" };
   return { nombre: nombre.trim().slice(0, 50), tipo: "cosa" };
+}
+
+/** Como identificar, y además reconoce a un personaje por su nombre corto («Konrad» por «Ser Konrad Von Capom») si solo encaja uno. */
+function identificarCorto(partida: Partida, nombre: string): { nombre: string; tipo: Punto["tipo"] } {
+  const id = identificar(partida, nombre);
+  if (id.tipo !== "cosa" || numeros(nombre) || palabras(nombre) === "  ") return id;
+  const pjs = Object.values(partida.personajes).filter((p) => palabras(p.nombre).includes(palabras(nombre)));
+  return pjs.length === 1 ? { nombre: pjs[0].nombre, tipo: "pj" } : id;
+}
+
+/** La clave del plano que ya es esa misma entidad identificada (mismo nombre o alias del mismo personaje), si la hay. */
+function mismaEntidad(partida: Partida, plano: Plano, nombre: string): string | undefined {
+  const claves = Object.keys(plano.puntos);
+  const exacta = claves.find((k) => sinTildes(k) === sinTildes(nombre));
+  if (exacta) return exacta;
+  const id = identificarCorto(partida, nombre);
+  if (id.tipo === "cosa") return undefined;
+  return claves.find((k) => sinTildes(k) === sinTildes(id.nombre))
+    // Un punto guardado con un alias (el nombre corto o el del jugador); nunca una criatura que se le parezca.
+    ?? claves.find((k) => plano.puntos[k].tipo !== "pnj" && identificarCorto(partida, k).nombre === id.nombre);
+}
+
+/**
+ * A qué punto se refiere un nombre: primero la misma entidad; si no, por parecido (palabras enteras) solo cuando hay UN candidato,
+ * no es otra entidad conocida y no cambia el número («Lobo 2» nunca es «Lobo» ni «Lobo 12»). `varios`: los candidatos si es ambiguo.
+ */
+function buscar(partida: Partida, plano: Plano, nombre: string): { clave?: string; varios?: string[] } {
+  const clave = mismaEntidad(partida, plano, nombre);
+  if (clave) return { clave };
+  const n = palabras(nombre);
+  if (n === "  ") return {};
+  const conocido = identificarCorto(partida, nombre).tipo !== "cosa";
+  const cands = Object.keys(plano.puntos).filter((k) => {
+    const kn = palabras(k), largo = n.includes(kn);
+    if (!largo && !kn.includes(n)) return false;
+    if (numeros(nombre) !== numeros(k) && (numeros(nombre) || conocido)) return false;
+    // Un punto que es una entidad conocida solo vale como nombre abreviado de algo que no sea otra entidad.
+    return identificar(partida, k).tipo === "cosa" || (!conocido && !largo);
+  });
+  return cands.length > 1 ? { varios: cands } : { clave: cands[0] };
+}
+
+/** Como buscar, para las órdenes del DM: un nombre ambiguo es un error que dice quién está. */
+function localizarPunto(partida: Partida, plano: Plano, nombre: string): string | undefined {
+  const r = buscar(partida, plano, nombre);
+  if (r.varios) throw new Error(`"${nombre}" puede ser varios puntos del plano (${r.varios.join(", ")}): di el nombre completo. Presentes: ${Object.keys(plano.puntos).join(", ")}`);
+  return r.clave;
 }
 
 export interface DatosPlano {
@@ -61,18 +105,20 @@ export function actualizarPlano(partida: Partida, d: DatosPlano): string {
     log.push(`Escena nueva: ${plano.escena}. El plano empieza de cero: coloca de nuevo a los presentes.`);
   }
   for (const q of d.quitar ?? []) {
-    const k = buscar(plano, q);
+    const k = localizarPunto(partida, plano, q);
     if (k) {
       delete plano.puntos[k];
       log.push(`${k} sale del plano.`);
     }
   }
   for (const c of d.poner ?? []) {
-    const id = identificar(partida, c.nombre);
-    const previo = buscar(plano, c.nombre);
+    // Al colocar solo se reemplaza a la misma entidad, nunca a un nombre parecido. Un punto con ese nombre exacto manda sobre el nombre corto.
+    const exacto = Object.keys(plano.puntos).some((k) => sinTildes(k) === sinTildes(c.nombre));
+    const id = exacto ? identificar(partida, c.nombre) : identificarCorto(partida, c.nombre);
+    const previo = mismaEntidad(partida, plano, c.nombre);
     let x = 0, y = 0;
     if (c.ref) {
-      const k = buscar(plano, c.ref);
+      const k = localizarPunto(partida, plano, c.ref);
       if (!k) throw new Error(`No hay nadie ni nada llamado "${c.ref}" en el plano. Presentes: ${Object.keys(plano.puntos).join(", ") || "nadie (coloca primero un punto de referencia sin ref)"}`);
       if (!c.direccion || !c.metros) throw new Error(`Para colocar a ${id.nombre} respecto a ${k} di la direccion (${DIRECCIONES.join(", ")}) y los metros.`);
       const [vx, vy] = VECTOR[c.direccion];
@@ -86,13 +132,13 @@ export function actualizarPlano(partida: Partida, d: DatosPlano): string {
     plano.puntos[id.nombre] = { x: r1(x), y: r1(y), tipo: c.tipo ?? id.tipo, ...(c.nota ? { nota: c.nota.slice(0, 80) } : {}) };
   }
   for (const m of d.mover ?? []) {
-    const k = buscar(plano, m.nombre);
+    const k = localizarPunto(partida, plano, m.nombre);
     if (!k) throw new Error(`${m.nombre} no está en el plano: colócalo antes con poner. Presentes: ${Object.keys(plano.puntos).join(", ") || "nadie"}`);
     const p = plano.puntos[k];
     let vx: number, vy: number, texto: string;
     let metros = m.metros;
     if (m.hacia || m.de) {
-      const ref = buscar(plano, (m.hacia ?? m.de)!);
+      const ref = localizarPunto(partida, plano, (m.hacia ?? m.de)!);
       if (!ref) throw new Error(`No hay nadie ni nada llamado "${m.hacia ?? m.de}" en el plano.`);
       const o = plano.puntos[ref];
       const dist = Math.hypot(o.x - p.x, o.y - p.y);
@@ -120,7 +166,7 @@ export function actualizarPlano(partida: Partida, d: DatosPlano): string {
 export function distanciaPlano(partida: Partida, a: string, b: string): { metros: number; dir: Direccion; de: string; a: string } | null {
   const plano = partida.plano;
   if (!plano) return null;
-  const ka = buscar(plano, a), kb = buscar(plano, b);
+  const ka = buscar(partida, plano, a).clave, kb = buscar(partida, plano, b).clave;
   if (!ka || !kb || ka === kb) return null;
   const r = rumbo(plano.puntos[ka], plano.puntos[kb]);
   return { metros: r.metros, dir: r.dir, de: ka, a: kb };
