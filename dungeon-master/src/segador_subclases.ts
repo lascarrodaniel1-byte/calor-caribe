@@ -18,7 +18,7 @@ import { ALDESCANSAR, RECURSOS_DINAMICOS, type DefRecurso } from "./recursos.js"
 import { competencia, mod, signo, valor } from "./reglas.js";
 import { pagarDeuda } from "./segador.js";
 import { pagoPorMuerte, segadorNuevo } from "./segador_base.js";
-import { AJUSTE_SUB_SEGADOR, NOMBRES_SUB_SEGADOR, buscarSubSegador, esSub, puedeElegirSubSegador, rangoSeg, subSegadorDe, topeTraspaso } from "./segador_subclases_base.js";
+import { AJUSTE_SUB_SEGADOR, NOMBRES_SUB_SEGADOR, buscarSubSegador, esSub, puedeElegirSubSegador, rangoSeg, subSegadorDe, topeTraspaso, cobroMarca } from "./segador_subclases_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const cdSub = (p: Personaje) => 8 + competencia(p) + mod(valor(p, "car"));
@@ -289,10 +289,10 @@ export function resolverSubSegador(partida: Partida, antes: Record<string, { pv:
     // Que pague la marca: el cobro de Neter cae sobre ella.
     if (p.cobro_marca) {
       delete p.cobro_marca;
-      const d = tirar(AJUSTE_SUB_SEGADOR.cobroMarca);
+      const dado = cobroMarca(p), d = tirar(dado);
       const nombre = p.marca?.nombre ?? "la marca";
       const texto = herirMarca(partida, p, d.total);
-      out.push(texto ? `⛓ Neter toma lo suyo de ${nombre} (${AJUSTE_SUB_SEGADOR.cobroMarca} [${d.total}] necrótico). ${texto}` : `⛓ ${nombre} ya había caído: Neter se da por cobrado.`);
+      out.push(texto ? `⛓ Neter toma lo suyo de ${nombre} (${dado} [${d.total}] necrótico). ${texto}` : `⛓ ${nombre} ya había caído: Neter se da por cobrado.`);
     }
     // La marca que muere (la mate quien la mate) paga el doble.
     if (p.marca) {

@@ -1676,3 +1676,49 @@ dureza de partida nueva; n=1000 por celda, veteranía curtido.
 
 Dentro de un combate la regla apenas pesa: no se ajusta nada. **No modela** lo que se acumula entre combates sin descanso largo, el
 hambre, la sed ni las enfermedades, que es donde puede llegar a notarse.
+
+## 53. Recorte del nivel 17 de Merced, Yo astral, Dragón ascendente y Acreedor (decisión del usuario; solo partidas nuevas; `reglas_subclases` 2 y `reglas_segador` 4)
+
+Objetivo: que en `--jefes` a nivel 17 ninguna pase de +12 puntos sobre su clase sin subclase (media de las semillas 1 y 2, ninguna semilla por encima de +13), tocando solo lo del nivel 17. Las partidas guardadas conservan sus cifras exactas (versiones 1 de subclases y 2-3 de Segador). Pastor, Filo, Sembrador y Maestro borracho no cambian.
+
+| Subclase | Antes | Ahora (partidas nuevas) |
+|---|---|---|
+| Merced, rango 4 | Mano 2d6+SAB a dos · Bálsamo 4d6, 3 usos · Intercesión 4d8, 2 usos | Mano **1d8**+SAB a dos · Bálsamo **3d6**, **2** usos (quita dos condiciones, como antes) · Intercesión **3d8**, **1** uso |
+| Yo astral, rango 4 | Ráfaga 4d8, 3 usos, 3 blancos · +1 Golpe aturdidor | Ráfaga 4d8, **2** usos, 3 blancos · +1 Golpe aturdidor |
+| Dragón, rango 4 | golpe 1d8 · Aliento 5d6, 2 usos | golpe **1d6** · Aliento 5d6, **1** uso |
+| Acreedor, *Que pague la marca* (se gana en el nivel 14) | la marca sufre 4d6 | la marca sufre **1d6** (desde el nivel 14) |
+
+### Resultado (`--jefes`, n=1000, semillas 1 / 2, puntos sobre la clase sin subclase)
+
+| Nivel 17 | Antes | Ahora | Media ahora | PV restantes% antes → ahora (semilla 1) |
+|---|---|---|---|---|
+| Merced | +22,8 / +22,7 | +15,5 / +15,8 | **+15,7 (no cumple)** | 48,5 → 39,3 |
+| Yo astral | +16,7 / +17,0 | +11,7 / +12,3 | +12,0 | 36,8 → 33,2 |
+| Dragón ascendente | +20,6 / +20,1 | +16,6 / +14,9 | **+15,8 (no cumple)** | 39,1 → 35,1 |
+| Acreedor | +12,0 / +14,1 | +11,5 / +12,9 | **+12,2 (por 0,2)** | 42,5 → 41,8 |
+| Maestro borracho (sin cambios) | +5,3 / +5,7 | +5,3 / +5,7 | +5,5 | 28,4 |
+
+Flagelante sin subclase a nivel 17: 62,2 / 61,7 %. Segador sin subclase: 68,1 / 67,3 %. En los niveles 5, 9 y 13 las celdas son idénticas antes y después, en las dos semillas.
+
+Encuentros normales a nivel 17 (`--subclase`, `--subseg`; n=1000, semillas 1 / 2, puntos sobre sin subclase): Merced +2,2 / +1,4 → +1,2 / +0,8; Yo astral +3,0 / +1,7 → +2,4 / +1,0; Dragón +3,7 / +1,9 → +2,3 / +0,9; Borracho +0,4 / +0,0 (igual); Acreedor +1,2 / +1,3 → +1,1 / +1,4.
+
+### Qué aporta cada rasgo (nivel 17, antes del recorte; puntos que se pierden al quitarlo, semillas 1 / 2)
+
+- **Merced:** Mano piadosa 9,0 / 8,0 · Bálsamo 5,0 / 4,7 · Intercesión 5,4 / 4,0.
+- **Dragón:** golpe elemental 10,2 / 8,6 · Aliento 6,7 / 6,0 · **resistencia 0 / 0** (la línea de ataques de estos jefes no hace daño de su elemento: no explica nada de la ventaja).
+- **Yo astral:** recortar solo los usos de la Ráfaga (3 → 2) quita 5,0 / 4,7; solo el dado (4d8 → 3d8), 3,0 / 3,9; los dos dejan +8,6 / +8,5. Se aplicó solo el de usos, el recorte menor que cumple.
+- **Acreedor:** *Que pague la marca* entera 4,7 / 5,2 (evitar el castigo pesa; su daño casi no: con 1d2 queda en +11,1 / +12,8). *Deuda afilada* (nivel 10) 5,6 / 6,6 y *Traspasar la deuda* (nivel 6) 2,3 / 3,4.
+
+### Por qué Merced y Dragón no llegan
+
+El exceso viene también de los rangos 1-3, que no se tocan. Con el rango 4 igualado al rango 3 (el suelo: menos sería peor que el nivel anterior) quedan en +14,5 / +14,0 (Merced) y +15,1 / +14,9 (Dragón). Por encima de ese suelo, Merced conserva el segundo aliado de la Mano piadosa y la segunda condición del Bálsamo; el Dragón, el Aliento de 5d6.
+
+### Propuestas (sin aplicar; cambian también niveles inferiores; semillas 1 / 2 a nivel 17)
+
+| Cambio | Resultado |
+|---|---|
+| Dragón: golpe 1d4 en todos los rangos y Aliento 3d6 en los rangos 3 y 4, 1 uso | +12,7 / +11,5 (media +12,1) |
+| Merced: Mano 1d6 y Bálsamo 2d6 en los rangos 3 y 4, Intercesión 2d8, rango 4 con 2 y 1 usos y dos aliados | +12,3 / +13,0 (media +12,7; aún fuera) |
+| Acreedor: *Deuda afilada* con Deuda 13 da +2 en vez de +3, y la marca sufre 2d6 | +10,5 / +12,1 (media +11,3) |
+
+**No medido:** el simulador no usa las habilidades de los jefes (§51), no tira las condiciones que quita el Bálsamo y no se midió `--oportunidad` ni el nivel 14-16 (donde cambia el daño de *Que pague la marca*).

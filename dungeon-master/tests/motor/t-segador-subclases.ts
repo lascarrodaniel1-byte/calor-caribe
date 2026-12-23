@@ -47,7 +47,7 @@ const golpes = (r: any) => txt(r).split("\n").filter((l) => /^Nix\b.*ataca a .* 
 
 // ---- interruptor y versiones
 { const m = mk();
-  t(m.p.reglas_segador === 3 && m.nix().reglas_segador === 3, "partida nueva: reglas_segador 3");
+  t(m.p.reglas_segador === 4 && m.nix().reglas_segador === 4, "partida nueva: reglas_segador 4");
   for (const v of [0, 1]) {
     const x = mk({ version: v, nivel: N14 });
     const r = x.E("modificar_personaje", { nombre: "Nix", subclase: "Filo de la siega" });
@@ -70,9 +70,9 @@ const golpes = (r: any) => txt(r).split("\n").filter((l) => /^Nix\b.*ataca a .* 
   t(r.error && /ya eligió la subclase Pastor de sombras: no se cambia\.$/m.test(txt(r)) && !/magia|rito/.test(txt(r)) && n.nix().subclase === "pastor", "no se cambia y el mensaje lo dice", txt(r));
   t(n.E("modificar_personaje", { nombre: "Nix", subclase: "Nigromante" }).error, "subclase desconocida");
   n.E("guardar_personaje", { nombre: "Nix", jugador: "Ana", raza: "Humano del Faro", clase: "Segador", nivel: N3, pv_max: 60, ca: 12, atributos: { fue: 10, des: 12, con: 14, int: 10, sab: 12, car: 18 } });
-  t(n.nix().subclase === "pastor" && n.nix().reglas_segador === 3, "volver a guardar la ficha la conserva");
+  t(n.nix().subclase === "pastor" && n.nix().reglas_segador === 4, "volver a guardar la ficha la conserva");
   const ida = normalizarPartida(JSON.parse(JSON.stringify(n.p)));
-  t(ida.personajes["Nix"].subclase === "pastor" && ida.reglas_segador === 3, "ida y vuelta por JSON");
+  t(ida.personajes["Nix"].subclase === "pastor" && ida.reglas_segador === 4, "ida y vuelta por JSON");
 }
 
 // ---- rangos, ficha pulsable, ayuda
@@ -195,7 +195,7 @@ t(N3 === 3 && N6 === 6 && N10 === 10 && N14 === 14, "niveles reales 3, 6, 10 y 1
 for (const [version, tope] of [[undefined, 3], [2, 6]] as const) { // el tope de traspaso depende de la versión de la partida
   const m = mk({ nivel: N6, sub: "Acreedor", ...(version ? { version } : {}) }); m.nix().deuda = 14; m.usa("Marca del acreedor", { objetivo: "Lobo" });
   const r = txt(m.usa("Traspasar la deuda"));
-  t(m.nix().deuda === 11 && m.lobo().pv === 497 && r.includes(`3/${tope}`), `versión ${version ?? 3}: traspasa 3 y la marca sufre 3`, r);
+  t(m.nix().deuda === 11 && m.lobo().pv === 497 && r.includes(`3/${tope}`), `versión ${version ?? 4}: traspasa 3 y la marca sufre 3`, r);
   t(/este asalto/.test(txt(m.usa("Traspasar la deuda"))), "una vez por asalto");
   if (tope === 6) { m.asalto(); m.usa("Traspasar la deuda"); }
   m.asalto();
@@ -210,6 +210,16 @@ for (const [version, tope] of [[undefined, 3], [2, 6]] as const) { // el tope de
   const r = txt(m.E("hablar_con_muertos", { quien: "Nix", objetivo: "un cadáver" }));
   t(!/NETER COBRA/.test(r) && /paga la marca|recae en Lobo/.test(r) && m.lobo().pv < 500 && m.nix().pv === pv && m.nix().deuda === 11, "al cobrar, paga la marca", r);
   m.nix().deuda = 14; t(/NETER COBRA/.test(txt(m.E("hablar_con_muertos", { quien: "Nix", objetivo: "un cadáver" }))), "solo una vez por descanso largo"); }
+
+// ---- daño a la marca según la versión (BALANCE §53): las partidas de la 2 y la 3 conservan 4d6, también tras JSON
+for (const [version, dado] of [[2, "4d6"], [3, "4d6"], [4, "1d6"]] as const) {
+  const m = mk({ nivel: N14, sub: "Acreedor", version }); m.usa("Marca del acreedor", { objetivo: "Lobo" }); m.nix().deuda = 14;
+  const p = normalizarPartida(JSON.parse(JSON.stringify(m.p)));
+  const r = txt(ejecutar("hablar_con_muertos", { quien: "Nix", objetivo: "un cadáver" }, p));
+  t(p.reglas_segador === version && p.personajes["Nix"].reglas_segador === version && r.includes(`(${dado} [`) && p.personajes["Nix"].deuda === 11, `versión ${version}: la marca paga ${dado} y la Deuda baja a 11`, r);
+  t(JSON.stringify(ayuda(p, "Nix", "rasgo", "Que pague la marca")).includes(`(${dado} necrótico)`), `versión ${version}: la ayuda dice ${dado}`);
+  t((consultaDeEstado(p, "clase", "Segador") ?? consultarReglas("clase", "Segador")).includes(`(${dado} necrótico`), `versión ${version}: consultar_reglas dice ${dado}`);
+}
 
 // ---- reglas y prompt
 { const r = txt(consultarReglas("clase", "Segador"));
