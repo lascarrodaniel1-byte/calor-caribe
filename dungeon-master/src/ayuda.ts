@@ -22,7 +22,7 @@ import { artesDe, ESTILOS, maestria, NOMBRE_MAESTRIA } from "./estilos.js";
 import { nvl } from "./niveles.js";
 import { AYUDA_DRUIDA, esDruida } from "./druida_base.js";
 import { AYUDA_ARTIFICIERO, esArtificiero } from "./artificiero_base.js";
-import { AYUDA_SEGADOR, segadorNuevo } from "./segador_base.js";
+import { ayudaSegador, segadorNuevo } from "./segador_base.js";
 import { PERSONALIDADES } from "./personalidades.js";
 import { ayudaVoto, nombreVoto, votosDe } from "./votos_base.js";
 import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
@@ -77,7 +77,7 @@ export function fichaClicable(p: Personaje): Segmento[][] {
 }
 
 /** Textos breves de los rasgos propios de la clase de este personaje. */
-const ayudaPropia = (p: Personaje): Record<string, string> => (esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : segadorNuevo(p) ? AYUDA_SEGADOR : {});
+const ayudaPropia = (p: Personaje): Record<string, string> => (esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : segadorNuevo(p) ? ayudaSegador(p) : {});
 
 const COMUNES: [RegExp, string][] = [
   [/raci[oó]n|raciones|provisi/i, "Comida para un día. Sin comer 3 + mod. de CON días, el hambre pasa factura (con hambre, famélico y luego agotamiento). Se come con la herramienta de sustento."],
@@ -115,7 +115,7 @@ function ayudaObjeto(partida: Partida, p: Personaje, nombre: string): Ayuda {
   for (const [re, txt] of COMUNES) if (re.test(nombre)) { cuerpo.push(txt); break; }
   if (p.manos?.principal && norm(p.manos.principal) === n) cuerpo.push("Lo empuñas en la mano principal.");
   if (p.manos?.secundaria && norm(p.manos.secundaria) === n) cuerpo.push("Lo llevas en la mano secundaria.");
-  if (segadorNuevo(p) && AYUDA_SEGADOR[nombre]) cuerpo.push(AYUDA_SEGADOR[nombre]); // la Guadaña de Neter
+  if (segadorNuevo(p) && ayudaSegador(p)[nombre]) cuerpo.push(ayudaSegador(p)[nombre]); // la Guadaña de Neter
   if (!cuerpo.length) cuerpo.push("No hay nada especial anotado de este objeto. Pregunta al DM qué sabes de él.");
   return { titulo: nombre, cuerpo };
 }
@@ -206,7 +206,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     }
     case "recurso": {
       const r = recursosDe(p).find((x) => x.def.nombre === nombre);
-      return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && AYUDA_SEGADOR[nombre] ? [AYUDA_SEGADOR[nombre]] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
+      return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && ayudaSegador(p)[nombre] ? [ayudaSegador(p)[nombre]] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
     }
     case "condicion": {
       const m = /^agotamiento\s*(\d)/i.exec(nombre);

@@ -41,7 +41,7 @@ function mk(o: { nivel?: number; nuevas?: boolean; combate?: boolean; lobos?: nu
 
 // ---- interruptor
 { const m = mk();
-  t(m.p.reglas_segador === 2 && m.nix().reglas_segador === 2, "una partida nueva trae reglas_segador y el PJ lo hereda");
+  t(m.p.reglas_segador === 3 && m.nix().reglas_segador === 3, "una partida nueva trae reglas_segador y el PJ lo hereda");
   const v = mk({ nuevas: false });
   t(v.p.reglas_segador === undefined && v.nix().reglas_segador === undefined, "sin interruptor no lo recibe");
   const ida = normalizarPartida(JSON.parse(JSON.stringify(v.p)));
@@ -97,7 +97,7 @@ for (const nuevas of [true, false]) {
   if (nuevas) {
     t(m.nix().almas?.[0]?.segada === true && /alma segada/.test(r), "el dueño muere: queda como alma segada");
     const ida = normalizarPartida(JSON.parse(JSON.stringify(m.p)));
-    t(ida.personajes["Nix"].almas?.[0]?.segada === true && ida.personajes["Nix"].reglas_segador === 2, "el alma segada y el interruptor sobreviven a JSON");
+    t(ida.personajes["Nix"].almas?.[0]?.segada === true && ida.personajes["Nix"].reglas_segador === 3, "el alma segada y el interruptor sobreviven a JSON");
     t(/Lobo: segada/.test(fichaTexto(m.nix())), "la ficha la marca");
     m.nix().deuda = 14;
     t(/alma segada/.test(txt(m.E("entregar_almas", { quien: "Nix", en_tumba: true }))) && m.nix().almas!.length === 0 && m.nix().deuda! < 14, "se entrega en la tumba");

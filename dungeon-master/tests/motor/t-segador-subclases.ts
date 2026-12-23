@@ -7,6 +7,7 @@ import { nvl } from "../../src/niveles.ts";
 import { recursosDe } from "../../src/recursos.ts";
 import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
 import { ayuda, fichaClicable } from "../../src/ayuda.ts";
+import { consultaDeEstado } from "../../src/navegador.ts";
 import { caEfectiva } from "../../src/manos.ts";
 import { bonoDeudaAfilada, RASGOS_SUB_SEGADOR, rangoSeg } from "../../src/segador_subclases_base.ts";
 
@@ -46,7 +47,7 @@ const golpes = (r: any) => txt(r).split("\n").filter((l) => /^Nix\b.*ataca a .* 
 
 // ---- interruptor y versiones
 { const m = mk();
-  t(m.p.reglas_segador === 2 && m.nix().reglas_segador === 2, "partida nueva: reglas_segador 2");
+  t(m.p.reglas_segador === 3 && m.nix().reglas_segador === 3, "partida nueva: reglas_segador 3");
   for (const v of [0, 1]) {
     const x = mk({ version: v, nivel: N14 });
     const r = x.E("modificar_personaje", { nombre: "Nix", subclase: "Filo de la siega" });
@@ -69,9 +70,9 @@ const golpes = (r: any) => txt(r).split("\n").filter((l) => /^Nix\b.*ataca a .* 
   t(r.error && /ya eligió la subclase Pastor de sombras: no se cambia\.$/m.test(txt(r)) && !/magia|rito/.test(txt(r)) && n.nix().subclase === "pastor", "no se cambia y el mensaje lo dice", txt(r));
   t(n.E("modificar_personaje", { nombre: "Nix", subclase: "Nigromante" }).error, "subclase desconocida");
   n.E("guardar_personaje", { nombre: "Nix", jugador: "Ana", raza: "Humano del Faro", clase: "Segador", nivel: N3, pv_max: 60, ca: 12, atributos: { fue: 10, des: 12, con: 14, int: 10, sab: 12, car: 18 } });
-  t(n.nix().subclase === "pastor" && n.nix().reglas_segador === 2, "volver a guardar la ficha la conserva");
+  t(n.nix().subclase === "pastor" && n.nix().reglas_segador === 3, "volver a guardar la ficha la conserva");
   const ida = normalizarPartida(JSON.parse(JSON.stringify(n.p)));
-  t(ida.personajes["Nix"].subclase === "pastor" && ida.reglas_segador === 2, "ida y vuelta por JSON");
+  t(ida.personajes["Nix"].subclase === "pastor" && ida.reglas_segador === 3, "ida y vuelta por JSON");
 }
 
 // ---- rangos, ficha pulsable, ayuda
@@ -138,6 +139,9 @@ t(N3 === 3 && N6 === 6 && N10 === 10 && N14 === 14, "niveles reales 3, 6, 10 y 1
   iniciarRegistroDados([{ caras: 20, valor: 18 }, { caras: 20, valor: 1 }, { caras: 20, valor: 1 }]); const rc = txt(c.golpe()); liberarDados();
   t(/\(6 m/.test(rc) && (c.lobo("Lobo 2").condiciones ?? []).some((x) => /retenido/.test(x)) && !c.aldo().condiciones.some((x) => /retenido/.test(x)), "nivel 10: 6 m y sin tocar aliados");
   const d = mk({ nivel: N3, sub: "Sembrador", lobos: 3 }); d.lobo().pv = 1; d20(18); t(/Raíces/.test(txt(d.E("descarga", { quien: "Nix", objetivo: "Lobo" }))), "también con la Descarga"); liberarDados(); }
+{ const m = mk({ nivel: N10 - 1, sub: "Sembrador", lobos: 2 }); m.lobo().pv = 1; // hasta el nivel 10 las raíces también atrapan a los aliados (decisión del usuario)
+  iniciarRegistroDados([{ caras: 20, valor: 18 }, { caras: 20, valor: 1 }, { caras: 20, valor: 1 }]); m.golpe(); liberarDados();
+  t(m.aldo().condiciones.some((c) => /retenido/.test(c)), "nivel 9: las raíces aún atrapan a los aliados"); }
 // ---- SEMBRADOR: Savia compartida
 { const m = mk({ nivel: N6, sub: "Sembrador" });
   t(recursosDe(m.nix()).some((x) => x.def.nombre === "Quemar un alma"), "quema almas desde el nivel 6");
@@ -188,12 +192,18 @@ t(N3 === 3 && N6 === 6 && N10 === 10 && N14 === 14, "niveles reales 3, 6, 10 y 1
   t(m.nix().deuda === 8 - 2 * peligro && !m.nix().marca && /el doble/.test(r), "matada con su guadaña paga el doble", `${m.nix().deuda}`);
   m.asalto(); m.usa("Marca del acreedor", { objetivo: "Lobo 2" }); m.E("danar_criatura", { nombre: "Lobo 2", cantidad: 600 });
   t(m.nix().deuda === Math.max(0, 8 - 4 * peligro) && !m.nix().marca, "muera como muera, paga el doble", `${m.nix().deuda}`); }
-{ const m = mk({ nivel: N6, sub: "Acreedor" }); m.nix().deuda = 14; m.usa("Marca del acreedor", { objetivo: "Lobo" });
+for (const [version, tope] of [[undefined, 3], [2, 6]] as const) { // el tope de traspaso depende de la versión de la partida
+  const m = mk({ nivel: N6, sub: "Acreedor", ...(version ? { version } : {}) }); m.nix().deuda = 14; m.usa("Marca del acreedor", { objetivo: "Lobo" });
   const r = txt(m.usa("Traspasar la deuda"));
-  t(m.nix().deuda === 11 && m.lobo().pv === 497, "traspasa 3 y la marca sufre 3", r);
+  t(m.nix().deuda === 11 && m.lobo().pv === 497 && r.includes(`3/${tope}`), `versión ${version ?? 3}: traspasa 3 y la marca sufre 3`, r);
   t(/este asalto/.test(txt(m.usa("Traspasar la deuda"))), "una vez por asalto");
-  m.asalto(); m.usa("Traspasar la deuda"); m.asalto();
-  t(m.nix().deuda === 8 && /tope/.test(txt(m.usa("Traspasar la deuda"))) && m.lobo().pv === 494, "tope de 6 por combate"); }
+  if (tope === 6) { m.asalto(); m.usa("Traspasar la deuda"); }
+  m.asalto();
+  t(m.nix().deuda === 14 - tope && /tope/.test(txt(m.usa("Traspasar la deuda"))) && m.lobo().pv === 500 - tope, `tope de ${tope} por combate`);
+  const texto = JSON.stringify(ayuda(m.p, "Nix", "rasgo", "Traspasar la deuda"));
+  t(texto.includes(`Hasta ${tope} por combate`), `la ayuda dice ${tope}`, texto.slice(0, 200));
+  const reglas = consultaDeEstado(m.p, "clase", "Segador") ?? consultarReglas("clase", "Segador");
+  t(reglas.includes(`${tope} puntos por combate`), `consultar_reglas dice ${tope}`); }
 { t(bonoDeudaAfilada({ clase: "Segador", nivel: N10, reglas_segador: 2, subclase: "acreedor", deuda: 4 }) === 0 && [5, 10, 13].every((d, i) => bonoDeudaAfilada({ clase: "Segador", nivel: N10, reglas_segador: 2, subclase: "acreedor", deuda: d }) === i + 1) && bonoDeudaAfilada({ clase: "Segador", nivel: N10 - 1, reglas_segador: 2, subclase: "acreedor", deuda: 14 }) === 0, "Deuda afilada: +1/+2/+3 con 5/10/13, desde el nivel 10");
   const m = mk({ nivel: N10, sub: "Acreedor" }); m.nix().deuda = 10; d20(15); t(/Deuda afilada: \+2/.test(txt(m.golpe())), "se suma al golpe de guadaña"); liberarDados(); }
 { const m = mk({ nivel: N14, sub: "Acreedor" }); m.usa("Marca del acreedor", { objetivo: "Lobo" }); m.nix().deuda = 14; const pv = m.nix().pv;

@@ -1592,3 +1592,22 @@ PV restantes% · Deuda media al acabar · cobros de Neter por 100 combates (semi
 **Conclusión: las cuatro están dentro de ±8 (la mayor diferencia es +1,6); no se recortó ninguna cifra.** La tabla discrimina poco: con 83-96% de victorias y un solo puesto de cuatro, un rasgo tiene poco margen. La diferencia más clara está en la Deuda (el Acreedor la deja en la cuarta parte: los pagos dobles) y en los PV (Pastor, +1 a +2,5).
 
 **No lo modela el simulador:** Ojos de la sombra; el valor de la Deuda baja fuera del combate (Sigilo, salvaciones); la Savia o la Raíz de vida entre combates; la elección táctica de a quién marcar, distraer o curar (usa una política fija); las raíces cortando el paso (solo impiden que el retenido se recoloque); y la Cosecha total solo la usa con 3 o más enemigos encima (o sola al entrar en el Avatar). Algunos combates (menos del 1%) no terminan en 20 asaltos, también sin subclase.
+
+### 50.1 Acreedor: tope de Deuda traspasada de 6 a 3 (decisión del usuario; `reglas_segador` 3)
+
+Solo en partidas nuevas; las de la versión 2 conservan el 6. Mismo método (`--subseg --variantes sinSub,acreedor`, n=1000, semillas 1 / 2). Las filas «Acreedor» de las tablas de arriba son las del tope 6 (se volvieron a medir a niveles 9-17 antes del cambio y salen igual); en el 5 no hay traspaso.
+
+| Nivel | Sin subclase | Acreedor, tope 6 | Acreedor, tope 3 |
+|---|---|---|---|
+| Victorias% 9 | 84,6 / 85,5 | 84,9 / 85,8 | 84,6 / 85,6 |
+| Victorias% 13 | 91,7 / 88,4 | 92,6 / 89,4 | 92,3 / 89,0 |
+| Victorias% 17 | 94,9 / 94,9 | 96,5 / 96,2 | 96,1 / 96,2 |
+| Deuda media 9 | 5,6 / 5,6 | 2,1 / 1,9 | 2,4 / 2,2 |
+| Deuda media 13 | 5,9 / 6,3 | 1,3 / 1,6 | 1,4 / 1,8 |
+| Deuda media 17 | 9,8 / 9,8 | 2,6 / 2,5 | 2,8 / 2,7 |
+| Cobros de Neter por 100 combates, 9 | 2,4 / 2,0 | 2,1 / 1,7 | 4,5 / 3,7 |
+| Cobros, 13 | 5,2 / 3,6 | 3,9 / 4,8 | 4,3 / 2,2 |
+| Cobros, 17 | 1,9 / 1,8 | 0,4 / 0,7 | 0,7 / 0,2 |
+| Traspasos por 100 combates, 9 / 13 / 17 (semilla 1) | — | 190 / 32 / 108 | 153 / 20 / 79 |
+
+El tope nuevo quita como mucho 0,4 puntos de victorias. La Deuda al acabar sube 0,1-0,3. Lo que más cambia son los cobros en el nivel 9, que se doblan (sigue en menos de 5 por cada 100 combates): hay menos salida para la Deuda antes de llegar a 15.

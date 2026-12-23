@@ -10,6 +10,8 @@ import { NIVEL_SUBCLASE } from "./subclases_flagelante_base.js";
 
 /** Versión de `reglas_segador` a partir de la cual hay subclases. */
 export const VERSION_SEGADOR_SUBCLASES = 2;
+/** Versión desde la que el Acreedor traspasa menos Deuda por combate: las partidas de la versión 2 conservan su tope. */
+export const VERSION_SEGADOR_TRASPASO = 3;
 
 export type IdSubSegador = "filo" | "sembrador" | "pastor" | "acreedor";
 export const NOMBRES_SUB_SEGADOR: Record<IdSubSegador, string> = { filo: "Filo de la siega", sembrador: "Sembrador", pastor: "Pastor de sombras", acreedor: "Acreedor" };
@@ -43,8 +45,14 @@ export const AJUSTE_SUB_SEGADOR = {
   /** Pastor: la sombra por rango (PV = pvBase + nivel). */
   sombra: { pvBase: 4, ca: [10, 10, 11, 12], bono: [2, 3, 4, 5], dano: ["1d4", "1d4", "1d6", "1d8"] },
   /** Acreedor: bono al daño de guadaña por Deuda (umbrales), traspaso (por vez y por combate) y lo que sufre la marca cuando paga el cobro. */
-  deudaBono: [[5, 1], [10, 2], [13, 3]] as [number, number][], traspaso: 3, topeTraspaso: 6, cobroMarca: "4d6",
+  deudaBono: [[5, 1], [10, 2], [13, 3]] as [number, number][], traspaso: 3, topeTraspaso: 3, topeTraspasoV2: 6, cobroMarca: "4d6",
 };
+
+/** Cuánta Deuda puede traspasar el Acreedor en un combate, según la versión de su partida. */
+export const topeTraspaso = (p: { reglas_segador?: number }): number => ((p.reglas_segador ?? 0) >= VERSION_SEGADOR_TRASPASO ? AJUSTE_SUB_SEGADOR.topeTraspaso : AJUSTE_SUB_SEGADOR.topeTraspasoV2);
+/** Un texto (ayuda o reglas) escrito con el tope actual, con el de la partida de `p`. */
+export const conTopeTraspaso = (p: { reglas_segador?: number }, texto: string): string =>
+  texto.replace(`Hasta ${AJUSTE_SUB_SEGADOR.topeTraspaso} por combate`, `Hasta ${topeTraspaso(p)} por combate`).replace(`${AJUSTE_SUB_SEGADOR.topeTraspaso} puntos por combate`, `${topeTraspaso(p)} puntos por combate`);
 
 /** +1 CA del Filo de la siega (rango 2): empuñando la guadaña. La armadura media o pesada la comprueba la CA (manos.ts). */
 export const guadanaEnMano = (p: { manos?: { principal?: string } }): boolean => /guada[ñn]a de neter/i.test(p.manos?.principal ?? "");
@@ -90,7 +98,7 @@ export const AYUDA_SUB_SEGADOR: Record<string, string> = {
   "Ojos de la sombra": "Ves y oyes por tu sombra hasta 100 m; fuera de combate puedes enviarla a mirar.",
   "Alma para la sombra": "Al quemar un alma, tu sombra recupera todos sus PV, o vuelve si había caído.",
   "Marca del acreedor": "Acción adicional: marcas a un enemigo (uno a la vez). Si muere, paga el doble de Deuda.",
-  "Traspasar la deuda": "1 vez por asalto pasas hasta 3 de tu Deuda a la marca, que sufre ese daño necrótico. Hasta 6 por combate.",
+  "Traspasar la deuda": "1 vez por asalto pasas hasta 3 de tu Deuda a la marca, que sufre ese daño necrótico. Hasta 3 por combate.",
   "Deuda afilada": "Cuanta más Deuda, más daño con la guadaña: +1 (5), +2 (10), +3 (13).",
   "Que pague la marca": "Cuando Neter va a cobrar, la marca paga en tu lugar (4d6 necrótico). 1 vez por descanso largo.",
 };
@@ -100,4 +108,4 @@ export const REGLAS_SUBCLASES_SEGADOR = `## Subclases del Segador (solo si su fi
 - FILO DE LA SIEGA: (3) si mata con la guadaña, otro golpe con ella a un enemigo a 3 m, 1 por asalto (lo resuelve atacar solo). (6) +1 CA con la guadaña empuñada y sin armadura media ni pesada. (10) crítico 19-20 con la guadaña contra quien está bajo la mitad de sus PV. (14) Cosecha total: un golpe a cada enemigo a 3 m en lugar de su acción de atacar, usar_recurso {recurso: "Cosecha total"}, 1 por descanso largo; al entrar en el Avatar de la cosecha ocurre solo y gratis.
 - SEMBRADOR: (3) donde muere un enemigo bajo su guadaña o Descarga brotan raíces a 3 m: quien falle FUE queda retenido hasta el final de su siguiente turno (también aliados), 1 por asalto. (6) puede quemar un alma para curar ya a este nivel y un aliado a 9 m recupera lo mismo (usar_recurso {recurso: "Quemar un alma", opcion: "curar", objetivos: [aliado]}; sin aliado, el más herido). (10) raíces de 6 m que no tocan a los aliados. (14) un aliado que cae a 0 PV queda en 1, 1 por descanso largo (solo).
 - PASTOR DE SOMBRAS: (3) usar_recurso {recurso: "Sombra del caído"} (acción adicional, en combate): PNJ aliado muy débil y sin magia, una a la vez y una vez por combate; se ordena con atacar {atacante: "Sombra de X", objetivo} (acción adicional del Segador) y se borra al terminar el combate. (6) usar_recurso {recurso: "Sombra que distrae", objetivo: aliado}: su siguiente ataque tiene ventaja, 1 por asalto. (10) ve y oye por la sombra hasta 100 m; fuera de combate puede enviarla (usar_recurso {recurso: "Ojos de la sombra", objetivo: lugar}): cuéntale lo que percibe. (14) al quemar un alma la sombra recupera todos sus PV, o vuelve si había caído.
-- ACREEDOR: (3) usar_recurso {recurso: "Marca del acreedor", objetivo} (acción adicional, en combate, uno a la vez): muera como muera la marca, paga el doble de Deuda. (6) usar_recurso {recurso: "Traspasar la deuda", opcion: 1-3}: la Deuda pasa a la marca como daño necrótico, 1 por asalto y 6 puntos por combate. (10) +1/+2/+3 al daño de guadaña con Deuda 5/10/13. (14) cuando Neter cobra, la marca paga en su lugar (4d6 necrótico y la Deuda baja 5), 1 por descanso largo.`;
+- ACREEDOR: (3) usar_recurso {recurso: "Marca del acreedor", objetivo} (acción adicional, en combate, uno a la vez): muera como muera la marca, paga el doble de Deuda. (6) usar_recurso {recurso: "Traspasar la deuda", opcion: 1-3}: la Deuda pasa a la marca como daño necrótico, 1 por asalto y 3 puntos por combate. (10) +1/+2/+3 al daño de guadaña con Deuda 5/10/13. (14) cuando Neter cobra, la marca paga en su lugar (4d6 necrótico y la Deuda baja 5), 1 por descanso largo.`;

@@ -36,6 +36,7 @@ import { mitigacion, textoRunas } from "./cazador.js";
 import { estadoDelAsalto } from "./combate.js";
 import { REGLAS_ARMADURA_CLASE, reglasArmaduraNuevas } from "./armadura_clase_base.js";
 import { REGLAS_FURIA_ARMADURA } from "./furia_base.js";
+import { conTopeTraspaso } from "./segador_subclases_base.js";
 import { bloqueSituacion, catalogoCompacto, consultarReglas, sistemaWeb, SISTEMA_WEB, type ContextoMesa } from "./prompt-web.js";
 import { artesDe } from "./estilos_base.js";
 import { accionesActivas, OPTIMIZACION_USO, situacionesDeMesa } from "./fases.js";
@@ -116,6 +117,8 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
   if ((t === "arcos" || t === "narrativa") && reglasTrasfondo(p)) return `${consultarReglas(t)}\n\n${REGLAS_TRASFONDO}`; // trasfondo y ganchos: solo partidas nuevas
+  // Segador con subclases: sus reglas llevan el tope de traspaso de la versión de la partida.
+  if (t === "clase" && (p.reglas_segador ?? 0) >= 2 && n.includes("segador")) return conTopeTraspaso(p, consultarReglas("clase", String(nombre)));
   // Reforma de armaduras (solo partidas nuevas): las reglas de armadura por clase viajan con equipo y con las clases a las que afectan; el prompt fijo no las lleva.
   if (reglasArmaduraNuevas(p)) {
     if (t === "equipo") return `${consultarReglas("equipo")}\n\n${REGLAS_ARMADURA_CLASE}`;

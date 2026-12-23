@@ -386,7 +386,7 @@ Las reglas nuevas viven detrás de un campo de la partida que **solo escribe `nu
 | `reglas_subclases` (1) · PJ | subclases del Flagelante | `docs/FLAGELANTE_SUBCLASES.md` |
 | `reglas_dureza` (2) | dureza «Duro» (1 = Moderado, solo referencia); jefes exentos | `docs/DUREZA.md` |
 | `reglas_votos` (1) | votos vinculantes a la magia | `docs/VOTOS.md` |
-| `reglas_segador` (2; 1 = sin subclases) | Segador: Deuda ×1/×2, almas segadas, cuatro invocaciones más, Quemar un alma, Guadaña hambrienta, Avatar de la cosecha y, desde la 2, cuatro subclases | `docs/SEGADOR.md`, `docs/SEGADOR_SUBCLASES.md` |
+| `reglas_segador` (3; 2 = traspaso del Acreedor hasta 6; 1 = sin subclases) | Segador: Deuda ×1/×2, almas segadas, cuatro invocaciones más, Quemar un alma, Guadaña hambrienta, Avatar de la cosecha y, desde la 2, cuatro subclases | `docs/SEGADOR.md`, `docs/SEGADOR_SUBCLASES.md` |
 
 ## Cómo está hecho
 
