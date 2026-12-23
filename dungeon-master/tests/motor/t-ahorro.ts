@@ -183,6 +183,7 @@ for (const e of datos.escenas) {
   E("ubicacion", { lugar: "Molino de Harnsel" });
   const vuelta = de("Regresamos corriendo al Vado.");
   t(vuelta.ruta?.hasta.nombre === "Vado Hueco" && vuelta.ruta.pasa.some((l) => l.nombre === "Puente de Orma") && vuelta.t.includes("cruzar el puente de noche"), "vuelta por el puente: el juramento viaja");
+  t(de("Regreso al Vado a buscar al alguacil.").e.viaje && /^- viajar\(/m.test(A.sistemaDecidir(p, de("Regreso al Vado a buscar al alguacil.").e)), "«regreso al Vado» es un viaje y lleva la firma de viajar");
   // Cambiar de sitio lejano sin viajar se rechaza
   const mover = [{ accion: "ubicacion", datos: { lugar: "Vado Hueco" } }];
   t(/usa viajar/.test(A.faltaViajar(p, mover, []) ?? ""), "ubicacion sin viajar se rechaza");

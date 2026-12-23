@@ -128,7 +128,8 @@ export function escenaDe(p: Partida, acciones: AccionEscrita[], c: ContextoEscen
   const combate = !!p.combate || vivos(p).length > 0 || RE.combate.test(dicho);
   const lanzador = pjs.some((x) => x.clase === "Hechicero" || (x.magia?.hechizos?.length ?? 0) > 0 || x.don === "magico");
   const magia = lanzador && RE.magia.test(dicho);
-  const viaje = RE.viaje.test(dicho) || !!(p.secuencia?.pendientes ?? []).some((x) => /de camino|viaj/i.test(x));
+  // «Regreso al Vado a buscar a Vell» también es un viaje: basta con que nombren otro sitio del mapa y se muevan.
+  const viaje = RE.viaje.test(dicho) || !!rutaDe(p, { dicho, viaje: false } as Escena) || !!(p.secuencia?.pendientes ?? []).some((x) => /de camino|viaj/i.test(x));
   const descanso = RE.descanso.test(dicho);
   const terminos = terminosDe(p, acciones, c.reciente);
   const nombraPnj = Object.keys(p.pnjs ?? {}).some((n) => terminos.includes(norm(n)));
