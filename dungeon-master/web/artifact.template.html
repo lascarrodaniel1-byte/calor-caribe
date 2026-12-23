@@ -2122,9 +2122,14 @@
       ultimaActividad = Date.now();
       return res;
     };
+    // El sitio, la ruta y lo que pesa se calculan con el estado de antes del turno y van en las dos llamadas.
+    const pesa = A.pesaAqui(copia, esc, memoriaAhorro());
     const resueltos = [];
     const ejecutarPedidas = (lista) => {
-      const r = motor.execute({ acciones: lista }).map((x, i) => ({ ...x, datos: lista[i].datos }));
+      const sinViajar = A.faltaViajar(copia, lista, resueltos);
+      const vale = lista.filter((a) => !(sinViajar && (a.accion === "ubicacion" || a.accion === "tiempo")));
+      const r = (vale.length ? motor.execute({ acciones: vale }) : []).map((x, i) => ({ ...x, datos: vale[i].datos }));
+      if (sinViajar) r.push({ accion: "ubicacion", resultado: sinViajar, error: true, datos: {} });
       resueltos.push(...r);
       return r;
     };
@@ -2133,8 +2138,9 @@
     const previos = turnos.slice(-2).map((t) => textoTurno(t).slice(-900)).join("\n\n");
     const msgs = [
       { role: "user", content: A.sistemaDecidir(copia, esc) },
-      { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoDecidir(base, copia, esc, r), memoriaAhorro().diario ? "# SITUACIÓN ACTUAL\n" + memoriaAhorro().diario.slice(0, 3000) : "", previos ? "# LOS DOS ÚLTIMOS TURNOS\n" + previos : "", ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n") },
+      { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoDecidir(base, copia, esc, r), memoriaAhorro().diario ? "# SITUACIÓN ACTUAL\n" + memoriaAhorro().diario.slice(0, 700) : "", previos ? "# LOS DOS ÚLTIMOS TURNOS\n" + previos : "", ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n") },
     ];
+    msgs[1].content = msgs[1].content.replace("# ACCIONES NUEVAS\n", () => pesa + "\n\n# ACCIONES NUEVAS\n");
     let lote = msgs;
     for (let ronda = 0; ronda < A.MAX_RONDAS_DECIDIR; ronda++) {
       const res = await pedir(lote);
@@ -2151,7 +2157,7 @@
       const { base: ahoraBase } = estadoDe();
       lote = [
         { role: "user", content: A.sistemaContinuar(copia, esc) },
-        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
+        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), pesa, "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
       ];
     }
     // 2. NARRAR (con una vuelta más si le falta una tirada o un recuerdo)
@@ -2163,7 +2169,7 @@
       const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
       const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
         frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
-        ...delTurno(), A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n");
+        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n");
       const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
       const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
       const n = A.leerNarracion(res.text);

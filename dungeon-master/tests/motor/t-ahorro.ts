@@ -154,5 +154,40 @@ for (const e of datos.escenas) {
   t(A.pistasFuertes(["Se habla de dinero (x)", "Alguien gana, da, compra o pierde objetos", "El grupo parece cambiar de lugar", "Alguien sale herido, envenenado"]).length === 2, "repaso: solo las pistas fuertes");
 }
 
+// ---- 6. Lo que pesa aquí: sitio, ruta, compromisos, peligros y secretos (aunque la acción no nombre nada de ellos)
+{
+  const p: any = nuevaPartida();
+  const E = (n: string, d: object) => ejecutar(n, d, p);
+  E("ubicacion", { lugar: "Molino de Harnsel", region: "Aldenmar", tipo: "ruina" });
+  E("ubicacion", { lugar: "Puente de Orma", region: "Aldenmar", tipo: "camino", cerca_de: "Molino de Harnsel", direccion: "S", distancia: "cerca" });
+  E("ubicacion", { lugar: "Ermita de la Vela", region: "Aldenmar", tipo: "templo", cerca_de: "Molino de Harnsel", direccion: "O", distancia: "muy_lejos" });
+  E("ubicacion", { lugar: "Vado Hueco", region: "Aldenmar", tipo: "aldea", cerca_de: "Puente de Orma", direccion: "S", distancia: "cerca" });
+  const m: A.Memoria = {
+    diario: "DÓNDE ESTAMOS: en la sala común de la posada, de noche.",
+    anales: ["Día 2. En el Puente de Orma ven un ahogado de pie y juran no volver a cruzar el puente de noche.", "Día 3. Nada que contar salvo que llovió.", "Día 4. Otro día tranquilo en la feria."],
+    detalles: ["La viuda vigila el Molino de Harnsel desde el altillo."],
+    cronica: "SECRETO: en el Molino de Harnsel hay una trampa bajo la rueda.",
+  };
+  const de = (accion: string) => { const e = A.escenaDe(p, [{ nombre: "Ana", texto: accion }]); return { e, t: A.pesaAqui(p, e, m), ruta: A.rutaDe(p, e) }; };
+  const ida = de("Salimos ahora mismo hacia el molino.");
+  t(ida.ruta?.hasta.nombre === "Molino de Harnsel" && ida.ruta.pasa.some((l) => l.nombre === "Puente de Orma"), "ruta: destino por una palabra suya y el puente de paso", JSON.stringify(ida.ruta?.pasa.map((l) => l.nombre)));
+  t(!ida.ruta!.pasa.some((l) => l.nombre === "Ermita de la Vela"), "ruta: lo que queda a trasmano no entra");
+  for (const [que, trozo] of [["el juramento que solo está en los anales", "juran no volver a cruzar el puente de noche"], ["el secreto del destino", "trampa bajo la rueda"], ["el peligro del destino", "vigila el Molino de Harnsel"]]) t(ida.t.includes(trozo), `pesa aquí: viaja ${que}`, ida.t.slice(0, 80));
+  t(/bajo techo/.test(ida.t) && /sala común/.test(ida.t) && !/Nadie ha dicho/.test(ida.t), "el sitio exacto (interior) viaja");
+  const quieto = de("Enciendo una llama para quemar la cuerda de fuera.");
+  t(/Nadie ha dicho que se mueva/.test(quieto.t) && !quieto.ruta, "sin verbo de moverse: nadie cambia de sitio");
+  t(quieto.t.includes("juran no volver"), "los juramentos del grupo viajan siempre");
+  t(quieto.t.length < A.LIMITE_PESA + 900, "el bloque es corto", String(quieto.t.length));
+  // En sentido contrario, desde el molino
+  E("ubicacion", { lugar: "Molino de Harnsel" });
+  const vuelta = de("Regresamos corriendo al Vado.");
+  t(vuelta.ruta?.hasta.nombre === "Vado Hueco" && vuelta.ruta.pasa.some((l) => l.nombre === "Puente de Orma") && vuelta.t.includes("cruzar el puente de noche"), "vuelta por el puente: el juramento viaja");
+  // Cambiar de sitio lejano sin viajar se rechaza
+  const mover = [{ accion: "ubicacion", datos: { lugar: "Vado Hueco" } }];
+  t(/usa viajar/.test(A.faltaViajar(p, mover, []) ?? ""), "ubicacion sin viajar se rechaza");
+  t(A.faltaViajar(p, mover, [{ accion: "viajar", datos: {} }]) === null && A.faltaViajar(p, [{ accion: "viajar", datos: {} }, ...mover], []) === null, "con viajar, vale");
+  t(A.faltaViajar(p, [{ accion: "ubicacion", datos: { lugar: "Un sitio nuevo" } }], []) === null, "un sitio nuevo no se juzga");
+}
+
 console.log(`\n${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

@@ -57,6 +57,7 @@ r = await turno({
 });
 t(r.sec.map((x) => x.tipo).join(",") === "decidir,narrar" && r.sec.every((x) => !x.herramientas), "dos llamadas sin herramientas: decidir y narrar", r.sec.map((x) => x.tipo).join(","));
 t(r.sec[1].texto.includes("LO QUE YA SE HA RESUELTO") && r.sec[1].texto.includes("vigilar"), "la narración recibe el resultado de la tirada");
+t(r.sec.every((x) => x.texto.includes("## Dónde están ahora mismo")), "el sitio y lo que pesa van en las dos llamadas");
 t(!r.sec[0].texto.includes("Nota privada.") && r.sec[1].texto.includes("Nota privada."), "la crónica va al narrar y no al decidir");
 t(r.sec[0].car < enteroActual && r.sec[1].car < enteroActual, "cada llamada pesa menos que la de siempre", `${r.sec[0].car} y ${r.sec[1].car} frente a ${enteroActual}`);
 t(relato(r).includes("La plaza está vacía") && !/<<registro|<<motor/.test(relato(r) + r.pantalla), "el relato se publica sin los bloques internos");

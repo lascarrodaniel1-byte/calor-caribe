@@ -1,3 +1,4 @@
+import { rumboEntre } from "./mapa.js";
 // Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
 // el turno son DOS llamadas pequeñas y sin herramientas:
 //   1. DECIDIR: reglas, catálogo y estado mecánico de la escena → un JSON con las acciones del motor (las ejecuta el programa);
@@ -264,6 +265,131 @@ const lineaNoCargadas = (p: Partida, cargados: string[], clases: string[]) => {
 
 const DECIDIR = `Eres el árbitro del Dungeon Master de una campaña de dark fantasy (reglas de D&D 5e, en español). En este paso NO narras: solo decides qué acciones del motor hacen falta para resolver lo que intentan los jugadores (y, en combate, los turnos de enemigos, PNJ y ausentes que te tocan según «TURNOS DE COMBATE»). Otro paso narrará con los resultados.`;
 
+// ---------------------------------------------------------------- lo que pesa aquí (determinista: sitio, ruta, compromisos, peligros y secretos)
+
+type Sitio = { nombre: string; region: string; x: number; y: number; descripcion?: string; tipo?: string };
+/** Palabras de un nombre de sitio que lo señalan («molino», «orma»…), sin artículos ni preposiciones. */
+const palabrasDe = (nombre: string) => norm(nombre).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+const tiene = (texto: string, palabra: string) => new RegExp(`\\b${palabra}\\b`).test(texto);
+/** Los sitios que un texto nombra: por el nombre entero o por una palabra que solo lleva ese sitio («el molino»). */
+function sitiosNombrados(texto: string, sitios: Sitio[]): Sitio[] {
+  const t = norm(texto);
+  return sitios.filter((l) => t.includes(norm(l.nombre)) || palabrasDe(l.nombre).some((w) => tiene(t, w) && sitios.filter((o) => palabrasDe(o.nombre).includes(w)).length === 1));
+}
+/** Distancia de un punto al tramo a–b (en píxeles del mapa ≈ km). */
+function alTramo(q: Sitio, a: Sitio, b: Sitio): number {
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy);
+}
+const SE_MUEVE = /\b(voy|vamos|vamonos|salgo|salimos|entro|entramos|subo|subimos|bajo|bajamos|camino|caminamos|corro|corremos|huyo|huimos|parto|partimos|regres|volvemos|vuelvo|me acerco|nos acercamos|me dirijo|nos dirigimos|viaj|zarp|naveg|cabalg|sigo|seguimos|avanz|cruz|retroced|me alejo|nos alejamos|me pongo|me coloco|me aparto|me cubro|salto|trepo|nado|me escabullo|marcho|marchamos|nos ponemos en camino)/;
+
+export interface Ruta { desde: Sitio; hasta: Sitio; pasa: Sitio[]; km: number }
+/** El sitio donde están, a dónde dicen ir y por dónde se pasa. */
+export function rutaDe(p: Partida, e: Escena): Ruta | null {
+  const sitios = Object.values(p.mapa?.lugares ?? {}) as unknown as Sitio[];
+  const desde = p.mapa?.posicion ? (p.mapa.lugares[p.mapa.posicion] as unknown as Sitio) : undefined;
+  if (!desde || !SE_MUEVE.test(e.dicho)) return null;
+  const nombrados = sitiosNombrados(e.dicho, sitios).filter((l) => l.nombre !== desde.nombre);
+  const enMarcha = p.mapa.ruta ? (p.mapa.lugares[p.mapa.ruta.hasta] as unknown as Sitio) : undefined;
+  const lejos = (l: Sitio) => Math.hypot(l.x - desde.x, l.y - desde.y);
+  const hasta = nombrados.sort((a, b) => lejos(b) - lejos(a))[0] ?? (e.viaje ? enMarcha : undefined);
+  if (!hasta) return null;
+  const km = Math.round(lejos(hasta));
+  const margen = Math.max(25, km * 0.2);
+  const texto = norm(`${desde.descripcion ?? ""} ${hasta.descripcion ?? ""}`);
+  const pasa = sitios.filter((l) => l.nombre !== desde.nombre && l.nombre !== hasta.nombre && (alTramo(l, desde, hasta) <= margen || texto.includes(norm(l.nombre)) || nombrados.includes(l))).sort((a, b) => lejos(a) - lejos(b)).slice(0, 6);
+  return { desde, hasta, pasa, km };
+}
+
+/** Lo que convierte una frase en algo que no se puede olvidar al resolver. */
+const PESA = /\b(promet|promes|jur[oóa]|juraron|juramento|deuda|debe[ns]?\b|pacto|trato|plazo|antes de|secreto|a cambio|no (?:volver|entrar|cruzar|usar|encender|llevar|decir|mat)|nunca|jamas|peligr|amenaz|acech|emboscad|venen|venga[rn]|venganza|enemig|prohib|maldi|ahogad|trampa|vigila)/i;
+const JURADO = /\b(promet|promes|jur[oóaé]|juraron|juramento)/i;
+const frasesDe = (t: string) => String(t ?? "").split(/(?<=[.!?…])\s+|\n+|;\s+/).map((x) => x.trim()).filter((x) => x.length > 12);
+export const LIMITE_PESA = 900;
+
+/** Compromisos, juramentos, peligros conocidos y secretos ligados a este sitio, al destino, a la ruta o a quien está presente; y los juramentos del grupo. */
+export function lazosDeLaEscena(p: Partida, e: Escena, m: Memoria): string[] {
+  const sitios = Object.values(p.mapa?.lugares ?? {}) as unknown as Sitio[];
+  const ruta = rutaDe(p, e);
+  const aqui = p.mapa?.posicion ? (p.mapa.lugares[p.mapa.posicion] as unknown as Sitio) : undefined;
+  const enJuego = [aqui, ruta?.hasta, ...(ruta?.pasa ?? []), ...sitiosNombrados(e.dicho, sitios)].filter(Boolean) as Sitio[];
+  const destino = [ruta?.hasta, ...(ruta?.pasa ?? [])].filter(Boolean) as Sitio[];
+  const gente = Object.values(p.pnjs ?? {}).filter((x) => menciona(x.nombre, e.terminos) || nombra(e.dicho, norm(x.nombre)));
+  const fuentes: [string, string][] = [
+    ...(p.notas_mundo ?? []).map((t) => ["", t] as [string, string]),
+    ...m.anales.map((t) => ["", t] as [string, string]),
+    ...m.detalles.map((t) => ["", t] as [string, string]),
+    ["", m.diario],
+    ["secreto tuyo: ", m.cronica],
+    ...enJuego.map((l) => ["", `${l.nombre}: ${l.descripcion ?? ""}`] as [string, string]),
+  ];
+  const halladas: { texto: string; peso: number; i: number }[] = [];
+  const vistas = new Set<string>();
+  let i = 0;
+  for (const [marca, entrada] of fuentes) {
+    // Un capítulo o una nota que habla del destino arrastra sus frases de peso aunque no lo repitan en cada una.
+    const lugarEntrada = sitiosNombrados(entrada ?? "", destino).length > 0;
+    for (const f of frasesDe(entrada)) {
+      i++;
+      if (!PESA.test(f) || vistas.has(norm(f))) continue;
+      vistas.add(norm(f));
+      const t = norm(f);
+      const enDestino = sitiosNombrados(f, destino).length > 0;
+      const enSitio = sitiosNombrados(f, enJuego).length > 0 || destino.some((l) => tiene(t, palabrasDe(l.nombre)[0] ?? "—"));
+      const conGente = gente.some((x) => menciona(f, [norm(x.nombre)]));
+      const jurado = JURADO.test(f);
+      const ligada = enDestino || enSitio || lugarEntrada || conGente;
+      if (!ligada && !jurado && !marca) continue;
+      const peso = (enDestino ? 6 : 0) + (enSitio ? 3 : 0) + (lugarEntrada ? 2 : 0) + (conGente ? 3 : 0) + (jurado ? 4 : 0) + (marca ? 3 : 0) + (e.grupo.some((n) => t.includes(n)) ? 1 : 0);
+      halladas.push({ texto: marca + corta(f, 220), peso, i });
+    }
+  }
+  const elegidas: typeof halladas = [];
+  let car = 0;
+  for (const h of halladas.sort((a, b) => b.peso - a.peso || b.i - a.i)) {
+    if (car + h.texto.length > LIMITE_PESA) continue;
+    car += h.texto.length;
+    elegidas.push(h);
+  }
+  return elegidas.sort((a, b) => a.i - b.i).map((h) => h.texto);
+}
+
+const BAJO_TECHO = /\b(sala|cuarto|habitacion|posada|taberna|casa|cripta|sotano|interior|dentro|despensa|cocina|establo|granero|cueva|tunel|nave central|capilla|celda)\b/;
+const AL_RASO = /\b(plaza|camino|calle|bosque|puente|patio|exterior|fuera de|orilla|campo|ladera|cruce|muelle|claro)\b/;
+
+/** El sitio exacto, quién está, la ruta y lo que pesa: viaja en las dos llamadas. */
+export function pesaAqui(p: Partida, e: Escena, m: Memoria): string {
+  const aqui = p.mapa?.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined;
+  const situado = /DÓNDE ESTAMOS:\s*([^\n]+)/.exec(m.diario ?? "")?.[1];
+  const escena = p.plano?.escena || situado || p.secuencia?.escena || "";
+  const t = norm(escena);
+  const techo = BAJO_TECHO.test(t) ? "bajo techo (lo de fuera no se ve ni se alcanza desde aquí)" : AL_RASO.test(t) ? "al aire libre" : "";
+  const presentes = Object.entries(p.plano?.puntos ?? {}).filter(([, x]) => (x as { tipo?: string }).tipo === "pj" || (x as { tipo?: string }).tipo === "pnj").map(([n]) => n);
+  const ruta = rutaDe(p, e);
+  const lazos = lazosDeLaEscena(p, e, m);
+  return [
+    "## Dónde están ahora mismo",
+    [aqui && `${aqui.nombre} (${aqui.region}).`, escena && `Escena: ${corta(escena, 200)}`, techo && `Están ${techo}.`, presentes.length && `Presentes: ${presentes.join(", ")}.`].filter(Boolean).join(" "),
+    SE_MUEVE.test(e.dicho) ? "" : "Nadie ha dicho que se mueva de aquí: no cambies a nadie de sala ni de lugar.",
+    ruta ? `\n## Ruta pedida\nDe ${ruta.desde.nombre} a ${ruta.hasta.nombre}: ≈ ${ruta.km} km (${rumboEntre(ruta.desde, ruta.hasta).texto}), ≈ ${Math.max(1, Math.round(ruta.km / 4.8))} h a pie.${ruta.pasa.length ? ` Por el camino: ${ruta.pasa.map((l) => l.nombre).join(" → ")}.` : ""}` : "",
+    lazos.length ? `\n## Lo que pesa aquí (compromisos, juramentos, peligros y secretos ligados al sitio, al camino o a los presentes)\n${lazos.map((x) => `- ${x}`).join("\n")}\nSi lo que piden choca con algo de esta lista (un juramento, un plazo, un peligro que conocen), no lo pases por alto: resuelve solo hasta ese punto, que un personaje lo tenga presente en el relato antes de dar el paso y que decidan sus jugadores. Los secretos, sin revelarlos.` : "",
+  ].filter(Boolean).join("\n");
+}
+
+/** En el modo ahorro, cambiar de lugar lejano sin `viajar` (ni nave) se rechaza: se saltaría el tiempo, el sustento y los encuentros. */
+export function faltaViajar(p: Partida, pedidas: AccionPedida[], yaHechas: AccionPedida[]): string | null {
+  const viaja = [...pedidas, ...yaHechas].some((a) => a.accion === "viajar" || a.accion === "nave");
+  const desde = p.mapa?.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined;
+  if (viaja || !desde || p.mapa.ruta) return null;
+  for (const a of pedidas) {
+    if (a.accion !== "ubicacion") continue;
+    const hasta = Object.values(p.mapa.lugares).find((l) => norm(l.nombre) === norm(String(a.datos?.lugar ?? "")));
+    if (hasta && Math.hypot(hasta.x - desde.x, hasta.y - desde.y) > 10) return `No se ha movido al grupo: para ir de ${desde.nombre} a ${hasta.nombre} usa viajar (≈ ${Math.max(1, Math.round(Math.hypot(hasta.x - desde.x, hasta.y - desde.y) / 4.8))} h), mira si toca encuentro y después ubicacion.`;
+  }
+  return null;
+}
+
 /** Lo que en la comparación a ciegas falló al decidir por separado (mover al grupo sin que lo dijera, viajar sin las reglas de viaje). */
 const ANTES_DE_RESOLVER = `## Antes de resolver
 - Cada acción ocurre donde está su personaje. Si el objetivo no está a la vista o al alcance (otra sala, otro lugar), no la resuelvas ni muevas a nadie: quien narra lo explicará. Nunca cambies de sitio a un personaje que no lo haya dicho.
@@ -317,6 +443,7 @@ Tras el relato, si de él nace algo que deba recordarse (un PNJ nuevo o que camb
 const SECRETOS_Y_COHERENCIA = `## Coherencia y secretos
 - LO QUE YA SE HA RESUELTO es lo que pasó: cuéntalo tal cual (éxitos, fallos, golpes, caídas), sin cambiar un resultado ni añadir heridas, muertes, hallazgos u objetos que no estén ahí. Si no hubo tirada, no des por logrado algo incierto.
 - SECRETOS: la crónica, la trama interna, los motivos, las criaturas, los objetos y lo que un PNJ esconde son solo tuyos; no los digas ni los dejes adivinar antes de que los personajes los descubran.
+- «Dónde están ahora mismo» y «Lo que pesa aquí» mandan: nadie cambia de sala ni de lugar si su jugador no lo dijo; si lo que hacen choca con un juramento, un plazo o un peligro conocido, hazlo presente en el relato antes de que den el paso, sin decidir por ellos.
 - No contradigas los anales, la situación, los detalles, las notas, la ficha ni el plano; lo que cambie, cuéntalo como cambio. No inventes pasado que no esté en tu memoria: si no lo tienes, pídelo con consultar_reglas {tema: "memoria", nombre}.
 - Tu memoria: ANALES (capítulos vividos, canon), SITUACIÓN ACTUAL, DETALLES, notas de campaña y turnos recientes se escriben solos; la crónica (actualizar_cronica, menos de 2500 caracteres, entera) es para tus secretos y planes.`;
 
@@ -385,7 +512,7 @@ export function memoriaRelevante(m: Memoria, e: Escena): { texto: string; omitid
   const porNombre = losQueMasTocan(m.anales.slice(0, corteA), e, 3, (c) => menciona(c, e.terminos));
   const anales = m.anales.map((c, i) => ({ c, i })).filter((x) => x.i >= corteA || porNombre.includes(x.c));
   const corteD = Math.max(0, m.detalles.length - DETALLES_RECIENTES);
-  const hallados = losQueMasTocan(m.detalles.slice(0, corteD), e, 10, (d) => menciona(d, e.terminos) || COMPROMISO.test(d));
+  const hallados = losQueMasTocan(m.detalles.slice(0, corteD), e, 8, (d) => menciona(d, e.terminos) || COMPROMISO.test(d));
   const detalles = [...hallados, ...m.detalles.slice(corteD)];
   const fueraA = m.anales.filter((_, i) => !anales.some((x) => x.i === i));
   const fueraD = m.detalles.filter((d) => !detalles.includes(d));
@@ -404,12 +531,12 @@ export function memoriaRelevante(m: Memoria, e: Escena): { texto: string; omitid
   };
 }
 
-/** Notas vigentes que viajan: las 5 últimas, las que más tocan la escena (hasta 6) y los compromisos y secretos (hasta 8 más). */
+/** Notas vigentes que viajan: las 5 últimas, las que más tocan la escena (hasta 6) y los compromisos y secretos (hasta 3 más; los ligados al sitio van además en «Lo que pesa aquí»). */
 export function notasRelevantes(notas: string[], e: Escena): string[] {
   const corte = Math.max(0, notas.length - 5);
   const viejas = notas.slice(0, corte);
   const nombradas = losQueMasTocan(viejas, e, 6, (n) => menciona(n, e.terminos));
-  const compromisos = losQueMasTocan(viejas, e, 8, (n) => !nombradas.includes(n) && COMPROMISO.test(n));
+  const compromisos = losQueMasTocan(viejas, e, 3, (n) => !nombradas.includes(n) && COMPROMISO.test(n));
   return [...viejas.filter((n) => nombradas.includes(n) || compromisos.includes(n)), ...notas.slice(corte)];
 }
 
@@ -419,7 +546,7 @@ export function partidaRelevante(p: Partida, e: Escena): { partida: Partida; otr
   const enPlano = norm([...Object.keys(p.plano?.puntos ?? {}), ...(p.combate?.orden ?? []).map((o) => o.nombre), ...Object.keys(p.combate?.pnj ?? {})].join(" | "));
   const dentro = Object.entries(p.pnjs ?? {}).filter(([, x]) => menciona(x.nombre, e.terminos) || enPlano.includes(norm(x.nombre)) || (x.en_escena && x.visto !== undefined && total - x.visto <= 1));
   const nombres = new Set(dentro.map(([k]) => k));
-  const otrosPnj = Object.entries(p.pnjs ?? {}).filter(([k]) => !nombres.has(k)).map(([, x]) => `${x.nombre} (${corta(x.rol || "?", 30)}${x.estado && x.estado !== "vivo" ? `, ${corta(x.estado, 20)}` : ""})`);
+  const otrosPnj = Object.entries(p.pnjs ?? {}).filter(([k]) => !nombres.has(k)).map(([, x]) => `${x.nombre} (${corta(x.rol || "?", 18)}${x.estado && x.estado !== "vivo" ? `, ${corta(x.estado, 20)}` : ""})`);
   const notas = notasRelevantes(p.notas_mundo ?? [], e);
   const { lugares, otrosLugares } = lugaresRelevantes(p, e);
   return { partida: { ...p, pnjs: Object.fromEntries(dentro), notas_mundo: notas, mapa: { ...p.mapa, lugares } } as Partida, otrosPnj, notasFuera: (p.notas_mundo?.length ?? 0) - notas.length, otrosLugares };
