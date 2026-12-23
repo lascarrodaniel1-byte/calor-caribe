@@ -135,6 +135,9 @@ function nombresSecretos(t: TemaSaber): string[] {
   return [...new Set(nombres.map(norm))].filter((n) => !resto.includes(n));
 }
 
+/** Las notas para quien dirige («(indicación para ti…)», «(… agua {accion: salir})») no se enseñan a los jugadores. */
+const sinNotasDm = (rasgo: string): string => rasgo.replace(/\s*\([^()]*(?:para ti|aplicas tú|lo aplica el programa|\{)[^()]*\)/g, "");
+
 /** La ficha del bestiario de una criatura según lo que el grupo sabe. */
 function entradaDe(p: Partida, c: FichaBestiario): EntradaCodice {
   const r = registroDe(p, c.nombre) ?? { vistas: 0, derrotadas: 0, capas: [], notas: [] };
@@ -152,7 +155,7 @@ function entradaDe(p: Partida, c: FichaBestiario): EntradaCodice {
   }
   if (tema?.rumor) secciones.push({ titulo: "Lo que se dice (rumor)", texto: tema.rumor });
   if (c.ataques.length) secciones.push(r.vistas > 0 ? { titulo: "Cómo ataca", texto: c.ataques.join(" · ") + (ligaEstado(p) && (c as Partial<Criatura>).drenaje ? ` · Su ${(c as Criatura).drenaje!.ataque} arranca la fuerza (una salvación de Constitución lo evita).` : "") } : { titulo: "Cómo ataca", bloqueada: "Hay que enfrentarse a ella para saberlo." });
-  if (c.rasgos.length) secciones.push(r.derrotadas > 0 ? { titulo: "Rasgos y puntos débiles", texto: c.rasgos.filter((x) => !/^Origen \(secreto/.test(x) && !(tema && !sabe("secreto") && nombresSecretos(tema).some((n) => norm(x).includes(n)))).join(" · ") } : { titulo: "Rasgos y puntos débiles", bloqueada: "Se descubre al derrotarla (o con la ayuda de un erudito)." });
+  if (c.rasgos.length) secciones.push(r.derrotadas > 0 ? { titulo: "Rasgos y puntos débiles", texto: c.rasgos.filter((x) => !/^Origen \(secreto/.test(x) && !(tema && !sabe("secreto") && nombresSecretos(tema).some((n) => norm(x).includes(n)))).map(sinNotasDm).join(" · ") } : { titulo: "Rasgos y puntos débiles", bloqueada: "Se descubre al derrotarla (o con la ayuda de un erudito)." });
   const conErudito = r.derrotadas > 0 || sabe("erudito");
   if (tema?.erudito) secciones.push(conErudito ? { titulo: "Lo que dicen los eruditos", texto: tema.erudito } : { titulo: "Lo que dicen los eruditos", bloqueada: "Los escribas y eruditos saben más: derrótala o pregúntales." });
   if (tema?.restringido && sabe("restringido")) secciones.push({ titulo: "Lo que sólo saben unos pocos", texto: tema.restringido });

@@ -69,7 +69,7 @@ import { anotarSuceso, sucesoDeHerramienta } from "./repaso.js";
 import { avisoGuaridas, guarida } from "./guarida.js";
 import { idioma, idiomasIniciales } from "./idiomas.js";
 import { enfermedad, procesarEnfermedades } from "./enfermedades.js";
-import { agua, pasarAsaltoAgua } from "./agua.js";
+import { agua, entrarEnAgua, estaEnAgua, estaSumergido, pasarAsaltoAgua } from "./agua.js";
 import { montura, revisarMonturas } from "./montura.js";
 import { marcarTiempo, nave, pasarAsaltoNave, procesarTiempo } from "./naves.js";
 import { revisarSustento, sustento, viajar } from "./sustento.js";
@@ -1887,7 +1887,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const gasto = j ? exigirHabilidadDisponible(partida, j, h, !!e.legendaria) : null; // antes de tirar nada: si se excede, se rechaza sin efecto
         const mit = j ? mitigacion(partida, j) : null;
         const esquivan = Object.entries(partida.combate?.turnos ?? {}).filter(([, t]) => t.esquiva).map(([k]) => k.toLowerCase());
-        const alFallar = tragando ? (p: Personaje, log: string[]) => tragarA(partida, j!, p, log) : j && j.definicion.canto && h.nombre === "Canto de olvido" ? (p: Personaje, log: string[]) => alFallarElCanto(partida, j, p, log) : undefined;
+        const alFallar = tragando ? (p: Personaje, log: string[]) => tragarA(partida, j!, p, log) : j && j.definicion.canto && h.nombre === "Canto de olvido" ? (p: Personaje, log: string[]) => alFallarElCanto(partida, j, p, log)
+          // Caer al agua es lo mismo venga de donde venga (agua.ts): apaga a quien arde y respeta a los del agua.
+          : h.condicion === "en el agua" ? (p: Personaje, log: string[]) => { log.push(...entrarEnAgua(partida, [p.nombre]).map((l) => `  ${l}`)); } : undefined;
         let texto = usarHabilidad(j, h, objetivos, mit?.cdMenos ?? 0, esquivan, alFallar, ganchoEstados(partida, j, h)) + (mit ? `\n📜 Runas: ${mit.texto}.` : "");
         if (j && j.definicion.canto && !texto.includes("Elige otra acción.")) {
           if (h.nombre === "Silencio del festín") texto += `\n${silencio(partida, j)}`;
@@ -2351,7 +2353,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         delete partida.runas;
         limpiarTrasCombate(partida);
         delete partida.combate;
-        return { contenido: `Combate cerrado. Caducan las condiciones pasajeras (agarrado, derribado, aturdido…).${furias.length ? "\n" + furias.join("\n") : ""}${xp ? "\n" + xp : ""}`, aviso: furias.length ? `🔥 ${furias.join("\n")}` : null };
+        // El agua es un sitio, no una condición pasajera: no caduca sola, pero se avisa para que no quede puesta por olvido.
+        const mojados = Object.values(partida.personajes).filter((p) => !p.condiciones.includes("muerto") && (estaEnAgua(p.condiciones) || estaSumergido(p.condiciones))).map((p) => p.nombre);
+        const enElAgua = mojados.length ? `\n🌊 Siguen en el agua: ${mojados.join(", ")}. Cuando pisen tierra firme: agua {accion: salir}.` : "";
+        return { contenido: `Combate cerrado. Caducan las condiciones pasajeras (agarrado, derribado, aturdido…).${furias.length ? "\n" + furias.join("\n") : ""}${xp ? "\n" + xp : ""}${enElAgua}`, aviso: furias.length ? `🔥 ${furias.join("\n")}` : null };
       }
       case "anotar_mundo": {
         const e = validado.data as z.infer<typeof esquemas.anotar_mundo>;
