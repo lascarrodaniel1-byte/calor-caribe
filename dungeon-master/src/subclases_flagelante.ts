@@ -27,7 +27,7 @@ export function elegirSubclase(p: Personaje, subclase: string, elemento?: string
   if (!puedeElegirSubclase(p)) throw new Error(p.reglas_subclases ? `${p.nombre} aún no puede elegir subclase (a partir del nivel 3).` : `${p.nombre} es de una partida empezada antes de las subclases: no las tiene.`);
   const id = buscarSubclase(subclase);
   if (!id) throw new Error(`Subclase desconocida «${subclase}». Elige una: ${Object.values(NOMBRES_SUBCLASE).join(", ")}.`);
-  if (p.subclase) throw new Error(`${p.nombre} ya eligió la subclase ${NOMBRES_SUBCLASE[buscarSubclase(p.subclase)!]}: no se cambia (solo con magia o un rito extraordinario que decida la historia).`);
+  if (p.subclase) throw new Error(`${p.nombre} ya eligió la subclase ${NOMBRES_SUBCLASE[buscarSubclase(p.subclase)!]}: no se cambia.`);
   const el = id === "dragon" ? (buscarElemento(elemento) ?? (elemento ? undefined : "fuego")) : undefined;
   if (id === "dragon" && !el) throw new Error(`Elemento desconocido «${elemento}»: fuego, frío, eléctrico, ácido o veneno.`);
   p.subclase = id;
