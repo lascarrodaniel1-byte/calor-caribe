@@ -1676,3 +1676,36 @@ dureza de partida nueva; n=1000 por celda, veteranía curtido.
 
 Dentro de un combate la regla apenas pesa: no se ajusta nada. **No modela** lo que se acumula entre combates sin descanso largo, el
 hambre, la sed ni las enfermedades, que es donde puede llegar a notarse.
+
+## 53. Fuerza ligada al estado y drenaje de Fuerza (decisión del usuario; solo partidas nuevas; `reglas_fuerza` 2)
+
+`docs/FUERZA.md`. `npx tsx tests/balance/simular.ts --drenaje --semilla 1` (y 2) y `--fuerza`; n=1000 por celda, veteranía curtido.
+
+**Drenaje** (grupo de 4; mismos grupos y dados, las dos columnas con la versión 2; 1-2 ghuls, una sola de las otras; la simulación
+usa solo sus ataques, sin habilidades; el Wendigo muerde con el primer golpe y araña con el segundo en las dos columnas):
+
+| Criatura · nivel | Victorias % sin → con (s.1 / s.2) | PV restantes % sin → con (s.1 / s.2) | FUE drenada por combate, grupo | Combates con drenaje % | Caídos sin fuerzas por 100 |
+|---|---|---|---|---|---|
+| Ghul 1 | 99,8 → 99,8 / 99,7 → 99,6 | 85,7 → 85,8 / 86,0 → 86,1 | 0,28 / 0,28 | 25 / 24 | 0 / 0 |
+| Ghul 3 | 100 → 100 / 100 → 100 | 92,0 → 92,2 / 92,3 → 92,3 | 0,31 / 0,33 | 26 / 28 | 0 / 0 |
+| Ghul 5 | 100 → 100 / 100 → 100 | 97,5 → 97,5 / 97,5 → 97,6 | 0,11 / 0,12 | 10 / 11 | 0 / 0 |
+| Banshee 5 | 3,6 → 4,3 / 3,6 → 3,6 | 1,1 → 1,2 / 0,9 → 1,2 | 9,5 / 9,6 | 99 / 99 | 7 / 8 |
+| Banshee 7 | 37,2 → 34,9 / 38,6 → 35,3 | 14,9 → 14,1 / 15,6 → 14,4 | 11,3 / 11,3 | 99 / 99 | 19 / 19 |
+| Banshee 9 | 35,7 → 33,7 / 34,9 → 33,2 | 13,2 → 12,8 / 13,2 → 12,8 | 10,8 / 11,0 | 99 / 99 | 18 / 18 |
+| Banshee 13 | 91,3 → 90,5 / 91,0 → 88,3 | 47,9 → 47,2 / 48,6 → 46,3 | 9,8 / 10,1 | 99 / 99 | 28 / 30 |
+| Wendigo 5 | 82,3 → 82,9 / 85,1 → 84,1 | 41,1 → 40,9 / 43,6 → 42,9 | 6,1 / 6,0 | 95 / 95 | 5 / 5 |
+| Wendigo 7 | 97,1 → 97,4 / 97,7 → 97,3 | 62,0 → 62,1 / 63,4 → 62,9 | 5,2 / 5,4 | 91 / 93 | 9 / 10 |
+| Wendigo 9 | 99,2 → 99,5 / 98,7 → 98,7 | 67,4 → 67,1 / 65,8 → 65,6 | 4,9 / 5,1 | 90 / 92 | 9 / 11 |
+| Wendigo 13 | 100 → 100 / 100 → 100 | 80,5 → 80,6 / 80,2 → 80,1 | 4,3 / 4,1 | 88 / 87 | 15 / 14 |
+| Lich 9 | 97,1 → 95,1 / 97,6 → 94,6 | 60,4 → 57,4 / 60,6 → 57,9 | 10,5 / 10,2 | 99 / 99 | 46 / 43 |
+| Lich 13 | 100 → 100 / 100 → 100 | 75,5 → 71,8 / 75,8 → 72,7 | 10,3 / 9,9 | 99 / 99 | 60 / 57 |
+| Lich 17 | 100 → 100 / 100 → 100 | 82,2 → 80,7 / 82,0 → 80,6 | 9,6 / 9,6 | 99 / 100 | 67 / 65 |
+
+Ninguna criatura quita más de 3,3 puntos de victorias: no se ajusta nada. Lo que sí se nota es el desmayo contra el Lich: a partir
+del nivel 13, dos combates de cada tres dejan a alguien sin fuerzas (el grupo gana igual); cae quien tiene la Fuerza baja.
+
+**Sorteo sin jefes** (`--fuerza`, sin y con la regla): victorias 81,6 → 81,6 / 81,4 → 81,4 (nivel 1), 85,2 → 85,3 / 85,0 → 84,9
+(5), 85,1 → 85,1 / 86,2 → 86,1 (9) y 87,4 → 87,4 / 89,0 → 89,0 (13); FUE perdida por combate 0,06-0,24 y ningún desmayo.
+
+**No modela** la recuperación entre combates, el hambre, la sed ni las enfermedades.
+
