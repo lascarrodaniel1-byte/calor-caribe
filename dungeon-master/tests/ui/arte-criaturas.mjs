@@ -2,8 +2,11 @@
 // Comprueba Duende, Hambriento y Lobo de Ceniza (imagen correcta, alt, carga perezosa, pixelada), que no aparece sin combate ni sin la criatura ni para una criatura sin arte, que no se repite
 // (turno siguiente, otro combate, recarga), que otra criatura distinta sí sale, que se cierra con ×, con clic fuera y sola, que no tapa el cuadro de texto, que sin almacenamiento no rompe y 390 px. Con capturas.
 import { lanzar, fixture, MOCK, salida, paginaDe } from "./_comun.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 const S = await paginaDe();
+// «Criatura sin arte» no depende de qué ilustraciones existan: la página de esta prueba lleva la del Ogro quitada.
+const htmlSinOgro = readFileSync(S + "/mesa-de-velmora.html", "utf8").replace(/"ogro":\s*"data:[^"]*",?/, "");
+writeFileSync(S + "/mesa-sin-ogro.html", htmlSinOgro);
 const partida0 = JSON.parse(readFileSync(fixture("partida-mesa.json"), "utf8"));
 const b = await lanzar();
 let fallos = 0;
@@ -15,7 +18,7 @@ async function montar(ancho, alto, { sinStorage = false } = {}) {
   pg.on("pageerror", (e) => errs.push(e.message));
   if (sinStorage) await pg.addInitScript(() => { for (const n of ["localStorage", "sessionStorage"]) Object.defineProperty(window, n, { get() { throw new Error("sin almacenamiento"); } }); });
   await pg.addInitScript({ path: MOCK });
-  await pg.goto("file://" + S + "/mesa-de-velmora.html"); await pg.waitForTimeout(800);
+  await pg.goto("file://" + S + "/mesa-sin-ogro.html"); await pg.waitForTimeout(800);
   await pg.click("#form-tutorial button[type=submit]").catch(() => {}); await pg.fill("#nombre", "Ana"); await pg.click("#form-nombre button"); await pg.waitForTimeout(500);
   return pg;
 }

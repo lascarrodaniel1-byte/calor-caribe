@@ -443,6 +443,9 @@
   }
   .formulario textarea { min-height: 84px; resize: vertical; }
   .formulario .ayuda { font-size: 15px; color: #5a4128; margin: 0; }
+  #pj-salida button { min-height: 44px; max-width: 100%; }
+  #pj-salida-confirmar:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  #pj-salida-confirmar p { flex: 1 0 100%; }
   .formulario fieldset { border: 1px solid #6b4a2a88; border-radius: 3px; padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .formulario .atributo { display: grid; grid-template-columns: 52px 1fr 1.4fr; gap: 8px; align-items: center; }
   .formulario .atributo b { font-family: var(--f-letrero); font-weight: 400; font-size: 20px; color: #5a1d12; }
@@ -3729,7 +3732,30 @@
     raiz.append(campo("pj-extra", "Equipo extra (opcional)", texto("pj-extra", 150, "Además del equipo inicial de tu clase")));
     const avisoFuria = document.createElement("p"); avisoFuria.className = "ayuda aviso-raza"; avisoFuria.id = "pj-aviso-furia"; avisoFuria.hidden = true; raiz.append(avisoFuria);
     const ta = document.createElement("textarea"); ta.id = "pj-trasfondo"; ta.maxLength = 700; ta.rows = 4; ta.placeholder = "De dónde vienes, qué hiciste antes, qué buscas en Aldenmar y cómo eres.";
-    raiz.append(campo("pj-trasfondo", "Trasfondo", ta, true));
+    const cajaTrasfondo = campo("pj-trasfondo", "Trasfondo", ta, true);
+    raiz.append(cajaTrasfondo);
+    // Origen de la Salida (Berserker y Mercenario): propone un texto editable, sin efectos en las reglas. Lo escrito por el jugador no se pisa sin preguntar.
+    const salida = document.createElement("div"); salida.id = "pj-salida"; salida.hidden = true;
+    const botonSalida = (id, rotulo) => { const b = document.createElement("button"); b.type = "button"; b.className = "boton sobrio"; b.id = id; b.textContent = rotulo; return b; };
+    const proponer = botonSalida("pj-salida-proponer", "Proponer un origen: la Salida de Skandia");
+    const pregunta = document.createElement("div"); pregunta.id = "pj-salida-confirmar"; pregunta.hidden = true; pregunta.setAttribute("role", "group"); pregunta.setAttribute("aria-labelledby", "pj-salida-pregunta");
+    const aviso = document.createElement("p"); aviso.id = "pj-salida-pregunta"; aviso.className = "ayuda"; aviso.textContent = "Ya has escrito tu trasfondo. ¿Lo cambio por la propuesta?";
+    const reemplazar = botonSalida("pj-salida-si", "Reemplazar"), conservar = botonSalida("pj-salida-no", "Conservar el mío");
+    pregunta.append(aviso, conservar, reemplazar);
+    salida.append(proponer, pregunta); cajaTrasfondo.append(salida);
+    let turnoSalida = 0;
+    const ponerOrigen = () => {
+      const textos = DF.salida.textos, visto = textos.indexOf(ta.value), i = visto >= 0 ? (visto + 1) % textos.length : turnoSalida;
+      ta.value = textos[i]; turnoSalida = (i + 1) % textos.length; pregunta.hidden = true;
+      $("error-personaje").hidden = true; form.actualizar();
+    };
+    proponer.onclick = () => {
+      if (!ta.value.trim() || DF.salida.textos.includes(ta.value)) return ponerOrigen();
+      pregunta.hidden = false; conservar.focus();
+    };
+    reemplazar.onclick = () => { ponerOrigen(); proponer.focus(); };
+    conservar.onclick = () => { pregunta.hidden = true; proponer.focus(); };
+    ta.addEventListener("input", () => { pregunta.hidden = true; });
     const res = document.createElement("div"); res.className = "resumen"; res.id = "pj-resumen"; raiz.append(res);
 
     // Comportamiento
@@ -3797,6 +3823,8 @@
       $("pj-dote-ayuda").textContent = dt ? dt.efecto : "Los Humanos del Faro son tozudos y versátiles: empiezan con una dote gratis.";
       $("pj-dote-opcion").parentElement.hidden = !(dt && dt.opciones.length);
       $("pj-trasfondo-ayuda").textContent = `${$("pj-trasfondo").value.length}/700`;
+      $("pj-salida").hidden = !DF.salida.clases.includes($("pj-clase").value);
+      if ($("pj-salida").hidden) $("pj-salida-confirmar").hidden = true;
       let con = 0;
       ATR.forEach((a) => {
         const base = Number($("pj-a-" + a).value);
