@@ -1092,11 +1092,10 @@ function tablaSegador() {
   console.log(`\n=== SEGADOR (sorteo real sin jefes; último puesto; mismos dados; n=${nm}/nivel, veteranía ${veterania}, semilla ${SEMILLA}, ${flag("sin-dureza") ? "SIN dureza" : "dureza de partida nueva"}, almas guardadas ${almas}) ===`);
   console.log("Celda: victorias% · PV restantes% · [Deuda media al acabar · cobros de Neter por 100 combates]. «sin» = media de " + refs.join(", ") + " en ese puesto. Δ = puntos de victoria contra «sin».\n");
   const salida: Celda[] = [];
-  const hambrientaDesde = AJUSTE_SEGADOR.hambrientaDesde;
   for (const nv of niveles) {
     const una = (cl: string, id: string, pol?: PoliticaSegador) => {
       let deuda = 0, cobros = 0;
-      AJUSTE_SEGADOR.hambrientaDesde = pol?.sinHambrienta ? 99 : hambrientaDesde;
+      AJUSTE_SEGADOR.hambrientaActiva = !pol?.sinHambrienta;
       const c = correrCelda(`seg|${id}|n${nv}`, `${id} · nivel ${nv}`, nm, (i) => {
         const { sc, defs } = encuentroReal(nv, i, regiones, { veterania, composicion: conClase(i, cl), ...(pol?.viejo ? { segadorViejo: true } : {}) } as never);
         const nombre = sc.pjs.find((x) => sc.p.personajes[x].clase === "Segador");
@@ -1113,7 +1112,7 @@ function tablaSegador() {
         if (nombre) deuda += sc.p.personajes[nombre].deuda ?? 0;
         return r;
       }, `seg|n${nv}`);
-      AJUSTE_SEGADOR.hambrientaDesde = hambrientaDesde;
+      AJUSTE_SEGADOR.hambrientaActiva = true;
       salida.push(c);
       return { v: (100 * c.victorias) / c.n, pv: 100 * c.pvFrac, deuda: deuda / nm, cobros: (100 * cobros) / nm };
     };

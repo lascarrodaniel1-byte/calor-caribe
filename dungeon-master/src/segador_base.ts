@@ -77,9 +77,9 @@ export const pagoPorMuerte = (nivel: number, peligro: number): number => peligro
 
 /** Niveles reales de los rasgos nuevos. */
 export const puedeQuemar = (p: { clase: string; nivel: number; reglas_segador?: number }): boolean => segadorNuevo(p) && p.nivel >= nvl(5);
-export const tieneHambrienta = (p: { clase: string; nivel: number; reglas_segador?: number }): boolean => segadorNuevo(p) && p.nivel >= AJUSTE_SEGADOR.hambrientaDesde;
+export const tieneHambrienta = (p: { clase: string; nivel: number; reglas_segador?: number }): boolean => segadorNuevo(p) && p.nivel >= nvl(11) && AJUSTE_SEGADOR.hambrientaActiva;
 /** Dados y números de las reglas nuevas (docs/SEGADOR.md; a confirmar). El simulador puede probar otros. */
-export const AJUSTE_SEGADOR = { quemarCura: "2d8", quemarGolpe: "2d8", hambrienta: "1d6", guardia: "1d10", hambrientaDesde: nvl(11), avatarAsaltos: 10, deudaAvatar: 5 };
+export const AJUSTE_SEGADOR = { quemarCura: "2d8", quemarGolpe: "2d8", hambrienta: "1d6", guardia: "1d10", hambrientaActiva: true, avatarAsaltos: 10, deudaAvatar: 5 };
 
 /** PV temporales (Cosecha amarga): absorben el daño antes que los PV. Solo existen en el Segador de una partida nueva. */
 export function absorberTemporales(p: Personaje, dano: number): { resto: number; texto: string } {
