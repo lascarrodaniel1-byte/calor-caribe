@@ -7,8 +7,8 @@ import { aplicarPresa, dardos, estudiarPresa, forzarAcceso, NOMBRES_OBSTACULOS, 
 import { ALCANCE_CERBATANA } from "./degollador_base.js";
 import { golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBarbero, usosKit } from "./barbero.js";
 import { esBarberoC } from "./barbero_base.js";
-import { anotarHerida, cosechar, deudaPorHechizo, entregarAlmas, guadana, hablarConMuertos, invocacion, liberarAlma, liberarSiMuere, prepararDescarga, sellarAlma } from "./segador.js";
-import { esSegador, exigirLibre } from "./segador_base.js";
+import { anotarHerida, cosechar, deudaPorHechizo, entregarAlmas, guadana, hablarConMuertos, invocacion, liberarAlma, liberarSiMuere, pasarAsaltoSegador, prepararDescarga, rasgoConObjetivoSegador, resolverSegador, segundoDeLaSiega, sellarAlma } from "./segador.js";
+import { absorberTemporales, esSegador, exigirLibre } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
 import { arteMarcial, haemajitsu } from "./estilos.js";
 import { limitarMovimiento } from "./velocidad.js";
@@ -91,7 +91,7 @@ import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
-import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
+import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
 import { ATRIBUTOS, competencia, signo } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
@@ -392,7 +392,8 @@ const esquemas = {
   invocacion: z.object({
     quien: z.string().describe("El Segador"),
     accion: z.enum(["ver", "elegir", "usar"]),
-    nombre: z.string().optional().describe("Ojos del dios muerto, Presencia sepulcral, Voz de los muertos o Piel de hueso"),
+    nombre: z.string().optional().describe("Ojos del dios muerto, Presencia sepulcral, Voz de los muertos o Piel de hueso; partidas nuevas, además: Siega ancha, Cosecha amarga, Paso entre tumbas, Guardia de hueso"),
+    objetivo: z.string().optional().describe("Siega ancha: el segundo enemigo · Paso entre tumbas: junto a quién o qué aparece"),
   }),
   paso_elusivo: z.object({
     quien: z.string().describe("El Flagelante (nivel 7+)"),
@@ -1083,7 +1084,7 @@ const descripciones: Record<Nombre, string> = {
   hablar_con_muertos:
     "Segador: habla con un cadáver o espíritu (hasta tres preguntas, con lo que sabía en vida). Suma 1 de Deuda.",
   invocacion:
-    "Segador: ver, elegir (nivel 4: dos) o usar una invocación de Neter: Ojos del dios muerto, Presencia sepulcral, Voz de los muertos o Piel de hueso (+2 CA).",
+    "Segador: ver, elegir (nivel 4: dos) o usar una invocación de Neter: Ojos del dios muerto, Presencia sepulcral, Voz de los muertos o Piel de hueso (+2 CA); partidas nuevas, ocho (consultar_reglas clase Segador).",
   paso_elusivo:
     "Flagelante (nivel 7): declara su Paso elusivo (gasta su reacción) ANTES de que lo ataquen. El siguiente ataque que fuera a acertar se esquiva si su tirada de Acrobacias lo iguala o supera. Con el dolor al máximo (4/4) es una esquiva automática que no falla nunca y no hace falta declararla.",
   cadenas:
@@ -1221,11 +1222,19 @@ function enEscena(partida: Partida, nombre: string): EstadoJefe {
 
 /** Un ataque completo: comprueba el alcance real en el plano, lo resuelve y, si la criatura cae, la retira de escena. */
 /** Si el ataque falla (objetivo fuera de alcance, daño mal escrito…), no se gasta nada: ni la acción adicional, ni la ayuda, ni la reserva. */
-function ataqueCompleto(partida: Partida, e: DatosAtaque): { texto: string; aviso: string } {
+function ataqueCompleto(partida: Partida, e: DatosAtaque): ResultadoAtaque {
   const turnos = partida.combate?.turnos ? JSON.parse(JSON.stringify(partida.combate.turnos)) : undefined;
   const reservas = Object.values(partida.personajes).map((p) => [p, p.juramento?.reserva] as const);
   try {
-    return ataqueCompletoInterno(partida, e);
+    const r = ataqueCompletoInterno(partida, e);
+    const siega = segundoDeLaSiega(partida, e, r); // Segador: la Siega ancha preparada alcanza a un segundo enemigo
+    if (siega) {
+      const extra = ataqueCompleto(partida, { ...e, objetivo: siega.objetivo, sin_contar: true });
+      const nota = `🌾 Siega ancha: el golpe sigue hasta ${siega.objetivo}.`, deuda = siega.deuda();
+      r.texto += `\n${nota}\n${extra.texto}\n${deuda}`;
+      r.aviso += `\n${nota}\n${extra.aviso}\n${deuda}`;
+    }
+    return r;
   } catch (err) {
     if (turnos && partida.combate) partida.combate.turnos = turnos;
     for (const [p, r] of reservas) if (p.juramento && r !== undefined) p.juramento.reserva = r;
@@ -1233,7 +1242,7 @@ function ataqueCompleto(partida: Partida, e: DatosAtaque): { texto: string; avis
   }
 }
 
-function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): { texto: string; aviso: string } {
+function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaque {
   // Cerbatana del Degollador: a distancia (30 m), 1 de daño y un dardo de la reserva.
   const soplo = /cerbatana/i.test(e.arma ?? "") ? prepararSoplo(partida, e) : null;
   if (soplo) e = soplo.e;
@@ -1430,7 +1439,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   if (mal.length) { r.contenido += `\n${mal.join("\n")}`; r.aviso = [r.aviso, ...mal.map((m) => `🤒 ${m}`)].filter(Boolean).join("\n"); }
   const hambre = revisarSustento(partida); // el reloj puede haber pasado de la hora de comer o beber
   if (hambre.length) { r.contenido += `\n${hambre.join("\n")}`; r.aviso = [r.aviso, ...hambre.map((h) => `🍖 ${h}`)].filter(Boolean).join("\n"); }
-  const libres = liberarSiMuere(partida); // un Segador muerto libera las almas que sostenía
+  const libres = [...resolverSegador(partida, antes, nombre), ...liberarSiMuere(partida)]; // Segador: cierra la acción; uno muerto libera las almas que sostenía
   if (libres.length) { r.contenido += `\n${libres.join("\n")}`; r.aviso = [r.aviso, ...libres].filter(Boolean).join("\n"); }
   const avisos = revisarCaidas(partida, antes);
   if (!avisos.length) return r;
@@ -1526,11 +1535,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rs = nuevoPj ? partida.reglas_subclases : previo?.reglas_subclases; if (rs) p.reglas_subclases = rs; else delete p.reglas_subclases; } // subclases del Flagelante: igual, el personaje hereda el interruptor de SU partida al crearse
+        { const rg = nuevoPj ? partida.reglas_segador : previo?.reglas_segador; if (rg) p.reglas_segador = rg; else delete p.reglas_segador; } // Segador: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rr = nuevoPj ? partida.reglas_razas : previo?.reglas_razas; if (rr) p.reglas_razas = rr; else delete p.reglas_razas; } // reglas de raza nuevas: igual, el personaje hereda el interruptor de SU partida al crearse
         let txt_trasfondo = "";
         delete p.trasfondo; delete p.ganchos;
@@ -1599,7 +1609,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         }
         if (e.pv_cambio) {
           let cambio = e.pv_cambio, nota = "";
-          if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); const ab = absorberFusion(p, r.final); cambio = -ab.resto; nota = notaDano(r.detalle) + (ab.texto ? ` ${ab.texto}` : ""); } // Artificiero fusionado: el autómata recibe el daño primero
+          if (cambio < 0) { const r = aplicarDanoAPersonaje(p, -cambio, e.tipo_dano); const ab = absorberFusion(p, r.final), at = absorberTemporales(p, ab.resto); cambio = -at.resto; nota = notaDano(r.detalle) + (ab.texto ? ` ${ab.texto}` : "") + (at.texto ? ` ${at.texto}` : ""); } // Artificiero fusionado: el autómata recibe el daño primero
           p.pv = Math.max(0, Math.min(p.pv_max, p.pv + cambio)); // el tope es pv_max
           cambios.push(`${cambio > 0 ? "+" : ""}${cambio} PV (${p.pv}/${p.pv_max})${nota}`);
           // El daño elemental narrado por el DM da estado igual que sobre una criatura (salvación; sin_estado: true lo evita)
@@ -2091,7 +2101,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
-        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
+        const texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSegador(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💪 ${texto.split("\n")[0]}` };
       }
       case "grabar_runa": {
@@ -2215,7 +2225,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

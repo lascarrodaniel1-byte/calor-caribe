@@ -116,7 +116,7 @@ const turno = (p: any, sinFicha = false) => { const m = mesaParaPrompt(p, sinFic
   const { p } = mesa([["Segador", "Humano del Faro"]]);
   const m1 = mesaParaPrompt(p, true);
   t(m1.clases?.join() === "Segador", "con una ficha y otro jugador sin ficha: las clases son las de las fichas que hay");
-  t(sistemaWeb(m1.clases, m1.mesa).includes(consultarReglas("clase", "Segador")), "…y las reglas de esa clase van enteras");
+  t(sistemaWeb(m1.clases, m1.mesa).includes(consultarReglas("clase", "Segador").split("\n## Segador: partidas nuevas")[0]), "…y las reglas de esa clase van enteras (el anexo de partidas nuevas es solo consultable)");
   OPTIMIZACION_USO.creacionTipica = false;
   const m2 = mesaParaPrompt(vacia, true), m3 = mesaParaPrompt(p, true);
   t(m2.clases === undefined && m3.clases === undefined, "creacionTipica = false: como antes (undefined = todas las clases y el catálogo completo)");

@@ -13,7 +13,7 @@ import { sustentoVisible } from "./sustento.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza, versionRazas } from "./razas_reglas.js";
 import { textoRunasHaema } from "./runas_haema_base.js";
-import { NIVELES_AUMENTO, NIVEL_MAX, PX_NIVEL, pxActual, pxSiguiente, rangoCompania, RASGOS_NIVEL } from "./progresion.js";
+import { NIVELES_AUMENTO, NIVEL_MAX, PX_NIVEL, pxActual, pxSiguiente, rangoCompania, rasgosNivelDe } from "./progresion.js";
 import { recursosDe } from "./recursos.js";
 import { ENFERMEDADES } from "./enfermedades.js";
 import { IDIOMAS } from "./idiomas.js";
@@ -22,6 +22,7 @@ import { artesDe, ESTILOS, maestria, NOMBRE_MAESTRIA } from "./estilos.js";
 import { nvl } from "./niveles.js";
 import { AYUDA_DRUIDA, esDruida } from "./druida_base.js";
 import { AYUDA_ARTIFICIERO, esArtificiero } from "./artificiero_base.js";
+import { AYUDA_SEGADOR, segadorNuevo } from "./segador_base.js";
 import { PERSONALIDADES } from "./personalidades.js";
 import { ayudaVoto, nombreVoto, votosDe } from "./votos_base.js";
 import { razaConSubespecie, subespecieDe, textoSubespecie } from "./subespecies.js";
@@ -49,7 +50,7 @@ export function fichaClicable(p: Personaje): Segmento[][] {
   poner(p.don === "fisico" ? "Don arcano FÍSICO" : p.don === "magico" ? "Don arcano MÁGICO" : "", "don");
   for (const id of artesDe(p)) { const e = ESTILOS.find((x) => x.id === id); if (e) poner(`${e.nombre} (${NOMBRE_MAESTRIA[maestria(p)]})`, "estilo", id); }
   for (const v of votosDe(p)) { const n = nombreVoto(v); if (n) poner(n, "rasgo"); } // voto vinculante: pulsar enseña beneficio, carga y maldición
-  for (const k of Object.keys(esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : {})) poner(k, "rasgo"); // rasgos propios del Druida y del Artificiero, con su texto breve
+  for (const k of Object.keys(ayudaPropia(p))) poner(k, "rasgo"); // rasgos propios del Druida, el Artificiero y el Segador (partidas nuevas), con su texto breve
   poner("Rasgos de nivel", "rasgos");
   poner(`nv. ${p.nivel}`, "nivel");
   poner(`Experiencia: ${pxActual(p)}`, "nivel");
@@ -74,6 +75,9 @@ export function fichaClicable(p: Personaje): Segmento[][] {
     return trozos;
   });
 }
+
+/** Textos breves de los rasgos propios de la clase de este personaje. */
+const ayudaPropia = (p: Personaje): Record<string, string> => (esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : segadorNuevo(p) ? AYUDA_SEGADOR : {});
 
 const COMUNES: [RegExp, string][] = [
   [/raci[oó]n|raciones|provisi/i, "Comida para un día. Sin comer 3 + mod. de CON días, el hambre pasa factura (con hambre, famélico y luego agotamiento). Se come con la herramienta de sustento."],
@@ -111,6 +115,7 @@ function ayudaObjeto(partida: Partida, p: Personaje, nombre: string): Ayuda {
   for (const [re, txt] of COMUNES) if (re.test(nombre)) { cuerpo.push(txt); break; }
   if (p.manos?.principal && norm(p.manos.principal) === n) cuerpo.push("Lo empuñas en la mano principal.");
   if (p.manos?.secundaria && norm(p.manos.secundaria) === n) cuerpo.push("Lo llevas en la mano secundaria.");
+  if (segadorNuevo(p) && AYUDA_SEGADOR[nombre]) cuerpo.push(AYUDA_SEGADOR[nombre]); // la Guadaña de Neter
   if (!cuerpo.length) cuerpo.push("No hay nada especial anotado de este objeto. Pregunta al DM qué sabes de él.");
   return { titulo: nombre, cuerpo };
 }
@@ -124,8 +129,9 @@ function textoAdaptacion(a?: Adaptacion): string {
 function ayudaClase(p: Personaje): Ayuda {
   const c = CLASES.find((x) => x.nombre === p.clase);
   if (!c) return { titulo: p.clase, cuerpo: ["Clase sin descripción."] };
-  const cuerpo = [`Dado de golpe d${c.dadoGolpe} · atributo principal ${c.principal} · salvaciones ${c.salvaciones}.`, ...c.rasgos.map((r) => `· ${r}`), textoAdaptacion(ADAPTACION_CLASE[c.nombre])].filter(Boolean);
-  const porNivel = RASGOS_NIVEL[p.clase] ?? {};
+  const rasgos = segadorNuevo(p) ? c.rasgos.map((r) => (r.startsWith("Deuda de Neter") ? "Deuda de Neter: todo poder suma Deuda (×2 desde el nivel 7) y se paga con almas" : r)) : c.rasgos;
+  const cuerpo = [`Dado de golpe d${c.dadoGolpe} · atributo principal ${c.principal} · salvaciones ${c.salvaciones}.`, ...rasgos.map((r) => `· ${r}`), textoAdaptacion(ADAPTACION_CLASE[c.nombre])].filter(Boolean);
+  const porNivel = rasgosNivelDe(p);
   const tuyos = Object.entries(porNivel).filter(([n]) => Number(n) <= p.nivel).sort((a, b) => Number(a[0]) - Number(b[0]));
   if (tuyos.length) cuerpo.push("Lo que ya tienes por nivel:", ...tuyos.flatMap(([n, r]) => r.map((x) => `· Nv. ${n}: ${x}`)));
   const siguiente = Object.entries(porNivel).filter(([n]) => Number(n) > p.nivel).sort((a, b) => Number(a[0]) - Number(b[0]))[0];
@@ -140,7 +146,7 @@ function ayudaClase(p: Personaje): Ayuda {
 /** La tablita de niveles: PX, competencia y qué da cada uno a la clase del personaje. */
 function ayudaNiveles(p: Personaje): Ayuda {
   const c = CLASES.find((x) => x.nombre === p.clase);
-  const rasgos = RASGOS_NIVEL[p.clase] ?? {};
+  const rasgos = rasgosNivelDe(p);
   const filas: string[][] = [];
   for (let n = 1; n <= NIVEL_MAX; n++) {
     const da: string[] = [];
@@ -200,7 +206,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     }
     case "recurso": {
       const r = recursosDe(p).find((x) => x.def.nombre === nombre);
-      return r ? { titulo: r.def.nombre, cuerpo: [`Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
+      return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && AYUDA_SEGADOR[nombre] ? [AYUDA_SEGADOR[nombre]] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
     }
     case "condicion": {
       const m = /^agotamiento\s*(\d)/i.exec(nombre);
@@ -236,7 +242,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
         ? { titulo: "Hambre", cuerpo: [`Llevas ${m.horas} h sin comer. Sin comer aguantas 3 + tu mod. de CON días (mínimo 1): a la mitad de ese plazo tienes hambre (desventaja en pruebas), al cumplirlo estás famélico (también en ataques) y a las ${m.limite} h el agotamiento sube un nivel por día. Comer lo quita.`, "Come con las raciones del inventario (se lo pides al DM) o en una posada, de la caza o del camino."] }
         : { titulo: "Sed", cuerpo: [`Llevas ${m.horas} h sin beber. A las 12 h tienes sed (desventaja en pruebas), a las 24 h estás deshidratado (también en ataques) y a las ${m.limite} h el agotamiento sube un nivel por día. Beber lo quita.`, "Bebe del agua de tu odre (se lo pides al DM) o de un río, un pozo o una fuente."] };
     }
-    case "rasgo": { const vv = votosDe(p).find((v) => nombreVoto(v) === nombre); if (vv) return { titulo: nombre, cuerpo: ayudaVoto(p, vv) }; const t = (esDruida(p) ? AYUDA_DRUIDA : AYUDA_ARTIFICIERO)[nombre]; return { titulo: nombre, cuerpo: [t ?? "Rasgo de clase sin descripción."] }; }
+    case "rasgo": { const vv = votosDe(p).find((v) => nombreVoto(v) === nombre); if (vv) return { titulo: nombre, cuerpo: ayudaVoto(p, vv) }; const t = ayudaPropia(p)[nombre]; return { titulo: nombre, cuerpo: [t ?? "Rasgo de clase sin descripción."] }; }
     case "rasgos": return ayudaClase(p);
   }
 }

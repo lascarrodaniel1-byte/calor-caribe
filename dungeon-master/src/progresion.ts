@@ -1,6 +1,7 @@
 // Experiencia y subida de nivel (reglas básicas de D&D 5e): tabla de PX, PV por nivel, aumentos de característica y
 // los rasgos de clase hasta el nivel 7 (se desbloquean dos niveles después de la tabla base; ver niveles.ts). Más allá del 7 el programa sigue dando PV, competencia y aumentos, y el DM
 // diseña los rasgos de clase nuevos.
+import { segadorNuevo } from "./segador_base.js";
 import { tomarDote } from "./dotes.js";
 import { tiene } from "./dotes_base.js";
 import { tirar } from "./dados.js";
@@ -131,6 +132,20 @@ export const RASGOS_NIVEL: Record<string, Record<number, string[]>> = Object.fro
     return [clase, real];
   }),
 );
+
+/** Segador de una partida nueva (`reglas_segador`): lo que cambia en su tabla, por nivel REAL (docs/SEGADOR.md). */
+function rasgosSegadorNuevo(): Record<number, string[]> {
+  const t: Record<number, string[]> = { ...RASGOS_NIVEL.Segador };
+  t[nvl(2)] = [ATAQUE_ADICIONAL.Segador, "Invocaciones de Neter (invocacion): elige dos entre ocho", "Sellar almas (sellar_alma): sostiene hasta la mitad de su nivel almas; si el dueño muere, la conserva como alma segada", "Descarga con dos usos por descanso corto"];
+  t[nvl(5)] = ["Descarga sobrenatural: dos rayos", "Tercera invocación; la Deuda de Neter pesa ×2 y cada muerte paga su peligro +1", "Quemar un alma (usar_recurso): curarse, +2d8 necrótico a un golpe o repetir una salvación; una vez por asalto"];
+  t[nvl(9)] = ["Cuarta invocación; cada muerte paga su peligro +2"];
+  t[nvl(11)] = ["Guadaña hambrienta: +1d6 necrótico contra quien está por debajo de la mitad de sus PV"];
+  t[nvl(13)] = ["Quinta invocación"];
+  t[nvl(15)] = ["Avatar de la cosecha (1 vez por descanso largo): 1 minuto con ventaja en sus ataques; si cae a 0 PV quema un alma y queda en 1"];
+  return t;
+}
+/** La tabla de rasgos por nivel de ESTE personaje (la de su clase; el Segador de una partida nueva, la suya). */
+export const rasgosNivelDe = (p: { clase: string; reglas_segador?: number }): Record<number, string[]> => (segadorNuevo(p) ? rasgosSegadorNuevo() : RASGOS_NIVEL[p.clase] ?? {});
 
 /** Los rangos de la Compañía del Cuervo Negro: el Mercenario asciende al subir de nivel. */
 export const RANGOS_COMPANIA: { desde: number; rango: string; grado: string; ventaja: string }[] = [
@@ -336,7 +351,7 @@ export function subirNivel(partida: Partida, d: DatosSubirNivel): string {
   p.pv_max += ganado;
   if (p.pv > 0) p.pv = Math.min(p.pv + ganado, p.pv_max); // subir de nivel no cura a quien está a 0 PV ni pasa del máximo efectivo (heridas abiertas)
   if (p.px === undefined || p.px < PX_NIVEL[nuevo - 1]) p.px = PX_NIVEL[nuevo - 1];
-  const rasgos = [...(RASGOS_NIVEL[p.clase]?.[nuevo] ?? [])];
+  const rasgos = [...(rasgosNivelDe(p)[nuevo] ?? [])];
   const pvRuna = ajustarPvRuna(p); // Corazón de Haema: su bono crece con la casilla (2 → 5 → 7 → 9 PV máximos)
   if (pvRuna) rasgos.push(`Corazón de Haema: ${pvRuna > 0 ? "+" : ""}${pvRuna} PV máximos más (${p.pv}/${p.pv_max})`);
   if (p.clase === "Mercenario del Cuervo") {

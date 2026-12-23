@@ -7,15 +7,18 @@ import { localizar, turnoDe, type Combatiente, type DatosAtaque, type ResultadoA
 import { describir, tirar } from "./dados.js";
 import { terminarFuria } from "./furia.js";
 import { motivoNoActua } from "./condiciones.js";
+import { distanciaPlano } from "./espacio.js";
 import { anotarNota } from "./heridas.js";
 import { envejecer } from "./magia.js";
 import { competencia, mod, salvacion, signo, valor } from "./reglas.js";
-import { ALDESCANSAR, RECURSOS_CLASE, recursosDe, usarRecurso } from "./recursos.js";
-import { capacidadAlmas, DEUDA_COBRO, esSegador, etapaDeuda, exigirLibre, FIRMAS, INVOCACIONES, multiplicadorDeuda, selloDe, type AlmaSellada } from "./segador_base.js";
+import { ALDESCANSAR, RECURSOS_CLASE, RECURSOS_DINAMICOS, recursosDe, usarRecurso, type DefRecurso } from "./recursos.js";
+import { absorberTemporales, AJUSTE_SEGADOR, almaParaQuemar, capacidadAlmas, DEUDA_COBRO, esSegador, etapaDeuda, exigirLibre, FIRMAS, invocacionesDe, maxInvocaciones, multiplicadorDeuda, pagoPorMuerte, puedeQuemar, segadorNuevo, selloDe, type AlmaSellada } from "./segador_base.js";
 
 import { nvl } from "./niveles.js";
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const GUADANA = "Guadaña de Neter";
+const R_QUEMAR = "Quemar un alma", R_AVATAR = "Avatar de la cosecha";
+const ALCANCE_SIEGA = 3, ALCANCE_PASO = 9;
 
 function segador(partida: Partida, quien: string): Personaje {
   const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(quien) || (x.jugador && norm(x.jugador) === norm(quien)));
@@ -31,7 +34,7 @@ const vivo = (p: Personaje) => {
 
 /** Suma Deuda (multiplicada por el nivel). Devuelve lo que ha pasado. */
 export function sumarDeuda(p: Personaje, puntos: number, causa: string): string {
-  const mult = multiplicadorDeuda(p.nivel);
+  const mult = multiplicadorDeuda(p.nivel, segadorNuevo(p));
   const antes = p.deuda ?? 0;
   const suma = puntos * mult;
   p.deuda = antes + suma;
@@ -79,8 +82,22 @@ RECURSOS_CLASE["Segador"] = [
     efecto: (p) => `${p.nombre} canaliza la fuerza del dios muerto.`,
   },
 ];
+// Partidas nuevas: rasgos con usos propios (Siega ancha, Quemar un alma, Avatar de la cosecha).
+RECURSOS_DINAMICOS.push((p) => {
+  if (!segadorNuevo(p)) return [];
+  const out: DefRecurso[] = [];
+  if ((p.invocaciones ?? []).includes("Siega ancha")) out.push({ nombre: "Siega ancha", desde: 1, max: () => 1, recarga: "corto", automatico: "invocacion {accion: usar, nombre: «Siega ancha»}", efecto: () => "" });
+  if (puedeQuemar(p)) out.push({ nombre: R_QUEMAR, desde: 1, max: () => 1, recarga: "corto", gastaEspacios: true, efecto: () => { throw new Error(`Di qué hace con el alma: opcion «curar», «golpe» o «salvacion».`); } });
+  if (p.nivel >= nvl(15)) out.push({ nombre: R_AVATAR, desde: 1, max: () => 1, recarga: "largo", adicional: true, efecto: (q, partida) => {
+    q.avatar = { asaltos: AJUSTE_SEGADOR.avatarAsaltos, desde: partida?.reloj?.segundos ?? 0 };
+    return `${q.nombre} se convierte en el Avatar de la cosecha durante 1 minuto: ataca con ventaja y, si cae a 0 PV, quema un alma y queda en 1. ${sumarDeuda(q, AJUSTE_SEGADOR.deudaAvatar, "el avatar de la cosecha")}`;
+  } });
+  return out;
+});
 ALDESCANSAR.push((p, tipo) => {
   if (!esSegador(p)) return;
+  delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv;
+  if (tipo === "largo") delete p.pv_temp;
   delete p.pielHueso;
   if (tipo === "largo") p.condiciones = p.condiciones.filter((c) => !/guadaña fría/.test(c));
 });
@@ -119,7 +136,8 @@ export function prepararDescarga(partida: Partida, d: { quien: string; objetivo:
   const uso = recursosDe(p).find((x) => x.def.nombre === "Descarga sobrenatural");
   if (!uso || uso.gastados >= uso.max) throw new Error(`${p.nombre} ya gastó la descarga sobrenatural (0/${uso?.max ?? 1}); la recupera con un descanso corto.`);
   const rayos = p.nivel >= nvl(5) ? 2 : 1;
-  const base = { atacante: p.nombre, arma: "Descarga sobrenatural", dano: "1d10", a_distancia: true, atributo: "car" as const, tipo_dano: "contundente" as const };
+  // Daño de fuerza mágico (en todas las partidas): no es físico, así que la armadura no lo frena; sin estado por daño (la Descarga no derriba).
+  const base = { atacante: p.nombre, arma: "Descarga sobrenatural", dano: "1d10", a_distancia: true, atributo: "car" as const, tipo_dano: "fuerza" as const, magico: true, sin_estado: true };
   const ataques: DatosAtaque[] = [{ ...base, objetivo: d.objetivo }];
   if (rayos === 2) ataques.push({ ...base, objetivo: d.objetivo2 ?? d.objetivo });
   // La Deuda se suma después de los rayos: si Neter cobra, no le quita la descarga a medias.
@@ -129,12 +147,56 @@ export function prepararDescarga(partida: Partida, d: { quien: string; objetivo:
 
 /** Una criatura muerta bajo la guadaña o la descarga paga la Deuda (su peligro). */
 export function cosechar(partida: Partida, e: DatosAtaque, r: ResultadoAtaque): string {
-  if (!r.muerto) return "";
   const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante));
   if (!p || !esSegador(p) || !(/guada[ñn]a|descarga sobrenatural/i.test(e.arma ?? "") || (!e.arma && /guada[ñn]a/i.test(p.manos?.principal ?? "")))) return "";
+  if (segadorNuevo(p)) return cosecharNuevo(partida, p, e, r);
+  if (!r.muerto) return "";
   const j = Object.values(partida.jefes).find((x) => norm(x.nombre) === norm(r.muerto!));
   const valorAlma = j ? j.definicion.peligro : 1;
   return `💀 ${p.nombre} siega el alma de ${r.muerto}. ` + pagarDeuda(p, valorAlma, `el alma de ${r.muerto} (peligro ${valorAlma})`);
+}
+
+/** Partidas nuevas: cada muerte (criatura o PNJ, una sola vez) paga según el peligro y el nivel; la guadaña con Cosecha amarga da PV temporales. */
+function cosecharNuevo(partida: Partida, p: Personaje, e: DatosAtaque, r: ResultadoAtaque): string {
+  let victima: { nombre: string; peligro: number; marca: { segado?: boolean } } | undefined;
+  if (r.muerto) {
+    const j = Object.values(partida.jefes).find((x) => norm(x.nombre) === norm(r.muerto!));
+    if (j) victima = { nombre: j.nombre, peligro: j.definicion.peligro, marca: j };
+  } else if ((r.dano ?? 0) > 0) {
+    const n = Object.values(partida.combate?.pnj ?? {}).find((x) => norm(x.nombre) === norm(e.objetivo));
+    if (n && n.pv !== undefined && n.pv <= 0) victima = { nombre: n.nombre, peligro: 1, marca: n };
+  }
+  if (!victima || victima.marca.segado) return "";
+  victima.marca.segado = true;
+  const pago = pagoPorMuerte(p.nivel, victima.peligro);
+  let texto = `💀 ${p.nombre} siega el alma de ${victima.nombre}. ` + pagarDeuda(p, pago, `el alma de ${victima.nombre} (peligro ${victima.peligro})`);
+  if (!/descarga/i.test(e.arma ?? "") && (p.invocaciones ?? []).includes("Cosecha amarga")) {
+    const temp = Math.max(1, mod(valor(p, "car")) + victima.peligro);
+    p.pv_temp = Math.max(p.pv_temp ?? 0, temp);
+    texto += ` 🌾 Cosecha amarga: ${p.pv_temp} PV temporales.`;
+  }
+  return texto;
+}
+
+/** Siega ancha preparada y un golpe de guadaña que acierta: a quién más alcanza (o undefined: sigue preparada). Gasta su uso y la desarma. */
+export function segundoDeLaSiega(partida: Partida, e: DatosAtaque, r: ResultadoAtaque): { objetivo: string; deuda: () => string } | undefined {
+  const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante));
+  if (!p || !segadorNuevo(p) || p.siega === undefined || e.a_distancia || !/guada[ñn]a/i.test(e.arma ?? p.manos?.principal ?? "")) return undefined;
+  if (!["impacto", "critico", "roce"].includes(r.resultado ?? "")) return undefined;
+  const uso = recursosDe(p).find((x) => x.def.nombre === "Siega ancha");
+  if (!uso || uso.gastados >= uso.max) return undefined;
+  const enemigos = [
+    ...Object.values(partida.jefes).filter((j) => j.pv > 0).map((j) => j.nombre),
+    ...Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && (n.pv ?? 1) > 0).map((n) => n.nombre),
+  ].filter((n) => norm(n) !== norm(e.objetivo));
+  const cerca = (n: string) => distanciaPlano(partida, p.nombre, n)?.metros;
+  let objetivo = p.siega ? enemigos.find((n) => norm(n) === norm(p.siega!)) : undefined;
+  if (objetivo && (cerca(objetivo) ?? 0) > ALCANCE_SIEGA) objetivo = undefined;
+  objetivo ??= enemigos.filter((n) => (cerca(n) ?? Infinity) <= ALCANCE_SIEGA).sort((a, b) => cerca(a)! - cerca(b)!)[0];
+  if (!objetivo) return undefined;
+  delete p.siega;
+  (p.gastados ??= {})["Siega ancha"] = 1;
+  return { objetivo, deuda: () => sumarDeuda(p, 1, "la siega ancha") };
 }
 
 /** Tras herir con la guadaña: su sangre está fresca para sellar un alma este asalto. */
@@ -218,14 +280,21 @@ export function liberarAlma(partida: Partida, d: { quien: string; nombre?: strin
   if (!lista.length) throw new Error(`${p.nombre} no sostiene ninguna alma${d.nombre ? ` de ${d.nombre}` : ""}.`);
   const lineas: string[] = [];
   for (const a of lista) {
-    let c: Combatiente | undefined;
-    try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
-    const sel = c ? sellosDe(c) : undefined;
-    if (sel) { const i = sel.findIndex((s) => norm(s.habilidad) === norm(a.habilidad) && s.por === p.nombre && !s.permanente); if (i >= 0) sel.splice(i, 1); }
+    if (!a.segada) quitarSello(partida, p, a);
     p.almas = p.almas!.filter((x) => x !== a);
-    lineas.push(`El alma de ${a.nombre} queda libre${d.por === "rito" ? " por el rito de las Hermanas" : ""}: recupera su ${a.habilidad}.`);
+    lineas.push(a.segada
+      ? `El alma segada de ${a.nombre} queda libre${d.por === "rito" ? " por el rito de las Hermanas" : ""} y sigue su camino.`
+      : `El alma de ${a.nombre} queda libre${d.por === "rito" ? " por el rito de las Hermanas" : ""}: recupera su ${a.habilidad}.`);
   }
   return lineas.join("\n");
+}
+
+/** Devuelve al dueño (si sigue en escena) la habilidad sellada de esa alma. */
+function quitarSello(partida: Partida, p: Personaje, a: AlmaSellada): void {
+  let c: Combatiente | undefined;
+  try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
+  const sel = c ? sellosDe(c) : undefined;
+  if (sel) { const i = sel.findIndex((s) => norm(s.habilidad) === norm(a.habilidad) && s.por === p.nombre && !s.permanente); if (i >= 0) sel.splice(i, 1); }
 }
 
 /** Si un Segador muere, sus almas quedan libres. */
@@ -245,13 +314,17 @@ export function liberarSiMuere(partida: Partida): string[] {
     }
     // Un alma sellada cuyo dueño ya cayó (murió la criatura, cayó el PNJ) deja de ocupar sitio.
     if (esSegador(p) && p.almas?.length) {
+      const nuevo = segadorNuevo(p);
       for (const a of [...p.almas]) {
-        let caido = false;
-        try {
+        if (a.segada) continue;
+        let caido = !!a.muerto;
+        if (!caido) try {
           const c = localizar(partida, a.nombre);
           caido = c.tipo === "pj" ? c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv <= 0 : c.n.pv !== undefined && c.n.pv <= 0;
-        } catch { caido = true; }
-        if (caido) { p.almas = p.almas.filter((x) => x !== a); out.push(`El alma sellada de ${a.nombre} se pierde con su muerte: ${p.nombre} ya no la sostiene.`); }
+        } catch { caido = !nuevo; } // partidas nuevas: fuera de escena no es muerto
+        if (!caido) continue;
+        if (nuevo) { a.segada = true; delete a.muerto; out.push(`🏺 ${a.nombre} muere: ${p.nombre} conserva su alma como alma segada (puede entregarla en una tumba o quemarla).`); }
+        else { p.almas = p.almas.filter((x) => x !== a); out.push(`El alma sellada de ${a.nombre} se pierde con su muerte: ${p.nombre} ya no la sostiene.`); }
       }
     }
   }
@@ -266,12 +339,14 @@ export function entregarAlmas(partida: Partida, d: { quien: string; en_tumba: bo
   const lineas: string[] = [];
   for (const a of lista) {
     let c: Combatiente | undefined;
-    try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
+    if (!a.segada) try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
     const sel = c ? sellosDe(c) : undefined;
     const s = sel?.find((x) => norm(x.habilidad) === norm(a.habilidad) && x.por === p.nombre);
     if (s) s.permanente = true;
     p.almas = p.almas!.filter((x) => x !== a);
-    lineas.push(`${p.nombre} entrega a Neter el alma de ${a.nombre}: su ${a.habilidad} se pierde para siempre. ${pagarDeuda(p, a.valor, `un alma sellada (${a.valor})`)}`);
+    lineas.push(a.segada
+      ? `${p.nombre} entrega a Neter el alma segada de ${a.nombre}. ${pagarDeuda(p, a.valor, `un alma segada (${a.valor})`)}`
+      : `${p.nombre} entrega a Neter el alma de ${a.nombre}: su ${a.habilidad} se pierde para siempre. ${pagarDeuda(p, a.valor, `un alma sellada (${a.valor})`)}`);
   }
   return lineas.join("\n");
 }
@@ -287,17 +362,18 @@ export function hablarConMuertos(partida: Partida, d: { quien: string; objetivo:
   return `${p.nombre} apoya la mano en ${d.objetivo} y Neter le presta su voz: puede hacerle hasta ${n} pregunta(s); responde con lo que sabía en vida, a su modo, y no miente (pero solo sabe lo que supo). ${coste}`;
 }
 
-export function invocacion(partida: Partida, d: { quien: string; accion: "ver" | "elegir" | "usar"; nombre?: string }): string {
+export function invocacion(partida: Partida, d: { quien: string; accion: "ver" | "elegir" | "usar"; nombre?: string; objetivo?: string }): string {
   const p = segador(partida, d.quien);
   if (d.accion !== "ver") { const quieto = motivoNoActua(p); if (quieto) throw new Error(`${quieto}: no puede invocar.`); }
   const elegidas = (p.invocaciones ??= []);
-  const todas = INVOCACIONES.join(", ");
+  const disponibles = invocacionesDe(p);
+  const todas = disponibles.join(", ");
   if (d.accion === "ver") return `${p.nombre}: invocaciones ${elegidas.join(", ") || "ninguna"} (elegibles: ${todas}).`;
-  const nombre = INVOCACIONES.find((x) => d.nombre && (norm(x).includes(norm(d.nombre)) || norm(d.nombre).includes(norm(x))));
+  const nombre = disponibles.find((x) => d.nombre && (norm(x).includes(norm(d.nombre)) || norm(d.nombre).includes(norm(x))));
   if (!nombre) throw new Error(`Di cuál: ${todas}.`);
   if (d.accion === "elegir") {
     if (p.nivel < nvl(2)) throw new Error(`${p.nombre} aún no tiene invocaciones (nivel 4).`);
-    const max = p.nivel >= nvl(9) ? 4 : p.nivel >= nvl(5) ? 3 : 2;
+    const max = maxInvocaciones(p);
     if (elegidas.includes(nombre)) throw new Error(`${p.nombre} ya tiene ${nombre}.`);
     if (elegidas.length >= max) throw new Error(`${p.nombre} ya tiene sus ${max} invocaciones.`);
     elegidas.push(nombre);
@@ -309,8 +385,98 @@ export function invocacion(partida: Partida, d: { quien: string; accion: "ver" |
     case "Ojos del dios muerto": return `Los ojos de ${p.nombre} se vuelven blancos una hora: ve en la oscuridad a 18 m y sabe quién, a 18 m, está a punto de morir (el cuarto final de sus PV). ${sumarDeuda(p, 1, "los ojos del dios muerto")}`;
     case "Presencia sepulcral": return `Una hora de frío de tumba en torno a ${p.nombre}: las bestias lo evitan y quien lo mira a los ojos hace una salvación de SAB (CD ${cdSello(p)}) o queda asustado un minuto. ${sumarDeuda(p, 1, "la presencia sepulcral")}`;
     case "Voz de los muertos": return `${p.nombre} oye a los espíritus de la zona una hora y puede hablar con ellos sin gastar Deuda.`;
-    default: p.pielHueso = true; return `Una piel de hueso blanco cubre a ${p.nombre} una hora (hasta el próximo descanso): +2 a la CA. ${sumarDeuda(p, 2, "la piel de hueso")}`;
+    case "Piel de hueso": p.pielHueso = true; return `Una piel de hueso blanco cubre a ${p.nombre} una hora (hasta el próximo descanso): +2 a la CA. ${sumarDeuda(p, 2, "la piel de hueso")}`;
+    case "Siega ancha": {
+      const uso = recursosDe(p).find((x) => x.def.nombre === nombre)!;
+      if (uso.gastados >= uso.max) throw new Error(`${p.nombre} ya gastó la Siega ancha (0/1); la recupera con un descanso corto.`);
+      p.siega = d.objetivo ?? "";
+      return `${p.nombre} prepara la siega ancha: su próximo golpe de guadaña que acierte alcanzará también a ${d.objetivo ?? "otro enemigo cercano"} (se gasta y suma Deuda al hacerlo).`;
+    }
+    case "Cosecha amarga": return `La Cosecha amarga de ${p.nombre} es pasiva: al matar con la guadaña gana PV temporales (CAR + peligro).`;
+    case "Paso entre tumbas": return pasoEntreTumbas(partida, p, d.objetivo);
+    default:
+      p.guardia = true;
+      return `${p.nombre} prepara la Guardia de hueso: su reacción reducirá ${AJUSTE_SEGADOR.guardia} + CAR el siguiente golpe que le haga daño (la Deuda se paga al activarse).`;
   }
+}
+
+/** Paso entre tumbas: acción adicional; aparece junto a `objetivo` (a 1,5 m) si está a 9 m como mucho. Sin ataques de oportunidad (no camina). */
+function pasoEntreTumbas(partida: Partida, p: Personaje, objetivo?: string): string {
+  const t = partida.combate ? turnoDe(partida, p.nombre) : undefined;
+  if (t?.adicional) throw new Error(`${p.nombre} ya usó su acción adicional este asalto (${t.adicional}).`);
+  let destino = objetivo ? `junto a ${objetivo}` : "a 9 m como mucho";
+  if (objetivo && partida.plano) {
+    const d = distanciaPlano(partida, p.nombre, objetivo);
+    if (d && d.metros > 1.5) {
+      const yo = partida.plano.puntos[d.de], ref = partida.plano.puntos[d.a];
+      const f = 1.5 / d.metros, x = ref.x + (yo.x - ref.x) * f, y = ref.y + (yo.y - ref.y) * f;
+      const salto = Math.round(Math.hypot(x - yo.x, y - yo.y) * 10) / 10;
+      if (salto > ALCANCE_PASO) throw new Error(`${d.a} está demasiado lejos: el Paso entre tumbas salta ${ALCANCE_PASO} m como mucho (harían falta ${salto} m).`);
+      yo.x = Math.round(x * 10) / 10; yo.y = Math.round(y * 10) / 10;
+      destino = `junto a ${d.a} (${salto} m)`;
+    }
+  }
+  if (t) t.adicional = "Paso entre tumbas";
+  return `${p.nombre} se hunde en la tierra como en una tumba y aparece ${destino}, sin provocar ataques de oportunidad. ${sumarDeuda(p, 1, "el paso entre tumbas")}`;
+}
+
+// ------------------------------------------------------------------ quemar almas y cierre de cada acción (partidas nuevas)
+
+/** usar_recurso {recurso: «Quemar un alma», opcion: curar | golpe | salvacion, objetivo?: nombre del alma}. */
+export function rasgoConObjetivoSegador(partida: Partida, p: Personaje, recurso: string, objetivo?: string, opcion?: string): string | undefined {
+  if (recurso !== R_QUEMAR) return undefined;
+  const que = norm(opcion ?? "");
+  if (!["curar", "golpe", "salvacion"].includes(que)) throw new Error(`Di qué hace con el alma: opcion «curar», «golpe» o «salvacion».`);
+  const t = partida.combate ? turnoDe(partida, p.nombre) : undefined;
+  if (t?.quemo) throw new Error(`${p.nombre} ya quemó un alma este asalto (una por asalto).`);
+  const alma = almaParaQuemar(p, objetivo);
+  if (!alma) throw new Error(objetivo ? `${p.nombre} no sostiene el alma de ${objetivo}.` : `${p.nombre} no sostiene ningún alma que quemar.`);
+  if (t) t.quemo = true;
+  if (que === "golpe") { p.quema_golpe = alma.nombre; return `${p.nombre} prende el alma de ${alma.nombre} en el filo: su próximo golpe que acierte suma ${AJUSTE_SEGADOR.quemarGolpe} necrótico (el alma se consume entonces).`; }
+  if (que === "salvacion") { p.quema_salv = alma.nombre; return `${p.nombre} aprieta el alma de ${alma.nombre}: su próxima salvación fallida se repite (el alma se consume entonces).`; }
+  const tirada = tirar(`${AJUSTE_SEGADOR.quemarCura}${signo(mod(valor(p, "car")))}`);
+  const antes = p.pv;
+  p.pv = Math.min(p.pv_max, p.pv + Math.max(1, tirada.total));
+  alma.quemada = true;
+  return `${p.nombre} quema el alma de ${alma.nombre} y bebe su calor: ${describir(tirada)} → recupera ${p.pv - antes} PV (${p.pv}/${p.pv_max}).`;
+}
+
+/** Cierra cada acción (antes de las caídas a 0): PV temporales, Avatar, Deuda de la Guardia y almas quemadas. `antes` = PV antes de la acción. */
+export function resolverSegador(partida: Partida, antes: Record<string, { pv: number }>, herramienta: string): string[] {
+  const out: string[] = [];
+  for (const p of Object.values(partida.personajes)) {
+    if (!segadorNuevo(p)) continue;
+    const previo = antes[p.nombre];
+    // Daño que no pasó por el ataque (hechizos, criaturas, estados…): los PV temporales lo cubren igual.
+    if (previo && herramienta !== "guardar_personaje" && p.pv_temp && p.pv < previo.pv) {
+      const abs = absorberTemporales(p, previo.pv - p.pv);
+      p.pv = previo.pv - abs.resto;
+      if (abs.texto) out.push(`${abs.texto} PV ${p.pv}/${p.pv_max}.`);
+    }
+    if (p.avatar && !partida.combate && (partida.reloj?.segundos ?? 0) - p.avatar.desde > 60) { delete p.avatar; out.push(`${p.nombre}: se apaga el Avatar de la cosecha.`); }
+    if (p.avatar && p.pv <= 0 && previo && previo.pv > 0 && !p.condiciones.includes("muerto")) {
+      const alma = almaParaQuemar(p);
+      if (alma) { alma.quemada = true; p.pv = 1; out.push(`🌾 Avatar de la cosecha: ${p.nombre} debería caer, pero quema el alma de ${alma.nombre} y queda en 1 PV.`); }
+    }
+    if (p.guardia_deuda) { delete p.guardia_deuda; out.push(sumarDeuda(p, 1, "la guardia de hueso")); }
+    for (const a of (p.almas ?? []).filter((x) => x.quemada)) {
+      if (!a.segada) quitarSello(partida, p, a);
+      p.almas = p.almas!.filter((x) => x !== a);
+      out.push(a.segada ? `El alma segada de ${a.nombre} se consume.` : `El alma de ${a.nombre} se consume: recupera su ${a.habilidad}.`);
+    }
+  }
+  return out;
+}
+
+/** Cada asalto nuevo, el Avatar se acorta. */
+export function pasarAsaltoSegador(partida: Partida): string[] {
+  const out: string[] = [];
+  for (const p of Object.values(partida.personajes)) {
+    if (!p.avatar) continue;
+    p.avatar.asaltos -= 1;
+    if (p.avatar.asaltos <= 0) { delete p.avatar; out.push(`${p.nombre}: se apaga el Avatar de la cosecha.`); }
+  }
+  return out;
 }
 
 /** Hechizo lanzado por un Segador: suma su círculo a la Deuda. */

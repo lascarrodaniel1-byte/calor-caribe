@@ -1,5 +1,5 @@
 // Utilidades de reglas compartidas: modificadores y tiradas de salvación de los personajes.
-import { desventajaSab } from "./segador_base.js";
+import { desventajaSab, quemarEnSalvacion } from "./segador_base.js";
 import { describir, tirar } from "./dados.js";
 import { inspiracionAlFallar } from "./bardo_base.js";
 import type { Personaje } from "./estado.js";
@@ -67,11 +67,16 @@ export function salvacion(
   let exito = t.total >= cd; // en salvaciones el 20 y el 1 naturales NO son automáticos (como en 5e: solo valen en ataques y en salvaciones de muerte)
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(p, cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la tirada
+  let total = t.total;
+  if (!exito) { // Segador (partidas nuevas): el alma preparada se quema y repite la salvación fallida
+    const alma = quemarEnSalvacion(p);
+    if (alma) { const r = tirar(`1d20${signo(bono)}`, modo); total = r.total; exito = r.total >= cd; insp += ` · quema el alma de ${alma.nombre} y repite: ${describir(r)}`; }
+  }
   return {
     exito,
-    total: t.total,
+    total,
     natural,
-    margen: t.total - cd,
+    margen: total - cd,
     texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : debil && modo === "desventaja" ? `: ${debil}` : ""})` : ""} vs CD ${cd}${insp} → ${exito ? "éxito" : "fallo"}`,
   };
 }

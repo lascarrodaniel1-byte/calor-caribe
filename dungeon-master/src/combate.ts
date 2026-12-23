@@ -25,7 +25,7 @@ import { esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "
 import { dolorTambaleo, golpeDragon, menteAstral } from "./subclases_flagelante_base.js";
 import { absorberFusion, armaInfundidaMagica, DADO_FILO_BRASA, filoDeBrasa } from "./artificiero_base.js";
 import { ORDEN_ADICIONAL, type Invocado } from "./druida_base.js";
-import { selloDe } from "./segador_base.js";
+import { absorberTemporales, AJUSTE_SEGADOR, almaParaQuemar, puedeQuemar, segadorNuevo, selloDe, tieneHambrienta } from "./segador_base.js";
 import { danoEnSuelo, muerteInstantanea } from "./muerte.js";
 import { pxCriatura, registrarBaja } from "./progresion.js";
 import { ajusteAgua, danoEnAgua, esArmaDePunta, esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
@@ -167,6 +167,8 @@ export interface PnjCombate {
   nombre: string;
   /** Almas selladas por un Segador: poderes o rasgos que no puede usar. */
   sellos?: import("./segador_base.js").Sello[];
+  /** Ya pagó la Deuda de un Segador (partidas nuevas): una muerte paga una sola vez. */
+  segado?: boolean;
   bono_ataque: number;
   ca: number;
   /** Ataques de su acción de Atacar por asalto (1 por defecto, máx. 4). */
@@ -226,6 +228,8 @@ export interface EstadoTurno {
   pasoElusivo?: boolean;
   /** Segador: a quién hirió con la guadaña este asalto (su sangre está fresca para sellar un alma). */
   heridos?: string[];
+  /** Segador (partidas nuevas): ya quemó (o preparó) un alma este asalto. */
+  quemo?: boolean;
   /** Flagelante: ya sacó provecho de la sangre de un enemigo este asalto (curación pasiva). */
   sangre?: boolean;
   /** Flagelante de la Merced: ya curó con su Mano piadosa este asalto. Maestro borracho: el Tambaleo ya desvió el primer golpe cuerpo a cuerpo de este asalto. */
@@ -465,7 +469,7 @@ export function siguienteAsalto(partida: Partida): string {
   c.sorprendidos = [];
   // Nuevo asalto: la reacción se recupera y lo que duraba "hasta su próximo turno" caduca.
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, retirarse, correr, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
-  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.movido; delete t.remolino; }
+  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -484,7 +488,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -516,6 +520,7 @@ export function retirarCaido(partida: Partida, j: EstadoJefe): string[] {
   const devueltos = devolverRobos(partida, j);
   liberarTragados(partida, j.nombre); // quien estaba dentro sale (el aviso lo da presionDeDano)
   registrarBaja(partida, j.nombre, pxCriatura(j.definicion)); // su experiencia se reparte al cerrar el combate
+  for (const pj of Object.values(partida.personajes)) if (segadorNuevo(pj)) for (const a of pj.almas ?? []) if (igual(a.nombre, j.nombre)) a.muerto = true; // Segador: su alma pasa a ser «segada»
   delete partida.jefes[j.nombre];
   if (partida.combate) partida.combate.orden = partida.combate.orden.filter((o) => !igual(o.nombre, j.nombre));
   return devueltos;
@@ -1159,6 +1164,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (esArco(d.arma ?? at.p.manos?.principal)) { bono += BONO_DISPARO_CERTERO; desglose.push(`Disparo certero ${signo(BONO_DISPARO_CERTERO)}`); }
     if (combate && !combate.certero?.some((x) => igual(x, at.nombre))) { ventaja = true; (combate.certero ??= []).push(at.nombre); motivos.push("ventaja: Disparo certero (primer ataque a distancia del combate)"); }
   }
+  if (at.tipo === "pj" && at.p.avatar && segadorNuevo(at.p)) { ventaja = true; motivos.push("ventaja: Avatar de la cosecha"); }
   if (d.duelo && at.tipo === "pj" && tiene(at.p, "esgrimista") && !distancia) {
     const usados = (combate ? (combate.duelos ??= []) : []);
     if (!usados.some((x) => igual(x, at.nombre))) { ventaja = true; usados.push(at.nombre); motivos.push("ventaja: duelo (Esgrimista, primer ataque)"); }
@@ -1429,6 +1435,16 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       tOb.reaccion = true;
       lineas.push(`🗡 Esquiva asombrosa: ${ob.nombre} ve el golpe y gira con él: el daño pasa de ${antes} a ${dano}. Gasta su reacción.`);
     }
+    // Guardia de hueso (Segador, declarada antes): su reacción reduce 1d10 + CAR el golpe; la Deuda la cobra el Segador al acabar la acción.
+    if (dano > 0 && combate && !tOb.reaccion && ob.tipo === "pj" && ob.p.guardia && segadorNuevo(ob.p) && ob.p.pv > 0 && !efOb.incapacitado) {
+      const gd = tirar(`${AJUSTE_SEGADOR.guardia}${signo(mod(valor(ob.p, "car")))}`);
+      const antes = dano;
+      dano = Math.max(0, dano - Math.max(0, gd.total));
+      tOb.reaccion = true;
+      delete ob.p.guardia;
+      ob.p.guardia_deuda = true;
+      lineas.push(`🦴 Guardia de hueso: ${ob.nombre} levanta un costillar de Neter ${describir(gd)} (${antes} → ${dano}). Gasta su reacción.`);
+    }
     // Contracorriente (Kuru): reacción que desvía cualquier ataque (proyectil, arma o golpe) y, si lo anula, contraataca.
     const remolino = arteDeCombatiente(ob, "contracorriente") && maestriaDe(ob) === 3; // Remolino: desvía y contraataca a cada rival una vez por asalto
     if (dano > 0 && combate && (remolino ? !(tOb.remolino ?? []).some((x) => igual(x, at.nombre)) : !tOb.reaccion) && arteDeCombatiente(ob, "contracorriente") && !efOb.incapacitado && (ob.tipo !== "pj" || ob.p.pv > 0)) {
@@ -1456,6 +1472,16 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     const danoArma = dano; // el daño del tipo del arma, sin el Castigo radiante: solo ese cuenta para el estado
     if (radFinal > 0) { dano += radFinal; lineas.push(`☀ Radiante: ${rad!.texto}${resultado === "roce" ? ` → la mitad, ${radFinal}` : ""}; no es daño físico: ni la armadura ni la Furia lo frenan.`); }
+    /** Suma un dado necrótico mágico del Segador (doblado en crítico, a la mitad en roce; pasa por las resistencias). */
+    const dadoNecrotico = (dado: string, titulo: string): { texto: string } => {
+      const ex = tirarDano(resultado === "critico" ? doblarDados(dado) : dado);
+      let n = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: n, tipo: "necrótico", fuente: { ...fuente, magico: true } });
+      if (rd.detalle.length) { n = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += n; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} necrótico`;
+      return { texto: `${titulo}: +${ex.texto} necrótico${resultado === "roce" ? " (la mitad)" : ""} → ${n}.` };
+    };
     // Descarga (Anguila): +1d6 eléctrico (no físico: la armadura no lo frena; sí las resistencias), con paralizado si falla la salvación; gasta el uso por descanso corto.
     let descargaFinal = 0;
     if (d.rasgo === "descarga" && at.tipo === "pj") {
@@ -1516,6 +1542,17 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${dragon.tipo}`;
       lineas.push(`🐉 Sangre dracónica: +${ex.texto} de ${dragon.tipo} mágico${resultado === "roce" ? " (la mitad)" : ""} → ${dr}. Un solo dado extra por golpe.`);
     }
+    // Guadaña hambrienta (Segador, partidas nuevas): +1d6 necrótico contra quien está por debajo de la mitad de sus PV (un solo dado extra por golpe).
+    if (at.tipo === "pj" && !distancia && descargaFinal === 0 && runaFinal === 0 && !estigma && !armaBrasa && !dragon && tieneHambrienta(at.p) && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob)) {
+      const h = dadoNecrotico(AJUSTE_SEGADOR.hambrienta, "🌾 Guadaña hambrienta");
+      lineas.push(`${h.texto} Un solo dado extra por golpe.`);
+    }
+    // Quemar un alma (golpe): +2d8 necrótico sobre el primer golpe que acierta tras declararlo; el alma se consume aquí.
+    if (at.tipo === "pj" && at.p.quema_golpe && puedeQuemar(at.p)) {
+      const alma = almaParaQuemar(at.p, at.p.quema_golpe) ?? almaParaQuemar(at.p);
+      delete at.p.quema_golpe;
+      if (alma) { alma.quemada = true; lineas.push(dadoNecrotico(AJUSTE_SEGADOR.quemarGolpe, `🔥 Alma de ${alma.nombre} quemada`).texto); }
+    }
     if (tipo && bruto > 0 && dano === 0) lineas.push(`La armadura aguanta: el golpe no atraviesa.`);
     // Quien duerme despierta al recibir daño.
     if (dano > 0) {
@@ -1544,6 +1581,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const estabaEnSuelo = p.pv <= 0;
       const pvAntes = p.pv;
       { const absF = absorberFusion(p, dano); if (absF.texto) lineas.push(absF.texto); dano = absF.resto; } // Artificiero fusionado: el autómata recibe el daño primero
+      { const absT = absorberTemporales(p, dano); if (absT.texto) lineas.push(absT.texto); dano = absT.resto; } // PV temporales (Cosecha amarga)
       p.pv = Math.max(0, p.pv - dano);
       if (dano) lineas.push(`${p.nombre}: −${dano} PV → ${p.pv}/${p.pv_max}.`);
       if (estabaEnSuelo && dano > 0) {
@@ -1632,6 +1670,13 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (notaElusivo) aviso += `\n${notaElusivo}`;
   if (avisoEstado) aviso += `\n${avisoEstado}`;
   return { texto: lineas.join("\n"), aviso, muerto, resultado, dano };
+}
+
+/** ¿Está por debajo de la mitad de sus PV? (sin máximo conocido, no). */
+function bajoMitad(c: Combatiente): boolean {
+  if (c.tipo === "pj") return c.p.pv < c.p.pv_max / 2;
+  if (c.tipo === "criatura") return c.j.pv < c.j.pv_max / 2;
+  return c.n.pv !== undefined && !!c.n.pv_max && c.n.pv < c.n.pv_max / 2;
 }
 
 export const REGLAS_COMBATE = `## Combate (iniciativa y ataques los resuelve el programa)

@@ -9,7 +9,7 @@ import { textoDegollador, type Dardos } from "./degollador_base.js";
 import { textoFlagelante } from "./flagelante_base.js";
 import { textoArtes } from "./estilos.js";
 import { textoCompetencia } from "./pruebas.js";
-import { textoSegador, type AlmaSellada, type Sello } from "./segador_base.js";
+import { textoSegador, VERSION_REGLAS_SEGADOR, type AlmaSellada, type Sello } from "./segador_base.js";
 import { textoBarbero } from "./barbero_base.js";
 import { textoCantor, type Inspiracion, type Himno } from "./bardo_base.js";
 import { textoDruida } from "./druida_base.js";
@@ -192,6 +192,17 @@ export interface Personaje {
   almas?: AlmaSellada[];
   invocaciones?: string[];
   pielHueso?: boolean;
+  /** Versión de las reglas nuevas del Segador que copia el personaje de `Partida.reglas_segador` al crearse (docs/SEGADOR.md); sin ella, el Segador es el de siempre. */
+  reglas_segador?: number;
+  /** Solo con `reglas_segador`: PV temporales (Cosecha amarga), Avatar de la cosecha en curso y lo que tiene preparado (Siega ancha, Guardia de hueso, alma para el próximo golpe o salvación). */
+  pv_temp?: number;
+  avatar?: { asaltos: number; desde: number };
+  siega?: string;
+  guardia?: boolean;
+  /** La Guardia de hueso se activó: falta cobrar su Deuda (lo hace el Segador al acabar la acción). */
+  guardia_deuda?: boolean;
+  quema_golpe?: string;
+  quema_salv?: string;
   /** Almas selladas por un Segador: habilidades que no puede usar. */
   sellos?: Sello[];
   /** Barbero-Cirujano: anestesia mágica en este paciente (bono al próximo tratamiento: 2, o 4 si es profunda) y usos que le quedan del kit de sanador. */
@@ -234,6 +245,8 @@ export interface Partida {
   reglas_trasfondo?: number;
   /** Interruptor de las subclases del Flagelante (docs/FLAGELANTE_SUBCLASES.md): solo `nuevaPartida` lo escribe; sin él, los Flagelantes no tienen subclase y todo sigue como era. */
   reglas_subclases?: number;
+  /** Interruptor de las reglas nuevas del Segador (docs/SEGADOR.md): solo `nuevaPartida` lo escribe; sin él, el Segador es el de siempre. */
+  reglas_segador?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -302,7 +315,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -365,6 +378,7 @@ export function normalizarPartida(partida: Partida): Partida {
   if (partida.reglas_clases) for (const pj of Object.values(partida.personajes)) pj.reglas_clases ??= partida.reglas_clases; // igual: solo si la partida ya las trae
   if (partida.reglas_razas) for (const pj of Object.values(partida.personajes)) pj.reglas_razas ??= partida.reglas_razas; // igual: solo si la partida ya las trae
   if (partida.reglas_subclases) for (const pj of Object.values(partida.personajes)) pj.reglas_subclases ??= partida.reglas_subclases; // igual
+  if (partida.reglas_segador) for (const pj of Object.values(partida.personajes)) pj.reglas_segador ??= partida.reglas_segador; // igual
   return partida;
 }
 

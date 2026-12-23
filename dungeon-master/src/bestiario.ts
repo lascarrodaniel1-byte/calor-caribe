@@ -211,6 +211,8 @@ export interface EstadoJefe {
   nombre: string;
   /** Almas selladas por un Segador: poderes o rasgos que no puede usar. */
   sellos?: import("./segador_base.js").Sello[];
+  /** Ya pagó la Deuda de un Segador (partidas nuevas): una muerte paga una sola vez. */
+  segado?: boolean;
   pv: number;
   pv_max: number;
   /** Habilidades con recarga gastadas. */
