@@ -7,7 +7,7 @@
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
 import { tiene } from "./dotes_base.js";
-import { adaptarse, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
+import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { proteccion, reconocerArma, regionDe, REGLAS_ARMADURA, tirarUbicacion, type TipoDanoArmadura, type Ubicacion } from "./armadura.js";
@@ -325,6 +325,17 @@ export function localizar(partida: Partida, nombre: string, exacto = false): Com
   if (j) return { tipo: "criatura", nombre: j.nombre, j };
   const n = Object.values(partida.combate?.pnj ?? {}).find((x) => igual(x.nombre, nombre));
   if (n) return { tipo: "pnj", nombre: n.nombre, n };
+  // Sin tildes ni signos («Tomas» por «Tomás»), si es el de uno solo.
+  const clave = exacto ? "  " : palabras(nombre);
+  if (clave !== "  ") {
+    const igualSinTildes = (x: { nombre: string }) => palabras(x.nombre) === clave;
+    const mismos: Combatiente[] = [
+      ...Object.values(partida.personajes).filter(igualSinTildes).map((x) => ({ tipo: "pj" as const, nombre: x.nombre, p: x })),
+      ...Object.values(partida.jefes).filter(igualSinTildes).map((x) => ({ tipo: "criatura" as const, nombre: x.nombre, j: x })),
+      ...Object.values(partida.combate?.pnj ?? {}).filter(igualSinTildes).map((x) => ({ tipo: "pnj" as const, nombre: x.nombre, n: x })),
+    ];
+    if (mismos.length === 1) return mismos[0];
+  }
   const parcial = exacto ? undefined : criaturaEnEscena(partida, nombre);
   if (parcial) return { tipo: "criatura", nombre: parcial.nombre, j: parcial };
   throw new Error(
@@ -1392,7 +1403,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (lunaMas) lineas.push(`🌕 Furia de la luna: +${lunaMas} al daño cuerpo a cuerpo.`);
     let bruto = resultado === "roce" ? Math.floor(r.total / 2) : r.total;
     // Tipo de daño y arma (hace falta ya aquí: el agua frena menos las armas de punta).
-    const lineaAtaque = at.tipo === "criatura" ? (d.arma && at.j.definicion.ataques.find((a) => a.toLowerCase().includes(d.arma!.toLowerCase()))) || at.j.definicion.ataques[0] || "" : "";
+    const lineaAtaque = at.tipo === "criatura" ? lineaDeFicha(at.j.definicion, d.arma) : "";
     // Sin arma nombrada, la primera del inventario del PJ.
     const delInventario = !d.arma && at.tipo === "pj" ? at.p.inventario.find((x) => reconocerArma(x)) : undefined;
     const arma = reconocerArma(d.arma) ?? reconocerArma(lineaAtaque) ?? reconocerArma(delInventario);
@@ -1630,8 +1641,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         const mi = muerteInstantanea(p, pvAntes, dano);
         if (mi) lineas.push(mi);
       }
-      if (dano > 0 && at.tipo === "criatura") { // drenaje de Fuerza de su ficha (docs/FUERZA.md, solo `reglas_fuerza` 2)
-        const dr = drenajeDeAtaque(partida, at.nombre, at.j.definicion.drenaje, lineaAtaque, p);
+      const ficha = at.tipo === "criatura" ? at.j.definicion : at.tipo === "pnj" && at.n.criatura ? buscarCriatura(at.n.criatura) : undefined; // un PNJ con ficha de criatura drena igual
+      if (dano > 0 && ficha) { // drenaje de Fuerza de su ficha (docs/FUERZA.md, solo `reglas_fuerza` 2)
+        const dr = drenajeDeAtaque(partida, at.nombre, ficha.drenaje, at.tipo === "pnj" ? lineaDeFicha(ficha, d.arma) : lineaAtaque, p);
         lineas.push(...dr.lineas);
         if (dr.aviso) avisoEstado = dr.aviso;
       }
@@ -1715,6 +1727,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (avisoEstado) aviso += `\n${avisoEstado}`;
   return { texto: lineas.join("\n"), aviso, muerto, resultado, dano };
 }
+
+/** La línea de ataque de una ficha a la que se refiere el arma (la primera si no la nombra). */
+const lineaDeFicha = (c: Criatura, arma: string | undefined): string => (arma && c.ataques.find((a) => a.toLowerCase().includes(arma.toLowerCase()))) || c.ataques[0] || "";
 
 /** ¿Está por debajo de la mitad de sus PV? (sin máximo conocido, no). */
 function bajoMitad(c: Combatiente): boolean {
