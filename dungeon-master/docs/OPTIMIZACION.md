@@ -415,3 +415,45 @@ Criterio de aceptación: R1 ≤ base con y sin caché, y mejor sin caché: **se 
 **Prefijo y entrada por turno con R1** (sin Cantor / con Cantor, mesa de 3 clases): prefijo 67.205 / 68.060 car. (base 76.862 / 77.717: −9.657 car., ≈ −2.400 tok). Prompt de referencia `sistemaWeb()` 60.246 (margen 7.354 bajo 67.600); todas las clases con el Cantor completo y sin situaciones 60.328 (margen 7.272). Entrada por turno: exploración t12 96.770 → 87.144 (−9,9 %), t100 115.056 → 105.375 (−8,4 %), combate 98.818 → 89.187 (−9,7 %), creación 100.569 → 65.174 (−35,2 %; 1 ficha: 103.998 → 68.603, −34,0 %), todo sin contar el bloque «SITUACIÓN» (0,5-2,7 mil car. solo en los turnos con situación).
 
 **Riesgos de R1.** (1) Cambia dónde lee el DM sus reglas: si la situación aparece en un turno y el DM ya ha respondido sin ella, el aviso llega en el turno siguiente; para ese caso queda `consultar_reglas`. (2) Un DM que vea la regla solo mientras la situación está en el estado podría «olvidarla» al salir de ella (por diseño: sin estado no hay regla). (3) Más caracteres a precio completo en los turnos con situación. (4) Sin las firmas pegajosas, una acción poco frecuente ya usada fuera de situación necesita `consultar_reglas accion` o el error de la herramienta. (5) Si no hay caché, R1 ahorra un 11,6 % frente a la base (y 3,6 % más que §10.1) en el guion, y −8 a −10 % en juego, −35 % en creación en la entrada medida.
+
+## 11. Modo «ahorro»: otra forma del turno (apagado por defecto)
+
+Problema: con una cuenta gratuita, 3 mensajes agotan los usos. Datos de 206 turnos jugados: ≈ 132.000 car. por ronda y 2,6 rondas por turno (la herramienta `motor` reenvía todo en cada una): ≈ 340.000 car. por turno. Recortar el prompt único no bastaba. Se activa con `OPTIMIZACION_USO.ahorro` (`src/fases.ts`); apagado, la entrada del DM es la de antes byte a byte (comprobado con las seis escenas de la medición).
+
+**Cómo es el turno** (`src/ahorro.ts`, `turnoAhorro` en la página):
+1. **Decidir.** Sin herramientas: el DM responde un JSON con las acciones del motor. Lleva solo la mecánica de la escena (combate, diálogo, exploración, viaje, magia, descanso, creación), las firmas completas solo de sus acciones (el resto, por nombre), el estado recortado, la situación y los dos últimos turnos; sin crónica ni anales. El programa ejecuta. Si pide otra ronda, falla algo o consulta, hay una continuación corta (máximo 3).
+2. **Narrar.** Sin catálogo ni reglas mecánicas: identidad, límites, secretos, continuidad, memoria relevante (lo reciente entero; de lo antiguo, lo que nombra la escena y los compromisos; índice de lo omitido y `consultar_reglas {tema: "memoria"}`), historial y lo ya resuelto. Lo que hay que anotar va en un bloque final `<<registro […]>>` que el programa ejecuta y el jugador no ve.
+3. Si la decisión no es un JSON válido, se hace el turno de siempre. El repaso solo salta con pista fuerte o un registro rechazado, con una entrada mínima (≈ 2.000-4.000 car.).
+
+**Variante descartada (C1):** una sola llamada con herramientas y el contexto recortado sigue necesitando ≈ 2 rondas: entre 25 % y 45 % más cara que las dos llamadas.
+
+**Medición** (`node tests/auditoria/ahorro.mjs`, ≈ 1 min; partida sintética de 100 turnos). Medido: el tamaño de cada llamada que arma la página. Estimado: las rondas por turno y la probabilidad de continuar, respaldo y repaso. Miles de caracteres por turno, sin caché:
+
+| escena | actual (1 ronda) | decidir | narrar | continuación | actual por turno | ahorro | peor caso |
+|---|---|---|---|---|---|---|---|
+| diálogo | 142 | 35 | 50 | 19 | 318 | 99 | 155 |
+| exploración | 142 | 41 | 51 | 20 | 361 | 111 | 167 |
+| combate | 144 | 48 | 50 | 24 | 439 | 124 | 186 |
+| magia | 139 | 43 | 51 | 21 | 410 | 117 | 175 |
+| viaje | 142 | 41 | 51 | 19 | 375 | 112 | 168 |
+| creación | 138 | 38 | 51 | 17 | 323 | 104 | 156 |
+| **media ponderada** | | | | | **377** | **112** | **170** |
+
+Llevado a la base real de 340 k: **≈ 100 k por turno (3,4 veces menos); ≈ 150 k en el peor caso**. Si la plataforma cachea el prefijo (escritura ×1,25, lectura ×0,1), la ventaja baja a 1,5-1,6 veces, porque el modo actual reutiliza caché entre sus rondas y dos llamadas distintas casi no.
+
+**Comparación de calidad** (un turno por escena y modo, una campaña pequeña inventada, el modo actual con la herramienta emulada por texto; juzgadas sin saber cuál era cuál; una muestra así de pequeña orienta, no prueba):
+
+| escena | resultado | por qué |
+|---|---|---|
+| diálogo | mejor el ahorro | tiró lo que tocaba y no inventó a nadie |
+| exploración | empate | el ahorro guardó mejor el secreto, con peor prosa (su tirada falló) |
+| combate | empate | los dos resolvieron el turno de la otra jugadora; el ahorro, con dos errores de redacción |
+| magia | **peor el ahorro** | sacó a los personajes de la posada sin que nadie lo dijera |
+| viaje | **peor el ahorro** | viajó con `tiempo` en vez de `viajar`, sin encuentro, y cruzó sin decirlo el puente que juraron no cruzar de noche |
+| creación | empate | |
+
+Los dos fallos son de la llamada de decisión. Se añadieron dos reglas («## Antes de resolver») y la situación actual a esa llamada **después** de la comparación: **no están comprobadas** con un DM.
+
+**Riesgos.** (1) La decisión ve menos: puede resolver sin un dato que estaba en la crónica o en los anales. (2) La narración no puede tirar salvo pidiendo `<<motor>>` (una vuelta). (3) La selección de recuerdos es por nombres: un recuerdo sin nombre en común no viaja (queda pedible). (4) Con caché, la mejora es pequeña. **Recomendación:** no activarlo todavía; probarlo antes en una mesa de prueba (o repetir la comparación con varias muestras por escena, sobre todo magia y viaje) y mirar «📊 Consumo del DM».
+
+**Quién pone los usos** (independiente del modo): «🎙 Narrar todo con mis usos» en el menú ☰, apagado por defecto. Solo cada cual se ofrece; mientras esté conectado y con usos, los demás no gastan, y todos ven quién paga. Si se va, se queda sin usos o no recoge la acción en 40 s, narra quien la mandó, como siempre.

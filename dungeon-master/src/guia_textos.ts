@@ -125,3 +125,14 @@ export const GUIA_SUBCLASES_FLAGELANTE: Record<IdSubclase, string> = {
   dragon: "Sangre de dragón: elige un elemento, lo resiste y lo suma a sus golpes; luego lo exhala.",
   borracho: "Pelea tambaleándose: se mueve sin provocar ataques de oportunidad y engaña al rival.",
 };
+
+/** Propuestas de trasfondo «la Salida de Skandia» del formulario (solo ayudan a escribir: sin bonos ni reglas). En orden: saqueo y naufragio, mercenario que debe
+ *  paga al jarl, una boca de sobra. Primera persona, sin marcar el género, sin nombres inventados y sin dar por hecho que la raza nació en las islas. */
+export const ORIGEN_SALIDA = {
+  clases: ["Berserker de Ceniza", "Mercenario del Cuervo"],
+  textos: [
+    "En el corto otoño de Skandia embarqué en una nave que iba a saquear la costa de Velmora. Una tormenta la partió contra las rocas antes de llegar, y no intenté volver. En casa creen que me tragó el mar. Alguien de aquella tripulación salió con vida y sabe que me guardé parte de la carga. Un día tendré que devolvérsela al jarl o seguir huyendo.",
+    "Zarpé de los fiordos antes de que el mar se helara, para alquilar mis armas en el sur. El jarl pagó el pasaje y el hierro, y a cambio le debo una parte de cada paga. No le he mandado todo: un capitán de fortuna se quedó con lo que gané en mi última campaña. Se dice que ya viene alguien a cobrar. Quiero recuperar mi dinero antes de que me encuentre.",
+    "Llegué a un poblado de los fiordos siendo muy joven y allí me crié. El invierno en que faltó el grano, el jarl decidió que sobraba una boca y me puso en una nave rumbo al sur. Prometí volver con algo que valiera el viaje. Mi hermana menor se quedó, y todavía no he mandado nada a casa.",
+  ],
+};
