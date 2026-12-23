@@ -405,7 +405,8 @@ function tirarIniciativaInterna(partida: Partida, nombres: string[], pnj: PnjCom
   const combate: EstadoCombate = { ronda: 1, orden: [], pnj: {}, sorprendidos: [] };
   for (const n of pnj) combate.pnj[n.nombre] = { ...n, pv_max: n.pv_max ?? n.pv };
   partida.combate = combate;
-  const todos = [...nombres, ...pnj.map((n) => n.nombre)].map((n) => localizar(partida, n));
+  // Quien viene en las dos listas (participantes y pnj) o repetido entra una sola vez: si no, actuaría dos veces por asalto.
+  const todos = [...nombres, ...pnj.map((n) => n.nombre)].map((n) => localizar(partida, n)).filter((c, i, l) => l.findIndex((o) => igual(o.nombre, c.nombre)) === i);
   const lineas: string[] = [];
   for (const cb of todos) if (cb.tipo === "pj") { const m = autoManos(cb.p); if (m) lineas.push(m); }
 

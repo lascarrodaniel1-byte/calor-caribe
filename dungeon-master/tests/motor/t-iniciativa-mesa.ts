@@ -257,4 +257,15 @@ const TODOS = ["Ana", "Beto", "Cris"];
   t(p.combate !== viejo && p.combate!.ronda === 1, "un combate nuevo sustituye al anterior (la página lo detecta por identidad y no cierra el asalto)");
 }
 
+// ---- un PNJ nombrado en «participantes» y en «pnj» entra una sola vez (antes salía dos veces y actuaba dos veces por asalto)
+{
+  const { p, E } = mk([], ["Aldo"]);
+  for (const n of ["Lobo 1", "Lobo 2"]) E("aparecer_criatura", { nombre: n, plantilla: "Lobo", repetir: true });
+  const lobos = Object.values(p.jefes).map((j) => j.nombre);
+  const r = E("iniciativa", { participantes: ["Aldo", "Aldo", "Tadeo Vell", ...lobos], pnj: [{ nombre: "Tadeo Vell", bono_ataque: 3, ca: 12, des: 11, pv: 18 }], tactica: { bando: ["Aldo"], emboscada: true, alerta: "distraidos" } });
+  const orden = p.combate!.orden.map((o) => o.nombre);
+  t(!r.error && orden.length === 4 && new Set(orden).size === 4, "PNJ en las dos listas y PJ repetido: una entrada cada uno; dos criaturas iguales siguen siendo dos", orden.join(">"));
+  t(new Set(p.combate!.sorprendidos).size === p.combate!.sorprendidos!.length, "tampoco se repite entre los sorprendidos");
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
