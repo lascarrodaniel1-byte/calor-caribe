@@ -366,7 +366,7 @@ const enElSuelo = (c: Combatiente): boolean => c.tipo === "pj" && c.p.pv <= 0 &&
 /** Quita la condición de quien la sufre (personaje, criatura en escena o PNJ del combate); sin él, no hace nada. */
 function quitarCondicion(partida: Partida, e: EstadoDano): void {
   let l: string[] | undefined;
-  try { l = condsDe(localizar(partida, e.nombre)); } catch { l = undefined; }
+  try { l = condsDe(localizar(partida, e.nombre, true)); } catch { l = undefined; }
   if (l) { const resto = l.filter((x) => x !== e.texto); l.splice(0, l.length, ...resto); }
 }
 
@@ -433,7 +433,7 @@ export function pasarAsaltoEstados(partida: Partida): string[] {
   if (!reg?.length) return out;
   for (const e of [...reg]) {
     let c: Combatiente;
-    try { c = localizar(partida, e.nombre); } catch { reg.splice(reg.indexOf(e), 1); continue; } // ya no está en escena
+    try { c = localizar(partida, e.nombre, true); } catch { reg.splice(reg.indexOf(e), 1); continue; } // ya no está en escena
     if (e.inmuneHasta !== undefined) { if (e.inmuneHasta < r) reg.splice(reg.indexOf(e), 1); continue; }
     if (e.hasta !== undefined && e.hasta < r) {
       const l = condsDe(c);

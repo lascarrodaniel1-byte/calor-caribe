@@ -47,7 +47,7 @@ import { nvl } from "./niveles.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { dadoHaemajitsu } from "./estilos_base.js";
 import { REGLAS_DUREZA, exentaDeDureza, extraDano, paramsDureza } from "./dureza_base.js";
-import { distanciaPlano } from "./espacio.js";
+import { distanciaPlano, numeros, palabras } from "./espacio.js";
 import { bonoClima, luzActual } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
@@ -290,20 +290,44 @@ export type Combatiente =
 
 export const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-export function localizar(partida: Partida, nombre: string): Combatiente {
+/** El nombre puede ser más de una criatura: quien lo capture para tolerar un «no está» debe dejar pasar este. */
+export class NombreAmbiguo extends Error {}
+
+/**
+ * La criatura en escena a la que se refiere un nombre: exacto primero; si no, por palabras enteras («Ogro» por «Ogro del pantano»), solo cuando hay UN
+ * candidato en pie (o ninguno en pie y uno solo caído) y sin cambiar el número («Lobo» nunca es «Lobo 2»). Con varios es un error que los lista; también
+ * cuentan los PNJ del combate que encajen.
+ */
+export function criaturaEnEscena(partida: Partida, nombre: string): EstadoJefe | undefined {
+  const jefes = Object.values(partida.jefes);
+  const exacta = partida.jefes[nombre] ?? jefes.find((x) => igual(x.nombre, nombre));
+  if (exacta) return exacta;
+  const n = palabras(nombre);
+  if (n === "  ") return undefined;
+  const encaja = (x: { nombre: string }) => palabras(x.nombre).includes(n);
+  const cands = jefes.filter(encaja);
+  if (!cands.length) return undefined;
+  const vivas = cands.filter((x) => x.pv > 0);
+  const pnjs = Object.values(partida.combate?.pnj ?? {}).filter((x) => encaja(x) && (x.pv === undefined || x.pv > 0));
+  const posibles = [...(vivas.length ? vivas : cands), ...pnjs];
+  if (posibles.length > 1) throw new NombreAmbiguo(`"${nombre}" puede ser varios (${posibles.map((x) => x.nombre).join(", ")}): di el nombre completo.`);
+  const unica = vivas[0] ?? cands[0];
+  return numeros(unica.nombre) === numeros(nombre) ? unica : undefined;
+}
+
+/** `exacto`: para los nombres que el programa ya guardó (orden de iniciativa, almas, estados…): quien salió de escena no se confunde con otro parecido. */
+export function localizar(partida: Partida, nombre: string, exacto = false): Combatiente {
   const p = partida.personajes[nombre] ?? Object.values(partida.personajes).find((x) => igual(x.nombre, nombre));
   if (p) return { tipo: "pj", nombre: p.nombre, p };
-  const jefes = Object.values(partida.jefes);
-  const pnjs = Object.values(partida.combate?.pnj ?? {});
   // Primero los nombres exactos (de criaturas y de PNJ); la coincidencia parcial, al final.
-  const j = partida.jefes[nombre] ?? jefes.find((x) => igual(x.nombre, nombre));
+  const j = partida.jefes[nombre] ?? Object.values(partida.jefes).find((x) => igual(x.nombre, nombre));
   if (j) return { tipo: "criatura", nombre: j.nombre, j };
-  const n = pnjs.find((x) => igual(x.nombre, nombre));
+  const n = Object.values(partida.combate?.pnj ?? {}).find((x) => igual(x.nombre, nombre));
   if (n) return { tipo: "pnj", nombre: n.nombre, n };
-  const parcial = jefes.find((x) => x.nombre.toLowerCase().includes(nombre.toLowerCase()));
+  const parcial = exacto ? undefined : criaturaEnEscena(partida, nombre);
   if (parcial) return { tipo: "criatura", nombre: parcial.nombre, j: parcial };
   throw new Error(
-    `"${nombre}" no es un personaje, ni una criatura en escena, ni un PNJ del combate. Registra a los PNJ sin ficha en iniciativa (pnj) y a las criaturas con aparecer_criatura.`,
+    `"${nombre}" no es un personaje, ni una criatura en escena, ni un PNJ del combate. Registra a los PNJ sin ficha en iniciativa (pnj) y a las criaturas con aparecer_criatura. Criaturas en escena: ${Object.keys(partida.jefes).join(", ") || "ninguna"}.`,
   );
 }
 
@@ -450,7 +474,7 @@ function agregarAlCombateInterno(partida: Partida, nombres: string[], pnj: PnjCo
   const combate = partida.combate;
   if (!combate) throw new Error("No hay ningún combate en curso: empieza con iniciativa.");
   for (const n of pnj) combate.pnj[n.nombre] ??= { ...n, pv_max: n.pv_max ?? n.pv };
-  const nuevos = [...nombres, ...pnj.map((n) => n.nombre)].filter((n) => !combate.orden.some((o) => igual(o.nombre, n)));
+  const nuevos = [...new Set([...nombres, ...pnj.map((n) => n.nombre)].map((n) => localizar(partida, n).nombre))].filter((n) => !combate.orden.some((o) => igual(o.nombre, n)));
   const lineas: string[] = [];
   for (const n of nuevos) {
     const cb = localizar(partida, n);
@@ -612,7 +636,7 @@ export function estadoDelAsalto(partida: Partida): string {
   if (!c) return "";
   const filas = c.orden.map((o) => {
     let cb: Combatiente | null = null;
-    try { cb = localizar(partida, o.nombre); } catch { /* ya no está en escena */ }
+    try { cb = localizar(partida, o.nombre, true); } catch { /* ya no está en escena */ }
     if (!cb || !estaVivo(cb)) return null;
     const t = turnoDe(partida, o.nombre);
     const max = ataquesPorAsalto(cb, t);
@@ -923,7 +947,7 @@ function aliadosJuntoA(partida: Partida, c: Combatiente, de: Combatiente): Comba
   const out: Combatiente[] = [];
   for (const o of partida.combate?.orden ?? []) {
     if (igual(o.nombre, c.nombre) || igual(o.nombre, de.nombre)) continue;
-    let x: Combatiente; try { x = localizar(partida, o.nombre); } catch { continue; }
+    let x: Combatiente; try { x = localizar(partida, o.nombre, true); } catch { continue; }
     if (ladoDe(x) !== ladoDe(c) || !estaVivo(x)) continue;
     const dd = distanciaPlano(partida, x.nombre, de.nombre);
     if (dd && dd.metros <= 2.2) out.push(x);
@@ -948,7 +972,7 @@ function presionesDeSituacion(partida: Partida, at: Combatiente, d: DatosAtaque)
   if (veteraniaDe(at.p) === "veterano" || veteraniaDe(at.p) === "leyenda") return []; // niveles bajos: al veterano estas presiones no lo mueven (el miedo a un rival terrible, sí)
   let aliados = 0, caidos = 0, rivales = 0;
   for (const o of partida.combate.orden) {
-    let c: Combatiente; try { c = localizar(partida, o.nombre); } catch { continue; }
+    let c: Combatiente; try { c = localizar(partida, o.nombre, true); } catch { continue; }
     // Un PNJ con `aliado: true` lucha del lado de los jugadores: cuenta a favor (en pie) o como aliado caído (a 0 PV), nunca como rival.
     const delGrupo = c.tipo === "pj" || (c.tipo === "pnj" && !!c.n.aliado);
     if (delGrupo) { if (c.tipo === "pj" ? activoPJ(c.p) : estaVivo(c)) aliados++; else caidos++; } else if (estaVivo(c)) rivales++;
@@ -970,7 +994,7 @@ function redirigirAtaque(partida: Partida, d: DatosAtaque, at: Combatiente, ob: 
   if (d.a_distancia && arteDeCombatiente(ob, "callejon") && maestriaDe(ob) === 3) {
     for (const o of combate.orden) {
       if (igual(o.nombre, at.nombre) || igual(o.nombre, ob.nombre)) continue;
-      let c: Combatiente; try { c = localizar(partida, o.nombre); } catch { continue; }
+      let c: Combatiente; try { c = localizar(partida, o.nombre, true); } catch { continue; }
       if (condsDe(c).some((x) => reconocer(x)?.id === "agarrado" && new RegExp(`(?:por|cadenas de) ${ob.nombre}\\)`, "i").test(x)))
         return { objetivo: c.nombre, nota: `🛡 Arrastre (Callejón de Aldenmar): ${ob.nombre} se escuda tras ${c.nombre}, a quien tiene agarrado, y el ataque de ${at.nombre} se lo lleva él.` };
     }
@@ -979,7 +1003,7 @@ function redirigirAtaque(partida: Partida, d: DatosAtaque, at: Combatiente, ob: 
   if (!d.a_distancia) {
     for (const o of combate.orden) {
       if (igual(o.nombre, ob.nombre) || igual(o.nombre, at.nombre)) continue;
-      let g: Combatiente; try { g = localizar(partida, o.nombre); } catch { continue; }
+      let g: Combatiente; try { g = localizar(partida, o.nombre, true); } catch { continue; }
       if (ladoDe(g) !== ladoDe(ob) || !estaVivo(g) || !arteDeCombatiente(g, "cuervo") || maestriaDe(g) < 3) continue;
       if (efectos(condsDe(g)).incapacitado || turnoDe(partida, g.nombre).reaccion) continue;
       const a = dist(g.nombre, ob.nombre), b = dist(g.nombre, at.nombre);

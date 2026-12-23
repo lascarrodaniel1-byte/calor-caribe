@@ -301,7 +301,7 @@ export function liberarAlma(partida: Partida, d: { quien: string; nombre?: strin
 /** Devuelve al dueño (si sigue en escena) la habilidad sellada de esa alma. */
 function quitarSello(partida: Partida, p: Personaje, a: AlmaSellada): void {
   let c: Combatiente | undefined;
-  try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
+  try { c = localizar(partida, a.nombre, true); } catch { /* ya no está en escena */ }
   const sel = c ? sellosDe(c) : undefined;
   if (sel) { const i = sel.findIndex((s) => norm(s.habilidad) === norm(a.habilidad) && s.por === p.nombre && !s.permanente); if (i >= 0) sel.splice(i, 1); }
 }
@@ -329,7 +329,7 @@ export function liberarSiMuere(partida: Partida): string[] {
         if (a.segada) continue;
         let caido = !!a.muerto;
         if (!caido) try {
-          const c = localizar(partida, a.nombre);
+          const c = localizar(partida, a.nombre, true);
           caido = c.tipo === "pj" ? c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv <= 0 : c.n.pv !== undefined && c.n.pv <= 0;
         } catch { caido = !nuevo; } // partidas nuevas: fuera de escena no es muerto
         if (!caido) continue;
@@ -349,7 +349,7 @@ export function entregarAlmas(partida: Partida, d: { quien: string; en_tumba: bo
   const lineas: string[] = [];
   for (const a of lista) {
     let c: Combatiente | undefined;
-    if (!a.segada) try { c = localizar(partida, a.nombre); } catch { /* ya no está en escena */ }
+    if (!a.segada) try { c = localizar(partida, a.nombre, true); } catch { /* ya no está en escena */ }
     const sel = c ? sellosDe(c) : undefined;
     const s = sel?.find((x) => norm(x.habilidad) === norm(a.habilidad) && x.por === p.nombre);
     if (s) s.permanente = true;

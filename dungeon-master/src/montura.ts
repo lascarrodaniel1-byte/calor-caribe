@@ -1,7 +1,7 @@
 // Combate montado: montar, desmontar, caer de la montura y la ventaja de cargar desde lo alto.
 import { tiene } from "./dotes_base.js";
 import { agregarCondicion } from "./condiciones.js";
-import { localizar } from "./combate.js";
+import { localizar, NombreAmbiguo } from "./combate.js";
 import type { Partida, Personaje } from "./estado.js";
 import { caida } from "./maniobras.js";
 import { salvacion } from "./reglas.js";
@@ -37,7 +37,7 @@ export interface DatosMontura {
 function montaViva(partida: Partida, m: Montura): boolean {
   if (!m.enEscena) return true;
   try {
-    const c = localizar(partida, m.nombre);
+    const c = localizar(partida, m.nombre, true);
     return c.tipo === "criatura" ? c.j.pv > 0 : c.tipo === "pnj" ? c.n.pv === undefined || c.n.pv > 0 : true;
   } catch { return false; } // ya no está en escena: murió y salió del combate
 }
@@ -50,8 +50,9 @@ export function montura(partida: Partida, d: DatosMontura): string {
     if (p.montura) throw new Error(`${p.nombre} ya va montado en ${p.montura.nombre}.`);
     if (!d.montura) throw new Error("montar: di la montura.");
     let enEscena = false;
-    try { const c = localizar(partida, d.montura); enEscena = c.tipo !== "pj"; if (c.tipo === "pj") throw new Error("Un personaje jugador no es una montura."); if (!montaViva(partida, { nombre: c.nombre, control: "controlada", grande: true, enEscena: true })) throw new Error(`${c.nombre} ha caído.`); } catch (e) { if (e instanceof Error && /Un personaje|ha caído/.test(e.message)) throw e; }
-    const nombreMontura = d.montura;
+    let canonico: string | undefined;
+    try { const c = localizar(partida, d.montura); canonico = c.nombre; enEscena = c.tipo !== "pj"; if (c.tipo === "pj") throw new Error("Un personaje jugador no es una montura."); if (!montaViva(partida, { nombre: c.nombre, control: "controlada", grande: true, enEscena: true })) throw new Error(`${c.nombre} ha caído.`); } catch (e) { if (e instanceof NombreAmbiguo || (e instanceof Error && /Un personaje|ha caído/.test(e.message))) throw e; }
+    const nombreMontura = canonico ?? d.montura;
     p.montura = { nombre: nombreMontura, control: d.control ?? "controlada", grande: d.grande ?? true, enEscena };
     return `${p.nombre} monta ${nombreMontura} (${p.montura.control}${p.montura.grande ? ", grande" : ""}). Subir cuesta la mitad de su movimiento. ${p.montura.control === "controlada" ? "La montura actúa en la iniciativa del jinete y solo puede correr, retirarse o esquivar." : "La montura actúa por su cuenta, con su propia iniciativa."} Cuerpo a cuerpo contra los de a pie (más pequeños que la montura): ventaja.`;
   }

@@ -8,6 +8,7 @@ import { nivelAgotamiento, efectos } from "./condiciones.js";
 import { condsDe, localizar, turnoDe, type Combatiente } from "./combate.js";
 import { esAcuatico, estaEnAgua, estaSumergido } from "./agua.js";
 import { RAZAS } from "./mundo.js";
+import { claveDePunto } from "./espacio.js";
 import { pasoHaema } from "./runas_haema_base.js";
 import { bonoVelocidadTiburon, esSubespecie, NADA_PEZ_ESPADA } from "./subespecies.js";
 
@@ -79,7 +80,7 @@ export function limitarMovimiento(partida: Partida, nombres: string[], antes: Re
   const avisos: string[] = [];
   const vistos = new Set<string>();
   for (const n of nombres) {
-    const k = Object.keys(pts).find((x) => x.toLowerCase() === n.toLowerCase());
+    const k = claveDePunto(partida, n); // el mismo reconocimiento que el plano: nombre corto o de jugador
     if (!k || vistos.has(k)) continue;
     vistos.add(k);
     const a = antes[k], d = pts[k];
