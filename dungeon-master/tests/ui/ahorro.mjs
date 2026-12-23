@@ -9,7 +9,7 @@ const b = await lanzar();
 let fallos = 0, erroresPagina = 0;
 const t = (c, m, x = "") => { console.log(c ? "ok  " : "FALLA", m, x); if (!c) fallos++; };
 
-async function turno({ ahorro = true, decisiones = [], narraciones = [], repaso = '{"acciones":[]}' }) {
+async function turno({ ahorro = true, decisiones = [], narraciones = [], repaso = '{"acciones":[]}', accion = "Miro alrededor con calma", base = partida }) {
   const pg = await b.newPage({ viewport: { width: 1280, height: 860 } });
   pg.on("pageerror", (e) => { erroresPagina++; console.log("  error de página:", e.message.slice(0, 200)); });
   await pg.addInitScript({ path: MOCK });
@@ -29,9 +29,9 @@ async function turno({ ahorro = true, decisiones = [], narraciones = [], repaso 
       return { text: r, truncated: false };
     };
     await window.__db.doc("mesa/estado").set({ partida: p, cronica: "Nota privada.", actualizado: t0 });
-  }, [partida, Date.now(), ahorro, decisiones, narraciones, repaso]);
+  }, [base, Date.now(), ahorro, decisiones, narraciones, repaso]);
   await pg.waitForTimeout(900);
-  await pg.fill("#accion", "Miro alrededor con calma"); await pg.keyboard.press("Enter");
+  await pg.fill("#accion", accion); await pg.keyboard.press("Enter");
   await pg.waitForFunction(() => [...window.__store.keys()].some((k) => k.startsWith("consumo/")), null, { timeout: 15000 }).catch(() => {});
   await pg.waitForTimeout(500);
   const r = await pg.evaluate(() => {
@@ -90,6 +90,15 @@ t(nota(r).includes("NOTA-DEL-REPASO"), "lo que decide el repaso se aplica");
 // 7. Sin pista fuerte no hay repaso
 r = await turno({});
 t(!r.sec.some((x) => x.tipo === "repaso"), "sin pistas, sin repaso", r.sec.map((x) => x.tipo).join(","));
+
+// Un viaje mandado: las horas las pone el mapa y el motor lo acepta con la frase del jugador (sin ella, un salto de 6 h o más se rechaza)
+const conMapa = JSON.parse(JSON.stringify(partida));
+conMapa.reloj ??= { segundos: 115200 };
+const sitio = (id, nombre, y) => ({ id, nombre, region: "Aldenmar", tipo: "aldea", x: 500, y });
+conMapa.mapa = { ...(conMapa.mapa || {}), rastro: ["L1"], posicion: "L1", ruta: undefined, lugares: { L1: sitio("L1", "Molino de Harnsel", 400), L2: sitio("L2", "Vado Hueco", 434) } };
+r = await turno({ base: conMapa, accion: "Salimos ahora mismo hacia el Vado.", decisiones: ['{"acciones":[{"accion":"viajar","datos":{"horas":0.5,"ritmo":"normal","terreno":"camino"}},{"accion":"ubicacion","datos":{"lugar":"Vado Hueco"}}]}'] });
+const horas = (r.estado.partida.reloj.segundos - conMapa.reloj.segundos) / 3600;
+t(horas >= 7 && horas < 8 && r.estado.partida.mapa.posicion === "L2", "el viaje dura lo que dice el mapa y el grupo llega", `${horas.toFixed(2)} h ${r.estado.partida.mapa.posicion}`);
 
 await b.close();
 console.log("errores de página:", erroresPagina);

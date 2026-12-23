@@ -1,4 +1,5 @@
-import { rumboEntre } from "./mapa.js";
+import { rumboEntre, travesia } from "./mapa.js";
+import { FACTOR, KM_H } from "./sustento.js";
 // Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
 // el turno son DOS llamadas pequeñas y sin herramientas:
 //   1. DECIDIR: reglas, catálogo y estado mecánico de la escena → un JSON con las acciones del motor (las ejecuta el programa);
@@ -359,8 +360,59 @@ export function lazosDeLaEscena(p: Partida, e: Escena, m: Memoria): string[] {
 const BAJO_TECHO = /\b(sala|cuarto|habitacion|posada|taberna|casa|cripta|sotano|interior|dentro|despensa|cocina|establo|granero|cueva|tunel|nave central|capilla|celda)\b/;
 const AL_RASO = /\b(plaza|camino|calle|bosque|puente|patio|exterior|fuera del?|orilla|campo|ladera|cruce|muelle|claro)\b/;
 
+const COMUNES = /^(para|pero|como|este|esta|esto|algo|nada|todo|solo|quien|antes|despues|aunque|porque|cuando|donde|desde|hasta|sobre|entre|todos|nunca|noche|grupo|prometio|promesa|juraron|juramento|secreto)$/;
+const clavesDe = (t: string) => new Set(norm(t).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 3 && !COMUNES.test(w)));
+/** ¿Alguna frase de lo ya narrado vuelve sobre este lazo? (tres palabras con contenido en común). */
+export function yaRecordado(lazo: string, narrado: string): boolean {
+  const claves = clavesDe(lazo);
+  return frasesDe(narrado).some((f) => [...clavesDe(f)].filter((w) => claves.has(w)).length >= 3);
+}
+
+// ---------------------------------------------------------------- horas de viaje según el mapa (solo modo ahorro)
+
+/** Lo que se camina en un turno sin marcha forzada. */
+export const JORNADA_H = 8;
+const SIN_PARAR = /\b(sin parar|sin detener|sin descansar|toda la noche|dia y noche|marcha forzada|a marchas forzadas|no paramos|no nos detenemos)/;
+/** Horas a pie (en medias horas) para unos km en línea recta del mapa. */
+const horasDeMapa = (km: number, ritmo: keyof typeof KM_H = "normal", terreno: keyof typeof FACTOR = "camino") => Math.max(0.5, Math.round((km / (KM_H[ritmo] * FACTOR[terreno])) * 2) / 2);
+
+/**
+ * Cuando los jugadores mandan viajar y origen y destino están en el mapa, las horas de `viajar` son las del mapa (no las que ponga el modelo)
+ * y la `ubicacion` queda de acuerdo con ellas: si es más de una jornada y no dicen que no paran, caminan 8 h y quedan de camino.
+ * Devuelve la lista corregida; null si no hay nada que corregir.
+ */
+export function corregirViaje(p: Partida, e: Escena, pedidas: AccionPedida[], acciones: { nombre: string; texto: string }[]): AccionPedida[] | null {
+  const viaje = pedidas.find((a) => a.accion === "viajar");
+  const desde = p.mapa?.posicion ? (p.mapa.lugares[p.mapa.posicion] as unknown as Sitio) : undefined;
+  if (!viaje || !desde || !SE_MUEVE.test(e.dicho)) return null;
+  const sitio = (n: unknown) => Object.values(p.mapa.lugares).find((l) => norm(l.nombre) === norm(String(n ?? ""))) as unknown as Sitio | undefined;
+  const u = pedidas.find((a) => a.accion === "ubicacion");
+  const enCamino = sitio(u?.datos?.viajando_hacia);
+  const puesto = sitio(u?.datos?.lugar);
+  const ruta = rutaDe(p, e);
+  const hasta = enCamino ?? (puesto && puesto.nombre !== desde.nombre ? puesto : ruta?.hasta);
+  if (!hasta || travesia(desde, hasta)) return null;
+  const ritmo = (viaje.datos?.ritmo as keyof typeof KM_H) in KM_H ? (viaje.datos.ritmo as keyof typeof KM_H) : "normal";
+  const terreno = (viaje.datos?.terreno as keyof typeof FACTOR) in FACTOR ? (viaje.datos.terreno as keyof typeof FACTOR) : "camino";
+  const lejos = (l: Sitio) => Math.hypot(l.x - desde.x, l.y - desde.y);
+  // Un alto a mitad solo vale si es un sitio del camino (el que dice ubicacion o el que nombra el motivo); un «progreso» suelto no: sale de las horas inventadas.
+  const motivo = norm(String(viaje.datos?.motivo ?? ""));
+  const enRuta = (ruta?.hasta.nombre === hasta.nombre ? ruta.pasa : []).find((l) => /llega[n]? (al|a la|hasta)/.test(motivo) && motivo.includes(norm(l.nombre)));
+  const parada = [puesto, enRuta].find((l) => l && l.nombre !== desde.nombre && l.nombre !== hasta.nombre && lejos(l) < lejos(hasta));
+  // Si ya iban de camino hacia allí, solo queda el resto.
+  const hecho = p.mapa.ruta && p.mapa.lugares[p.mapa.ruta.hasta]?.nombre === hasta.nombre ? p.mapa.ruta.progreso : 0;
+  const total = horasDeMapa(lejos(parada ?? hasta) * (parada ? 1 : 1 - hecho), ritmo, terreno);
+  const tope = SIN_PARAR.test(e.dicho) ? 24 : JORNADA_H;
+  const horas = Math.min(total, tope);
+  const alto = parada && total <= tope ? parada : undefined;
+  const progreso = alto ? 0 : horas >= total && !parada ? 1 : Math.round((hecho + (1 - hecho) * (horas / horasDeMapa(lejos(hasta) * (1 - hecho), ritmo, terreno))) * 100) / 100;
+  const cita = acciones.map((a) => a.texto).find((t) => SE_MUEVE.test(norm(t)))?.slice(0, 200);
+  const destino: AccionPedida = { accion: "ubicacion", datos: progreso >= 1 ? { lugar: hasta.nombre } : { lugar: (alto ?? desde).nombre, viajando_hacia: hasta.nombre, progreso } };
+  return [...pedidas.filter((a) => a.accion !== "viajar" && a.accion !== "ubicacion" && a.accion !== "tiempo"), { accion: "viajar", datos: { ...viaje.datos, horas, ritmo, terreno, ...(cita ? { cita } : {}) } }, destino];
+}
+
 /** El sitio exacto, quién está, la ruta y lo que pesa: viaja en las dos llamadas. */
-export function pesaAqui(p: Partida, e: Escena, m: Memoria): string {
+export function pesaAqui(p: Partida, e: Escena, m: Memoria, yaNarrado = ""): string {
   const aqui = p.mapa?.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined;
   const situado = /DÓNDE ESTAMOS:\s*([^\n]+)/.exec(m.diario ?? "")?.[1];
   const escena = p.plano?.escena || p.secuencia?.escena || situado || ""; // la situación se escribe de tarde en tarde: lo último manda
@@ -370,13 +422,14 @@ export function pesaAqui(p: Partida, e: Escena, m: Memoria): string {
   const techo = raso >= 0 && (dentro < 0 || raso < dentro) ? "al aire libre" : dentro >= 0 ? "bajo techo (lo de fuera no se ve ni se alcanza desde aquí)" : "";
   const presentes = Object.entries(p.plano?.puntos ?? {}).filter(([, x]) => (x as { tipo?: string }).tipo === "pj" || (x as { tipo?: string }).tipo === "pnj").map(([n]) => n);
   const ruta = rutaDe(p, e);
-  const lazos = lazosDeLaEscena(p, e, m);
+  // Lo que la narración reciente ya recordó se marca y va al final: el mismo aviso no se dice dos veces.
+  const lazos = lazosDeLaEscena(p, e, m).map((x) => (!x.startsWith("secreto") && yaRecordado(x, yaNarrado) ? `${x} (ya recordado: no lo repitas)` : x)).sort((a, b) => Number(a.endsWith("repitas)")) - Number(b.endsWith("repitas)")));
   return [
     "## Dónde están ahora mismo",
     [aqui && `${aqui.nombre} (${aqui.region}).`, escena && `Escena: ${corta(escena, 200)}`, techo && `Están ${techo}.`, presentes.length && `Presentes: ${presentes.join(", ")}.`].filter(Boolean).join(" "),
     SE_MUEVE.test(e.dicho) ? "" : "Nadie ha dicho que se mueva de aquí: no cambies a nadie de sala ni de lugar.",
-    ruta ? `\n## Ruta pedida\nDe ${ruta.desde.nombre} a ${ruta.hasta.nombre}: ≈ ${ruta.km} km (${rumboEntre(ruta.desde, ruta.hasta).texto}), ≈ ${Math.max(1, Math.round(ruta.km / 4.8))} h a pie.${ruta.pasa.length ? ` Por el camino: ${ruta.pasa.map((l) => l.nombre).join(" → ")}.` : ""}` : "",
-    lazos.length ? `\n## Lo que pesa aquí (compromisos, juramentos, peligros y secretos ligados al sitio, al camino o a los presentes)\n${lazos.map((x) => `- ${x}`).join("\n")}\nSi lo que piden choca con algo de esta lista (un juramento, un plazo, un peligro que conocen), no lo pases por alto: resuelve solo hasta ese punto, que un personaje lo tenga presente en el relato antes de dar el paso y que decidan sus jugadores. Los secretos, sin revelarlos.` : "",
+    ruta ? `\n## Ruta pedida\nDe ${ruta.desde.nombre} a ${ruta.hasta.nombre}: ≈ ${ruta.km} km (${rumboEntre(ruta.desde, ruta.hasta).texto}), ≈ ${horasDeMapa(ruta.km)} h a pie.${ruta.pasa.length ? ` Por el camino: ${ruta.pasa.map((l) => l.nombre).join(" → ")}.` : ""}${horasDeMapa(ruta.km) > JORNADA_H && !SIN_PARAR.test(e.dicho) ? ` Es más de una jornada: en este turno caminan ${JORNADA_H} h y quedan de camino (viajar horas=${JORNADA_H}; ubicacion con viajando_hacia ${ruta.hasta.nombre}, progreso ${Math.round((JORNADA_H / horasDeMapa(ruta.km)) * 100) / 100}); seguir sin parar es marcha forzada y solo si lo piden.` : ` viajar lleva horas=${horasDeMapa(ruta.km)}.`}` : "",
+    lazos.length ? `\n## Lo que pesa aquí (compromisos, juramentos, peligros y secretos ligados al sitio, al camino o a los presentes)\n${lazos.map((x) => `- ${x}`).join("\n")}\nNada de esto anula una orden clara: se cumple en este turno; lo que choque, en una frase o gesto y con sus consecuencias. Un recordatorio como mucho, el que más importe. Un plazo o un peligro del camino no detiene el viaje: aparece donde toca. Los secretos, sin revelarlos.` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -396,7 +449,8 @@ export function faltaViajar(p: Partida, pedidas: AccionPedida[], yaHechas: Accio
 /** Lo que en la comparación a ciegas falló al decidir por separado (mover al grupo sin que lo dijera, viajar sin las reglas de viaje). */
 const ANTES_DE_RESOLVER = `## Antes de resolver
 - Cada acción ocurre donde está su personaje. Si el objetivo no está a la vista o al alcance (otra sala, otro lugar), no la resuelvas ni muevas a nadie: quien narra lo explicará. Nunca cambies de sitio a un personaje que no lo haya dicho.
-- Ir de un lugar a otro se resuelve con viajar (horas según la distancia real del mapa, ritmo y terreno) y ubicacion con viajando_hacia, nunca con tiempo suelto. Si el camino pasa por un puente, un paso u otro sitio conocido, el grupo pasa por ahí (y se detiene si hay algo que decidir, p. ej. algo que juraron no hacer). En camino, mira si toca encuentro.`;
+- Ir de un lugar a otro se resuelve con viajar (horas según la distancia real del mapa, ritmo y terreno) y ubicacion con viajando_hacia, nunca con tiempo suelto. Si el camino pasa por un puente, un paso u otro sitio conocido, el grupo pasa por ahí. En camino, mira si toca encuentro.
+- Lo que un jugador dice que hace se resuelve ENTERO en este turno, aunque rompa un juramento, un plazo o un peligro conocido. Solo si la orden arrastra a algo NO dicho que quizá no ven (la ruta cruza el puente que juraron no cruzar de noche), avanza hasta ese punto y que elijan allí.`;
 
 const FORMATO_DECIDIR = `## Cómo responder (obligatorio)
 Responde SOLO con un objeto JSON, sin texto ni comentarios: {"acciones":[{"accion":"prueba","datos":{…}}],"otra":false}
@@ -446,7 +500,7 @@ Tras el relato, si de él nace algo que deba recordarse (un PNJ nuevo o que camb
 const SECRETOS_Y_COHERENCIA = `## Coherencia y secretos
 - LO QUE YA SE HA RESUELTO es lo que pasó: cuéntalo tal cual (éxitos, fallos, golpes, caídas), sin cambiar un resultado ni añadir heridas, muertes, hallazgos u objetos que no estén ahí. Si no hubo tirada, no des por logrado algo incierto.
 - SECRETOS: la crónica, la trama interna, los motivos, las criaturas, los objetos y lo que un PNJ esconde son solo tuyos; no los digas ni los dejes adivinar antes de que los personajes los descubran.
-- «Dónde están ahora mismo» y «Lo que pesa aquí» mandan: nadie cambia de sala ni de lugar si su jugador no lo dijo; si lo que hacen choca con un juramento, un plazo o un peligro conocido, hazlo presente en el relato antes de que den el paso, sin decidir por ellos.
+- «Dónde están ahora mismo» y «Lo que pesa aquí» mandan: nadie cambia de sala ni de lugar si su jugador no lo dijo; lo que un jugador dice que hace ocurre en este turno, sin pedir confirmación; si choca con un juramento, un plazo o un peligro, una frase o gesto y sus consecuencias; como mucho un recordatorio, nunca repetido.
 - No contradigas los anales, la situación, los detalles, las notas, la ficha ni el plano; lo que cambie, cuéntalo como cambio. No inventes pasado que no esté en tu memoria: si no lo tienes, pídelo con consultar_reglas {tema: "memoria", nombre}.
 - Tu memoria: ANALES (capítulos vividos, canon), SITUACIÓN ACTUAL, DETALLES, notas de campaña y turnos recientes se escriben solos; la crónica (actualizar_cronica, menos de 2500 caracteres, entera) es para tus secretos y planes.`;
 

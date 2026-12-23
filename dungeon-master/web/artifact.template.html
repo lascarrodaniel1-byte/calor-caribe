@@ -588,6 +588,8 @@
         <small class="nota-linea" id="linea-nota"></small>
       </div>
       <label class="control" for="repaso" title="Tras cada turno, el DM repasa si registró lo que narró y lo que el programa detecta que falta, y completa lo que falte. Gasta un poco más.">Repaso <input type="checkbox" id="repaso" checked></label>
+      <label class="control" for="ahorro" id="control-ahorro" hidden>💰 Modo ahorro (en prueba) <input type="checkbox" id="ahorro"></label>
+      <small class="nota-nivel" id="nota-ahorro" hidden></small>
       <label class="control" for="voluntario" id="control-voluntario" title="Mientras estés conectado, los turnos de toda la mesa los narra tu página y gastan TUS usos de Claude; los demás no gastan. Solo tú puedes ofrecerte, y puedes dejarlo cuando quieras." hidden>🎙 Narrar todo con mis usos <input type="checkbox" id="voluntario"></label>
       <button class="boton sobrio" id="ver-tutorial" type="button">Cómo jugar</button>
       <button class="boton sobrio" id="ver-consumo" type="button" hidden title="Cuánto cuesta el DM: herramientas por turno, las más llamadas y de qué se compone lo que se le envía (solo lectura)">📊 Consumo del DM</button>
@@ -1028,6 +1030,7 @@
   let pendientes = [];      // acciones en cola
   let turnoVivo = null;     // lo que se está narrando ahora (de quien sea)
   let narrandoYo = false;
+  let conAhorro = false;    // el turno en curso va en modo ahorro (opción de la mesa)
   let nivelMesa = null;     // nivel del DM fijado por el dueño para toda la mesa (documento «mesa/config»); null = sin fijar: vale el selector local
   let puedeFijarNivel = false; // puede cambiar el nivel de la mesa (el mismo permiso que Reiniciar e Importar)
   let lineaPintada = "";     // último texto de la línea de la historia que se puso en la caja (para no pisar lo que el dueño está escribiendo)
@@ -1244,7 +1247,18 @@
     sel.disabled = ef.origen === "mesa" && !fijar;
     const txt = ef.origen === "mesa" ? (fijar ? "Vale para toda la mesa" : "Lo fija el dueño de la mesa") : (fijar ? "Fíjalo aquí para toda la mesa" : "");
     nota.textContent = txt; nota.hidden = !txt;
+    pintarAhorro();
     pintarLinea();
+  }
+  // ---- modo ahorro de la mesa (campo `ahorro` de «mesa/config»: { on, por, ts }): lo cambia quien puede fijar el nivel; apagado si no está
+  const ahorroEnMesa = () => !!V.OPTIMIZACION_USO.ahorro || !!nivelMesa?.ahorro?.on;
+  function pintarAhorro() {
+    const caja = $("control-ahorro"), chk = $("ahorro"), nota = $("nota-ahorro");
+    if (!caja || !chk || !nota) return;
+    const puede = puedeFijarNivel && !soloLectura && !!db, puesto = !!nivelMesa?.ahorro?.on;
+    caja.hidden = nota.hidden = !db;
+    chk.checked = puesto; chk.disabled = !puede;
+    nota.textContent = "Gasta menos usos de Claude. Está en prueba: se puede apagar cuando se quiera, sin perder nada." + (puesto ? ` Encendido por ${nivelMesa.ahorro.por || "quien lleva la mesa"}.` : puede ? "" : " Lo enciende quien lleva la mesa.");
   }
   // ---- línea de la historia (campo `linea` de «mesa/config»: { texto, por, ts }): solo la escribe el dueño y solo antes de abrir ningún arco
   function pintarLinea() {
@@ -2123,9 +2137,15 @@
       return res;
     };
     // El sitio, la ruta y lo que pesa se calculan con el estado de antes del turno y van en las dos llamadas.
-    const pesa = A.pesaAqui(copia, esc, memoriaAhorro());
+    const pesa = A.pesaAqui(copia, esc, memoriaAhorro(), turnos.slice(-3).map((t) => t.texto || "").join("\n"));
     const resueltos = [];
-    const ejecutarPedidas = (lista) => {
+    let viajeCorregido = false;
+    const ejecutarPedidas = (pedidas) => {
+      // Un viaje mandado por los jugadores dura lo que dice el mapa; una vez hecho, no se repite ni se deshace en el mismo turno.
+      if (viajeCorregido) pedidas = pedidas.filter((a) => a.accion !== "viajar" && a.accion !== "ubicacion");
+      const corregidas = A.corregirViaje(copia, esc, pedidas, acciones);
+      if (corregidas) viajeCorregido = true;
+      const lista = corregidas ?? pedidas;
       const sinViajar = A.faltaViajar(copia, lista, resueltos);
       const vale = lista.filter((a) => !(sinViajar && (a.accion === "ubicacion" || a.accion === "tiempo")));
       const r = (vale.length ? motor.execute({ acciones: vale }) : []).map((x, i) => ({ ...x, datos: vale[i].datos }));
@@ -2829,7 +2849,7 @@
           if (accion === "consultar_reglas") {
             const deEstado = V.consultaDeEstado(copia, datos?.tema, datos?.nombre); // ficha, pnj, lugar, notas: salen de la partida
             if (deEstado !== null) return { accion, resultado: deEstado };
-            const deAhorro = V.OPTIMIZACION_USO.ahorro ? V.ahorro.consultaAhorro(copia, memoriaAhorro(), datos?.tema, datos?.nombre) : null; // memoria y temas que el modo ahorro deja fuera
+            const deAhorro = conAhorro ? V.ahorro.consultaAhorro(copia, memoriaAhorro(), datos?.tema, datos?.nombre) : null; // memoria y temas que el modo ahorro deja fuera
             if (deAhorro !== null) return { accion, resultado: deAhorro };
             try { return { accion, resultado: V.consultarReglas(datos?.tema, datos?.nombre) }; }
             catch (err) { return { accion, resultado: String(err?.message || err), error: true }; }
@@ -2882,16 +2902,23 @@
       V.fijarAccionesDelTurno(acciones.map((a) => a.nombre + ": " + a.texto));
       const nivelT = await nivelAhora(); // lee mesa/config fresco (nivel y línea de la historia) antes de armar la entrada
       const entradaDM = construirEntrada(acciones, infoTurno, correccion);
+      conAhorro = ahorroEnMesa(); // se decide al empezar el turno: cambiarlo a mitad no afecta a este
       if (copia.combate) delete copia.combate.avisoAsalto; // el aviso del asalto anterior ya le llegó al DM en esta entrada
       consumo.entrada = tamanoEntrada(entradaDM);
       consumo.partes = desgloseEntrada;
       const alLlegar = ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* un fallo al pintar no debe romper la respuesta del DM */ } };
-      let res = null, fallidosAhorro = [];
-      if (V.OPTIMIZACION_USO.ahorro) {
+      let res = null, fallidosAhorro = [], respaldo = false;
+      if (conAhorro) {
         consumo.entrada = 0; consumo.partes = null; consumo.modo = "ahorro"; consumo.llamadas = 0;
-        const a = await turnoAhorro({ acciones, infoTurno, correccion, copia, motor, soloRegistro: (v) => { enRegistro = v; }, nivel: nivelT.nivel, signal: ctl.signal, onText: alLlegar, consumo });
+        let a = null;
+        try { a = await turnoAhorro({ acciones, infoTurno, correccion, copia, motor, soloRegistro: (v) => { enRegistro = v; }, nivel: nivelT.nivel, signal: ctl.signal, onText: alLlegar, consumo }); }
+        catch (e) {
+          // Si falla la primera decisión y aún no se ha tocado nada, el turno sigue por el camino de siempre.
+          if (ctl.signal.aborted || e?.code === "cancelled" || e?.code === "rate_limited" || llamadasTurno.length) throw e;
+          registrarError("dm", "modo ahorro: " + String(e?.message || e?.code || e), e);
+        }
         if (a) { res = a.res; fallidosAhorro = a.fallidos; }
-        else { consumo.entrada += tamanoEntrada(entradaDM); consumo.llamadas++; }
+        else { respaldo = true; consumo.entrada += tamanoEntrada(entradaDM); consumo.llamadas++; }
       }
       // El camino de siempre: una llamada con la herramienta «motor» (también es el respaldo del modo ahorro).
       res ??= await conCorte(sample(entradaDM, {
@@ -2904,6 +2931,7 @@
       let marca = V.secuencia.extraerMarca(res.text);
       marca.limpio = texto = V.limpiarNarracion(marca.limpio); // si el modelo copió los resultados del motor, no pasan al relato
       if (consumo.modo !== "ahorro") consumo.salida = (res.text || "").length;
+      else if (respaldo) consumo.salida += (res.text || "").length;
       // Red de seguridad: si el DM resolvió las tiradas pero terminó sin escribir la narración, se le pide una vez más (sin herramientas).
       if (texto.trim().length < 15 && !ctl.signal.aborted) {
         registrarError("dm", "el DM terminó el turno sin narración (se le pide de nuevo)", { code: "sin_narracion" });
@@ -2939,7 +2967,7 @@
       // Solo se repasa cuando el programa detecta algo que la narración cuenta y el DM no registró: sin pistas no hay segunda llamada.
       let pistas = $("repaso").checked && sample && !ctl.signal.aborted ? V.pistasDeRepaso(copia, { texto, llamadas: llamadasTurno, relojAntes }) : [];
       // Modo ahorro: solo las pistas fuertes (y los registros que fallaron), y un repaso de una sola llamada con lo mínimo.
-      if (V.OPTIMIZACION_USO.ahorro && $("repaso").checked && !ctl.signal.aborted) pistas = [...V.ahorro.pistasFuertes(pistas), ...fallidosAhorro];
+      if (conAhorro && $("repaso").checked && !ctl.signal.aborted) pistas = [...V.ahorro.pistasFuertes(pistas), ...fallidosAhorro];
       if (pistas.length) {
         consumo.repaso = true;
         const ctlR = new AbortController();
@@ -2949,7 +2977,7 @@
         try {
           const antesRepaso = llamadasTurno.length;
           enRepaso = true;
-          if (V.OPTIMIZACION_USO.ahorro) {
+          if (conAhorro) {
             const pedido = V.ahorro.promptRepasoMinimo(copia, { acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas });
             const rr = await conCorte(sample(pedido, { modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
             consumo.llamadas++; consumo.entrada += pedido.length;
@@ -3411,6 +3439,12 @@
     t1.append(fila("", "media", "p90"), fila("Entrada (car.)", num(r.entrada.media), num(r.entrada.p90)), fila("Salida (car.)", num(r.salida.media), num(r.salida.p90)), fila("Herramientas por turno", r.herramientas.media, r.herramientas.p90));
     if (r.vueltas.n) t1.append(fila("Vueltas de herramientas", r.vueltas.media, r.vueltas.p90), fila("Acciones por vuelta", r.vueltas.accionesPorVuelta, ""));
     cont.append(t1);
+    if (r.modos.ahorro.n) {
+      const t3 = document.createElement("table");
+      t3.append(fila("", "turnos", "entrada", "salida"));
+      for (const [k, titulo] of [["ahorro", "Con ahorro"], ["normal", "Sin ahorro"]]) t3.append(fila(titulo, r.modos[k].n, r.modos[k].n ? num(r.modos[k].entrada) : "—", r.modos[k].n ? num(r.modos[k].salida) : "—"));
+      cont.append(el("h4", "", "Con y sin modo ahorro (media por turno)"), t3);
+    }
     cont.append(el("h4", "", "Las 5 herramientas más llamadas"));
     if (r.top.length) { const ul = el("ul"); for (const x of r.top) ul.append(el("li", "", `${x.nombre}: ${x.total} llamadas en ${x.turnos} turnos`)); cont.append(ul); }
     else cont.append(el("p", "nota", "Los turnos antiguos no guardan qué herramientas se llamaron."));
@@ -3444,10 +3478,14 @@
   $("mapa-grande").addEventListener("click", (ev) => { const g = ev.target.closest?.(".lugar"); if (!g) return; if (g.classList.toggle("ver")) g.parentNode.appendChild(g); });
   $("cerrar-mapa").onclick = () => { $("velo-mapa").hidden = true; };
   $("velo-mapa").onclick = (ev) => { if (ev.target === $("velo-mapa")) $("velo-mapa").hidden = true; };
+  $("ahorro").onchange = () => {
+    if (!(puedeFijarNivel && !soloLectura && db)) { pintarNivel(); return; }
+    guardarConfig({ ahorro: $("ahorro").checked ? { on: true, por: nombre || "", ts: Date.now() } : undefined }).catch(() => pintarNivel());
+  };
   $("nivel").value = nivelLocal();
   $("nivel").onchange = () => {
     const fijo = puedeFijarNivel && !soloLectura && !!db;
-    if (!fijo && nivelMesa) { pintarNivel(); return; } // lo fija el dueño: el selector de los demás no cambia nada
+    if (!fijo && V.nivelEfectivo(nivelMesa, nivelLocal()).origen === "mesa") { pintarNivel(); return; } // lo fija el dueño: el selector de los demás no cambia nada
     anotar("velmora-nivel", $("nivel").value);
     if (fijo) {
       // El dueño cambia el nivel de TODA la mesa: se guarda en la base y cualquier pestaña lo lee antes de su siguiente turno.
@@ -3626,7 +3664,7 @@
     try {
       await vaciarMesa();
       // Importar también empieza otra historia: la línea de la anterior se vacía como en «Reiniciar» (el nivel y lo demás de mesa/config se conservan).
-      if (V.linea.textoGuardado(nivelMesa)) { try { await guardarConfig({ linea: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
+      if (V.linea.textoGuardado(nivelMesa) || nivelMesa?.ahorro) { try { await guardarConfig({ linea: undefined, ahorro: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
       const version = Math.max(Date.now(), versionEstado + 1);
       await reintentar(() => db.doc("mesa/estado").set({ ...run.estado, actualizado: version }));
       if (run.memoria) await reintentar(() => db.doc("mesa/memoria").set(run.memoria));
@@ -3676,7 +3714,7 @@
       } catch { /* si no se puede archivar, se reinicia igualmente */ }
       await vaciarMesa();
       // Una partida nueva por «Reiniciar» es una historia nueva: la línea de la anterior se vacía (el nivel y lo demás de mesa/config se conservan).
-      if (V.linea.textoGuardado(nivelMesa)) { try { await guardarConfig({ linea: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
+      if (V.linea.textoGuardado(nivelMesa) || nivelMesa?.ahorro) { try { await guardarConfig({ linea: undefined, ahorro: undefined }); } catch { /* si no se puede, la línea vieja sigue pendiente: el dueño la ve y la borra */ } }
       $("velo-reinicio").hidden = true;
       pintarFichas();
       pintar();

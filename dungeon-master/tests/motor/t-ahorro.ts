@@ -3,7 +3,7 @@
 // las firmas del registro usan campos que existen, la lectura de las respuestas aguanta texto sucio y el modo actual no se toca.
 import { nuevaPartida } from "../../src/estado.ts";
 import { ejecutar, herramientas } from "../../src/herramientas.ts";
-import { estadoParaDM, consultaDeEstado, bloqueSituacion } from "../../src/navegador.ts";
+import { estadoParaDM, consultaDeEstado, bloqueSituacion, resumenConsumo } from "../../src/navegador.ts";
 import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
 import { OPTIMIZACION_USO } from "../../src/fases.ts";
 import * as A from "../../src/ahorro.ts";
@@ -189,6 +189,46 @@ for (const e of datos.escenas) {
   t(/usa viajar/.test(A.faltaViajar(p, mover, []) ?? ""), "ubicacion sin viajar se rechaza");
   t(A.faltaViajar(p, mover, [{ accion: "viajar", datos: {} }]) === null && A.faltaViajar(p, [{ accion: "viajar", datos: {} }, ...mover], []) === null, "con viajar, vale");
   t(A.faltaViajar(p, [{ accion: "ubicacion", datos: { lugar: "Un sitio nuevo" } }], []) === null, "un sitio nuevo no se juzga");
+}
+
+// ---- 7. Órdenes explícitas: se cumplen; las horas de viaje son las del mapa; un recordatorio no se repite
+{
+  const p: any = nuevaPartida();
+  const E = (n: string, d: object) => ejecutar(n, d, p);
+  E("tiempo", { fijar: { dia: 2, hora: 8, minuto: 0 } });
+  E("ubicacion", { lugar: "Molino de Harnsel", region: "Aldenmar", tipo: "ruina" });
+  E("ubicacion", { lugar: "Puente de Orma", region: "Aldenmar", tipo: "camino", cerca_de: "Molino de Harnsel", direccion: "S", distancia: "pegado" });
+  E("ubicacion", { lugar: "Vado Hueco", region: "Aldenmar", tipo: "aldea", cerca_de: "Puente de Orma", direccion: "S", distancia: "pegado" });
+  E("ubicacion", { lugar: "Molino de Harnsel" });
+  const acciones = [{ nombre: "Ana", texto: "Nos ponemos en camino al Vado ahora mismo." }];
+  const e = A.escenaDe(p, acciones);
+  const ruta = A.rutaDe(p, e)!;
+  const horas = Math.round((ruta.km / 4.8) * 2) / 2;
+  const pedidas = [{ accion: "viajar", datos: { horas: 0.5, ritmo: "normal", terreno: "camino" } }, { accion: "ubicacion", datos: { lugar: "Vado Hueco" } }];
+  const c = A.corregirViaje(p, e, pedidas, acciones)!;
+  const v = c.find((x) => x.accion === "viajar")!.datos as any, u = c.find((x) => x.accion === "ubicacion")!.datos as any;
+  t(horas > A.JORNADA_H && v.horas === A.JORNADA_H && v.cita === acciones[0].texto, "viajar lleva las horas del mapa (una jornada) y la frase del jugador", `${horas} ${v.horas}`);
+  t(u.viajando_hacia === "Vado Hueco" && u.progreso > 0 && u.progreso < 1, "más de una jornada: quedan de camino", JSON.stringify(u));
+  const paso = A.corregirViaje(p, e, [pedidas[0], { accion: "ubicacion", datos: { lugar: "Puente de Orma" } }], acciones)!;
+  const km = Math.hypot(p.mapa.lugares[p.mapa.posicion].x - ruta.pasa[0].x, p.mapa.lugares[p.mapa.posicion].y - ruta.pasa[0].y);
+  t((paso[0].datos as any).horas === Math.round((km / 4.8) * 2) / 2 && (paso[1].datos as any).lugar === "Puente de Orma", "parar a mitad: las horas son hasta ahí", JSON.stringify(paso.map((x) => x.datos)));
+  const inventado = A.corregirViaje(p, e, [pedidas[0], { accion: "ubicacion", datos: { lugar: "Molino de Harnsel", viajando_hacia: "Vado Hueco", progreso: 0.04 } }], acciones)!;
+  t((inventado[0].datos as any).horas === A.JORNADA_H && (inventado[1].datos as any).progreso > 0.3, "un «progreso» salido de horas inventadas no vale", JSON.stringify(inventado.map((x) => x.datos)));
+  const sinParar = [{ nombre: "Ana", texto: "Vamos al Vado sin parar, aunque sea de noche." }];
+  const s2 = A.corregirViaje(p, A.escenaDe(p, sinParar), pedidas, sinParar)!;
+  t((s2[0].datos as any).horas === horas && (s2[1].datos as any).lugar === "Vado Hueco", "si dicen que no paran, llegan", JSON.stringify(s2.map((x) => x.datos)));
+  t(A.corregirViaje(p, A.escenaDe(p, [{ nombre: "Ana", texto: "Miro la rueda." }]), pedidas, []) === null, "sin orden de moverse no se toca nada");
+  const m: A.Memoria = { diario: "", anales: ["Día 2. Juraron no volver a cruzar el Puente de Orma de noche."], detalles: [], cronica: "" };
+  const antes = A.pesaAqui(p, e, m);
+  t(/juraron no volver a cruzar/i.test(antes) && !/ya recordado:/.test(antes), "sin recordatorio previo, sin marca");
+  t(/ya recordado: no lo repitas/.test(A.pesaAqui(p, e, m, "Bruna masculla que juraron no cruzar el puente de Orma cuando cae la noche.")), "lo ya recordado en la narración se marca");
+  for (const [que, texto] of [["decidir", A.sistemaDecidir(p, e)], ["narrar", A.sistemaNarrar(p, e, false)], ["pesa", antes]]) t(!/antes de que den el paso|resuelve solo hasta ese punto/.test(texto), `${que}: ya no frena una orden clara`);
+  t(/en este turno/.test(A.sistemaDecidir(p, e)) && /en este turno/.test(A.sistemaNarrar(p, e, false)), "las dos llamadas mandan cumplir la orden");
+}
+// ---- 8. Consumo: turnos con y sin ahorro
+{
+  const r = resumenConsumo([{ entrada: 100, salida: 10, modo: "ahorro" }, { entrada: 300, salida: 30 }, { entrada: 500, salida: 50 }]);
+  t(r.modos.ahorro.n === 1 && r.modos.ahorro.entrada === 100 && r.modos.normal.n === 2 && r.modos.normal.entrada === 400, "consumo: media de cada modo", JSON.stringify(r.modos));
 }
 
 console.log(`\n${ok} ok, ${mal} fallas`);

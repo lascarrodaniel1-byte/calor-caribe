@@ -276,8 +276,8 @@ export function recuperarAgotamiento(partida: Partida, p: Personaje): string {
 // ------------------------------------------------------------------ viaje
 export type Ritmo = "lento" | "normal" | "rapido";
 export type Terreno = "camino" | "abierto" | "dificil";
-const KM_H: Record<Ritmo, number> = { lento: 3.2, normal: 4.8, rapido: 6.4 };
-const FACTOR: Record<Terreno, number> = { camino: 1, abierto: 1, dificil: 0.5 };
+export const KM_H: Record<Ritmo, number> = { lento: 3.2, normal: 4.8, rapido: 6.4 };
+export const FACTOR: Record<Terreno, number> = { camino: 1, abierto: 1, dificil: 0.5 };
 
 export interface DatosViaje {
   horas: number;

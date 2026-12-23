@@ -304,6 +304,8 @@ function percentil(orden: number[], q: number): number {
 
 /** Un documento del registro de consumo (colección consumo/). Los campos nuevos (`uso`, `partes`, `vueltas`, `acc`) faltan en los documentos antiguos. */
 interface DocConsumo {
+  /** «ahorro» en los turnos narrados con el modo ahorro. */
+  modo?: string;
   entrada?: number; salida?: number; herramientas?: number; repaso?: boolean; sinNarracion?: boolean;
   /** Veces que se llamó a cada acción en el turno (las 12 más frecuentes). */
   uso?: Record<string, number>;
@@ -328,6 +330,8 @@ export function resumenConsumo(docs: DocConsumo[]): {
   vueltas: { n: number; media: number; p90: number; accionesPorVuelta: number };
   conRepaso: number;
   sinNarracion: number;
+  /** Turnos con modo ahorro y sin él, con la media de cada grupo. */
+  modos: Record<"ahorro" | "normal", { n: number; entrada: number; salida: number }>;
 } {
   const de = (campo: "entrada" | "salida") => {
     const v = docs.map((d) => Number(d[campo])).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
@@ -358,8 +362,13 @@ export function resumenConsumo(docs: DocConsumo[]): {
   const conV = docs.filter((d) => Number.isFinite(Number(d.vueltas)));
   const v = conV.map((d) => Number(d.vueltas)).sort((a, b) => a - b);
   const acc = conV.reduce((a, d) => a + (Number(d.acc) || 0), 0), vt = v.reduce((a, b) => a + b, 0);
+  const grupo = (g: DocConsumo[]) => {
+    const media = (campo: "entrada" | "salida") => (g.length ? Math.round(g.reduce((a, d) => a + (Number(d[campo]) || 0), 0) / g.length) : 0);
+    return { n: g.length, entrada: media("entrada"), salida: media("salida") };
+  };
   return {
     turnos: docs.length,
+    modos: { ahorro: grupo(docs.filter((d) => d.modo === "ahorro")), normal: grupo(docs.filter((d) => d.modo !== "ahorro")) },
     entrada: de("entrada"),
     salida: de("salida"),
     herramientasMedia: hMedia,
