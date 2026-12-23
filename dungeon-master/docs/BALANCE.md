@@ -1611,3 +1611,53 @@ Solo en partidas nuevas; las de la versión 2 conservan el 6. Mismo método (`--
 | Traspasos por 100 combates, 9 / 13 / 17 (semilla 1) | — | 190 / 32 / 108 | 153 / 20 / 79 |
 
 El tope nuevo quita como mucho 0,4 puntos de victorias. La Deuda al acabar sube 0,1-0,3. Lo que más cambia son los cobros en el nivel 9, que se doblan (sigue en menos de 5 por cada 100 combates): hay menos salida para la Deuda antes de llegar a 15.
+
+## 51. Subclases contra jefes (medición; no cambia ninguna regla)
+
+`tests/balance/simular.ts --jefes` (apagado por defecto; las demás tablas dan la misma salida). Grupo de 4 con la clase medida en el último puesto, dureza de partida nueva, veteranía curtido, 2 almas guardadas, tope de 40 asaltos (con 20, Kharoth dejaba muchos empates), n=1000 por celda, semillas 1 / 2 (ruido ±3,1). Jefes (se rotan por combate; la misma lista para todas las subclases), elegidos para que la clase base gane entre el 35 y el 70 %:
+
+| Nivel | Jefes |
+|---|---|
+| 5 | Hugin · Vaskar · La Madre de los Hambrientos |
+| 9 | El Juez Sin Ojos |
+| 13 | El Juez · Kharoth · Kuru |
+| 17 | Juez + Vaerth · Juez + Khosrau · Kharoth + Vaskar · Kharoth + Hugin (de dos en dos: ningún jefe solo deja margen) |
+
+**El simulador no usa** las habilidades de los jefes, sus acciones legendarias, rasgos activos ni guaridas; solo su línea de ataques. Quedan fuera, entre otras: Veredicto, Confesión, Dictar sentencia y Convocar (Juez); Aliento del sol muerto, Palabra del dios devorado y Presencia terrible (Kharoth); Danza de las cien heridas, Humo y Estocada (Kuru); Aullido y Desgarrar la garganta (Vaskar); Abrazo, Vómito y Marea (Madre); Robar esencia (Vaerth); golems, djinn y Remolino de acero (Khosrau); Orden de retirada (Hugin). Los jefes reales pegan bastante más.
+
+Victorias% semilla 1 / 2 (puntos frente a la base):
+
+| Segador | 5 | 9 | 13 | 17 |
+|---|---|---|---|---|
+| Sin subclase | 45,7 / 45,6 | 53,2 / 54,5 | 57,6 / 58,9 | 68,1 / 67,3 |
+| Filo | +0 / +0 | +2,5 / +0,4 | +0,5 / +1,5 | +2,7 / +2,4 |
+| Sembrador | +0 / +0 | −1,6 / −4,1 | +0,2 / −0,2 | +1,4 / +3,8 |
+| Pastor | **+9,9 / +8,3** | **+9,7 / +9,0** | +7,1 / +6,3 | +7,0 / +7,6 |
+| Acreedor | +0 / +0 | +3,1 / +2,8 | +4,0 / +3,3 | **+12,0 / +14,1** |
+
+| Flagelante | 5 | 9 | 13 | 17 |
+|---|---|---|---|---|
+| Sin subclase | 62,5 / 63,2 | 51,4 / 55,5 | 59,7 / 58,6 | 62,2 / 61,7 |
+| Merced | +0,6 / +0,6 | +3,7 / +4,1 | +5,7 / +5,4 | **+22,8 / +22,7** |
+| Yo astral | +0 / +0 | +10,8 / +5,0 | +4,7 / +5,6 | **+16,7 / +17,0** |
+| Dragón | +3,8 / +2,3 | +10,3 / +4,8 | +5,3 / +8,4 | **+20,6 / +20,1** |
+| Maestro borracho | +0 / +0 | +7,6 / +3,2 | +0,9 / +3,8 | +5,3 / +5,7 |
+| Borracho con `--oportunidad` (contra base con `--oportunidad`) | +3,5 / +2,3 | +6,6 / +7,8 | +4,9 / +5,2 | **+12,4 / +13,3** |
+
+PV restantes% (semilla 1), en el orden de las filas: Segador 5: 20 · 20 · 20 · 27 · 20; 9: 26 · 27 · 25 · 33 · 28; 13: 33 · 34 · 33 · 38 · 36; 17: 34 · 36 · 36 · 39 · 43. Flagelante 5: 33 · 34 · 33 · 36 · 33; 9: 25 · 28 · 31 · 30 · 28; 13: 33 · 38 · 36 · 38 · 34; 17: 24 · 49 · 37 · 39 · 28.
+
+**Fuera de ±8:** las tres primeras del Flagelante a nivel 17, el Acreedor a 17 y el Pastor a 5-9 (por poco). Ninguna de las del Filo o el Sembrador. A nivel 17 los combates duran 16-19 asaltos, así que lo que se repite cada asalto pesa más que en §47 y §50.
+
+**Propuestas (sin aplicar; semilla 1, nivel 17 salvo que se diga):**
+
+| Cambio probado | Antes | Después |
+|---|---|---|
+| Yo astral rango 4: Ráfaga 4d8 → 3d8 y 3 → 2 usos | +16,7 | +8,6 |
+| Acreedor: *Que pague la marca* 4d6 → 2d6 | +12,0 | +10,5 |
+| Acreedor: lo anterior y sin *Deuda afilada* | +12,0 | +5,9 |
+| Merced rango 4: un solo aliado, Bálsamo 3 → 2, Intercesión 2 → 1 | +22,8 | +18,2 |
+| Merced: lo anterior y Mano piadosa 2d6 → 1d8 | +22,8 | +15,1 (aún fuera) |
+| Dragón rango 4: golpe 1d8 → 1d6 y Aliento 2 → 1 uso | +20,6 | +16,6 (aún fuera) |
+| Pastor: sombra con 4 PV menos y menos daño (niveles 5 / 9 / 17) | +9,9 / +9,7 / +7,0 | +9,6 / +9,7 / +4,9 |
+
+En niveles bajos la sombra aporta porque el jefe gasta un ataque en ella (el simulador lo deja elegirla); sus PV casi no cuentan, así que a 5-9 no hay ajuste de cifras que lo cambie.
