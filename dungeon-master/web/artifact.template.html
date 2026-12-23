@@ -449,6 +449,42 @@
   .formulario .resumen { background: #00000012; border-radius: 3px; padding: 8px 10px; font-weight: 700; }
   .formulario .metodos { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
   .formulario .metodos label { display: inline-flex; gap: 6px; align-items: center; }
+  /* «Cómo jugar»: capítulos desplegables nativos */
+  .velo .capitulo { flex: none; border: 1px solid #6b4a2a88; border-radius: 4px; background: #ffffff26; }
+  .capitulo > summary, .pliegue > summary, .catalogo > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .capitulo > summary::-webkit-details-marker, .pliegue > summary::-webkit-details-marker, .catalogo > summary::-webkit-details-marker { display: none; }
+  .capitulo > summary::after, .pliegue > summary::after, .catalogo > summary::after { content: "▸"; color: #7a3a1a; flex: none; }
+  .capitulo[open] > summary::after, .pliegue[open] > summary::after, .catalogo[open] > summary::after { content: "▾"; }
+  .capitulo > summary { min-height: 48px; padding: 6px 12px; font: 400 21px/1.25 var(--f-letrero); color: #5a1d12; }
+  .capitulo[open] > summary { border-bottom: 1px solid #6b4a2a55; }
+  .capitulo > div { display: flex; flex-direction: column; gap: 10px; padding: 10px 12px 14px; }
+  .capitulo h3 { font-size: 19px; }
+  .velo .tutorial :focus-visible, .velo form.tutorial :focus-visible { outline: 3px solid #5a1d12; outline-offset: 2px; }
+
+  /* Vista previa de raza y clase (formulario de personaje) */
+  .formulario select { min-height: 44px; }
+  .catalogo > summary, .pliegue > summary { min-height: 44px; font-weight: 700; color: #5a1d12; }
+  .catalogo > summary { border: 1px dashed #6b4a2a; border-radius: 3px; padding: 4px 10px; }
+  .catalogo .lista { display: flex; flex-direction: column; gap: 6px; max-height: 16.5rem; overflow-y: auto; margin: 6px 0 0; padding: 3px; overscroll-behavior: contain; }
+  .opcion-vista { flex: none; display: block; width: 100%; min-height: 44px; text-align: left; cursor: pointer; background: #f4e8cc; color: var(--tinta); border: 1px solid #6b4a2a88; border-radius: 3px; padding: 6px 10px; font: 16px/1.3 var(--f-narracion); }
+  .opcion-vista b { display: block; color: #3a1f10; }
+  .opcion-vista[aria-pressed="true"] { border: 2px solid #5a1d12; background: #fbf1d8; }
+  .vista { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; scroll-margin: 8px; }
+  .vista:not(.vacia) { margin-bottom: 10px; border: 1px solid #6b4a2a88; border-left: 4px solid #7a3a1a; border-radius: 3px; background: #ffffff38; padding: 10px 12px; }
+  .vista.vacia { color: #5a4128; font-size: 15px; }
+  .vista h4 { margin: 0; font: 400 23px/1.2 var(--f-letrero); color: #5a1d12; }
+  .vista .linea { font-weight: 700; }
+  .vista .lore { font-style: italic; color: #4a2a14; }
+  .vista .destaca { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 14px; }
+  .vista .destaca span { border: 1px solid #7a3a1a88; border-radius: 99px; padding: 1px 9px; background: #7a3a1a14; }
+  .vista .pliegue { border-top: 1px solid #6b4a2a44; }
+  .vista .pliegue ul { list-style: none; padding: 0 0 6px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .vista .pliegue li b { color: #3a1f10; }
+  .vista .pliegue .resto summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: #5a1d12; font-size: 15px; text-decoration: underline; }
+  .vista .mirando { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #7a3a1a1f; border-radius: 3px; padding: 6px 8px; }
+  .vista .mirando span { flex: 1 1 100%; font-weight: 700; }
+  .vista .mirando .boton { min-height: 44px; }
+
   .boton.peligro { background: linear-gradient(180deg, #b8463c, var(--sangre) 55%, #6e1c17); color: #fbe9e2; border-color: #4a120e; text-shadow: none; box-shadow: inset 0 1px 0 #ffffff33, 0 2px 4px #0008; }
 
   @media (max-width: 800px) {
@@ -719,76 +755,174 @@
   <form id="form-tutorial" class="tutorial">
     <h2>Cómo se juega</h2>
     <p>El Dungeon Master es Claude: narra, interpreta a todos los personajes del mundo y aplica las reglas. Vosotros decidís qué hacen vuestros personajes.</p>
-    <ol>
-      <li><strong>Invita a tus amigos.</strong> En el menú <em>Compartir</em>, invítalos por su correo como <em>Editor</em> y desactiva el enlace público: con el enlace público, quien viene de fuera de tu organización solo puede mirar, no jugar. Cada uno necesita su propia cuenta de Claude con la sesión iniciada. Si alguien ve el aviso «solo lectura», es esto.</li>
-      <li><strong>Pon tu nombre.</strong> El tuyo de jugador, no el del personaje. Puedes cambiarlo abajo, en «Juegas como…».</li>
-      <li><strong>Pulsa «Que empiece la historia».</strong> La primera vez, Claude te pedirá permiso para narrar desde tu cuenta: acéptalo. No cuesta nada aparte de tu plan.</li>
-      <li><strong>Crea tu personaje con el formulario.</strong> Pulsa <strong>📜 Crear personaje</strong> y rellénalo de una vez: nombre, género, raza, clase, veteranía, personalidad, atributos (serie estándar o tiradas de <em>4d6kh3</em>, que hace la propia página) y trasfondo. Ves al momento tus atributos finales con el bono de raza y tus PV. Al enviarlo, el DM guarda la ficha tal cual y no te pregunta nada más.</li>
-      <li><strong>Escribe lo que hace tu personaje</strong> y pulsa Enter. Por ejemplo: <span class="ejemplo">«Me acerco a la barra, pido una cerveza negra y pregunto por el hombre sin ojos.»</span> Cuanto más concreto, mejor responde el DM.</li>
-      <li><strong>Lee la respuesta.</strong> La narración aparece en el pergamino; las tiradas, heridas y botín, en las placas de madera. Tu vida, notas de heridas, hemorragia e inventario están en <em>Fichas</em>, y dónde estáis, en el <em>mapa</em>, que el DM mueve cuando viajáis. En el <em>Diario de la aventura</em> queda el resumen de todo lo vivido.</li>
-    </ol>
-    <h3>Los atributos</h3>
-    <p>Cada atributo da un <strong>modificador</strong> (10-11 = +0; 12-13 = +1; 14-15 = +2; 16-17 = +3; 8-9 = −1…) que se suma a las tiradas que dependen de él. Tu raza ya suma bonos a algunos (por ejemplo, el Enano +2 CON y +1 FUE) y tu clase decide en cuáles eres bueno.</p>
-    <ul>
-      <li><strong>FUE (Fuerza):</strong> golpear fuerte con armas cuerpo a cuerpo (acierto y daño), empujar, trepar, levantar o romper cosas. Ojo: perder mucha sangre te la va drenando, y con la Fuerza a 3 o menos caes inconsciente.</li>
-      <li><strong>DES (Destreza):</strong> armas a distancia y ligeras, esquivar, sigilo y puntería. También decide la <strong>iniciativa</strong>: quién actúa primero en un combate, y con ello quién sorprende a quién.</li>
-      <li><strong>CON (Constitución):</strong> tus <strong>puntos de vida</strong> y lo que aguantas: resistir la infección y la Podre, el desangrado, los efectos de viales y pociones (y sus sobredosis) y el esfuerzo extremo. Casi todas las salvaciones «de aguante» son de CON.</li>
-      <li><strong>INT (Inteligencia):</strong> es la característica de magia del Hechicero y del Degollador. Además sirve para recordar saberes, investigar pistas, descifrar y deducir.</li>
-      <li><strong>SAB (Sabiduría):</strong> percepción e intuición: notar emboscadas y trampas, leer las intenciones del rival y no rendirte a la desesperación. Es la característica de magia del Mercenario, el Cazador de Brujas, el Flagelante y el Barbero-Cirujano, y la de medicina y supervivencia.</li>
-      <li><strong>CAR (Carisma):</strong> persuadir, intimidar, engañar y liderar; también la fuerza de voluntad frente al miedo y los poderes que doblegan la mente. Es la característica de magia del Berserker, el Caballero y el Segador, y la principal del Cantor de Pira.</li>
-    </ul>
-    <p>Cuando una clase tiene «competencia» en una salvación, la suma además de tu modificador. Consejo: sube primero la característica principal de tu clase, y luego CON, que sirve a todos.</p>
-    <h3>Cómo escribir tus acciones</h3>
-    <p>El DM lee tu texto tal cual. Cuanto más claro lo escribas, menos se confunde:</p>
-    <ul>
-      <li><strong>Di qué intentas, no cómo acaba.</strong> «Intento subir a Al-fero al carro» y no «subo a Al-fero y estamos a salvo». El resultado lo decide el DM con los dados.</li>
-      <li><strong>Usa los nombres de los personajes</strong> (Dal Tepes, Al-fero, Agmar), no los de los jugadores ni apodos como «el mago» o «el berserker». Con los enemigos, igual: «Hambriento 3», «Ysolt».</li>
-      <li><strong>Una intención por turno.</strong> Si encadenas varias cosas («primero a Dal, luego a Al-fero, y por último a mí»), el DM las resuelve una a una y se detiene en la primera que salga mal. Mejor una buena acción por turno.</li>
-      <li><strong>Separa lo que dices de lo que haces.</strong> El diálogo, con raya o comillas (—Sube, maldita sea—); lo que haces, en primera persona. Las dudas o comentarios fuera de personaje, entre doble paréntesis: ((¿tengo línea de visión?)).</li>
-      <li><strong>Concreta con qué, a quién y dónde:</strong> «ataco con el estoque al Hambriento 3, a la cabeza» o «vendo la hemorragia del brazo con las vendas». Usa solo lo que tienes en tu ficha.</li>
-      <li><strong>No actúes por otros jugadores.</strong> Si quieres que otro personaje haga algo, díselo con una frase («le grito a Agmar que corte la cuerda»); decidirá su jugador en su turno. Los PNJ sí puedes pedirles cosas, pero ellos pueden negarse.</li>
-      <li><strong>Escribe la acción ya pensada.</strong> Sin autocorrecciones a mitad de frase («no, mejor…») ni mayúsculas o insultos que no aportan; la urgencia se expresa con «rápido, sin detenerme a mirar».</li>
-      <li><strong>Cada habilidad usa su característica.</strong> Persuadir, engañar o intimidar es Carisma; percibir o curar, Sabiduría; saber o investigar, Inteligencia; sigilo y acrobacias, Destreza; trepar o forzar, Fuerza. Si propones otra («uso mi inteligencia para convencerle»), el DM te dirá que no influye y tirarás con la correcta. Tampoco se puede hacer lo que no tienes (un objeto que no llevas, un hechizo que no conoces) ni lo que queda fuera de alcance.</li>
-      <li><strong>Dónde y cuándo:</strong> el norte es siempre <em>arriba</em>, en el mapa y en el <strong>plano de la escena</strong> (a la derecha, bajo el mapa), que muestra en metros dónde está cada uno. La hora del mundo aparece con el mapa (🕒). Si el DM te sitúa mal («detrás del fuego» cuando estás delante), corrígele con el plano en la mano.</li>
-      <li><strong>Si el DM se equivoca</strong> (te confundió de personaje, inventó un dato o se olvidó de algo), usa <strong>Corregir al DM</strong> con una frase concreta: «Dije que agarraba al mago (Al-fero), no a Dal Tepes». Una corrección clara vale más que repetir la acción. Corregir no repite los dados ni evita lo ya ocurrido: la tirada solo se vuelve a hacer si el error era clave para ella (por ejemplo, tirabas contra el objetivo equivocado).</li>
-    </ul>
-        <h3>Combate, turnos y mundo</h3>
-    <ul>
-      <li><strong>Orden por iniciativa.</strong> En combate la barra de turnos muestra el orden (<em>Asalto N</em>): los jugadores como fichas y enemigos y PNJ apagados, con su estado (ileso, herido, malherido). El DM resuelve los turnos de los enemigos entre jugador y jugador y te da la palabra cuando te toca; bajo la barra ves cuántos turnos faltan, y si tienes la pestaña en segundo plano el título parpadea «⚔ ¡Tu turno!».</li>
-      <li><strong>Programa tu acción.</strong> Si escribes fuera de tu turno, queda como «⏳ Programada» (una por jugador; puedes editarla o cancelarla) y se envía sola cuando te llega la palabra, aunque cierres la página; si la situación cambia, el DM te lo dirá. En combate puedes dejar además una <strong>reacción preparada</strong> (una línea) que dura todo el combate.</li>
-      <li><strong>Movimiento y agua.</strong> Cada asalto te mueves lo que permite tu raza (9 m; el Enano, menos; Varg, Elfo y Draconiano, más), el doble si corres y la mitad si estás agotado o en el agua (salvo Tritones y criaturas acuáticas): el programa recorta el movimiento y avisa.</li>
-      <li><strong>Artes marciales.</strong> <strong>/artes</strong> muestra los siete estilos y los tuyos; se aprenden por clase, maestro o historia y sus técnicas se aplican solas.</li>
-      <li><strong>Estaciones y clima.</strong> El panel del mapa muestra la estación y el clima de hoy: el calor aviva la sed, el frío el hambre, la nieve frena los viajes y la lluvia favorece a los Tritones. Tu ficha indica cómo lo llevas según tu raza y clase.</li>
-    </ul>
-    <h3>Los dados</h3>
-    <ul>
-      <li><strong>Cuándo usarlo:</strong> solo cuando el DM te diga que tires tú («tira un d20 para trepar el muro») o para decidir algo entre vosotros. Normalmente no hace falta: el DM tira por ti cada ataque, prueba y salvación con dados reales, y verás el resultado en las placas de madera. Si tiras porque te lo pidió, el DM usará tu resultado.</li>
-      <li><strong>El d20</strong> es un dado de 20 caras, el que decide casi todo en D&amp;D: si aciertas un golpe, si convences a alguien, si esquivas una trampa. Al resultado se le suma tu bonificador (por ejemplo, +3 por tener Destreza 16) y se compara con una dificultad: CD 10 es fácil, 15 media y 20 muy difícil. En un ataque, un 20 natural siempre acierta y es crítico y un 1 natural siempre falla; en una prueba o una salvación no hay resultados automáticos: cuenta el total frente a la dificultad (solo las salvaciones contra la muerte tienen sus propios 1 y 20).</li>
-      <li><strong>Los dados</strong> los tira el DM por vosotros (el resultado sale en la mesa). Al crear el personaje, el formulario tiene su propio botón para tirar 4d6kh3 (lanza 4 dados de 6 caras y se queda con los 3 más altos) y el DM tira antes el don arcano de cada personaje nuevo. Si queréis tirar a mano, escribid <strong>/tirar 1d20</strong>.</li>
-      <li><strong>Cuándo usarlo:</strong> al crear tu personaje, si eliges tirar tus atributos en vez de usar la serie fija (15, 14, 13, 12, 10, 8). Pulsa el botón <strong>seis veces</strong>, una por atributo, y dile al DM dónde quieres cada número (por ejemplo, el 16 en Fuerza y el 8 en Carisma). Salen valores de 3 a 18; tirar es más arriesgado que la serie fija, pero puede darte un personaje excepcional.</li>
-      <li>Todos los de la mesa ven tus tiradas: nadie puede hacer trampa.</li>
-    </ul>
-    <h3>En combate</h3>
-    <ul>
-      <li><strong>En tu turno</strong> te mueves, haces una acción (atacar, esquivar, correr, retirarte, ayudar a un aliado, prepararte, esconderte, usar un objeto) y, una vez por asalto, puedes reaccionar. Dilo claro: «esquivo», «me retiro hacia el norte», «ayudo a Brenna a atacar al bandido».</li>
-      <li><strong>Esquivar</strong> hace más difícil que te golpeen; <strong>retirarte</strong> evita que el enemigo te ataque de oportunidad al alejarte; <strong>ayudar</strong> da ventaja al próximo ataque de un aliado.</li>
-      <li><strong>Agarrar, empujar y cobertura:</strong> puedes intentar agarrar, derribar o apartar a un enemigo (prueba de Atletismo contra su Atletismo o Acrobacias), y ponerte a cubierto (+2 o +5 a tu defensa).</li>
-      <li><strong>Condiciones</strong> como cegado, asustado, envenenado, derribado o paralizado tienen efectos reales: desventajas, ventajas para los enemigos o perder el turno. En tu ficha verás lo que significan.</li>
-      <li><strong>A 0 PV</strong> caes inconsciente y empiezas a tirar <em>salvaciones contra muerte</em> cada asalto (tres éxitos te estabilizan, tres fallos te matan; cada golpe que recibes en el suelo es un fallo). Un compañero puede <strong>estabilizarte</strong> con Medicina, y cualquier curación te despierta.</li>
-      <li><strong>Experiencia:</strong> el DM reparte puntos al terminar combates y desafíos; cuando llegues al siguiente umbral tu ficha lo avisa y subes de nivel (más vida, más competencia, rasgos de clase y, en algunos niveles, un aumento de característica).</li>
-    </ul>
-    <h3>Bueno saberlo</h3>
-    <ul>
-      <li><strong>Arriba, bajo la cabecera,</strong> tenéis siempre a la vista el <strong>🎯 Objetivo</strong> del grupo y el <strong>➡ Ahora</strong>: el siguiente paso concreto. Si lo veis desfasado, decídselo al DM.</li>
-      <li><strong>La historia va por arcos.</strong> Cada historia (un encargo, un misterio, un enemigo) tiene su <em>inicio</em>, su <em>nudo</em> y su <em>desenlace</em>, y el DM las lleva hasta el final: verás avisos 📖 cuando un arco se abre, se complica o se cierra. Los PNJ no se quedan parados cuando os vais: siguen a lo suyo y de vez en cuando os llegará el eco de lo que hacen, siempre con vosotros como protagonistas.</li>
-      <li><strong>Si el DM se equivoca,</strong> pulsa «↩ Corregir al DM» bajo su última respuesta (o escribe <em>/corregir</em> y lo que falló): se borra esa respuesta con todos sus efectos y se repite tu acción con tu corrección (los dados que salieron se conservan, salvo que el error fuera clave para la tirada).</li>
-      <li><strong>Se juega por turnos.</strong> Arriba del cuadro de texto ves el orden: cada uno actúa cuando le toca, el DM responde a esa acción y le pasa la palabra al siguiente. Mientras esperas puedes ir escribiendo tu acción; se envía cuando te toque. Si te toca y no quieres hacer nada, pulsa «Pasar turno»; si alguien se ha ido, cualquiera puede saltar su turno. Quien prefiera el desorden de antes puede desmarcar «Jugar por turnos» en el lateral (entonces las acciones esperan en cola y el DM las resuelve juntas).</li>
-      <li>Mientras el DM narra, la vela de arriba titila. Si se queda quieta y hay acciones en cola, pulsa «Que el DM responda».</li>
-      <li>Arriba eliges el DM: <em>Rápido</em> (el que menos uso gasta, para el día a día), <em>Equilibrado</em> o <em>Profundo</em> (narra mejor en los momentos importantes, pero gasta más y puede tardar un par de minutos).</li>
-      <li>La hemorragia importa: quien sangra pierde 1 PV por asalto hasta que alguien la detenga con vendas, Medicina o magia curativa. Pedid ayuda sin demora.</li>
-      <li>La magia es rara y siempre cobra un precio: calor, aliento, sangre, cordura o años de vida. El Hechicero es el único mago de verdad: estudió en una escuela de hechicería (solo entran nobles y ricos, y todas tienen licencia de la Inquisición), domina un tipo de magia —fuego, hielo, viento, agua, tierra, oscuridad, luz…— y aprende hasta tres con el nivel. Antes de crear a cada personaje, el DM tira un d20 para ver si nace con un don arcano: un 19 es el don físico (un cuerpo prodigioso) y un 20, el don mágico. Con el don mágico, el Hechicero domina todos los tipos y comprende cualquier hechizo con solo verlo. Un guerrero solo sabe magia si nace con el don mágico (es raro) o si llega a élite y la aprende en la historia. Los catalizadores (como la Piedra de brasa) y el bastón del hechicero pagan por ti.</li>
-      <li>«/tirar» lo ven todos; «Razas y clases», «Viales», «Artes marciales» y «Ayuda» solo los ves tú.</li>
-    </ul>
+    <details class="capitulo" id="cap-primeros" open>
+      <summary>Primeros pasos</summary>
+      <div>
+        <ol>
+          <li><strong>Invita a tus amigos.</strong> En el menú <em>Compartir</em>, invítalos por su correo como <em>Editor</em> y desactiva el enlace público: con el enlace público, quien viene de fuera de tu organización solo puede mirar, no jugar. Cada uno necesita su propia cuenta de Claude con la sesión iniciada. Si alguien ve el aviso «solo lectura», es esto.</li>
+          <li><strong>Pon tu nombre.</strong> El tuyo de jugador, no el del personaje. Puedes cambiarlo abajo, en «Juegas como…».</li>
+          <li><strong>Pulsa «Que empiece la historia».</strong> La primera vez, Claude te pedirá permiso para narrar desde tu cuenta: acéptalo. No cuesta nada aparte de tu plan.</li>
+          <li><strong>Crea tu personaje con el formulario.</strong> Pulsa <strong>📜 Crear personaje</strong> y rellénalo de una vez: nombre, género, raza, clase, veteranía, personalidad, atributos (serie estándar o tiradas de <em>4d6kh3</em>, que hace la propia página) y trasfondo. Al elegir raza y clase ves su vista previa, y con «Comparar» puedes mirar las demás sin cambiar tu elección. Ves al momento tus atributos finales y tus PV. Al enviarlo, el DM guarda la ficha tal cual y no te pregunta nada más.</li>
+          <li><strong>Escribe lo que hace tu personaje</strong> y pulsa Enter. Por ejemplo: <span class="ejemplo">«Me acerco a la barra, pido una cerveza negra y pregunto por el hombre sin ojos.»</span> Cuanto más concreto, mejor responde el DM.</li>
+          <li><strong>Lee la respuesta.</strong> La narración aparece en el pergamino; las tiradas, heridas y botín, en las placas de madera. Tu vida, notas de heridas, hemorragia e inventario están en <em>Fichas</em>, y dónde estáis, en el <em>mapa</em>, que el DM mueve cuando viajáis. En el <em>Diario de la aventura</em> queda el resumen de todo lo vivido.</li>
+        </ol>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-turno">
+      <summary>Tu turno y tus acciones</summary>
+      <div>
+        <ul>
+          <li><strong>Se juega por turnos.</strong> Arriba del cuadro de texto ves el orden: cada uno actúa cuando le toca, el DM responde a esa acción y le pasa la palabra al siguiente. Mientras esperas puedes ir escribiendo tu acción; se envía cuando te toque. Si te toca y no quieres hacer nada, pulsa «Pasar turno»; si alguien se ha ido, cualquiera puede saltar su turno. Quien prefiera el desorden de antes puede desmarcar «Jugar por turnos» en el lateral (entonces las acciones esperan en cola y el DM las resuelve juntas).</li>
+          <li><strong>Orden por iniciativa.</strong> En combate la barra de turnos muestra el orden (<em>Asalto N</em>): los jugadores como fichas y enemigos y PNJ apagados, con su estado (ileso, herido, malherido). El DM resuelve los turnos de los enemigos entre jugador y jugador y te da la palabra cuando te toca; bajo la barra ves cuántos turnos faltan, y si tienes la pestaña en segundo plano el título parpadea «⚔ ¡Tu turno!».</li>
+          <li><strong>Programa tu acción.</strong> Si escribes fuera de tu turno, queda como «⏳ Programada» (una por jugador; puedes editarla o cancelarla) y se envía sola cuando te llega la palabra, aunque cierres la página; si la situación cambia, el DM te lo dirá. En combate puedes dejar además una <strong>reacción preparada</strong> (una línea) que dura todo el combate.</li>
+        </ul>
+        <h3>Cómo escribir tus acciones</h3>
+        <p>El DM lee tu texto tal cual. Cuanto más claro lo escribas, menos se confunde:</p>
+        <ul>
+          <li><strong>Di qué intentas, no cómo acaba.</strong> «Intento subir a Al-fero al carro» y no «subo a Al-fero y estamos a salvo». El resultado lo decide el DM con los dados.</li>
+          <li><strong>Usa los nombres de los personajes</strong> (Dal Tepes, Al-fero, Agmar), no los de los jugadores ni apodos como «el mago» o «el berserker». Con los enemigos, igual: «Hambriento 3», «Ysolt».</li>
+          <li><strong>Una intención por turno.</strong> Si encadenas varias cosas («primero a Dal, luego a Al-fero, y por último a mí»), el DM las resuelve una a una y se detiene en la primera que salga mal. Mejor una buena acción por turno.</li>
+          <li><strong>Separa lo que dices de lo que haces.</strong> El diálogo, con raya o comillas (—Sube, maldita sea—); lo que haces, en primera persona. Las dudas o comentarios fuera de personaje, entre doble paréntesis: ((¿tengo línea de visión?)).</li>
+          <li><strong>Concreta con qué, a quién y dónde:</strong> «ataco con el estoque al Hambriento 3, a la cabeza» o «vendo la hemorragia del brazo con las vendas». Usa solo lo que tienes en tu ficha.</li>
+          <li><strong>No actúes por otros jugadores.</strong> Si quieres que otro personaje haga algo, díselo con una frase («le grito a Agmar que corte la cuerda»); decidirá su jugador en su turno. Los PNJ sí puedes pedirles cosas, pero ellos pueden negarse.</li>
+          <li><strong>Escribe la acción ya pensada.</strong> Sin autocorrecciones a mitad de frase («no, mejor…») ni mayúsculas o insultos que no aportan; la urgencia se expresa con «rápido, sin detenerme a mirar».</li>
+          <li><strong>Cada habilidad usa su característica.</strong> Persuadir, engañar o intimidar es Carisma; percibir o curar, Sabiduría; saber o investigar, Inteligencia; sigilo y acrobacias, Destreza; trepar o forzar, Fuerza. Si propones otra («uso mi inteligencia para convencerle»), el DM te dirá que no influye y tirarás con la correcta. Tampoco se puede hacer lo que no tienes (un objeto que no llevas, un hechizo que no conoces) ni lo que queda fuera de alcance.</li>
+          <li><strong>Dónde y cuándo:</strong> el norte es siempre <em>arriba</em>, en el mapa y en el <strong>plano de la escena</strong> (a la derecha, bajo el mapa), que muestra en metros dónde está cada uno. La hora del mundo aparece con el mapa (🕒). Si el DM te sitúa mal («detrás del fuego» cuando estás delante), corrígele con el plano en la mano.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-dados">
+      <summary>Atributos y dados</summary>
+      <div>
+        <h3>Los atributos</h3>
+        <p>Cada atributo da un <strong>modificador</strong> (10-11 = +0; 12-13 = +1; 14-15 = +2; 16-17 = +3; 8-9 = −1…) que se suma a las tiradas que dependen de él. Tu raza ya suma bonos a algunos (por ejemplo, el Varg +2 FUE y +1 CON) y tu clase decide en cuáles eres bueno.</p>
+        <ul>
+          <li><strong>FUE (Fuerza):</strong> golpear fuerte con armas cuerpo a cuerpo (acierto y daño), empujar, trepar, levantar o romper cosas. Ojo: perder mucha sangre te la va drenando, y con la Fuerza a 3 o menos caes inconsciente.</li>
+          <li><strong>DES (Destreza):</strong> armas a distancia y ligeras, esquivar, sigilo y puntería. También decide la <strong>iniciativa</strong>: quién actúa primero en un combate, y con ello quién sorprende a quién.</li>
+          <li><strong>CON (Constitución):</strong> tus <strong>puntos de vida</strong> y lo que aguantas: resistir la infección y la Podre, el desangrado, los efectos de viales y pociones (y sus sobredosis) y el esfuerzo extremo. Casi todas las salvaciones «de aguante» son de CON.</li>
+          <li><strong>INT (Inteligencia):</strong> es la característica de magia del Hechicero y del Degollador. Además sirve para recordar saberes, investigar pistas, descifrar y deducir.</li>
+          <li><strong>SAB (Sabiduría):</strong> percepción e intuición: notar emboscadas y trampas, leer las intenciones del rival y no rendirte a la desesperación. Es la característica de magia del Mercenario, el Cazador de Brujas, el Flagelante y el Barbero-Cirujano, y la de medicina y supervivencia.</li>
+          <li><strong>CAR (Carisma):</strong> persuadir, intimidar, engañar y liderar; también la fuerza de voluntad frente al miedo y los poderes que doblegan la mente. Es la característica de magia del Berserker, el Caballero y el Segador, y la principal del Cantor de Pira.</li>
+        </ul>
+        <p>Cuando una clase tiene «competencia» en una salvación, la suma además de tu modificador. Consejo: sube primero la característica principal de tu clase, y luego CON, que sirve a todos.</p>
+        <h3>Los dados</h3>
+        <ul>
+          <li><strong>Cuándo usarlo:</strong> solo cuando el DM te diga que tires tú («tira un d20 para trepar el muro») o para decidir algo entre vosotros. Normalmente no hace falta: el DM tira por ti cada ataque, prueba y salvación con dados reales, y verás el resultado en las placas de madera. Si tiras porque te lo pidió, el DM usará tu resultado.</li>
+          <li><strong>El d20</strong> es un dado de 20 caras, el que decide casi todo en D&amp;D: si aciertas un golpe, si convences a alguien, si esquivas una trampa. Al resultado se le suma tu bonificador (por ejemplo, +3 por tener Destreza 16) y se compara con una dificultad: CD 10 es fácil, 15 media y 20 muy difícil. En un ataque, un 20 natural siempre acierta y es crítico y un 1 natural siempre falla; en una prueba o una salvación no hay resultados automáticos: cuenta el total frente a la dificultad (solo las salvaciones contra la muerte tienen sus propios 1 y 20).</li>
+          <li><strong>Los dados los tira el DM</strong> por vosotros (el resultado sale en la mesa). Si queréis tirar a mano, escribid <strong>/tirar 1d20</strong>. Todos los de la mesa ven tus tiradas: nadie puede hacer trampa.</li>
+          <li><strong>Al crear tu personaje,</strong> si eliges tirar tus atributos en vez de usar la serie fija (15, 14, 13, 12, 10, 8), pulsa «🎲 Tirar los dados» en el formulario: tira 4d6kh3 seis veces (4 dados de 6 caras, se quedan los 3 más altos) y tú repartes los seis números. Salen valores de 3 a 18: es más arriesgado que la serie fija, pero puede darte un personaje excepcional. Antes de cada personaje nuevo, el DM tira además el don arcano.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-combate">
+      <summary>Combate</summary>
+      <div>
+        <ul>
+          <li><strong>En tu turno</strong> te mueves, haces una acción (atacar, esquivar, correr, retirarte, ayudar a un aliado, prepararte, esconderte, usar un objeto) y, una vez por asalto, puedes reaccionar. Dilo claro: «esquivo», «me retiro hacia el norte», «ayudo a Brenna a atacar al bandido».</li>
+          <li><strong>Esquivar</strong> hace más difícil que te golpeen; <strong>retirarte</strong> evita que el enemigo te ataque de oportunidad al alejarte; <strong>ayudar</strong> da ventaja al próximo ataque de un aliado.</li>
+          <li><strong>Agarrar, empujar y cobertura:</strong> puedes intentar agarrar, derribar o apartar a un enemigo (prueba de Atletismo contra su Atletismo o Acrobacias), y ponerte a cubierto (+2 o +5 a tu defensa).</li>
+          <li><strong>Condiciones</strong> como cegado, asustado, envenenado, derribado o paralizado tienen efectos reales: desventajas, ventajas para los enemigos o perder el turno. En tu ficha verás lo que significan.</li>
+          <li><strong>Movimiento y agua.</strong> Cada asalto te mueves lo que permite tu raza (9 m; el Enano, menos; Varg, Elfo y Draconiano, más), el doble si corres y la mitad si estás agotado o en el agua (salvo Tritones y criaturas acuáticas): el programa recorta el movimiento y avisa.</li>
+          <li><strong>Artes marciales.</strong> <strong>/artes</strong> muestra los siete estilos y los tuyos; se aprenden por clase, maestro o historia y sus técnicas se aplican solas.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-oportunidad">
+      <summary>Ataques de oportunidad</summary>
+      <div>
+        <p>Si alguien que tienes pegado se aparta sin cuidado, le puedes soltar un golpe aunque no sea tu turno. Eso es un <strong>ataque de oportunidad</strong>. Y a ti te lo pueden hacer igual.</p>
+        <h3>Cuándo ocurre</h3>
+        <ul>
+          <li>Cuando <strong>sales del alcance</strong> de un enemigo sin haberte retirado. Moverte a su alrededor sin alejarte no cuenta. Correr no te protege.</li>
+          <li>El alcance normal es de <strong>1,5 m</strong>: tenerlo al lado. Las <strong>armas largas</strong> (alabarda, pica, guadaña, látigo, urumi, cadenas…) amenazan hasta <strong>3 m</strong>. Con una lanza corriente puedes atacar a 3 m, pero no amenazas a esa distancia.</li>
+          <li>Algunas criaturas grandes llegan más lejos, y los brazos astrales de un Flagelante también. Si dudas, pregunta al DM.</li>
+          <li>El programa mide las distancias en el plano de la escena y avisa al DM, que decide si el enemigo aprovecha.</li>
+        </ul>
+        <h3>Cuesta la reacción</h3>
+        <ul>
+          <li>Cada uno tiene <strong>una reacción por asalto</strong>. El ataque de oportunidad la gasta, y vuelve en el asalto siguiente. Si ya la usaste en otra cosa, no puedes.</li>
+          <li>Es <strong>un solo golpe cuerpo a cuerpo</strong>, aunque en tu turno ataques dos veces.</li>
+          <li>No puede hacerlo quien está incapacitado (aturdido, paralizado, inconsciente…) ni, en el primer asalto, quien fue sorprendido.</li>
+        </ul>
+        <h3>Cómo evitarlo</h3>
+        <ul>
+          <li><strong>Retírate.</strong> Es tu acción: ese turno no atacas, pero te mueves sin que te golpeen. Si atacas después, pierdes la protección.</li>
+          <li>El <strong>Degollador</strong>, desde el nivel 4, se retira como acción adicional: ataca primero y retírate después.</li>
+          <li>Algunos se mueven sin provocar: el maestro de la <em>Danza marchita</em> (Cien pasos), el Flagelante <em>Maestro borracho</em> y el <em>Paso entre tumbas</em> del Segador.</li>
+          <li>Si el enemigo ya gastó su reacción este asalto, puedes irte sin peligro.</li>
+        </ul>
+        <h3>Tú también puedes</h3>
+        <p>Si un enemigo huye de tu lado, ese golpe es tuyo: dilo. No hace falta prepararlo, aunque puedes dejarlo escrito como <strong>reacción preparada</strong>. La dote <em>Centinela</em> además lo deja clavado en el sitio (velocidad 0).</p>
+        <h3>Ejemplo</h3>
+        <ul>
+          <li>Escribes <span class="ejemplo">«Corro hasta la puerta».</span> El bandido que tenías al lado gasta su reacción y te ataca mientras te vas.</li>
+          <li>Escribes <span class="ejemplo">«Me retiro hacia la puerta».</span> Llegas sin que te golpee, pero ese turno no atacas.</li>
+          <li>Escribes <span class="ejemplo">«Si el bandido intenta huir, le hago un ataque de oportunidad».</span> Cuando se aleje, golpeas una vez y gastas tu reacción.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-heridas">
+      <summary>Heridas, muerte y descansos</summary>
+      <div>
+        <ul>
+          <li><strong>A 0 PV</strong> caes inconsciente y empiezas a tirar <em>salvaciones contra muerte</em> cada asalto (tres éxitos te estabilizan, tres fallos te matan; cada golpe que recibes en el suelo es un fallo). Un compañero puede <strong>estabilizarte</strong> con Medicina, y cualquier curación te despierta.</li>
+          <li>La hemorragia importa: quien sangra pierde 1 PV por asalto hasta que alguien la detenga con vendas, Medicina o magia curativa. Pedid ayuda sin demora.</li>
+          <li><strong>Descanso corto</strong> (1 hora): tienes un dado de golpe por nivel y gastas los que quieras para recuperar PV (se suma tu CON); también vuelven algunos rasgos.</li>
+          <li><strong>Descanso largo</strong> (8 horas): recuperas todos los PV y la mitad de tus dados de golpe, y vuelven los usos de tus rasgos. Ningún descanso detiene una hemorragia, y mientras sangres no te cura: véndate primero.</li>
+          <li><strong>Hambre y sed:</strong> el tiempo corre. Sin beber desde hace 12 h tienes sed; sin comer unos días, hambre. Come y bebe antes de que te pese en las tiradas.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-magia">
+      <summary>Magia</summary>
+      <div>
+        <ul>
+          <li>La magia es rara y siempre cobra un precio: calor, aliento, sangre, cordura o años de vida. El Hechicero es el único mago de verdad: estudió en una escuela de hechicería (solo entran nobles y ricos, y todas tienen licencia de la Inquisición), domina un tipo de magia —fuego, hielo, viento, agua, tierra, oscuridad, luz…— y aprende hasta tres con el nivel. Antes de crear a cada personaje, el DM tira un d20 para ver si nace con un don arcano: un 19 es el don físico (un cuerpo prodigioso) y un 20, el don mágico. Con el don mágico, el Hechicero domina todos los tipos y comprende cualquier hechizo con solo verlo. Un guerrero solo sabe magia si nace con el don mágico (es raro) o si llega a élite y la aprende en la historia. Los catalizadores (como la Piedra de brasa) y el bastón del hechicero pagan por ti.</li>
+          <li>Otras clases tienen magia propia, más corta: el <strong>Druida</strong> invoca, el <strong>Artificiero</strong> infunde objetos y el <strong>Segador</strong> paga con almas. Lo ves en su vista previa.</li>
+          <li>La curación divina deja <strong>Ceniza</strong>: vetas grises, frío y sueños raros. Con mucha, los muertos te tratan como a uno de los suyos.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-progreso">
+      <summary>Tu personaje y su progreso</summary>
+      <div>
+        <ul>
+          <li><strong>Experiencia:</strong> el DM reparte puntos al terminar combates y desafíos; cuando llegues al siguiente umbral tu ficha lo avisa y subes de nivel (más vida, más competencia, rasgos de clase y, en algunos niveles, un aumento de característica).</li>
+          <li>Pulsa cualquier cosa de tu ficha (clase, rasgo, objeto, «nv.») para ver qué hace y qué te dará cada nivel.</li>
+          <li><strong>Subclases:</strong> en las partidas nuevas, el Flagelante y el Segador eligen una en el nivel 3. Se elige una sola vez y no se cambia.</li>
+          <li><strong>Votos:</strong> en las partidas nuevas puedes prometer algo a la magia a cambio de una ventaja. Hace falta un pergamino o grimorio de voto, o alguien que sepa de magia. Romper la promesa deja una maldición hasta que la expíes.</li>
+          <li><strong>Pergaminos:</strong> en las partidas nuevas, el Hechicero y el Druida pueden aprender hechizos de pergaminos que encuentren. Estudiarlos lleva tiempo y puede fallar; con el don arcano mágico basta leerlos.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-mundo">
+      <summary>El mundo</summary>
+      <div>
+        <ul>
+          <li><strong>Arriba, bajo la cabecera,</strong> tenéis siempre a la vista el <strong>🎯 Objetivo</strong> del grupo y el <strong>➡ Ahora</strong>: el siguiente paso concreto. Si lo veis desfasado, decídselo al DM.</li>
+          <li><strong>La historia va por arcos.</strong> Cada historia (un encargo, un misterio, un enemigo) tiene su <em>inicio</em>, su <em>nudo</em> y su <em>desenlace</em>, y el DM las lleva hasta el final: verás avisos 📖 cuando un arco se abre, se complica o se cierra. Los PNJ no se quedan parados cuando os vais: siguen a lo suyo y de vez en cuando os llegará el eco de lo que hacen, siempre con vosotros como protagonistas.</li>
+          <li><strong>Estaciones y clima.</strong> El panel del mapa muestra la estación y el clima de hoy: el calor aviva la sed, el frío el hambre, la nieve frena los viajes y la lluvia favorece a los Tritones. Tu ficha indica cómo lo llevas según tu raza y clase.</li>
+          <li><strong>Viajes y mapa:</strong> el DM mueve vuestro punto en el mapa al viajar. El tiempo pasa en el camino, así que llevad comida y agua.</li>
+          <li><strong>Fama:</strong> lo que haces se cuenta. En las partidas nuevas, cuanto más se hable de ti, para bien o para mal, más gente vendrá a buscarte.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="capitulo" id="cap-preguntas">
+      <summary>Preguntas frecuentes</summary>
+      <div>
+        <h3>El DM se ha equivocado</h3>
+        <p><strong>Si el DM se equivoca,</strong> pulsa «↩ Corregir al DM» bajo su última respuesta (o escribe <em>/corregir</em> y lo que falló): se borra esa respuesta con todos sus efectos y se repite tu acción con tu corrección (los dados que salieron se conservan, salvo que el error fuera clave para la tirada).</p>
+        <p>Sirve para errores de bulto (personajes confundidos, datos inventados). Di una frase concreta: «Dije que agarraba al mago (Al-fero), no a Dal Tepes». No repite los dados salvo que el error fuera clave para la tirada.</p>
+        <h3>El DM no responde</h3>
+        <p>Mientras el DM narra, la vela de arriba titila. Si se queda quieta y hay acciones en cola, pulsa «Que el DM responda».</p>
+        <h3>¿Qué DM elijo?</h3>
+        <p>Arriba eliges el DM: <em>Rápido</em> (el que menos uso gasta, para el día a día), <em>Equilibrado</em> o <em>Profundo</em> (narra mejor en los momentos importantes, pero gasta más y puede tardar un par de minutos).</p>
+        <h3>¿Quién ve lo que pido?</h3>
+        <p>«/tirar» lo ven todos; «Razas y clases», «Viales», «Artes marciales» y «Ayuda» solo los ves tú.</p>
+        <h3>Veo «solo lectura»</h3>
+        <p>Pide al dueño que te invite como <em>Editor</em> por tu correo (mira «Primeros pasos»).</p>
+      </div>
+    </details>
     <div class="botonera">
       <button class="boton" type="submit">Entendido, a la mesa</button>
     </div>
@@ -3413,11 +3547,56 @@
   const FM = V.formulario;
   const DF = FM.DATOS_FORMULARIO;
   const ATR = FM.ATRIBUTOS;
-  const form = { construido: false, metodo: "estandar", pool: [...DF.serie], tirado: false };
+  const form = { construido: false, metodo: "estandar", pool: [...DF.serie], tirado: false, mirando: { raza: "", clase: "" } };
   const opcion = (valor, texto) => { const o = document.createElement("option"); o.value = valor; o.textContent = texto; return o; };
   const numAzar = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return 1 + (a[0] % n); };
   const tirar4d6kh3 = () => { const d = [numAzar(6), numAzar(6), numAzar(6), numAzar(6)].sort((a, b) => b - a); return d[0] + d[1] + d[2]; };
   const fmod = (v) => { const m = FM.mod(v); return m >= 0 ? "+" + m : String(m); };
+
+  // La vista previa de una raza o clase con lo que tendrá de verdad en ESTA partida (sus interruptores). Solo se rehace si cambia qué se mira, para no plegar lo que el jugador abrió.
+  function pintarVista(tipo) {
+    const caja = $("pj-" + tipo + "-ayuda"), elegida = $("pj-" + tipo).value;
+    if (form.mirando[tipo] === elegida) form.mirando[tipo] = "";
+    const nombreVista = form.mirando[tipo] || elegida;
+    const p = partida || {};
+    const clave = [nombreVista, elegida, p.reglas_razas, p.reglas_armadura, p.reglas_clases, p.reglas_subclases, p.reglas_segador].join("|");
+    if (caja.dataset.clave === clave) return;
+    caja.dataset.clave = clave;
+    $("pj-" + tipo + "-catalogo").querySelectorAll(".opcion-vista").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.nombre === nombreVista)));
+    caja.textContent = "";
+    const v = nombreVista && (tipo === "raza" ? V.vista.vistaRaza : V.vista.vistaClase)(nombreVista, p);
+    caja.className = "vista" + (v ? "" : " vacia");
+    const el = (etiqueta, texto, clase) => { const e = document.createElement(etiqueta); if (texto) e.textContent = texto; if (clase) e.className = clase; return e; };
+    if (!v) { caja.textContent = `Elige una ${tipo} o toca «Comparar» para mirarlas una a una.`; return; }
+    if (form.mirando[tipo]) {
+      const m = el("div", "", "mirando");
+      m.append(el("span", `👀 Solo estás mirando. ${elegida ? "Tu elección sigue siendo: " + elegida + "." : "Aún no has elegido."}`));
+      const si = el("button", "Elegir " + v.nombre, "boton"); si.type = "button";
+      si.onclick = () => { form.mirando[tipo] = ""; $("pj-" + tipo).value = v.nombre; $("pj-" + tipo).dispatchEvent(new Event("change", { bubbles: true })); $("pj-" + tipo).focus(); };
+      const no = el("button", elegida ? "Volver a " + elegida : "Cerrar la vista", "boton sobrio"); no.type = "button";
+      no.onclick = () => { form.mirando[tipo] = ""; pintarVista(tipo); $("pj-" + tipo).focus(); };
+      m.append(si, no); caja.append(m);
+    }
+    caja.append(el("h4", v.nombre), el("p", v.linea, "linea"), el("p", v.lore, "lore"));
+    const d = el("div", "", "destaca"); d.append(el("b", "Destaca en:"), ...v.destaca.map((x) => el("span", x))); caja.append(d);
+    v.datos.forEach((x) => caja.append(el("p", x)));
+    v.notas.forEach((x) => caja.append(el("p", x, "nota-vista")));
+    const pliegue = (titulo, filas) => {
+      if (!filas.length) return;
+      const det = el("details", "", "pliegue"), ul = el("ul");
+      filas.forEach((f) => ul.append(f));
+      det.append(el("summary", titulo), ul); caja.append(det);
+    };
+    const fila = (negrita, texto) => { const li = el("li"); if (negrita) li.append(el("b", negrita)); if (texto) li.append(document.createTextNode((negrita ? (/[.:]$/.test(negrita) ? " " : ": ") : "") + texto)); return li; };
+    pliegue(tipo === "raza" ? `Rasgos (${v.habilidades.length})` : `Habilidades de nivel 1 (${v.habilidades.length})`, v.habilidades.map((h) => {
+      const li = fila(h.nombre, h.breve);
+      if (h.resto) { const r = el("details", "", "resto"); r.append(el("summary", "Leer el resto"), el("div", h.resto)); li.append(r); }
+      return li;
+    }));
+    pliegue("Lo que ganas al subir de nivel", v.niveles.map((n) => fila("Nivel " + n.nivel, n.texto)));
+    pliegue(`Subclases (${v.subclases.length})`, v.subclases.map((x) => fila(x.nombre, x.texto)));
+    pliegue(tipo === "raza" ? "Más sobre este pueblo" : "Más sobre el oficio", v.mas.map((x) => fila("", x)));
+  }
 
   function construirFormulario() {
     if (form.construido) return;
@@ -3445,12 +3624,26 @@
     genSel.addEventListener("change", () => { genOtro.hidden = genSel.value !== "__otro"; if (!genOtro.hidden) genOtro.focus(); });
     gen.append(genEt, genSel, genOtro);
     raiz.append(gen);
-    const fila1 = document.createElement("div"); fila1.className = "fila";
-    fila1.append(
-      campo("pj-raza", "Raza", select("pj-raza", DF.razas.map((r) => [r.nombre, `${r.nombre} (${r.bonos})`]), "Elige…"), true),
-      campo("pj-clase", "Clase", select("pj-clase", DF.clases.map((c) => [c.nombre, c.nombre]), "Elige…"), true),
-    );
-    raiz.append(fila1);
+    // Raza y clase: el desplegable elige; «Comparar» deja mirar cualquiera sin cambiar lo elegido; la vista previa enseña la que se mira o la elegida.
+    for (const [tipo, etiqueta, lista, textoDe] of [["raza", "Raza", DF.razas, (r) => `${r.nombre} (${r.bonos})`], ["clase", "Clase", DF.clases, (c) => c.nombre]]) {
+      const caja = campo("pj-" + tipo, etiqueta, select("pj-" + tipo, lista.map((x) => [x.nombre, textoDe(x)]), "Elige…"));
+      const cat = document.createElement("details"); cat.className = "catalogo"; cat.id = "pj-" + tipo + "-catalogo";
+      const tit = document.createElement("summary"); tit.textContent = `Comparar las ${lista.length} ${tipo === "raza" ? "razas" : "clases"}`;
+      const ul = document.createElement("div"); ul.className = "lista";
+      for (const x of lista) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "opcion-vista"; b.dataset.nombre = x.nombre; b.setAttribute("aria-pressed", "false");
+        const n = document.createElement("b"); n.textContent = x.nombre;
+        const l = document.createElement("span"); l.textContent = (tipo === "raza" ? V.vista.vistaRaza(x.nombre) : V.vista.vistaClase(x.nombre)).linea;
+        b.append(n, l);
+        b.onclick = () => { form.mirando[tipo] = x.nombre; pintarVista(tipo); $("pj-" + tipo + "-ayuda").scrollIntoView({ block: "nearest" }); };
+        ul.append(b);
+      }
+      cat.append(tit, ul);
+      const vp = document.createElement("div"); vp.id = "pj-" + tipo + "-ayuda";
+      caja.append(cat, vp);
+      raiz.append(caja);
+      $("pj-" + tipo).addEventListener("change", () => { form.mirando[tipo] = ""; });
+    }
     const avisoDraco = document.createElement("p"); avisoDraco.className = "ayuda aviso-raza"; avisoDraco.id = "pj-aviso-draco"; avisoDraco.hidden = true; raiz.append(avisoDraco);
     // Subespecie (solo el Tritón de las Mareas; obligatoria si lo elige): cambia la fisonomía y da un rasgo de combate y otro de utilidad, no los atributos.
     raiz.append(campo("pj-subespecie", "Subespecie del Tritón", select("pj-subespecie", DF.subespecies.lista.map((x) => [x.id, x.nombre]), "Elige…"), true));
@@ -3553,15 +3746,12 @@
       Array.from($("pj-raza").options).forEach((o) => { const r = DF.razas.find((x) => x.nombre === o.value); if (r) o.textContent = `${r.nombre} (${verRazas >= 3 ? r.bonosV3 : verRazas >= 2 ? r.bonosV2 : razasNuevas ? r.bonosNuevos : r.bonos})`; });
       const raza = DF.razas.find((r) => r.nombre === $("pj-raza").value);
       const clase = DF.clases.find((c) => c.nombre === $("pj-clase").value);
-      const rasgosRaza = raza && (razasNuevas ? raza.rasgosNuevos : raza.rasgos);
-      $("pj-raza-ayuda").textContent = raza ? raza.descripcion + (rasgosRaza && rasgosRaza.length ? "\n\nRasgos: " + rasgosRaza.join(" · ") : "") : "";
-      $("pj-raza-ayuda").style.whiteSpace = "pre-line";
+      pintarVista("raza"); pintarVista("clase");
       const esTriton = $("pj-raza").value === DF.subespecies.raza;
       $("pj-subespecie").parentElement.hidden = !esTriton;
       const sub = esTriton ? DF.subespecies.lista.find((x) => x.id === $("pj-subespecie").value) : null;
       $("pj-subespecie-ayuda").textContent = !esTriton ? "" : sub ? `${sub.aspecto} Combate: ${sub.combate} Utilidad: ${sub.utilidad}` : "Obligatoria: elige tu subespecie. No cambia los atributos; da un cambio de fisonomía, un rasgo de combate y otro de utilidad.";
       const armaduraNueva = !!(partida && partida.reglas_armadura); // reforma de armaduras: solo las partidas nuevas
-      $("pj-clase-ayuda").textContent = clase ? `Dado de golpe d${clase.dado} · atributo principal ${clase.principal}. Equipo inicial: ${armaduraNueva ? clase.equipoNuevo : clase.equipo}${armaduraNueva ? " " + clase.armaduraNueva : clase.armadura ? " " + clase.armadura : ""}${clase.nota ? " " + clase.nota : ""}` : "";
       // El estilo depende de la clase: al cambiarla se rehace la lista (el Flagelante lleva el Haemajitsu fijo).
       const selE = $("pj-estilo");
       if (form.claseEstilo !== $("pj-clase").value) {

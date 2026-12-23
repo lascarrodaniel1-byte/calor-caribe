@@ -79,17 +79,33 @@ const NOTA_ARMADURA_GENERAL = "Armadura: ligera y media y escudos; la pesada no 
 
 /** Nota de la ayuda de la clase (lo que cambia al crear el personaje). */
 const NOTA_CLASE: Record<string, string> = {
-  Flagelante: "En una partida nueva, a partir del nivel 3 elegirás una subclase (Merced, Yo astral, Dragón ascendente o Maestro borracho); la fija el DM con modificar_personaje {subclase}.",
+  Flagelante: "En una partida nueva, a partir del nivel 3 elegirás una subclase (Merced, Yo astral, Dragón ascendente o Maestro borracho), una sola vez.",
   Segador: "Recolector de almas de Neter (CAR): guadaña de hueso y descarga de fuerza que suman Deuda con el dios; en una partida nueva conservas las almas de quien muere, desde el nivel 7 puedes quemarlas y en el 3 eliges subclase (Filo de la siega, Sembrador, Pastor de sombras o Acreedor) una sola vez.",
   [CLASE_CANTOR]: "+1 CAR de clase (CAR hasta 22). Elige un instrumento (narrativo; se guarda en el inventario) y 2 habilidades con Pericia (competencia doble). Armas muy ligeras y cuero, sin escudo. Su voz mueve la actitud de la gente y, desde el nivel 7, aprende unos pocos hechizos prestados (Secretos mágicos). No lo puede ser el Draconiano de Hollín.",
   Druida: "Invocador del páramo (SAB). Llama a un espíritu elemental (2 espacios de conjuro) o a una bestia (1) que lucha a tu lado (1 invocado, 2 desde el nivel 7), les das órdenes con la acción adicional y los curas con Tejer savia. Tus espacios de conjuro (2 al empezar; vuelven con el descanso largo) pagan hechizos e invocaciones. Sabes 2 hechizos elementales de una lista corta: en una partida nueva los eliges aquí. Cuero, rodela, bastón y honda; sin metal. Competencias: Naturaleza, Supervivencia, Trato con animales, Medicina y Percepción.",
   Artificiero: "Ingeniero de reliquias (INT). Infusiones: marcas objetos del grupo con un plano (arma de ceniza, escudo de pulsos…) hasta el descanso largo. Tu autómata de ceniza golpea con tu acción adicional y, desde el nivel 5, se funde contigo como armadura. Artefactos con usos: Granada, Ancla, Pulso, Torreta y Reparar. En una partida nueva tu magia de apoyo es fija (Piel de hierro y Vigor de ceniza). Competencias: Arcanos, Historia, Investigación, Juego de manos y herramientas de ingeniero, más 2 a elegir aquí. Cuero tachonado, escudo, martillo de guerra y ballesta.",
 };
 
+/** Restricción de armadura de la clase según la partida (`nueva` = con la reforma de armaduras). */
+export const armaduraDeClase = (clase: string, nueva: boolean): string => (nueva ? NOTA_ARMADURA_NUEVA[clase] ?? NOTA_ARMADURA_GENERAL : NOTA_ARMADURA_CLASE[clase] ?? "");
+
+/** La nota de la clase sin hablar de «partidas nuevas»: dice solo lo que tendrá el personaje de ESTA partida (sus interruptores). */
+export function notaDeClase(clase: string, i: { reglas_segador?: number; reglas_subclases?: number; reglas_clases?: number }): string {
+  const nota = NOTA_CLASE[clase] ?? "";
+  if (clase === "Flagelante") return (i.reglas_subclases ?? 0) >= 1 ? "A partir del nivel 3 eliges una subclase, una sola vez." : "";
+  if (clase === "Segador") {
+    const v = i.reglas_segador ?? 0;
+    return `${nota.slice(0, nota.indexOf(";"))}.${v >= 1 ? " Conservas las almas de quien muere y, desde el nivel 7, puedes quemarlas." : ""}${v >= 2 ? " En el nivel 3 eliges subclase, una sola vez." : ""}`;
+  }
+  if (clase === "Druida") return nota.replace("en una partida nueva los eliges aquí", i.reglas_clases ? "los eliges aquí" : "te los guarda el DM");
+  if (clase === "Artificiero") return nota.replace("En una partida nueva tu magia de apoyo es fija (Piel de hierro y Vigor de ceniza). ", i.reglas_clases ? "Tu magia de apoyo es fija (Piel de hierro y Vigor de ceniza). " : "");
+  return nota;
+}
+
 export const DATOS_FORMULARIO = {
   generos: GENEROS.map((g) => ({ id: g.id, nombre: g.nombre })),
   razas: RAZAS.map((r) => ({ nombre: r.nombre, bonos: r.atributos, valores: bonosDeRaza(r.atributos), bonosNuevos: atributosDeRaza(r.nombre, r.atributos, 1), valoresNuevos: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 1)), bonosV2: atributosDeRaza(r.nombre, r.atributos, 2), valoresV2: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 2)), bonosV3: atributosDeRaza(r.nombre, r.atributos, 3), valoresV3: bonosDeRaza(atributosDeRaza(r.nombre, r.atributos, 3)), descripcion: r.descripcion, rasgos: r.rasgos, rasgosNuevos: rasgosDeRaza(r.nombre, r.rasgos, 1) })),
-  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: NOTA_ARMADURA_NUEVA[c.nombre] ?? NOTA_ARMADURA_GENERAL, mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: NOTA_ARMADURA_CLASE[c.nombre] ?? "" })),
+  clases: CLASES.map((c) => ({ nombre: c.nombre, dado: c.dadoGolpe, principal: c.principal, equipo: c.equipo, equipoNuevo: c.equipoNuevo ?? c.equipo, armaduraNueva: armaduraDeClase(c.nombre, true), mago: c.nombre === "Hechicero", valores: bonosDeClase(c.nombre), nota: NOTA_CLASE[c.nombre] ?? "", armadura: armaduraDeClase(c.nombre, false) })),
   personalidades: Object.entries(PERSONALIDADES).map(([nombre, p]) => ({ nombre, nota: p.nota })),
   veteranias: VETERANIAS.map((v) => ({ nombre: v, nota: DESCRIPCION_VETERANIA[v] ?? "" })),
   /** Solo el Cantor de Pira: instrumento inicial (uno) y habilidades con Pericia (dos, entre las de oficio; por defecto Persuasión y Engaño). */
