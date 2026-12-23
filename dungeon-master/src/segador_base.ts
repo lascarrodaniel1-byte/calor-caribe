@@ -2,11 +2,11 @@
 import type { Personaje } from "./estado.js";
 
 import { nvl } from "./niveles.js";
-import { AYUDA_SUB_SEGADOR, textoSubSegador } from "./segador_subclases_base.js";
+import { AYUDA_SUB_SEGADOR, conTopeTraspaso, textoSubSegador } from "./segador_subclases_base.js";
 export const esSegador = (p: Personaje) => p.clase === "Segador";
 
-/** Versión de las reglas del Segador que reciben las partidas NUEVAS (`reglas_segador`, docs/SEGADOR.md): 1 reglas nuevas, 2 además las subclases (docs/SEGADOR_SUBCLASES.md). Sin el campo, todo sigue como era: `normalizarPartida` nunca lo activa ni lo sube. */
-export const VERSION_REGLAS_SEGADOR = 2;
+/** Versión de las reglas del Segador que reciben las partidas NUEVAS (`reglas_segador`, docs/SEGADOR.md): 1 reglas nuevas, 2 además las subclases (docs/SEGADOR_SUBCLASES.md), 3 el Acreedor traspasa como mucho 3 de Deuda por combate (antes 6). Sin el campo, todo sigue como era: `normalizarPartida` nunca lo activa ni lo sube. */
+export const VERSION_REGLAS_SEGADOR = 3;
 /** ¿Segador con las reglas nuevas? */
 export const segadorNuevo = (p: { clase: string; reglas_segador?: number }): boolean => p.clase === "Segador" && (p.reglas_segador ?? 0) >= 1;
 
@@ -208,3 +208,5 @@ export const AYUDA_SEGADOR: Record<string, string> = {
   "Guardia de hueso": "Decláralo y tu reacción quita 1d10 + CAR al siguiente golpe que te haga daño. Deuda 1 cuando se activa.",
   ...AYUDA_SUB_SEGADOR,
 };
+/** Las mismas ayudas con las cifras de SU partida (el tope de Deuda traspasada depende de la versión). */
+export const ayudaSegador = (p: { reglas_segador?: number }): Record<string, string> => ({ ...AYUDA_SEGADOR, "Traspasar la deuda": conTopeTraspaso(p, AYUDA_SEGADOR["Traspasar la deuda"]) });

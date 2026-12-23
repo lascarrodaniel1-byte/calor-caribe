@@ -95,7 +95,7 @@ import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
-import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad } from "./combate.js";
+import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
 import { ATRIBUTOS, competencia, signo, valor } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
@@ -1217,16 +1217,20 @@ function buscar(partida: Partida, nombre: string): Personaje {
 }
 
 function enEscena(partida: Partida, nombre: string): EstadoJefe {
-  const n = nombre.toLowerCase();
-  const todos = Object.values(partida.jefes);
-  const j = partida.jefes[nombre] ?? todos.find((x) => x.nombre.toLowerCase() === n) ?? todos.find((x) => x.nombre.toLowerCase().includes(n));
+  const j = criaturaEnEscena(partida, nombre);
   if (!j) throw new Error(`${nombre} no está en escena. En escena: ${Object.keys(partida.jefes).join(", ") || "nadie"}`);
   return j;
+}
+
+/** El nombre completo de quien ataca o recibe: los ganchos del ataque (plano, víctima, Siega…) comparan nombres. Si no está, se deja como vino. */
+function nombreCompleto(partida: Partida, nombre: string): string {
+  try { return localizarCombatiente(partida, nombre).nombre; } catch (e) { if (e instanceof NombreAmbiguo) throw e; return nombre; }
 }
 
 /** Un ataque completo: comprueba el alcance real en el plano, lo resuelve y, si la criatura cae, la retira de escena. */
 /** Si el ataque falla (objetivo fuera de alcance, daño mal escrito…), no se gasta nada: ni la acción adicional, ni la ayuda, ni la reserva. */
 function ataqueCompleto(partida: Partida, e: DatosAtaque): ResultadoAtaque {
+  e = { ...e, atacante: nombreCompleto(partida, e.atacante), objetivo: nombreCompleto(partida, e.objetivo) };
   const turnos = partida.combate?.turnos ? JSON.parse(JSON.stringify(partida.combate.turnos)) : undefined;
   const reservas = Object.values(partida.personajes).map((p) => [p, p.juramento?.reserva] as const);
   try {
@@ -1863,7 +1867,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "habilidad_criatura": {
         const e = validado.data as z.infer<typeof esquemas.habilidad_criatura>;
-        const j = e.habilidad_nueva ? Object.values(partida.jefes).find((x) => x.nombre.toLowerCase().includes(e.criatura.toLowerCase())) : enEscena(partida, e.criatura);
+        const j = e.habilidad_nueva ? criaturaEnEscena(partida, e.criatura) : enEscena(partida, e.criatura);
         const h =
           e.habilidad_nueva ??
           j?.definicion.habilidades.find((x) => x.nombre.toLowerCase() === (e.habilidad ?? "").toLowerCase());

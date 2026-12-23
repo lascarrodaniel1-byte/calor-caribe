@@ -1,7 +1,7 @@
 // Cantor de Pira (Bardo): Inspiración bárdica y Canto. Oficio de juglar, no magia: sin tributo ni Ceniza. La voz es su límite: no canta quien está
 // incapacitado, a 0 PV o sin voz, y no lo oye quien está ensordecido o con los oídos tapados. Detalle y números: docs/BARDO.md.
 import type { Partida, Personaje } from "./estado.js";
-import { condsDe, localizar } from "./combate.js";
+import { condsDe, localizar, NombreAmbiguo } from "./combate.js";
 import { bajoElCanto, cdCanto, intentarRecuperar } from "./canto.js";
 import { estadoPorDano, ESTADO_DISONANCIA } from "./estados.js";
 import { olvidarEstado } from "./estados_base.js";
@@ -62,7 +62,7 @@ export function inspirar(partida: Partida, p: Personaje, objetivo: string | unde
     return d && d.metros > alcance ? `${nombre} está a ${Math.round(d.metros)} m: no oye a ${p.nombre} (alcance ${alcance} m).` : null;
   };
   let c: ReturnType<typeof localizar> | undefined;
-  try { c = localizar(partida, objetivo); } catch { c = undefined; }
+  try { c = localizar(partida, objetivo); } catch (e) { if (e instanceof NombreAmbiguo) throw e; c = undefined; }
   if (c?.tipo === "criatura") throw new Error(`${c.nombre} es una criatura, no un aliado al que inspirar.`);
   if (c?.tipo === "pj") {
     const a = c.p;

@@ -18,7 +18,7 @@ import { ALDESCANSAR, RECURSOS_DINAMICOS, type DefRecurso } from "./recursos.js"
 import { competencia, mod, signo, valor } from "./reglas.js";
 import { pagarDeuda } from "./segador.js";
 import { pagoPorMuerte, segadorNuevo } from "./segador_base.js";
-import { AJUSTE_SUB_SEGADOR, NOMBRES_SUB_SEGADOR, buscarSubSegador, esSub, puedeElegirSubSegador, rangoSeg, subSegadorDe } from "./segador_subclases_base.js";
+import { AJUSTE_SUB_SEGADOR, NOMBRES_SUB_SEGADOR, buscarSubSegador, esSub, puedeElegirSubSegador, rangoSeg, subSegadorDe, topeTraspaso } from "./segador_subclases_base.js";
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const cdSub = (p: Personaje) => 8 + competencia(p) + mod(valor(p, "car"));
@@ -242,15 +242,15 @@ function traspasar(partida: Partida, p: Personaje, opcion: string | undefined): 
   if (!p.marca || !enemigoVivo(partida, p.marca.nombre)) throw new Error(`${p.nombre} no tiene a ningún enemigo marcado en pie.`);
   const t = turnoDe(partida, p.nombre);
   if (t.traspaso) throw new Error(`${p.nombre} ya traspasó Deuda este asalto.`);
-  const { traspaso, topeTraspaso } = AJUSTE_SUB_SEGADOR;
+  const { traspaso } = AJUSTE_SUB_SEGADOR, tope = topeTraspaso(p);
   const pide = opcion === undefined || opcion.trim() === "" ? traspaso : Number(opcion);
   if (!Number.isInteger(pide) || pide < 1 || pide > traspaso) throw new Error(`${R_TRASPASO}: opcion de 1 a ${traspaso}.`);
-  const n = Math.min(pide, p.deuda ?? 0, topeTraspaso - (p.traspasado ?? 0));
-  if (n <= 0) throw new Error((p.deuda ?? 0) <= 0 ? `${p.nombre} no tiene Deuda que traspasar.` : `${p.nombre} ya traspasó ${topeTraspaso} puntos en este combate (el tope).`);
+  const n = Math.min(pide, p.deuda ?? 0, tope - (p.traspasado ?? 0));
+  if (n <= 0) throw new Error((p.deuda ?? 0) <= 0 ? `${p.nombre} no tiene Deuda que traspasar.` : `${p.nombre} ya traspasó ${tope} puntos en este combate (el tope).`);
   t.traspaso = true;
   p.deuda = (p.deuda ?? 0) - n;
   p.traspasado = (p.traspasado ?? 0) + n;
-  return `⛓ ${p.nombre} traspasa ${n} de Deuda a ${p.marca.nombre} (le queda ${p.deuda}; ${p.traspasado}/${topeTraspaso} en este combate). ${herirMarca(partida, p, n)}`;
+  return `⛓ ${p.nombre} traspasa ${n} de Deuda a ${p.marca.nombre} (le queda ${p.deuda}; ${p.traspasado}/${tope} en este combate). ${herirMarca(partida, p, n)}`;
 }
 
 // ------------------------------------------------------------------ gancho de usar_recurso

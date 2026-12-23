@@ -136,7 +136,7 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
       const i = (p.muestras ?? []).findIndex((m) => norm(m) === norm(d.objetivo!));
       if (i < 0) throw new Error(`${p.nombre} no tiene sangre de ${d.objetivo}: primero tomar_sangre (hay que herirlo).`);
       if (pa.hojas < 1) throw new Error(`${p.nombre} no tiene hojas de runas.`);
-      try { localizar(partida, p.muestras![i]); } catch { throw new Error(`${p.muestras![i]} ya no está en escena: la muestra de sangre se queda guardada y la hoja, sin gastar.`); }
+      try { localizar(partida, p.muestras![i], true); } catch { throw new Error(`${p.muestras![i]} ya no está en escena: la muestra de sangre se queda guardada y la hoja, sin gastar.`); }
       pa.hojas -= 1;
       const nombre = p.muestras![i];
       p.muestras!.splice(i, 1);

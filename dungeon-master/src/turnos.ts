@@ -298,7 +298,7 @@ export function ordenDeCombate(partida: Partida, presentes: string[], controles:
   const out: EntradaCombate[] = [];
   for (const o of c.orden) {
     let cb: Combatiente;
-    try { cb = localizar(partida, o.nombre); } catch { continue; } // ya no está en escena
+    try { cb = localizar(partida, o.nombre, true); } catch { continue; } // ya no está en escena
     const inc = efectos(condsDe(cb));
     const sorprendido = n === 1 && !!c.sorprendidos?.some((s) => igual(s, cb.nombre));
     if (cb.tipo === "pj") {
@@ -541,7 +541,7 @@ export function estadoReaccion(partida: Partida, jugador: string): "libre" | "ga
   let suyos = 0, enPie = 0;
   for (const o of c.orden) {
     let cb: Combatiente;
-    try { cb = localizar(partida, o.nombre); } catch { continue; }
+    try { cb = localizar(partida, o.nombre, true); } catch { continue; }
     if (cb.tipo !== "pj" || !cb.p.jugador || sinTildes(cb.p.jugador) !== sinTildes(jugador)) continue;
     suyos++;
     if (cb.p.condiciones.includes("muerto") || cb.p.pv <= 0 || efectos(condsDe(cb)).incapacitado) continue;

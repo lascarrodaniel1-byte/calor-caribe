@@ -30,8 +30,8 @@ export function rumbo(a: { x: number; y: number }, b: { x: number; y: number }):
   return { dir: DIRECCIONES[Math.round(((ang + 360) % 360) / 45) % 8], metros: r1(Math.hypot(dx, dy)) };
 }
 
-const palabras = (t: string) => ` ${sinTildes(t).split(/[^a-z0-9]+/).filter(Boolean).join(" ")} `;
-const numeros = (t: string) => (t.match(/\d+/g) ?? []).join(" ");
+export const palabras = (t: string) => ` ${sinTildes(t).split(/[^a-z0-9]+/).filter(Boolean).join(" ")} `;
+export const numeros = (t: string) => (t.match(/\d+/g) ?? []).join(" ");
 
 /** Nombre canónico (personaje por su nombre o su jugador) y tipo del que se coloca. */
 function identificar(partida: Partida, nombre: string): { nombre: string; tipo: Punto["tipo"] } {
@@ -81,6 +81,9 @@ function buscar(partida: Partida, plano: Plano, nombre: string): { clave?: strin
   });
   return cands.length > 1 ? { varios: cands } : { clave: cands[0] };
 }
+
+/** La clave del plano a la que se refiere un nombre (nombre corto o de jugador incluidos), si es una sola. */
+export const claveDePunto = (partida: Partida, nombre: string): string | undefined => (partida.plano ? buscar(partida, partida.plano, nombre).clave : undefined);
 
 /** Como buscar, para las órdenes del DM: un nombre ambiguo es un error que dice quién está. */
 function localizarPunto(partida: Partida, plano: Plano, nombre: string): string | undefined {

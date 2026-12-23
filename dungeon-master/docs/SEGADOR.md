@@ -31,6 +31,10 @@ Guadaña de Neter (acción adicional para invocarla y despedirla; CAR, 1d10 cort
 
 Niveles reales en el código con `nvl()`: 4 = `nvl(2)`, 7 = `nvl(5)`, 11 = `nvl(9)`, 13 = `nvl(11)`, 15 = `nvl(13)`, 17 = `nvl(15)`.
 
+## Decisiones confirmadas (usuario)
+
+- **Avatar de la cosecha:** Deuda base **5**, que a su nivel pesa ×2 (10 reales).
+
 ## Interpretaciones (a confirmar)
 
 - **Siega ancha** se prepara antes de golpear; el segundo golpe es un ataque completo (con su tirada), no cuenta para el Ataque adicional, y el uso y la Deuda solo se gastan si hay segundo enemigo. Si no se nombra, el más cercano al Segador (a 3 m).

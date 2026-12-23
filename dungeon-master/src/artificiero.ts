@@ -212,7 +212,7 @@ export function pasarAsaltoTorreta(partida: Partida): string[] {
     const t = p.torreta;
     if (!t) continue;
     let c: Combatiente | undefined;
-    try { c = localizar(partida, t.objetivo); } catch { c = undefined; }
+    try { c = localizar(partida, t.objetivo, true); } catch { c = undefined; }
     if (!c || !vivoC(c) || p.pv <= 0) { delete p.torreta; out.push(`🗼 La torreta de ${p.nombre} se queda sin blanco y se recoge.`); continue; }
     const d = tirar(AJUSTE.torretaDado);
     const r = danarA(partida, c, d.total, "perforante", { magico: false });
