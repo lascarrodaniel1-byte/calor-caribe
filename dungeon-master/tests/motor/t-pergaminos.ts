@@ -26,7 +26,7 @@ function mesa(antigua = false) {
 }
 const hechizo = (tipo: string, circulo: number) => HECHIZOS.find((h) => tipoDe(h) === tipo && h.circulo === circulo)!;
 const estudia = (m: ReturnType<typeof mesa>, quien: string, pergamino: string, extra: object = {}) => lanza(() => m.E("comprender_magia", { quien, pergamino, ...extra }));
-const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; const vistos: string[] = []; for (let i = 0; i < n; i++) { const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x) => /^- (Pergamino|Grimorio) de (?!voto: )/.test(x)); if (l.length) con++; total += l.length; vistos.push(...l); } return { con, total, vistos }; };
+const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; const vistos: string[] = []; for (let i = 0; i < n; i++) { if (i % 50 === 0) { P.objetos = {}; delete P.botinPendiente; } /* el registro de objetos solo crece: sin vaciarlo cada 50 botines, la prueba se hacía cuadrática (45 s) */ const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x) => /^- (Pergamino|Grimorio) de (?!voto: )/.test(x)); if (l.length) con++; total += l.length; vistos.push(...l); } return { con, total, vistos }; };
 
 // ---- 1. Botín: sin el interruptor, nada; con él, con frecuencia razonable y círculo ligado al peligro
 { const m = mesa(true);

@@ -369,6 +369,24 @@ Si juegan varias personas, empieza cada mensaje con el nombre: `Ana: reviso el c
 | `DM_MODELO` | `claude-opus-5-5` | Modelo de Claude que hace de DM (p. ej. `claude-sonnet-5-5` para abaratar) |
 | `DM_PARTIDA` | `dungeon-master/partida.json` | Archivo de la partida (útil para tener varias campañas) |
 
+## Interruptores por partida (`reglas_*`)
+
+Las reglas nuevas viven detrás de un campo de la partida que **solo escribe `nuevaPartida()`**; `normalizarPartida` nunca lo activa, así que una partida empezada antes sigue exactamente como era. Los personajes copian el suyo al crearse (los marcados «PJ»).
+
+| Campo (versión actual) | Qué activa | Documento |
+|---|---|---|
+| `reglas_armadura` (1) · PJ | reforma de armaduras por clase | `docs/ARMADURAS.md` |
+| `reglas_fama` (1) | la fama atrae perseguidores | `docs/FAMA.md` |
+| `reglas_caida` (1) | la caída de un regente | `docs/REGENTES.md` |
+| `reglas_califa` (1) | el cuarto regente (Califa Khosrau I) | `docs/REGENTES.md` |
+| `reglas_razas` (3) · PJ | Varg y Tritón mejorados (1), Enano (2), Elfo Marchito y Nacido Pálido con INT (3) | `docs/RAZAS.md` |
+| `reglas_trasfondo` (1) | trasfondo y ganchos para las tramas | `docs/TRAMAS.md` |
+| `reglas_clases` (1) · PJ | Artificiero y Druida: paquete inicial, don arcano mágico, arma del autómata, Granada de 1d6 en el nivel 1 | `docs/ARTIFICIERO.md`, `docs/DRUIDA.md` |
+| `reglas_pergaminos` (1) | pergaminos y grimorios de hechizo (botín y estudio) | `docs/PERGAMINOS.md` |
+| `reglas_subclases` (1) · PJ | subclases del Flagelante | `docs/FLAGELANTE_SUBCLASES.md` |
+| `reglas_dureza` (2) | dureza «Duro» (1 = Moderado, solo referencia); jefes exentos | `docs/DUREZA.md` |
+| `reglas_votos` (1) | votos vinculantes a la magia | `docs/VOTOS.md` |
+
 ## Cómo está hecho
 
 | Archivo | Contenido |

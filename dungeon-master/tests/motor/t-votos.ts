@@ -28,7 +28,7 @@ function mesa(antigua = false) {
   const voto = (nombre: string, v: object) => lanza(() => E("modificar_personaje", { nombre, voto: v }));
   return { P, E, pj, dru, pnj, voto, p: (n: string) => P.personajes[n] as any, segs: () => (P as any).reloj?.segundos as number };
 }
-const botines = (P: any, n: number, b: object) => { let con = 0; const ids: string[] = []; for (let i = 0; i < n; i++) { const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x: string) => /^- (Pergamino|Grimorio) de voto: /.test(x)); if (l.length) con++; ids.push(...l); } return { con, ids }; };
+const botines = (P: any, n: number, b: object) => { let con = 0; const ids: string[] = []; for (let i = 0; i < n; i++) { if (i % 50 === 0) { P.objetos = {}; delete P.botinPendiente; } const r = generarBotinDe(P, { cantidad: 2, ...b } as any); const l = r.dm.split("\n").filter((x: string) => /^- (Pergamino|Grimorio) de voto: /.test(x)); if (l.length) con++; ids.push(...l); } return { con, ids }; };
 
 // ---- 1. Interruptor y botín raro
 { const m = mesa(true);

@@ -268,7 +268,7 @@ export const REGLAS_ARTIFICIERO_STUB = `## Artificiero (ingeniero de reliquias; 
 export const REGLAS_ARTIFICIERO = `## Artificiero (ingeniero de reliquias; INT; d8; salvaciones CON e INT)
 - Armadura ligera y media y escudo; Ataque adicional en el nivel 4. Competencias: Arcanos, Historia, Investigación y Juego de manos, más 2 a elegir (3 desde el 7); Pericia en 1 (nivel 5) y 2 (nivel 9): artificiero {accion: competencias}. Ventaja por el MOTIVO al reparar, desactivar, abrir mecanismos, descifrar reliquias y forjar.
 - Infusiones (artificiero {accion: infundir, quien, plano, objeto, portador?, tipo?}; quitar, planos, ver): 1 h fuera de combate, en un objeto del inventario de quien lo lleva, hasta el descanso largo; cupo 1 (3 desde el 4, 4 desde el 7, 5 desde el 11). Planos: arma_ceniza, filo_brasa, escudo_pulsos, coraza_resonancia (tipo), botas_impulso, lente_vigia. El motor aplica sus efectos.
-- Autómata: automata_crear, automata_atacar {objetivo} (su acción adicional); desde el nivel 5, fusionar / separar (acción adicional): se lo pone de armadura (CA 12 + DES máx. 2 + nivel) y el daño va primero a sus PV.
+- Autómata: automata_crear, automata_atacar {objetivo} (su acción adicional); desde el nivel 5, fusionar / separar (acción adicional): lo lleva de armadura (CA 12 + DES máx. 2, +1 en 5 y 9); el daño va antes a sus PV.
 - usar_recurso: Granada de ceniza {objetivos}, Ancla magnética {objetivo metálico}, Pulso eléctrico {objetivos no vivos o metálicos}, Torreta de campaña {objetivo}, Reparar {objetivo?}; si el texto no dice «metálico», opcion: metalico.
 - Magia de apoyo: 2 hechizos (3 desde el 7, 4 desde el 11) con modificar_personaje {agregar_hechizos}. Lista y detalle: consultar_reglas {tema: "clase", nombre: "Artificiero"}.`;
 
