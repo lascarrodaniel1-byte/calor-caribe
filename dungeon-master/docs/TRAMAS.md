@@ -10,7 +10,7 @@ Campos obligatorios, cada uno una frase de al menos 12 caracteres y 2 palabras, 
 
 | Campo | Pregunta |
 |---|---|
-| `quien` | ¿Quién mueve esto? (nombre o grupo concreto) |
+| `quien` | ¿Quién mueve esto? (nombre o grupo concreto; un nombre propio de dos palabras vale aunque sea corto: «Maese Hugón») |
 | `quiere` | ¿Qué quiere conseguir? |
 | `porque` | ¿Por qué? Motivo humano: dinero, poder, miedo, venganza, familia, herencia, lealtad |
 | `si_nadie_lo_frena` | ¿Qué pasa, qué se pierde y a quién afecta? |

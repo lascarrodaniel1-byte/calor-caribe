@@ -192,7 +192,7 @@ export function anotarApertura(partida: Partida, arco: Arco, d: DatosTrama): { l
   }
   t.ataduras = [...historia(t), { arco: arco.nombre, ata: ata.map((a) => ({ pj: a.pj, tipo: a.tipo })) }].slice(-MAX_HISTORIA);
   if (ata.length) {
-    log.push(`⛓ (interno) Ata a ${ata.map((a) => `${a.pj} (${a.tipo})`).join(", ")}. Que lo note en la escena, sin decir nunca que le ata. Si lo ignoran, «pierde» se cumple por pasos.`);
+    log.push(`⛓ (interno) Ata a ${ata.map((a) => `${a.pj} (${a.tipo})`).join(", ")}. En ESTA narración cada uno tiene que RECONOCERLO: dirígete a él por su nombre y enséñale el lazo (un nombre que conoce, un objeto suyo, un dedo que lo señala); si solo lo sabes tú, no ata. Nunca digas que le ata. Si lo ignoran, «pierde» se cumple por pasos.`);
     if (pendientes.length && !apoyada) log.push(`⚠ Quedaba una secuela pendiente (${pendientes.map((s) => `${s.id} ${s.pj}`).join(", ")}): el arco atado debería apoyarse en ella (ata[].gancho: "${pendientes[0].id}") salvo que tengas otra razón.`);
   } else log.push("⛓ (interno) Arco libre: si lo ignoran, se resuelve sin ellos y sin castigo.");
   return { log, vincula };
@@ -337,6 +337,7 @@ export function hechosParaAtar(partida: Partida): string {
 /** Instrucciones bajo demanda (consultar_reglas {tema: "arcos"}, solo con `reglas_ataduras`). */
 export const REGLAS_ATADURAS = `## Ataduras: por qué le toca a ESTE personaje (solo partidas nuevas)
 - Al abrir un arco declara ata: [{pj, tipo, pierde, gancho?}] o libre: true. «pierde» responde a «¿qué pierde este personaje si se va?»: algo SUYO y concreto. El primer arco y la trama principal atan; como mucho uno de cada tres es libre; por turnos, a quien menos lleve; no repitas tipo con el mismo personaje, y «suyo» como mucho una vez de cada cuatro.
+- Lo que ata se VE en la primera escena: el personaje reconoce por su nombre a la persona, el objeto o la acusación. Un lazo que solo está en tus notas no ata. «La ocasión de reparar algo» es débil: di qué le quitan, a quién pierde o quién viene a por él.
 - Si no hay trasfondo, usa lo jugado (a quién ayudó, robó, prometió o mató); no inventes parientes ni pasado que contradigan al jugador; si falta un dato, pídele UNO.
 - El jugador puede irse, pero cuesta: no le obligues ni le regañes; el arco avanza, su «pierde» se cumple por pasos y vuelve a por él. Un arco libre ignorado se resuelve sin ellos y sin castigo. Nunca digas «te ata» ni muestres nada de esto.
 - Ejemplos buenos:

@@ -279,5 +279,18 @@ const INTERNO = /⛓|↪|secuela|pierde|Ata a|atar|gancho/i;
   t(!/ata\?|secuela\?|lo_suyo/.test(A.sistemaNarrar(s.p, A.escenaDe(s.p, acciones))), "partida antigua: firmas de siempre");
 }
 
+// ---- «quien»: un nombre propio corto vale (también en partidas antiguas); lo vago sigue fuera
+{
+  const abre = (quien: string, nueva: boolean) => {
+    const p = nuevaPartida(); normalizarPartida(p);
+    if (!nueva) delete p.reglas_ataduras;
+    try { return String(ejecutar("trama", { amenaza: "Hugón compra las deudas del barrio para echar a todos", abrir_arco: "Las deudas", premisa: "Deudas que ahogan al barrio", quien, quiere: "quedarse con las casas", porque: "dinero para comprar su plaza", si_nadie_lo_frena: "echan a la posadera Dorla" }, p)) + (p.trama?.arcos?.length ? " ABIERTO" : ""); } catch (e) { return (e as Error).message; }
+  };
+  for (const nueva of [true, false]) {
+    t(/ABIERTO/.test(abre("Maese Hugón", nueva)), `«Maese Hugón» (11 letras) vale como quien (nueva: ${nueva})`);
+    for (const x of ["Alguien", "un señor", "Hugón"]) t(!/ABIERTO/.test(abre(x, nueva)), `«${x}» sigue rechazado (nueva: ${nueva})`);
+  }
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

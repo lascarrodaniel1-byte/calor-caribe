@@ -260,6 +260,9 @@ const campoValido = (x: string | undefined) => {
   return v.length >= MIN_CAMPO && v.split(" ").length >= 2 && !VACIO.test(v);
 };
 
+/** `quien`: además de una frase, vale un nombre propio de dos palabras aunque sea corto («Maese Hugón», «Odón Quell»). */
+const quienValido = (x: string | undefined) => campoValido(x) || (!VACIO.test((x ?? "").trim()) && /(^|\s)\p{Lu}\p{L}+\s+(\p{L}+\s+)*\p{Lu}\p{L}+/u.test((x ?? "").trim()));
+
 function buscarArco(t: Trama, nombre: string): Arco {
   const n = nombre.toLowerCase().trim();
   const arcos = t.arcos ?? [];
@@ -283,7 +286,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   if (abrir) {
     const campos = { quien: d.quien, quiere: d.quiere, porque: d.porque, si_nadie_lo_frena: d.si_nadie_lo_frena };
     const ayuda = { quien: "quien (quién mueve esto)", quiere: "quiere (qué quiere conseguir)", porque: "porque (motivo humano: dinero, poder, miedo, venganza, familia, herencia, lealtad…)", si_nadie_lo_frena: "si_nadie_lo_frena (qué pasa, qué se pierde y a quién le afecta)" } as const;
-    const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !campoValido(campos[k])).map((k) => ayuda[k]);
+    const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !(k === "quien" ? quienValido : campoValido)(campos[k])).map((k) => ayuda[k]);
     if (faltan.length)
       rechazar(`«${abrir}» no se abre sin su «para qué»: faltan o son demasiado vagos ${faltan.join("; ")}. Cada campo, una frase corta y concreta (mínimo ${MIN_CAMPO} caracteres, nada de «algo» ni «desconocido»). Si no sabes qué quiere nadie ni para qué, no abras el arco.`);
     const amenaza = d.amenaza ?? t.amenaza;
