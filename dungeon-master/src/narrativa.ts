@@ -6,6 +6,7 @@ import type { Criatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
 
 import { rangoDe } from "./saber.js";
+import { anotarApertura, anotarCierre, quitarSecuela, reglasAtaduras, revisarApertura, revisarCierre, secuelaSuelta, textoAtadura, type ArcoAtado, type Atadura, type EntradaSecuela, type Secuela } from "./ataduras.js";
 import { accionGancho, cerrarVinculos, notaGanchosSinUsar, reglasTrasfondo, vincularArco, type DatosGancho } from "./trasfondo.js";
 import { datosDeFicha, marcarSemillasUsadas, textoTratoPnj, tratoDe } from "./trato.js";
 export interface Pnj {
@@ -61,6 +62,9 @@ export interface Arco {
   si_nadie_lo_frena?: string;
   /** Ganchos de personajes que toca este arco (solo partidas con `reglas_trasfondo`; ver trasfondo.ts). */
   vinculos?: { pj: string; gancho: string }[];
+  /** Solo con `reglas_ataduras` (ver ataduras.ts): a quién ata y qué pierde si se va, o arco libre. */
+  ata?: Atadura[];
+  libre?: boolean;
   pnjs: string[];
   /** Turnos desde que se abrió. */
   turnos: number;
@@ -94,6 +98,12 @@ export interface Trama {
   avances: number;
   /** Turnos seguidos sin avanzar (lo lleva la página). */
   sin_avance: number;
+  /** Ataduras y secuelas (solo con `reglas_ataduras`; ver ataduras.ts). */
+  ataduras?: ArcoAtado[];
+  saltos?: Record<string, number>;
+  secuelas?: Secuela[];
+  cobros?: number;
+  cobro_abierto?: { pj: string; pesa: boolean };
 }
 
 export const MAX_ARCOS = 3;
@@ -235,6 +245,12 @@ export interface DatosTrama {
   vincula?: { pj: string; gancho: string }[];
   /** Con `reglas_trasfondo`: añadir, usar o ver ganchos, o fijar el trasfondo de un personaje. */
   ganchos?: DatosGancho;
+  /** Con `reglas_ataduras`: al abrir (ata o libre), al cerrar (lo_suyo, secuela) y las secuelas pendientes. */
+  ata?: Atadura[];
+  libre?: boolean;
+  lo_suyo?: "salvado" | "perdido";
+  secuela?: EntradaSecuela;
+  cerrar_secuela?: string;
 }
 
 const VACIO = /^(algo|alguien|desconocid[oa]s?|nada|no se sabe|se desconoce|misterio|misterios[oa]|secreto|por determinar|sin definir|tbd|n\/?a|\?+|\.+)\W*$/i;
@@ -259,20 +275,41 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   let avanza = false;
   // Validaciones antes de tocar nada: si la llamada se rechaza, no queda a medias.
   const abrir = d.abrir_arco ?? d.abrir_hilo;
+  const atan = reglasAtaduras(partida);
+  const avisosAta: string[] = [];
+  // Con ataduras, todo lo que falte para abrir se dice junto (cada rechazo cuesta otra ronda).
+  const fallos: string[] = [];
+  const rechazar = (m: string) => { if (!atan) throw new Error(m); fallos.push(m); };
   if (abrir) {
     const campos = { quien: d.quien, quiere: d.quiere, porque: d.porque, si_nadie_lo_frena: d.si_nadie_lo_frena };
     const ayuda = { quien: "quien (quién mueve esto)", quiere: "quiere (qué quiere conseguir)", porque: "porque (motivo humano: dinero, poder, miedo, venganza, familia, herencia, lealtad…)", si_nadie_lo_frena: "si_nadie_lo_frena (qué pasa, qué se pierde y a quién le afecta)" } as const;
     const faltan = (Object.keys(campos) as (keyof typeof campos)[]).filter((k) => !campoValido(campos[k])).map((k) => ayuda[k]);
     if (faltan.length)
-      throw new Error(`«${abrir}» no se abre sin su «para qué»: faltan o son demasiado vagos ${faltan.join("; ")}. Cada campo, una frase corta y concreta (mínimo ${MIN_CAMPO} caracteres, nada de «algo» ni «desconocido»). Si no sabes qué quiere nadie ni para qué, no abras el arco.`);
+      rechazar(`«${abrir}» no se abre sin su «para qué»: faltan o son demasiado vagos ${faltan.join("; ")}. Cada campo, una frase corta y concreta (mínimo ${MIN_CAMPO} caracteres, nada de «algo» ni «desconocido»). Si no sabes qué quiere nadie ni para qué, no abras el arco.`);
     const amenaza = d.amenaza ?? t.amenaza;
     if (!campoValido(amenaza) || amenaza.trim().length < 20)
-      throw new Error(`Antes de abrir «${abrir}» la amenaza no puede estar vacía: fíjala (trama {amenaza}) en una frase con quién es, qué quiere y su plan en marcha aunque nadie intervenga.`);
+      rechazar(`Antes de abrir «${abrir}» la amenaza no puede estar vacía: fíjala (trama {amenaza}) en una frase con quién es, qué quiere y su plan en marcha aunque nadie intervenga.`);
+    if (atan) {
+      const r = revisarApertura(partida, d);
+      avisosAta.push(...r.avisos);
+      if (r.errores.length) fallos.push(`«${abrir}» no se abre: ${r.errores.join("; ")}.`);
+      if (fallos.length) throw new Error(fallos.join(" "));
+    }
   }
   if (d.situacion !== undefined && !campoValido(d.situacion)) throw new Error("La situación («qué está pasando») es una frase concreta: quién mueve qué, qué saben los jugadores y qué solo sospechan.");
   if (d.amenaza !== undefined && ((((t.arcos ?? []).length - ((d.cerrar_arco ?? d.cerrar_hilo) ? 1 : 0)) > 0 || abrir) && (!campoValido(d.amenaza) || d.amenaza.trim().length < 20)))
     throw new Error("La amenaza no puede quedar vacía ni vaga mientras haya arcos abiertos: quién es, qué quiere y su plan en marcha, en una frase.");
   const cerrar = d.cerrar_arco ?? d.cerrar_hilo;
+  if (atan && cerrar) {
+    const a = buscarArco(t, cerrar);
+    const r = revisarCierre(partida, a, d);
+    avisosAta.push(...r.avisos);
+    // Todo lo que falte, junto: conseguido, costo y (con paga) la secuela.
+    const faltan = [...(campoValido(d.conseguido) ? [] : ["conseguido (qué se consiguió)"]), ...(campoValido(d.costo) ? [] : ["costo (qué costó o qué se perdió)"]), ...r.errores];
+    if (faltan.length) throw new Error(`«${a.nombre}» no se cierra: falta ${faltan.join("; ")}.`);
+  }
+  if (atan && d.cerrar_secuela) log.push(quitarSecuela(partida, d.cerrar_secuela));
+  if (atan && d.secuela !== undefined && !abrir && !cerrar) log.push(...secuelaSuelta(partida, d.secuela));
   if (d.ganchos) log.push(accionGancho(partida, d.ganchos)); // trasfondo y ganchos (interno del DM; solo con `reglas_trasfondo`)
   if (cerrar) {
     const a = buscarArco(t, cerrar);
@@ -284,7 +321,8 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     t.cerrados = [...(t.cerrados ?? []), { nombre: a.nombre, desenlace: fin }].slice(-MAX_CERRADOS);
     t.pistas.push(`${a.nombre}: ${fin}`);
     log.push(`Arco cerrado: ${a.nombre} → ${fin}`);
-    if (reglasTrasfondo(partida)) log.push(...cerrarVinculos(partida, a, fin));
+    if (reglasTrasfondo(partida)) log.push(...cerrarVinculos(partida, a, atan && a.ata && d.lo_suyo ? `Lo suyo, ${d.lo_suyo}. ${fin}` : fin));
+    if (atan) log.push(...anotarCierre(partida, a, d));
     // Los PNJ que incidían en él no se quedan parados: pasan a otra historia o a su propia agenda.
     const huerfanos = a.pnjs.filter((n) => Object.values(partida.pnjs ?? {}).some((p) => igual(p.nombre, n) && !MUERTO.test(p.estado ?? "")));
     if (huerfanos.length) log.push(`Con este final, ${huerfanos.join(", ")} ya no ${huerfanos.length > 1 ? "tienen" : "tiene"} su asunto: dales una nueva agenda o un nuevo arco (pnj).`);
@@ -302,12 +340,18 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     t.arcos!.push({ nombre: abrir, premisa, fase: "inicio", final_previsto: d.final_previsto, quien: d.quien!.trim(), quiere: d.quiere!.trim(), porque: d.porque!.trim(), si_nadie_lo_frena: d.si_nadie_lo_frena!.trim(), pnjs: [], turnos: 0, turnos_fase: 0 });
     if (d.situacion === undefined && !t.situacion) t.situacion = recorta(`${d.quien!.trim()} quiere ${d.quiere!.trim()}`, MAX_SITUACION);
     log.push(`Arco abierto (inicio): ${abrir} — ${premisa}`);
+    const nuevo = t.arcos![t.arcos!.length - 1];
+    let vincula = d.vincula;
+    if (atan) {
+      const r = anotarApertura(partida, nuevo, d);
+      log.push(...r.log);
+      vincula = r.vincula.length ? r.vincula : undefined;
+    }
     if (reglasTrasfondo(partida)) {
-      const nuevo = t.arcos![t.arcos!.length - 1];
-      const lv = vincularArco(partida, nuevo, d.vincula ?? []);
+      const lv = vincularArco(partida, nuevo, vincula ?? []);
       const tocados = new Set(nuevo.vinculos?.map((v) => v.pj));
       const nota = notaGanchosSinUsar(partida, tocados);
-      log.push(...lv, ...(nota ? [d.vincula?.length ? nota.replace("tramas deben tocar a TODOS", "faltan por tocar") : nota] : []));
+      log.push(...lv, ...(nota ? [vincula?.length ? nota.replace("tramas deben tocar a TODOS", "faltan por tocar") : nota] : []));
     }
   }
   if (d.avanzar_arco) {
@@ -369,6 +413,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     log.push(`La amenaza avanza: ${t.reloj}/6${t.reloj >= 6 ? " — ¡GOLPEA! Hazlo ocurrir ahora, en la ficción." : ""}`);
     avanza = true;
   }
+  log.push(...avisosAta);
   t.hilos = (t.arcos ?? []).map((a) => a.nombre);
   if (avanza) {
     t.avances += 1;
@@ -435,6 +480,7 @@ export function textoTrama(t: Trama): string {
             (a.nudo ? ` | Nudo: ${a.nudo}` : "") +
             (a.quien ? ` | Mueve: ${recorta(a.quien, 60)} quiere ${recorta(a.quiere ?? "?", 80)} por ${recorta(a.porque ?? "?", 60)}; si nadie lo frena: ${recorta(a.si_nadie_lo_frena ?? "?", 90)}` : "") +
             (a.final_previsto ? ` | Final previsto: ${a.final_previsto}` : "") +
+            textoAtadura(a) +
             (a.pnjs.length ? ` | Inciden: ${a.pnjs.join(", ")}` : "") +
             (avisoArco(a) ? `\n  ${avisoArco(a)}` : ""),
         )

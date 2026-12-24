@@ -154,10 +154,16 @@ export const ACCIONES_DE_CLASE: Record<string, string[]> = {
 };
 
 /** Una línea del catálogo: nombre, campos (con `?` los opcionales) y la primera frase de la descripción. */
-export function lineaDeAccion(h: (typeof herramientas)[number]): string {
+/** Campos que solo existen para las partidas con `reglas_ataduras`: en las demás no salen en la firma. */
+const SOLO_ATADURAS: Record<string, string[]> = { trama: ["ata", "libre", "lo_suyo", "secuela", "cerrar_secuela"], experiencia: ["secuela"] };
+/** En las firmas, `secuela` de experiencia no sale: el retorno del cobro la pide por trama (cada turno pesa menos). */
+const SIN_FIRMA: Record<string, string[]> = { experiencia: ["secuela"] };
+export function lineaDeAccion(h: (typeof herramientas)[number], ataduras = false): string {
+  const fuera = (ataduras ? SIN_FIRMA : SOLO_ATADURAS)[h.name] ?? [];
   const sch = h.input_schema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
   const req = new Set(sch.required ?? []);
   const campos = Object.entries(sch.properties ?? {})
+    .filter(([k]) => !fuera.includes(k))
     .map(([k, v]) => `${k}${req.has(k) ? "" : "?"}: ${tipo(v)}`)
     .join(", ");
   const desc = (h.description ?? "").split(/(?<=\.)\s/)[0];
@@ -170,7 +176,7 @@ export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string
   const omitidas = presentes ? Object.entries(ACCIONES_DE_CLASE).filter(([c]) => !presentes.has(c)).flatMap(([, a]) => a) : [];
   // Catálogo por fases: de las acciones poco frecuentes solo se detallan las usadas o activas por la situación; el resto, por nombre (consultar_reglas accion).
   const fases = OPTIMIZACION_USO.catalogoPorFases && mesa?.accionesActivas ? ACCIONES_POR_FASE.filter((a) => !mesa.accionesActivas!.includes(a) && !(OPTIMIZACION_USO.situacionesEnFinal && ACCIONES_FIJAS_EN_R1.includes(a))) : [];
-  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map(lineaDeAccion);
+  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map((h) => lineaDeAccion(h, mesa?.ataduras));
   const aparte = omitidas.length ? `\n- Acciones de clases que ahora no están en la mesa (no se detallan para ahorrar espacio; su esquema: consultar_reglas {tema: "accion", nombre}): ${omitidas.join(", ")}.` : "";
   const porNombre = fases.length
     ? OPTIMIZACION_USO.situacionesEnFinal
@@ -209,6 +215,8 @@ export interface ContextoMesa {
   situaciones?: readonly Situacion[];
   /** Acciones poco frecuentes con esquema completo en el catálogo (fases.ts); sin este campo, el catálogo completo. */
   accionesActivas?: readonly string[];
+  /** La partida usa ataduras (`reglas_ataduras`): las firmas de trama y experiencia llevan sus campos. */
+  ataduras?: boolean;
 }
 
 /** Las reglas de cada situación y el tema de `consultar_reglas` que las devuelve. */
@@ -231,7 +239,7 @@ export function bloqueSituacion(p: Partida): string {
   const acc = OPTIMIZACION_USO.catalogoPorFases ? accionesAhora(p) : [];
   if (!sit.length && !acc.length) return "";
   const partes = sit.map((x) => REGLAS_DE_SITUACION[x]);
-  if (acc.length) partes.push(`## Firma de las acciones poco frecuentes activas ahora\n${herramientas.filter((h) => acc.includes(h.name)).map(lineaDeAccion).join("\n")}`);
+  if (acc.length) partes.push(`## Firma de las acciones poco frecuentes activas ahora\n${herramientas.filter((h) => acc.includes(h.name)).map((h) => lineaDeAccion(h)).join("\n")}`);
   return `# SITUACIÓN (reglas y acciones que el estado activa ahora; solo van mientras dure)\n${partes.join("\n\n")}`;
 }
 

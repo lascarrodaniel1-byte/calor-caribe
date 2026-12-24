@@ -1,6 +1,7 @@
 // Encuentros aleatorios con variedad. El DM (el modelo) no tiene azar propio: si nadie se lo impone, tiende a repetir
 // los enemigos que más pesan en la ambientación (Hambrientos, la Inquisición). Aquí vive una tabla de encuentros que
 // tira el programa (según región, hora, nivel y dificultad) y una memoria de los últimos enemigos que penaliza repetirse.
+import { reglasAtaduras } from "./ataduras.js";
 import { tirar } from "./dados.js";
 import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
 import { buscarCriatura } from "./bestiario.js";
@@ -355,7 +356,7 @@ function encuentroDeJefe(partida: Partida, d: DatosEncuentro, region: string, ni
     j.enemigo ? `Su enemigo: ${j.enemigo}` : "",
     (() => {
       const m = buscarCriatura(j.bestiario)?.trasfondo?.mision;
-      return m ? `Misión semilla lista (${m.estado}): «${m.nombre}»: ${m.inicio} Si encaja, ábrela con trama abrir_arco y sigue su nudo y desenlaces (consulta_reglas criatura «${j.corto}»).` : "";
+      return m ? `Misión semilla lista (${m.estado}): «${m.nombre}»: ${m.inicio} Si encaja, ábrela con trama abrir_arco${reglasAtaduras(partida) ? " (con ata o libre)" : ""} y sigue su nudo y desenlaces (consulta_reglas criatura «${j.corto}»).` : "";
     })(),
     `Por qué está aquí (elige una o inventa otra coherente con la historia; la explicas TÚ cuando toque, con pistas y no de golpe):\n${razones}`,
     d.mision ? `Misión en curso: «${d.mision}». Haz que sea consecuencia de su plan o de su acción (¿quién la encargó de verdad? ¿qué buscaba?) y revélalo poco a poco.` : "Si hay una misión en curso, puede ser consecuencia de su plan: ese es el hilo que une todo.",

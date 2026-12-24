@@ -31,6 +31,7 @@ import { REGLAS_DOTES } from "./dotes.js";
 import { GUIA_FAMA, REGLAS_LEYENDA } from "./leyenda.js";
 import { REGLAS_REGENTES } from "./regentes.js";
 import { REGLAS_NARRATIVA_BASE } from "./narrativa.js";
+import { hechosParaAtar, reglasAtaduras, tocaAbrir } from "./ataduras.js";
 import { REGLAS_SECUENCIA } from "./secuencia.js";
 
 // ---------------------------------------------------------------- la escena
@@ -212,7 +213,7 @@ const EXTRA_CATALOGO = `- actualizar_cronica(texto) — reescribe tu crónica co
 export function catalogoDeEscena(p: Partida, e: Escena): string {
   const con = new Set(accionesDeEscena(p, e));
   const enBloque = new Set(accionesAhora(p));
-  const lineas = herramientas.filter((h) => con.has(h.name)).map(lineaDeAccion);
+  const lineas = herramientas.filter((h) => con.has(h.name)).map((h) => lineaDeAccion(h, reglasAtaduras(p)));
   const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
   return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;
 }
@@ -514,6 +515,11 @@ export const FIRMAS_REGISTRO = `## Firmas del registro (? = opcional)
 - modificar_personaje(nombre, oro_cambio?, agregar_objetos?, quitar_objetos?, agregar_condiciones?, quitar_condiciones?, pv_cambio?, notas?)
 - anotar_herida(nombre, texto?, quitar?, cita?) · tiempo(avanzar?: {minutos?, horas?, dias?}, fijar?: {dia, hora, minuto}, motivo?, cita?) · crear_objeto(nombre, calidad: defectuoso|normal|de calidad|encantado|maldito|reliquia|legendario, apariencia, verdad?, precio?) · actualizar_cronica(texto)`;
 
+/** Las firmas del registro, con los campos de ataduras solo en las partidas que las usan. */
+const firmasRegistro = (p: Partida) => (reglasAtaduras(p)
+  ? FIRMAS_REGISTRO.replace("si_nadie_lo_frena?, ", "si_nadie_lo_frena?, ata?: [{pj, tipo, pierde, gancho?, secuela?}], libre?, ").replace("costo?, ", "costo?, lo_suyo?: salvado|perdido, secuela?: {pj, tipo?, texto}, cerrar_secuela?, ")
+  : FIRMAS_REGISTRO);
+
 /** La parte fija de la llamada de narración: tono, límites, formato, continuidad, secretos y registro. */
 export function sistemaNarrar(p: Partida, e: Escena, conAventuras = false): string {
   const partes: string[] = [
@@ -530,7 +536,7 @@ export function sistemaNarrar(p: Partida, e: Escena, conAventuras = false): stri
   if (e.combate) partes.push(lineasDe(COMBATE, "- En combate la mesa sigue la iniciativa"), lineasDe(HERIDAS, "- Las heridas son notas"));
   if (e.magia) partes.push(lineasDe(RESTO, "- Magia con"));
   if (e.viaje || e.exploracion) partes.push(lineasDe(RESTO, "- Mapa"));
-  partes.push(FIRMAS_REGISTRO, FORMATO_NARRAR, REGLAS_SECUENCIA);
+  partes.push(firmasRegistro(p), FORMATO_NARRAR, REGLAS_SECUENCIA);
   return partes.join("\n\n");
 }
 
@@ -631,12 +637,13 @@ const FUERA_NARRAR = /^## (Rasgos que el MOTOR|Variedad de enemigos|Secuencia de
 
 /** El estado para decidir: mecánica de la escena. `estado` es la salida de estadoParaDM de la partida relevante. */
 export function estadoDecidir(estado: string, p: Partida, e: Escena, fuera: Fuera): string {
-  let s = secciones(estado).filter((x) => !FUERA_DECIDIR.test(x));
+  const atar = reglasAtaduras(p) && tocaAbrir(p); // va a abrirse un arco: viajan los ganchos y los hechos a los que atarlo
+  let s = secciones(estado).filter((x) => !FUERA_DECIDIR.test(x) || (atar && /^## Trasfondo y ganchos/.test(x)));
   if (!e.viaje && !e.exploracion) s = s.filter((x) => !/^## Variedad de enemigos/.test(x));
   if (!avisoRegentes(p)) s = s.filter((x) => !/^## Regentes/.test(x));
   s = s.map((x) => {
     // De la trama, para arbitrar basta saber el objetivo y la amenaza; las notas, solo las de la escena; el mapa entero solo al moverse.
-    if (/^## Trama/.test(x)) return x.split("\n").filter((l) => /^(## |Objetivo|Próximo paso|Amenaza|Qué está pasando)/.test(l)).join("\n");
+    if (/^## Trama/.test(x)) return [...x.split("\n").filter((l) => /^(## |Objetivo|Próximo paso|Amenaza|Qué está pasando)/.test(l) || (atar && /^[⛓↪]/.test(l))), atar ? hechosParaAtar(p) : ""].filter(Boolean).join("\n");
     if (/^## Mapa/.test(x) && !e.viaje && !e.exploracion) return x.split("\nFronteras")[0];
     if (/^## Notas de campaña/.test(x)) { const l = x.split("\n"); const utiles = l.filter((y) => y.startsWith("- ") && menciona(y, e.terminos)).slice(-6); return utiles.length ? [l[0], ...utiles].join("\n") : ""; }
     return x;
@@ -784,7 +791,7 @@ export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: str
     `\n## Lo narrado\n${corta(d.texto.split("<<")[0], 4000)}`,
     `\n## Ya registrado en el turno\n${d.llamadas.join(", ") || "(nada)"}`,
     `\n## Fichas\n${fichas}`,
-    `\n${FIRMAS_REGISTRO}`,
+    `\n${firmasRegistro(p)}`,
   ].join("\n");
 }
 

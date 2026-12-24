@@ -35,7 +35,7 @@ for (const imp of ["menor", "normal", "mayor", "epica"] as const) for (const n o
 { const p = mundo([2, 2]); p.personajes.P1.condiciones.push("muerto"); darExperiencia(p, { accion: "mision" }); t(pxActual(p.personajes.P0) === 480 && pxActual(p.personajes.P1) === 300, "los muertos no cobran"); }
 { const p = mundo([2, 2]); darExperiencia(p, { accion: "mision", quienes: ["J1"] }); t(pxActual(p.personajes.P0) === 300 && pxActual(p.personajes.P1) === 480, "quienes limita el reparto"); }
 { // por la herramienta trama
-  const p = mundo([2]); ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco de prueba", premisa: "Una deuda del puerto", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" } as any, p);
+  const p = mundo([2]); ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco de prueba", premisa: "Una deuda del puerto", ata: [{ pj: "P0", tipo: "deuda", pierde: "Orlo le cobra la deuda con su espada" }], quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" } as any, p);
   const r: any = ejecutar("trama", { cerrar_arco: "Arco de prueba", conseguido: "Se pagó la deuda del puerto", costo: "El oro de la caja del grupo", importancia: "epica" } as any, p);
   t(pxActual(p.personajes.P0) === 300 + 480, "trama cerrar_arco épica da el 80 % del tramo"); t(/✨/.test(JSON.stringify(r)), "el aviso ✨ sigue saliendo"); }
 console.log(`${ok} ok, ${mal} fallas`);

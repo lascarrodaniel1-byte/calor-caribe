@@ -94,6 +94,7 @@ import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
+import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
 import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
 import { ATRIBUTOS, competencia, signo, valor } from "./reglas.js";
@@ -149,6 +150,8 @@ const criatura = z.object({
 });
 
 const atributo = z.number().int().min(1).max(30);
+
+const secuelaEsquema = z.union([z.string(), z.object({ texto: z.string(), tipo: z.enum(TIPOS_SECUELA).optional(), pj: z.string().optional() })]);
 
 const esquemas = {
   tirar_dados: z.object({
@@ -575,6 +578,7 @@ const esquemas = {
     cantidad: z.number().int().min(1).max(50).optional().describe("por_criatura: cuántas"),
     motivo: z.string().optional(),
     quienes: z.array(z.string()).optional().describe("Por defecto, todo el grupo"),
+    secuela: secuelaEsquema.optional().describe("mision (encargo pagado): qué le deja a un personaje"),
   }),
   eleccion_nivel: z.object({
     quien: z.string(),
@@ -815,6 +819,16 @@ const esquemas = {
       accion: z.enum(["añadir", "anadir", "usar", "ver", "trasfondo"]).describe("añadir un gancho (quien, texto, tipo), usar uno a mano (quien, gancho, nota), ver los de uno o todos o fijar el trasfondo (quien, texto)"),
       quien: z.string().optional(), texto: z.string().optional(), tipo: z.enum(TIPOS_GANCHO).optional(), gancho: z.string().optional(), nota: z.string().optional(),
     }).optional().describe("Solo partidas con trasfondo y ganchos (interno del DM): ganchos de la historia de cada personaje"),
+    ata: z.array(z.object({
+      pj: z.string(), tipo: z.enum(TIPOS_ATADURA),
+      pierde: z.string().describe("Qué SUYO y concreto pierde este personaje si se va (paga: cuánto cobra y para qué)"),
+      gancho: z.string().optional().describe("id de gancho (g1) o de secuela pendiente (s1) en que se apoya"),
+      secuela: z.string().optional().describe("Solo paga: qué le dejará el trabajo después de cobrar"),
+    })).max(6).optional().describe("abrir_arco: por qué le toca a cada personaje; o libre: true"),
+    libre: z.boolean().optional().describe("abrir_arco: el arco no ata a nadie (como mucho uno de cada tres)"),
+    lo_suyo: z.enum(["salvado", "perdido"]).optional().describe("cerrar_arco atado: si lo que «pierde» se salvó o se perdió"),
+    secuela: secuelaEsquema.optional().describe("Consecuencia con nombre y dueño: al cerrar un arco (obligatoria con paga) o tras cobrar un encargo"),
+    cerrar_secuela: z.string().optional().describe("Secuela pendiente (s1) ya usada o descartada"),
   }),
   plano: z.object({
     escena: z.string().optional().describe("Nombre de la escena (un sitio concreto). Si cambia, el plano se reinicia"),
@@ -2160,7 +2174,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "experiencia": {
         const e = validado.data as z.infer<typeof esquemas.experiencia>;
         const texto = darExperiencia(partida, e);
-        return { contenido: texto, aviso: e.accion === "ver" ? null : `✨ ${texto.split("\n")[0]}` };
+        const nota = e.accion === "mision" ? alCobrar(partida, e.quienes?.[0], e.secuela) : ""; // interno: el aviso a la mesa es solo la primera línea
+        return { contenido: nota ? `${texto}\n${nota}` : texto, aviso: e.accion === "ver" ? null : `✨ ${texto.split("\n")[0]}` };
       }
       case "eleccion_nivel": {
         const e = validado.data as z.infer<typeof esquemas.eleccion_nivel>;

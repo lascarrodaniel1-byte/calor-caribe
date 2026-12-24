@@ -102,7 +102,7 @@ for (const e of datos.escenas) {
   // Toda acción: con firma, en el bloque de situación o nombrada.
   const faltan = herramientas.map((h) => h.name).filter((a) => !new RegExp(`(^- ${a}\\(|[ ,:]${a}[,.(])`, "m").test(x.decidir));
   t(!faltan.length, `${n}: ninguna acción inalcanzable`, faltan.join(","));
-  t(A.FIRMAS_REGISTRO.length < 2000 && x.narrar.includes(A.FIRMAS_REGISTRO), `${n}: la narración lleva las firmas del registro`);
+  t(A.FIRMAS_REGISTRO.length < 2000 && x.narrar.includes(A.FIRMAS_REGISTRO.split("\n- trama")[0]) && x.narrar.includes("- trama(objetivo?"), `${n}: la narración lleva las firmas del registro`);
 }
 
 // ---- 2. Situaciones: la regla y la firma llegan cuando el estado las pide

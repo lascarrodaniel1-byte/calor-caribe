@@ -51,7 +51,7 @@ t(!e2.includes("SUGERENCIA") && e2 === estadoParaDM(pa, undefined, []), "con arc
 // el DM abre el arco con la herramienta real y la línea deja de enviarse
 const pj = conPj(nueva());
 t(estadoParaDM(pj, undefined, [], cfg("Semilla")).includes("SUGERENCIA"), "antes de abrir_arco: se envía");
-ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco uno", premisa: "Premisa del primer arco", quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" }, pj);
+ejecutar("trama", { amenaza: "Orlo quiere el astillero y ya compra las deudas del puerto", abrir_arco: "Arco uno", premisa: "Premisa del primer arco", ata: [{ pj: "Kai", tipo: "busca", pierde: "el registro que Orlo guarda de su familia" }], quien: "El prestamista Orlo", quiere: "quedarse con el astillero", porque: "venganza: lo arruinaron", si_nadie_lo_frena: "40 familias pierden el trabajo" }, pj);
 t(!puedeEditarLinea(pj) && !estadoParaDM(pj, undefined, [], cfg("Semilla")).includes("SUGERENCIA"), "tras abrir_arco con el motor: ya no se envía");
 // partida antigua sin trama
 const vieja = normalizarPartida({ ...nuevaPartida(), trama: undefined } as never);

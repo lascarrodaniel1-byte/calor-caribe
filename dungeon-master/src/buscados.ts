@@ -3,6 +3,7 @@
 // entregar al buscado vivo o muerto. DATOS PUROS + lógica; la combinación con la partida es mínima (`partida.buscados`).
 // El pago NUNCA se aplica solo: es una SUGERENCIA (oro_cambio) y se apunta en `partida.botinPendiente`, igual que el botín.
 // Solo lore PÚBLICO de Velmora: los carteles y las pistas usan las capas público, rumor y erudito de saber.ts (nunca restringido ni secreto).
+import { alCobrar, type EntradaSecuela } from "./ataduras.js";
 import { z } from "zod";
 import { tirar } from "./dados.js";
 import { resolverPrueba } from "./pruebas.js";
@@ -429,6 +430,8 @@ const datosExtra = z.object({
   renovar: z.boolean().optional(),
   todos: z.boolean().optional(),
   visible: z.boolean().optional(),
+  /** Ataduras: la consecuencia que deja el cobro (texto o {texto, tipo, pj}); nunca bloquea el pago. */
+  secuela: z.unknown().optional(),
 });
 
 /** Valida con zod y, si falla, un error legible (campo: motivo) en lugar del volcado de zod. */
@@ -583,8 +586,10 @@ function entregar(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra
   delete b.contratos[x.id]; b.estados[x.id] = "entregado";
   sumaRep(b, rep);
   if (pago) { const pe = pendiente(p); pe.oro += pago; pe.avisos = 0; }
+  const s = extra.secuela as EntradaSecuela | undefined;
+  const huella = pago ? alCobrar(p, quien, typeof s === "string" || typeof (s as { texto?: unknown } | undefined)?.texto === "string" ? s : undefined) : "";
   return {
-    texto: `${quien} entrega a ${x.nombre} (${nota}${extra.pruebas ? `; pruebas: ${extra.pruebas}` : ""}). Pago: ${pago} po${plus ? ` (+${Math.round(plus * 100)}% por ser ${rango.nombre})` : ""} (sugerido: súmalo con modificar_personaje {oro_cambio: ${pago}}; reparte entre el grupo). Reputación ${rep >= 0 ? "+" : ""}${rep}: ${textoRango(b.rep)}.`,
+    texto: `${quien} entrega a ${x.nombre} (${nota}${extra.pruebas ? `; pruebas: ${extra.pruebas}` : ""}). Pago: ${pago} po${plus ? ` (+${Math.round(plus * 100)}% por ser ${rango.nombre})` : ""} (sugerido: súmalo con modificar_personaje {oro_cambio: ${pago}}; reparte entre el grupo). Reputación ${rep >= 0 ? "+" : ""}${rep}: ${textoRango(b.rep)}.${huella ? `\n${huella}` : ""}`,
     publico: `📜 ${quien} entrega a ${x.nombre} (${estado}): ${pago} po. Reputación con la Llama: ${textoRango(b.rep)}.`,
   };
 }

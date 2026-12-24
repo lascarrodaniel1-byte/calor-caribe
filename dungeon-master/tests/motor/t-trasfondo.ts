@@ -21,6 +21,7 @@ const TRAS = "Hija de un barquero de Aldenmar; huyó de la deuda que su padre de
 function mk(nuevas = true) {
   const p: Partida = nuevaPartida(); normalizarPartida(p);
   if (!nuevas) delete p.reglas_trasfondo;
+  delete p.reglas_ataduras; // aquí se prueban los ganchos; las ataduras tienen su prueba (t-ataduras.ts)
   const E = (n: string, d: object): any => ejecutar(n, d, p);
   return { p, E };
 }

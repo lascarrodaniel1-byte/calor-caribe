@@ -24,6 +24,7 @@ import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
 import { REGLAS_TRASFONDO, reglasTrasfondo, textoTrasfondo } from "./trasfondo.js";
+import { REGLAS_ATADURAS, lineasAtaduras, reglasAtaduras } from "./ataduras.js";
 import { pnjEnDetalle, textoBloquePnj, textoPnj, textoTrama } from "./narrativa.js";
 import { lineaTratoEscena } from "./trato.js";
 import * as turnos from "./turnos.js";
@@ -89,7 +90,7 @@ export function textoFase(p: Partida, sinFicha?: string[]): string {
     return [
       "## FASE DE LA MESA: INTRODUCCIÓN AL MUNDO",
       "Todos los personajes están creados. En este mismo turno: 1) da la INTRODUCCIÓN GENERAL a Velmora (entre 5 y 8 párrafos breves, en tu voz de narrador, sin listas): el Reino del Sol Herido y la herida de Ka'i, la Inquisición, la Corte Pálida y los regentes, cómo se vive (el precio de la magia, las heridas, la ceniza), las regiones del mapa y el tono oscuro; sin revelar ningún secreto del DM. Dirígete al grupo concreto: sus nombres, razas y clases, y los dones que nacieron con ellos si se notan.",
-      "2) Después, sin cortar el ritmo, fija la BASE de operaciones (pueblo, ciudad o campamento donde descansar, comprar y recibir pistas; anotar_mundo) y la amenaza (trama amenaza: quién, qué quiere, su plan en marcha), abre el primer arco (trama abrir_arco con premisa, quien, quiere, porque y si_nadie_lo_frena) y un PNJ con agenda propia (quiere), y planta a los personajes en una situación concreta desde la primera escena. Da la palabra al primer jugador.",
+      `2) Después, sin cortar el ritmo, fija la BASE de operaciones (pueblo, ciudad o campamento donde descansar, comprar y recibir pistas; anotar_mundo) y la amenaza (trama amenaza: quién, qué quiere, su plan en marcha), abre el primer arco (trama abrir_arco con premisa, quien, quiere, porque${reglasAtaduras(p) ? ", si_nadie_lo_frena y ata: [{pj, tipo, pierde}]: por qué le toca a ese personaje" : " y si_nadie_lo_frena"}) y un PNJ con agenda propia (quiere), y planta a los personajes en una situación concreta desde la primera escena. Da la palabra al primer jugador.`,
     ].join("\n");
   return "";
 }
@@ -121,7 +122,8 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     if (x) return `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}`;
     return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
-  if ((t === "arcos" || t === "narrativa") && reglasTrasfondo(p)) return `${consultarReglas(t)}\n\n${REGLAS_TRASFONDO}`; // trasfondo y ganchos: solo partidas nuevas
+  // Trasfondo, ganchos y ataduras: solo partidas nuevas.
+  if ((t === "arcos" || t === "narrativa") && (reglasTrasfondo(p) || reglasAtaduras(p))) return [consultarReglas(t), reglasTrasfondo(p) ? REGLAS_TRASFONDO : "", reglasAtaduras(p) ? REGLAS_ATADURAS : ""].filter(Boolean).join("\n\n");
   // Fuerza mermada: la versión 1 (y las partidas sin la regla) conservan su texto.
   if ((t === "descansos" || t === "estados") && !ligaEstado(p)) return consultarReglas(t).replace(REGLAS_FUERZA, () => REGLAS_FUERZA_1);
   if (t === "criatura" && ligaEstado(p)) { const c = buscarCriatura(String(nombre ?? "")); if (c?.drenaje) return fichaCriatura(c, true, true, true, true); }
@@ -204,7 +206,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   if (p.trama) {
     const pend = p.secuencia?.pendientes?.length ?? 0;
     const enredo = pend > 5 ? `\n⚠ [INTERNO, solo para ti: no se lo menciones a los jugadores ni a sus personajes] hay ${pend} asuntos pendientes. Simplifica en silencio: no abras nada nuevo, resuelve o descarta pendientes con la propia narración y deja el objetivo y el próximo paso claros.` : "";
-    partes.push(`## Trama\n${textoTrama(p.trama)}${enredo}`);
+    const atar = lineasAtaduras(p); // solo con `reglas_ataduras`
+    partes.push(`## Trama\n${textoTrama(p.trama)}${atar ? `\n${atar}` : ""}${enredo}`);
   }
   const trasfondo = textoTrasfondo(p, conFoco ? esFoco : undefined); // solo con `reglas_trasfondo`
   if (trasfondo) partes.push(trasfondo);
@@ -293,7 +296,7 @@ export function hayArtes(p: Partida): boolean {
 export function mesaParaPrompt(p: Partida, sinFicha: boolean): { clases?: string[]; mesa: ContextoMesa } {
   const fichas = Object.values(p.personajes ?? {});
   const clases = (!fichas.length || sinFicha) && !OPTIMIZACION_USO.creacionTipica ? undefined : [...new Set(fichas.map((f) => f.clase))];
-  return { clases, mesa: { artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
+  return { clases, mesa: { ...(reglasAtaduras(p) ? { ataduras: true } : {}), artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
 }
 
 /** El percentil `q` (0-1) de una lista ya ordenada de menor a mayor (el más cercano por arriba). */
