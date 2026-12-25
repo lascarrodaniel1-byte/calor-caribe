@@ -1,6 +1,7 @@
 // Punto de entrada de la versión web (artifact de claude.ai): el mismo motor que
 // la terminal, empaquetado para el navegador. El DM es Claude a través de la
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
+import { textoTarascaDM } from "./tarasca.js";
 import { textoOlvidos } from "./canto.js";
 import { buscarCriatura, describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
 import { tiradaPendiente } from "./magia.js";
@@ -158,6 +159,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   if (variedad) partes.push(variedad);
   const reg = regentes.textoRegentes(p);
   if (reg) partes.push(reg);
+  const tarasca = textoTarascaDM(p); // solo con `reglas_tarasca` y despierta
+  if (tarasca) partes.push(tarasca);
   const cazar = lineaBuscados(p);
   if (cazar) partes.push(cazar);
   const runas = textoRunas(p);

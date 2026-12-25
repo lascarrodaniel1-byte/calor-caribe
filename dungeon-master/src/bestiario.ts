@@ -199,6 +199,8 @@ export interface Criatura {
   cabezas?: { max: number; umbral: number };
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
   solo_mar?: boolean;
+  /** La Tarasca y su corazón (tarasca.ts): no están en BESTIARIO. */
+  tarasca?: "bestia" | "corazon";
   /** Muerto que se alza solo, sin rito de sal y fuego (Hambrientos, ghuls, esqueletos alzados…): no existe en Zhal, donde el suelo es sal y los muertos no se alzan. Los espectros y liches no dependen del suelo y no lo llevan. */
   alzado?: boolean;
 }

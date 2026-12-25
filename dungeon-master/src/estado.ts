@@ -1,4 +1,5 @@
 // Estado persistente de la partida: historial de la conversación, fichas y notas del mundo.
+import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
 import { IDIOMAS_NOMBRES, idiomasIniciales } from "./idiomas_base.js";
 import { rotuloDote } from "./dotes_base.js";
 import type { Leyenda } from "./leyenda.js";
@@ -272,6 +273,8 @@ export interface Partida {
   reglas_segador?: number;
   /** Interruptor de la Salida de Skandia en la costa de Velmora (docs/MUNDO.md): solo `nuevaPartida` lo escribe; sin él, esos encuentros no salen. */
   reglas_skandia?: number;
+  /** Interruptor de la Tarasca (docs/MUNDO.md): solo `nuevaPartida` lo escribe; sin él, no se puede despertar ni aparecer. */
+  reglas_tarasca?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
   dones?: Record<string, { don: boolean; tipo?: "fisico" | "magico" | "ninguno"; tirada?: number; texto: string }>;
   /** Tiradas del don por personaje nuevo (ver magia.ts): pendientes hasta que el personaje se guarda. */
@@ -281,6 +284,8 @@ export interface Partida {
   notas_mundo: string[];
   /** Registro de objetos generados (incluye la verdad oculta de los malditos). */
   objetos: Record<string, Objeto>;
+  /** La Tarasca despierta, su ruta y lo que ha dejado (tarasca.ts). Falta mientras duerme. */
+  tarasca?: import("./tarasca.js").EstadoTarasca;
   /** Jefes que han aparecido, con su estado. */
   jefes: Record<string, EstadoJefe>;
   behelit: EstadoBehelit;
@@ -340,7 +345,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**

@@ -52,6 +52,7 @@
 //  - Sin cobertura, sin sorpresa, sin terreno.
 //  - Un PJ a 0 PV queda fuera (no se tiran salvaciones contra la muerte ni lo estabilizan).
 //  - Sin objetos mágicos ni mejoras de equipo por nivel: la CA de los PJ es fija por clase (tabla CA_CLASE).
+import { NOMBRE_CORAZON, NOMBRE_TARASCA, TARASCA } from "../../src/tarasca.ts";
 import { mermaFue, SIN_FUERZAS } from "../../src/fuerza_base.ts";
 import { nuevaPartida, normalizarPartida, type Partida, type Personaje } from "../../src/estado.ts";
 import { ejecutar, type Resultado } from "../../src/herramientas.ts";
@@ -71,7 +72,8 @@ import { DIRECCIONES } from "../../src/mapa.ts";
 import { mod } from "../../src/reglas.ts";
 import { alcanceAstral, blancosRafaga, sinProvocar } from "../../src/subclases_flagelante_base.ts";
 import { instantanea, provocados } from "../../src/acciones.ts";
-import { localizar, puedeActuar, turnoDe, ataquesDeCriatura } from "../../src/combate.ts";
+import { localizar, puedeActuar, turnoDe, ataquesDeCriatura, legendariasDe } from "../../src/combate.ts";
+import { tragadoPor } from "../../src/condiciones.ts";
 import { velocidadDe } from "../../src/velocidad.ts";
 import { arteDeCombatiente, maestriaDe } from "../../src/estilos_base.ts";
 import { tributoVoto } from "../../src/votos_base.ts";
@@ -265,7 +267,7 @@ function posicionar(sc: Escena, enemigos: string[], metros = 10) {
   E("plano", { poner: enemigos.map((n, i) => ({ nombre: n, ref: i === 0 ? pjs[0] : enemigos[i - 1], direccion: i === 0 ? "N" : "E", metros: i === 0 ? metros : 2 })) });
 }
 
-function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Tope de asaltos (--jefes: los combates largos contra un jefe no deben quedar en empate). */ asaltos?: number; /** Flagelante con subclase (solo --subclase): usa sus rasgos al empezar su turno (Ráfaga astral, Aliento ascendente, Finta ebria, Bálsamo de dolor, Intercesión). */ subclase?: boolean; /** Política del Druida (solo --druida): «solo» pelea con el bastón; «completo» invoca, ordena a sus invocados y lanza Chorro a presión. */ druida?: "solo" | "completo"; /** Política del Segador (solo --segador). */ segador?: PoliticaSegador; /** Solo --subseg: quien está retenido (velocidad 0) no se coloca junto al rival (las raíces del Sembrador). */ retenidos?: boolean; /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Solo --drenaje: ataque del primer golpe de cada criatura con ese nombre (el Wendigo muerde y luego araña). */ primero?: Record<string, AtaqueCr>; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
+function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], opciones: { /** Tope de asaltos (--jefes: los combates largos contra un jefe no deben quedar en empate). */ asaltos?: number; /** Flagelante con subclase (solo --subclase): usa sus rasgos al empezar su turno (Ráfaga astral, Aliento ascendente, Finta ebria, Bálsamo de dolor, Intercesión). */ subclase?: boolean; /** Política del Druida (solo --druida): «solo» pelea con el bastón; «completo» invoca, ordena a sus invocados y lanza Chorro a presión. */ druida?: "solo" | "completo"; /** Política del Segador (solo --segador). */ segador?: PoliticaSegador; /** Solo --tarasca: el jefe usa además sus habilidades con recarga, sus acciones legendarias, agarra y traga; el grupo, desde dentro, ataca el corazón si está abierto. */ jefeCompleto?: boolean; /** Solo --subseg: quien está retenido (velocidad 0) no se coloca junto al rival (las raíces del Sembrador). */ retenidos?: boolean; /** Flagelante: conjura los Cestos de sangre al empezar su turno si no los lleva (BALANCE §31). */ cestos?: boolean; agua?: "entrar" | "sumergir"; alIniciar?: (sc: Escena) => void; /** Solo --drenaje: ataque del primer golpe de cada criatura con ese nombre (el Wendigo muerde y luego araña). */ primero?: Record<string, AtaqueCr>; /** Política del Cantor de Pira (solo --bardo): himno en el asalto 1, inspiración al PJ de mayor bono, o todo (más Contracanto y Disonancia). */ apoyo?: "himno" | "inspiracion" | "todo"; /** Política del Artificiero (solo --artificiero): «solo» pelea con el martillo; «completo» infunde Arma de ceniza y Escudo de pulsos, tiene autómata (ataca con la acción adicional) y lanza la Granada de ceniza; «fusion» lleva el autómata como armadura. */ artificiero?: "solo" | "completo" | "fusion" } = {}): Resultado1 {
   const { p, E, pjs } = sc;
   const nombres = defs.map((d) => d.nombre);
   const ataques: Record<string, AtaqueCr> = {};
@@ -621,7 +623,48 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     if (debeRetirarse(n)) { retirarse(n, () => atacarCriatura(n)); return; }
     atacarCriatura(n);
   };
+  // ---------------------------------------------------------------- jefe completo (--tarasca)
+  /** Un zarpazo (o el mordisco, que agarra) al blanco más herido. */
+  const golpeJefe = (n: string, mordisco: boolean, legendaria: boolean) => {
+    const libres = blancos().filter((x) => !tragadoPor(p.personajes[x]?.condiciones ?? []));
+    const alcance = acercarse(n, libres);
+    if (!alcance.length) return;
+    const def = p.jefes[n].definicion;
+    const a = parsearAtaque({ ...def, ataques: [def.ataques[mordisco ? 0 : 1].replace(/\(x\d+\)/, "")] });
+    const antes = pvDe(alcance[0]);
+    const r = llamar("atacar", { atacante: n, objetivo: alcance[0], arma: a.arma, dano: a.dano, ...(a.tipo ? { tipo_dano: a.tipo } : {}), ...(legendaria ? { legendaria: true } : {}) });
+    if (!r.error && mordisco && def.traga && pvDe(alcance[0]) < antes && pvDe(alcance[0]) > 0) E("condicion", { objetivo: alcance[0], accion: "aplicar", condicion: "agarrado", nota: `por ${n}` });
+  };
+  const turnoJefe = (n: string) => {
+    const j = p.jefes[n], def = j.definicion;
+    const libres = vivosPJ().filter((x) => !tragadoPor(p.personajes[x].condiciones));
+    if (!libres.length) return;
+    const presa = def.traga && libres.find((x) => p.personajes[x].condiciones.some((c) => /^agarrado/i.test(c)));
+    if (presa) E("habilidad_criatura", { criatura: n, habilidad: "Tragar", objetivos: [presa] });
+    else {
+      for (const h of def.habilidades.filter((x) => x.dano).sort((a, b) => (b.recarga ?? 0) - (a.recarga ?? 0))) {
+        const r = E("habilidad_criatura", { criatura: n, habilidad: h.nombre, objetivos: libres });
+        if (!r.error && !/no se ha recargado|sellado/.test(r.contenido)) return;
+      }
+    }
+    for (let k = 0; k < ataquesDeCriatura(def) && !fin(); k++) golpeJefe(n, k === 0, false);
+  };
+  const legendaria = () => {
+    for (const n of vivosEnem()) if (!fin() && legendariasDe(p.jefes[n].definicion) > (turnoDe(p, n).legendarias ?? 0)) golpeJefe(n, false, true);
+  };
+  /** Desde dentro: al corazón si está abierto; si no, a ella (arma de filo o punta) o a abrirse paso. */
+  const turnoTragado = (n: string) => {
+    const t = sc.plantillas[n], am = modAtaque(p.personajes[n]), dano = `${t.dado}${am >= 0 ? "+" : ""}${am}`;
+    const boss = vivosEnem()[0], j = p.jefes[boss];
+    if (!j) return;
+    const objetivo = j.definicion.tarasca && j.pv <= j.pv_max / 3 ? NOMBRE_CORAZON : boss;
+    for (let k = 0; k < ataquesPorAccion(p.personajes[n]) && !fin(); k++) {
+      const r = llamar("atacar", { atacante: n, objetivo, arma: t.principalArma, dano });
+      if (r.error) { E("maniobra", { quien: n, maniobra: "escapar" }); break; }
+    }
+  };
   const atacarCriatura = (n: string) => {
+    if (opciones.jefeCompleto) { turnoJefe(n); return; }
     const base = ataques[n];
     // Una cabeza cortada es un ataque menos (cabezas.ts): sin este tope el motor rechazaba los sobrantes («Falsa hidra ya ha actuado»).
     const veces = () => { const j = p.jefes[n]; return j?.definicion.cabezas ? Math.min(base.veces, ataquesDeCriatura(j.definicion, j.cabezas)) : base.veces; };
@@ -643,7 +686,9 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     if (!orden.length) { anomalias.push("sin orden de iniciativa"); break; }
     for (const n of orden) {
       if (fin()) break;
-      if (p.personajes[n]) turnoPJ(n); else turnoCriatura(n);
+      if (!opciones.jefeCompleto) { if (p.personajes[n]) turnoPJ(n); else turnoCriatura(n); }
+      else if (!p.personajes[n]) turnoCriatura(n);
+      else { if (vivoPJ(p.personajes[n])) { if (tragadoPor(p.personajes[n].condiciones)) turnoTragado(n); else turnoPJ(n); } legendaria(); }
     }
   }
   // Invariantes: nada de NaN ni PV imposibles.
@@ -1241,6 +1286,36 @@ function tablaJefes() {
   console.log(`(${seg()})`);
 }
 
+/** La Tarasca frente a Kharoth (BALANCE: la Tarasca). Ambos con habilidades, legendarias y, ella, tragar, regenerar y el corazón. */
+function tablaTarasca() {
+  const nm = Number(opt("n-tarasca", "200"));
+  const niveles = opt("niveles-tarasca", "17,18,20").split(",").map(Number);
+  const tamanos = opt("grupos-tarasca", "3,4").split(",").map(Number);
+  const jefes = opt("jefes-tarasca", "tarasca,kharoth").split(",");
+  console.log(`\n=== LA TARASCA (n=${nm}/celda, semilla ${SEMILLA}) ===`);
+  console.log("Celda: victorias% (con la Tarasca, derribarla o matarla) · de ellas, muerta por el corazón en combate% · PJ a 0 PV% · PJ muertos% · asaltos.\n");
+  const salida: Celda[] = [];
+  for (const quien of jefes) for (const tam of tamanos) for (const nv of niveles) {
+    let corazon = 0;
+    const c = correrCelda(`tarasca|${quien}|${tam}|n${nv}`, `${quien} · ${tam} PJ nivel ${nv}`, nm, (i) => {
+      const sc = montarGrupo({ nivel: nv, indice: i, luz: true, veterania: opt("veterania", "curtido"), composicion: COMPOSICIONES[i % COMPOSICIONES.length].slice(0, tam) });
+      let def: Criatura, nombre: string;
+      if (quien === "tarasca") {
+        def = TARASCA; nombre = NOMBRE_TARASCA;
+        sc.p.reloj = { segundos: 0 };
+        sc.p.tarasca = { fase: "marcha", en: { nombre: "arena", x: 0, y: 0, region: "Aldenmar", tipo: "camino" }, salida: 0, llegada: 1e9, come_hasta: 1e9, comidas: 0, visitados: [], arrasados: [], salvados: [], evacuados: {}, pistas: [] };
+      } else { def = JEFES.find((x) => x.nombre.startsWith("Kharoth"))!; nombre = def.nombre; }
+      const r = simularCombate(sc, [{ nombre, def }], { asaltos: ASALTOS_JEFES, jefeCompleto: true });
+      if (sc.p.tarasca?.fase === "muerta") { corazon++; }
+      return r;
+    }, `tarasca|${tam}|n${nv}`);
+    salida.push(c);
+    console.log(`   ${pad(quien, 8)} ${tam} PJ n${nv}: ${((100 * c.victorias) / c.n).toFixed(1)}% · corazón ${((100 * corazon) / c.n).toFixed(1)}% · caídos ${((100 * c.caidos) / c.pjs).toFixed(1)}% · muertos ${((100 * c.muertos) / c.pjs).toFixed(1)}% · asaltos ${c.asaltos.toFixed(1)}`);
+  }
+  resultados.tarasca = salida;
+  console.log(`(${seg()})`);
+}
+
 function tablaSegador() {
   const nm = Number(opt("n-seg", "1000"));
   const niveles = opt("niveles-seg", flag("subseg") ? "5,9,13,17" : "1,5,9,13,17").split(",").map(Number);
@@ -1301,7 +1376,7 @@ function tablaSegador() {
 
 // ------------------------------------------------------------------ main
 const soloComparar = flag("solo-comparar");
-const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg") || flag("jefes") || flag("fuerza") || flag("drenaje");
+const soloMiedo = flag("miedo") || flag("personalidades") || flag("bardo") || flag("flagelante") || flag("artificiero") || flag("druida") || flag("dureza") || flag("subclase") || flag("votos") || flag("segador") || flag("subseg") || flag("jefes") || flag("tarasca") || flag("fuerza") || flag("drenaje");
 if (flag("miedo")) tablaMiedo();
 if (flag("personalidades")) tablaPersonalidades();
 if (flag("bardo")) tablaBardo();
@@ -1314,6 +1389,7 @@ if (flag("fuerza")) tablaFuerza();
 if (flag("drenaje")) tablaDrenaje();
 if (flag("segador") || flag("subseg")) tablaSegador();
 if (flag("jefes")) tablaJefes();
+if (flag("tarasca")) tablaTarasca();
 if (!soloMiedo && !soloComparar && !opt("criatura", "")) tablaPrincipal();
 if (flag("dureza")) tablaDureza();
 if (!soloMiedo && (flag("detalle") || opt("criatura", ""))) tablaDetalle();

@@ -83,6 +83,7 @@ import { agregarCondicion, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
 import { registrarFases } from "./fases.js";
+import { accionTarasca, activa as activaTarasca, avisoDeFase, corazonDe, despertar as despertarTarasca, esNombreTarasca, esProyectil, exigirAlCorazon, procesarTarasca, rebotado, rebote, reglasTarasca, regenerar, type DatosTarasca } from "./tarasca.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
@@ -1231,7 +1232,7 @@ function buscar(partida: Partida, nombre: string): Personaje {
 }
 
 function enEscena(partida: Partida, nombre: string): EstadoJefe {
-  const j = criaturaEnEscena(partida, nombre);
+  const j = corazonDe(partida, nombre) ?? criaturaEnEscena(partida, nombre);
   if (!j) throw new Error(`${nombre} no está en escena. En escena: ${Object.keys(partida.jefes).join(", ") || "nadie"}`);
   return j;
 }
@@ -1397,7 +1398,7 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
   if (!seg || !partida.reloj) return [];
   const antes = partida.reloj.segundos;
   partida.reloj.segundos += seg;
-  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida)];
+  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida)];
 }
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
@@ -1444,6 +1445,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   const antes = Object.fromEntries(Object.values(partida.personajes).map((p) => [p.nombre, { pv: p.pv, muerto: p.condiciones.includes("muerto") }]));
   const enEscena = criaturasEnEscena(partida);
   const segAntes = partida.reloj?.segundos;
+  const faseTarasca = partida.tarasca?.fase;
   const r = ejecutarInterno(nombre, entrada, partida);
   registrarFases(partida, nombre); // situaciones vistas y acciones poco frecuentes usadas (fases.ts)
   if (!r.error && segAntes !== undefined && partida.reloj && partida.reloj.segundos !== segAntes) { // cambio de estación o de anomalía al avanzar el reloj
@@ -1480,6 +1482,14 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   if (libres.length) { r.contenido += `\n${libres.join("\n")}`; r.aviso = [r.aviso, ...libres].filter(Boolean).join("\n"); }
   const fuerza = revisarFuerza(partida); // Fuerza mermada: avisos, desmayo y despertar (solo con `reglas_fuerza`)
   if (fuerza.length) { r.contenido += `\n${fuerza.join("\n")}`; r.aviso = [r.aviso, ...fuerza].filter(Boolean).join("\n"); }
+  // La Tarasca: regenera cada asalto, avisa si cae o muere y camina con el reloj.
+  const regen = nombre === "siguiente_asalto" ? regenerar(partida) : [];
+  const cambio = avisoDeFase(partida, faseTarasca);
+  const camino = procesarTarasca(partida);
+  if (regen.length || cambio || camino.length) {
+    r.contenido += `\n${[...regen, ...(cambio ? [cambio.publico, cambio.dm] : []), ...camino].join("\n")}`;
+    r.aviso = [r.aviso, ...regen, ...(cambio ? [cambio.publico] : []), ...camino].filter(Boolean).join("\n") || r.aviso;
+  }
   const avisos = revisarCaidas(partida, antes);
   if (!avisos.length) return r;
   return { ...r, contenido: `${r.contenido}\n${avisos.join("\n")}`, aviso: [r.aviso, ...avisos.map((a) => a.split(/\.\s/)[0].replace(/\.?$/, "."))].filter(Boolean).join("\n") };
@@ -1833,6 +1843,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "aparecer_criatura": {
         const e = validado.data as z.infer<typeof esquemas.aparecer_criatura>;
+        if (reglasTarasca(partida) && [e.nombre, e.plantilla, e.definicion?.nombre].some(esNombreTarasca)) { // despierta (o, ya despierta y junto al grupo, sale a escena)
+          const r = activaTarasca(partida) ? accionTarasca(partida, { accion: "escena" }) : despertarTarasca(partida);
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         const def: Criatura | undefined = e.definicion ?? buscarCriatura(e.plantilla ?? e.nombre);
         if (!def) throw new Error(`"${e.plantilla ?? e.nombre}" no está en el bestiario: pasa una definicion completa para crearla.`);
         const rep = !e.repetir && def.categoria !== "jefe" ? repetida(partida, def.nombre) : null;
@@ -1851,6 +1865,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "danar_criatura": {
         const e = validado.data as z.infer<typeof esquemas.danar_criatura>;
         const j = enEscena(partida, e.nombre);
+        if (j.definicion.tarasca === "corazon" && e.cantidad > 0) exigirAlCorazon(partida, e.por);
+        if (j.definicion.tarasca === "bestia" && e.cantidad > 0 && rebotado(partida, e.por)) throw new Error(`El conjuro de ${e.por} rebotó en el caparazón: no apliques su daño.`);
         let cantidad = e.cantidad;
         const dt = danarConTipo(j, cantidad, e.tipo_dano, { magico: e.magico, material: e.material }, partida.combate?.ronda ?? 0);
         if (e.tipo_dano && cantidad > 0) cantidad = dt.final;
@@ -1946,13 +1962,16 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "lanzar_hechizo": {
         const e = validado.data as z.infer<typeof esquemas.lanzar_hechizo>;
         const p = buscar(partida, e.lanzador);
-        const objetivo = e.objetivo ? buscar(partida, e.objetivo) : undefined;
+        const aLaBestia = reglasTarasca(partida) && esNombreTarasca(e.objetivo);
+        const objetivo = e.objetivo && !aLaBestia ? buscar(partida, e.objetivo) : undefined;
         if (objetivo && tragadoPor(objetivo.condiciones) && objetivo !== p) throw new Error(`${objetivo.nombre} está tragado: cobertura total, ningún conjuro de fuera lo alcanza.`);
         const texto0 = lanzar(p, { ...e, objetivo, partida });
         const hzc = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizoDe(p, e.hechizo) : undefined);
         const deuda = hzc && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) ? deudaPorHechizo(p, Math.max(hzc.circulo, e.circulo ?? hzc.circulo), hzc.nombre) : "";
-        const texto = deuda ? `${texto0}\n${deuda}` : texto0;
         const hz = hzc;
+        // Caparazón de la Tarasca: los proyectiles dirigidos a ella (o sin otro objetivo, con ella delante) rebotan.
+        const rebota = hz && !objetivo && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) && esProyectil(hz.nombre, hz.efecto) ? rebote(partida, p, hz.nombre, hz.dados) : null;
+        const texto = [texto0, deuda, rebota].filter(Boolean).join("\n");
         if (hz && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto))
           registrarMagia(partida, { hechizo: hz.nombre, escuela: hz.escuela, lanzador: p.nombre, victima: objetivo?.nombre, negra: esMagiaNegra(hz.escuela, hz.nombre), lugar: partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion]?.nombre : undefined });
         const licencia = hz ? avisoLicencia(p, hz) : "";
@@ -2204,6 +2223,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "encuentro": {
         const e = validado.data as z.infer<typeof esquemas.encuentro>;
+        const tarasca = (entrada as { tarasca?: DatosTarasca }).tarasca; // fuera del esquema: no cuesta nada en el catálogo (guía: consultar_reglas tarasca)
+        if (tarasca && reglasTarasca(partida)) { const r = accionTarasca(partida, tarasca); return { contenido: r.texto, aviso: r.aviso }; }
         return { contenido: sortearEncuentro(partida, e), aviso: null };
       }
       case "plano": {

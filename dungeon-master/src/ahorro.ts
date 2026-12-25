@@ -1,4 +1,5 @@
 import { rumboEntre, travesia } from "./mapa.js";
+import { activa as tarascaActiva } from "./tarasca.js";
 import { FACTOR, KM_H } from "./sustento.js";
 // Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
 // el turno son DOS llamadas pequeñas y sin herramientas:
@@ -199,6 +200,7 @@ export function accionesDeEscena(p: Partida, e: Escena): string[] {
   for (const k of activos(e)) for (const a of POR_ESCENA[k]) s.add(a);
   if (!e.creacion) for (const c of e.clases) { for (const a of ACCIONES_DE_CLASE[c] ?? []) s.add(a); for (const a of DE_CLASE_GENERAL[c] ?? []) s.add(a); }
   for (const [re, acc] of POR_PALABRA) if (re.test(e.dicho)) for (const a of acc) s.add(a);
+  if (tarascaActiva(p)) s.add("encuentro"); // la Tarasca despierta se maneja con encuentro
   if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);
   if (e.correccion) s.add("reabrir_tiradas");
   if (avisoRegentes(p)) s.add("regente");

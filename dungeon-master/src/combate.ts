@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
 import { describir, tirar, type Modo } from "./dados.js";
@@ -336,6 +337,8 @@ export function localizar(partida: Partida, nombre: string, exacto = false): Com
     ];
     if (mismos.length === 1) return mismos[0];
   }
+  const corazon = corazonDe(partida, nombre); // el corazón de la Tarasca: solo se alcanza desde dentro (lo comprueba atacar)
+  if (corazon) return { tipo: "criatura", nombre: corazon.nombre, j: corazon };
   const parcial = exacto ? undefined : criaturaEnEscena(partida, nombre);
   if (parcial) return { tipo: "criatura", nombre: parcial.nombre, j: parcial };
   throw new Error(
@@ -562,6 +565,7 @@ export function puedeActuar(c: Combatiente): string | null {
 
 /** Una criatura que ha muerto sale de escena: se devuelve lo que robó y se quita del orden de iniciativa. */
 export function retirarCaido(partida: Partida, j: EstadoJefe): string[] {
+  if (j.definicion.tarasca) { const d = devolverRobos(partida, j); tarascaCae(partida, j); return d; } // cae sin morir (o, por el corazón, muere)
   const devueltos = devolverRobos(partida, j);
   liberarTragados(partida, j.nombre); // quien estaba dentro sale (el aviso lo da presionDeDano)
   registrarBaja(partida, j.nombre, pxCriatura(j.definicion)); // su experiencia se reparte al cerrar el combate
@@ -1046,14 +1050,22 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (at.tipo === "pj" && ob.tipo === "criatura" && ob.j.definicion.canto && bajoElCanto(at.p)) throw new Error(`${at.nombre} está bajo el canto: no percibe a ${ob.nombre} ni sabe que existe, así que no puede designarla como objetivo. No la menciones al narrarle; que lo rompan sus compañeros o los oídos tapados (condicion quitar «bajo el canto»).`);
   // Tragado: cobertura total frente a lo de fuera, y desde dentro solo se ataca a quien lo tragó (cuerpo a cuerpo, con arma cortante o perforante).
   const tragaOb = tragadoPor(condsDe(ob)), tragaAt = tragadoPor(condsDe(at));
+  const corazon = ob.tipo === "criatura" && ob.j.definicion.tarasca === "corazon"; // dentro, cualquier arma lo alcanza
+  if (corazon) exigirAlCorazon(partida, at.nombre);
   if (tragaOb && !igual(tragaOb, at.nombre)) throw new Error(`${ob.nombre} está tragado por ${tragaOb}: tiene cobertura total frente a todo lo de fuera. Los aliados solo pueden ayudarlo dañando a ${tragaOb} (cada daño cuenta como presión para que lo escupa).`);
-  if (tragaAt) {
+  if (tragaAt && !corazon) {
     if (!igual(tragaAt, ob.nombre)) throw new Error(`${at.nombre} está tragado por ${tragaAt}: desde dentro solo puede atacar a ${tragaAt}.`);
     const tipoDentro = d.tipo_dano ?? deVocabularioArmadura(reconocerArma(d.arma)?.tipo);
     if (d.a_distancia || tipoDentro === "contundente") throw new Error(`${at.nombre} está dentro de ${tragaAt}: solo puede atacar cuerpo a cuerpo con arma cortante o perforante (o lanzar un conjuro y aplicar el daño con danar_criatura {por: «${at.nombre}»}).`);
   }
   if (ob.tipo === "pnj" && ob.n.pv !== undefined && ob.n.pv <= 0) throw new Error(`${ob.nombre} ya ha caído (0 PV): no se le puede atacar.`);
   const distancia = !!d.a_distancia;
+  // La Tarasca: el caparazón devuelve los proyectiles mágicos; sus golpes derriban lo que dé cobertura.
+  if (ob.tipo === "criatura" && ob.j.definicion.tarasca === "bestia" && at.tipo === "pj" && d.arma && esProyectil(d.arma)) {
+    const r = rebote(partida, at.p, d.arma, d.dano);
+    if (r) return { texto: r, aviso: r, resultado: "fallo" };
+  }
+  if (at.tipo === "criatura" && at.j.definicion.tarasca) d = { ...d, cobertura: undefined };
   const sal = bloqueoDeSal(partida, at, ob, distancia);
   if (sal) return { texto: sal, aviso: sal, resultado: "fallo" };
   const vet = veteraniaCombatiente(at);

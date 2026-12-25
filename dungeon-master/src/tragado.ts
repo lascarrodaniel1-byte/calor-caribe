@@ -105,9 +105,10 @@ export function presionDeDano(partida: Partida, j: EstadoJefe, cantidad: number,
   if (!c || cantidad <= 0) return [];
   const dentro = dentroDe(partida, j.nombre);
   if (!dentro.length) return [];
-  if (j.pv <= 0) return escupir(partida, j, `${j.nombre} cae muerta`);
+  if (j.pv <= 0 && !j.definicion.tarasca) return escupir(partida, j, `${j.nombre} cae muerta`); // la Tarasca caída no suelta a nadie
+  if (j.pv <= 0) return [];
   const pvAntes = Math.min(j.pv_max, j.pv + cantidad);
-  if (pvAntes > j.pv_max / 2 && j.pv <= j.pv_max / 2) return escupir(partida, j, `${j.nombre} cae a la mitad de sus PV y se sumerge para huir (retirada táctica): escupe a los tragados antes`);
+  if (!j.definicion.tarasca && pvAntes > j.pv_max / 2 && j.pv <= j.pv_max / 2) return escupir(partida, j, `${j.nombre} cae a la mitad de sus PV y se sumerge para huir (retirada táctica): escupe a los tragados antes`);
   const ronda = partida.combate?.ronda ?? 0;
   if (!j.trago || j.trago.ronda !== ronda) j.trago = { ronda, fuera: 0, dentro: 0, probado: false };
   const e = j.trago;
@@ -128,6 +129,7 @@ export function abrirsePaso(partida: Partida, p: Personaje, bono: number, hab: s
   const quien = tragadoPor(p.condiciones)!;
   const j = Object.values(partida.jefes).find((x) => igual(x.nombre, quien));
   const cd = j?.definicion.traga?.cd_escape ?? 20;
+  if (j?.definicion.tarasca && j.pv <= 0) return `${p.nombre} se arrastra fuera de las fauces de ${quien}, que no se mueve. ${salir(partida, quien, p)}`;
   const t = tirar(`1d20${signo(bono)}`, modo);
   const cab = `${p.nombre} se abre paso por la garganta de ${quien} (${hab} ${describir(t)} contra CD ${cd}${modo !== "normal" ? `, ${modo}` : ""})`;
   if (t.total < cd) return `${cab} → no lo consigue: sigue dentro (gasta su acción).`;

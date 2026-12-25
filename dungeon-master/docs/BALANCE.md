@@ -1781,3 +1781,49 @@ El exceso viene también de los rangos 1-3, que no se tocan. Con el rango 4 igua
 La Hafgufa empezó demasiado dura (0/18/73) y se bajó (CA 16, 16d20+48, 3d10+6 y 2d10+6). Las demás quedaron dentro del rango a la primera.
 
 **No modela** habilidades (ni el agua, el frío, la ventisca o la roca), la regeneración del trol, el crecimiento del draugr, el tragado, las naves ni la negociación del Jötunn: las cifras reales con ellas son más duras para el grupo.
+
+## 56. La Tarasca (diseño del dueño; solo partidas nuevas; `reglas_tarasca`)
+
+Ficha: VD 26, CA 19, 330 PV, ataques +11 (mordisco 2d8+5, dos garras 2d6+3, cola 2d8+5), 3 acciones legendarias, Arrasar 7d6 (DES 18, recarga 6), Tragar (FUE 18), regenera 10 por asalto, traga hasta 2 (4d6 ácido). Cifras bajadas respecto a un jefe de su rango porque el simulador juega sin objetos mágicos, conjuros, castigos ni curación: con CA 23 y 560 PV el grupo no la derribaba nunca.
+
+`npx tsx tests/balance/simular.ts --tarasca --n-tarasca 400` (semilla 1; grupos con el equipo del simulador; los dos jefes usan habilidades con recarga y legendarias; ella además agarra, traga y regenera, y quien está dentro ataca el corazón si está abierto). «Victoria» = derribada o muerta. El simulador **no huye**, no usa las opciones de fuera del combate ni entra voluntariamente a rematar (caída, rematarla no tiene riesgo de ácido).
+
+```
+   tarasca  3 PJ n17: 7.8% · corazón 1.0% · caídos 94.3% · muertos 41.8% · asaltos 14.0
+   tarasca  3 PJ n18: 8.8% · corazón 1.0% · caídos 93.7% · muertos 40.4% · asaltos 14.4
+   tarasca  3 PJ n20: 14.0% · corazón 3.5% · caídos 90.8% · muertos 47.0% · asaltos 17.2
+   tarasca  4 PJ n17: 36.0% · corazón 4.0% · caídos 77.3% · muertos 39.1% · asaltos 14.1
+   tarasca  4 PJ n18: 40.3% · corazón 3.5% · caídos 72.8% · muertos 39.2% · asaltos 14.2
+   tarasca  4 PJ n20: 52.8% · corazón 4.8% · caídos 62.1% · muertos 37.3% · asaltos 15.4
+   kharoth  3 PJ n17: 0.0% · corazón 0.0% · caídos 100.0% · muertos 86.8% · asaltos 1.9
+   kharoth  3 PJ n18: 0.0% · corazón 0.0% · caídos 100.0% · muertos 87.4% · asaltos 2.0
+   kharoth  3 PJ n20: 0.0% · corazón 0.0% · caídos 100.0% · muertos 90.3% · asaltos 2.0
+   kharoth  4 PJ n17: 0.0% · corazón 0.0% · caídos 100.0% · muertos 86.6% · asaltos 2.2
+   kharoth  4 PJ n18: 0.0% · corazón 0.0% · caídos 100.0% · muertos 87.1% · asaltos 2.2
+   kharoth  4 PJ n20: 0.0% · corazón 0.0% · caídos 100.0% · muertos 89.9% · asaltos 2.3
+   213  atacar rechazado: Berserker# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+   165  atacar rechazado: Flagelante# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+   164  atacar rechazado: Cazador# aún no ha atacado con su arma ligera principal este asalto: el segundo ataque exi
+   164  atacar rechazado: Mercenario# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+   153  atacar rechazado: Cazador# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+   144  atacar rechazado: Degollador# aún no ha atacado con su arma ligera principal este asalto: el segundo ataque 
+   130  atacar rechazado: Caballero# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+   118  atacar rechazado: Degollador# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+    56  atacar rechazado: Hechicero# está aturdido: no puede actuar ni reaccionar: no puede atacar.
+    14  atacar rechazado: Degollador# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+    13  atacar rechazado: Flagelante# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+    12  atacar rechazado: Degollador# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+    11  atacar rechazado: Caballero# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+     9  atacar rechazado: Flagelante# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+     8  atacar rechazado: Cazador# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+     7  atacar rechazado: Berserker# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+     6  atacar rechazado: Mercenario# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+     5  atacar rechazado: Caballero# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+     4  atacar rechazado: Berserker# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+     3  atacar rechazado: Hechicero# está aturdido, hemorragia: no puede actuar ni reaccionar: no puede atacar.
+     3  atacar rechazado: Cazador# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+     2  atacar rechazado: Hechicero# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+     1  atacar rechazado: Mercenario# está hemorragia, aturdido: no puede actuar ni reaccionar: no puede atacar.
+```
+
+Lectura: a nivel 17 es muy peligrosa (3 PJ: 8 %; 4 PJ: 36 %) y huir es lo sensato; a 20, 4 PJ la derriban la mitad de las veces con bajas. Con 3 PJ queda dura (14 % a nivel 20): es la celda que habría que vigilar en la mesa. Kharoth sale a 0 % en todas las celdas porque su aliento (26d6) alcanza aquí a todo el grupo y la partida simulada no lo evita: sirve de techo, no de comparación fina; en la simulación la Tarasca es más blanda que Kharoth aunque su VD sea mayor.

@@ -2,6 +2,7 @@
 // vista con su información general; los jefes aparecen cuando el grupo los conoce (los encuentra o se descubren). Cada
 // ficha crece con la experiencia: enfrentarse a una criatura enseña cómo ataca, derrotarla enseña sus rasgos y
 // debilidades, y el DM puede dar al grupo más conocimiento de lore (capas de saber.ts) o notas con saber {descubrir}.
+import { reglasTarasca } from "./tarasca.js";
 import { ligaEstado } from "./fuerza_base.js";
 import { BESTIARIO, buscarCriatura, criaturaDelCatalogo as delCatalogo, type Criatura, type EstadoJefe } from "./bestiario.js";
 import type { PnjCombate } from "./combate.js";
@@ -90,6 +91,7 @@ export function actualizarCodice(p: Partida, antes: (EstadoJefe | PnjCombate)[])
   for (const j of visibles) {
     const m = j as (EstadoJefe | PnjCombate) & { cod_visto?: boolean; cod_derrota?: boolean };
     if ("definicion" in j) {
+      if (j.definicion.tarasca) continue; // la Tarasca tiene su entrada de leyenda (abajo), sin rasgos ni secretos
       const cat = delCatalogo(j.definicion.nombre);
       if (cat) {
         if (!m.cod_visto) { m.cod_visto = true; registro(p, cat.nombre).vistas++; }
@@ -176,6 +178,9 @@ function visible(p: Partida, c: Criatura): boolean {
   return !!registroDe(p, c.nombre) || !!(t && (p.saber?.reveladas?.[t.id]?.length ?? 0) > 0);
 }
 
+/** La Tarasca en el bestiario: solo la leyenda popular. */
+const LEYENDA_TARASCA: FichaBestiario = { nombre: "La Tarasca", categoria: "jefe", peligro: 5, region: "Bajo la tierra de Velmora", ataques: [], rasgos: [], descripcion: "Un cuento para asustar niños: la bestia del caparazón que duerme bajo los campos desde antes del Sol Herido y que, cuando despierta, se come los pueblos y vuelve a dormirse." };
+
 /** Todo el bestiario del grupo: las entradas visibles (A–Z) y cuántos jefes aún no conoce. */
 export function bestiarioGrupo(p: Partida): { entradas: EntradaCodice[]; ocultos: number } {
   const entradas: EntradaCodice[] = [];
@@ -183,6 +188,7 @@ export function bestiarioGrupo(p: Partida): { entradas: EntradaCodice[]; ocultos
   for (const c of BESTIARIO) { if (c.soloConCalifa && !reglasCalifaNuevas(p)) continue; if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; } // el cuarto regente no existe sin `reglas_califa`
   // Los seres que no están en el catálogo y han caído (criaturas ad hoc, PNJ de la trama, combatientes sin ficha).
   for (const r of Object.values(p.codice ?? {})) if (r.ficha && !delCatalogo(r.ficha.nombre)) entradas.push(entradaDe(p, r.ficha));
+  if (p.tarasca && reglasTarasca(p)) entradas.push(entradaDe(p, LEYENDA_TARASCA));
   entradas.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   return { entradas, ocultos };
 }

@@ -2,6 +2,7 @@
 // gasta el uso de la cuenta del jugador: lo esencial va siempre, y el resto
 // (bestiario, behelits, tablas, esquemas completos) se consulta bajo demanda
 // con la acción consultar_reglas.
+import { GUIA_TARASCA } from "./tarasca.js";
 import { REGLAS_ELFO_PALIDO, REGLAS_ENANO, REGLAS_TRITON, REGLAS_VARG } from "./razas_reglas.js";
 import { buscarCriatura, fichaCriatura, textoBestiario } from "./bestiario.js";
 import { REGLAS_BEHELIT } from "./behelit.js";
@@ -334,6 +335,8 @@ export function consultarReglas(tema: string, nombre?: string): string {
       const h = herramientas.find((x) => x.name === nombre);
       return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
+    case "tarasca":
+      return GUIA_TARASCA;
     default:
       throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, votos, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania, fama.`);
   }
