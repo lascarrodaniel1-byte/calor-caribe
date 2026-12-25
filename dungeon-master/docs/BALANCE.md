@@ -1784,17 +1784,17 @@ La Hafgufa empezó demasiado dura (0/18/73) y se bajó (CA 16, 16d20+48, 3d10+6 
 
 ## 56. La Tarasca (diseño del dueño; solo partidas nuevas; `reglas_tarasca`)
 
-Ficha: VD 26, CA 19, 330 PV, ataques +11 (mordisco 2d8+5, dos garras 2d6+3, cola 2d8+5), 3 acciones legendarias, Arrasar 7d6 (DES 18, recarga 6), Tragar (FUE 18), regenera 10 por asalto, traga hasta 2 (4d6 ácido). Cifras bajadas respecto a un jefe de su rango porque el simulador juega sin objetos mágicos, conjuros, castigos ni curación: con CA 23 y 560 PV el grupo no la derribaba nunca.
+Ficha: VD 26, CA 20, 380 PV, ataques +11 (mordisco 2d8+5, dos garras 2d6+3, cola 2d8+5), 3 acciones legendarias, Arrasar 7d6 (DES 18, recarga 6), Tragar (FUE 18), regenera 10 por asalto, traga hasta 2 (4d6 ácido). Cifras bajadas respecto a un jefe de su rango porque el simulador juega sin objetos mágicos, conjuros, castigos ni curación: con CA 23 y 560 PV el grupo no la derribaba nunca, y con CA 19 y 330 PV ganaba la mitad de las veces a nivel 20 sin gastar magia (demasiado blanda).
 
 `npx tsx tests/balance/simular.ts --tarasca --n-tarasca 400` (semilla 1; grupos con el equipo del simulador; los dos jefes usan habilidades con recarga y legendarias; ella además agarra, traga y regenera, y quien está dentro ataca el corazón si está abierto). «Victoria» = derribada o muerta. El simulador **no huye**, no usa las opciones de fuera del combate ni entra voluntariamente a rematar (caída, rematarla no tiene riesgo de ácido).
 
 ```
-   tarasca  3 PJ n17: 7.8% · corazón 1.0% · caídos 94.3% · muertos 41.8% · asaltos 14.0
-   tarasca  3 PJ n18: 8.8% · corazón 1.0% · caídos 93.7% · muertos 40.4% · asaltos 14.4
-   tarasca  3 PJ n20: 14.0% · corazón 3.5% · caídos 90.8% · muertos 47.0% · asaltos 17.2
-   tarasca  4 PJ n17: 36.0% · corazón 4.0% · caídos 77.3% · muertos 39.1% · asaltos 14.1
-   tarasca  4 PJ n18: 40.3% · corazón 3.5% · caídos 72.8% · muertos 39.2% · asaltos 14.2
-   tarasca  4 PJ n20: 52.8% · corazón 4.8% · caídos 62.1% · muertos 37.3% · asaltos 15.4
+   tarasca  3 PJ n17: 1.3% · corazón 0.0% · caídos 99.0% · muertos 44.5% · asaltos 14.4
+   tarasca  3 PJ n18: 3.0% · corazón 0.3% · caídos 97.8% · muertos 43.9% · asaltos 15.0
+   tarasca  3 PJ n20: 4.0% · corazón 1.0% · caídos 97.3% · muertos 50.2% · asaltos 18.3
+   tarasca  4 PJ n17: 15.5% · corazón 2.0% · caídos 90.2% · muertos 48.6% · asaltos 15.7
+   tarasca  4 PJ n18: 15.5% · corazón 2.5% · caídos 90.8% · muertos 49.7% · asaltos 16.5
+   tarasca  4 PJ n20: 31.3% · corazón 6.5% · caídos 81.3% · muertos 50.6% · asaltos 18.5
    kharoth  3 PJ n17: 0.0% · corazón 0.0% · caídos 100.0% · muertos 86.8% · asaltos 1.9
    kharoth  3 PJ n18: 0.0% · corazón 0.0% · caídos 100.0% · muertos 87.4% · asaltos 2.0
    kharoth  3 PJ n20: 0.0% · corazón 0.0% · caídos 100.0% · muertos 90.3% · asaltos 2.0

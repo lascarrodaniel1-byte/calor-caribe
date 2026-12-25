@@ -191,7 +191,7 @@ const enCombate = () => {
   const m = enCombate();
   const j = () => m.p.jefes["La Tarasca"];
   t(estadoParaDM(m.p).split("\n\n").find((x) => x.startsWith("## La Tarasca"))!.length <= 350, "estado del DM ≤ 350 caracteres");
-  t(j().pv === 330 && !m.p.combate!.orden.some((o) => /Coraz/.test(o.nombre)), "ficha en escena y el corazón fuera de la iniciativa");
+  t(j().pv === 380 && !m.p.combate!.orden.some((o) => /Coraz/.test(o.nombre)), "ficha en escena y el corazón fuera de la iniciativa");
   // rebote
   let seis = false, nada = false;
   for (let i = 0; i < 80 && !(seis && nada); i++) {
@@ -280,5 +280,13 @@ const enCombate = () => {
   const publicos = m.avisos.filter((a) => a.includes("🐢"));
   t(publicos.length > 0 && publicos.every((a) => !INTERNO.test(a.split("\n").filter((l) => l.includes("🐢")).join(" ").replace(/El corazón se para[^.]*\./, ""))), "avisos públicos sin notas internas", publicos.join("\n"));
 }
+// ---- las sedes de los regentes existen para ella (un DM de verdad dijo «Vel Morhal no figura en el mapa»)
+for (const [dicho, sede] of [["Vel Morhal", "Vel Morhal"], ["el castillo de Vel Morhal", "Vel Morhal"], ["la catedral de Aldenmar", "La catedral de Aldenmar"], ["Las fosas de la Madre", "Las fosas de la Madre"]]) {
+  const m = mk(); brota(m, { origen: "Aldenmar" });
+  lugar(m, "Puerto de Aldenmar"); const g = m.p.mapa.lugares[m.p.mapa.posicion!]; m.p.tarasca!.en = { ...m.p.tarasca!.en, x: g.x, y: g.y };
+  const r = m.tar("evacuar", { quien: "Ayla", lugar: dicho });
+  t(!/No sé dónde/.test(r.txt) && r.txt.includes(sede), `sede «${dicho}» reconocida`, r.txt);
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

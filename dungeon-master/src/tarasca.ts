@@ -11,7 +11,7 @@ import { tirar } from "./dados.js";
 import { avanzarSiHay, textoReloj } from "./espacio.js";
 import type { Partida, Personaje } from "./estado.js";
 import { registrarHazana } from "./leyenda.js";
-import { buscarLugar, buscarRegion, LUGARES_FIJOS, REGIONES, tierraDeRegion, type Tierra } from "./mapa.js";
+import { buscarLugar, buscarRegion, LUGARES_FIJOS, REGIONES, TERRITORIOS, tierraDeRegion, type Tierra } from "./mapa.js";
 import { registrarBaja } from "./progresion.js";
 import { resolverPrueba } from "./pruebas.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -56,8 +56,8 @@ export const TARASCA: Criatura = {
   vd: "26",
   region: "Bajo la tierra de Velmora",
   descripcion: "Una mole del tamaño de una iglesia, de caparazón de piedra erizado de púas, fauces como un portón y una cola que abate torres. No ruge contra nadie: solo come.",
-  ca: 19,
-  pv: "330",
+  ca: 20,
+  pv: "380",
   velocidad: "9 m (no puede correr)",
   atributos: "FUE 30 DES 9 CON 30 INT 3 SAB 11 CAR 11",
   ataques: [
@@ -172,9 +172,14 @@ function punto(p: Partida, nombre: string): Punto {
   if (region) return { nombre: `Las aldeas de ${region.nombre}`, x: region.x, y: region.y, region: region.nombre, tipo: "aldea" };
   const l = buscarLugar(p.mapa, nombre) ?? LUGARES_FIJOS.find((f) => norm(f.nombre) === norm(nombre)) ?? poblados(p, "Velmora").find((x) => norm(x.nombre) === norm(nombre));
   if (l) return { nombre: l.nombre, x: l.x, y: l.y, region: l.region, tipo: l.tipo };
+  // Las sedes de los regentes (Vel Morhal, la catedral, las fosas) no son lugares fijos del mapa: se sitúan en el centro de su región.
+  const n = norm(nombre).replace(/^(el|la|las|los) /, "");
+  const sede = n.length < 5 ? undefined : TERRITORIOS.find((x) => norm(x.sede).includes(n) || n.includes(norm(x.sede).replace(/^(la|las) /, "")));
+  const suya = sede && REGIONES.find((x) => x.nombre === sede.region);
+  if (sede && suya) return { nombre: sede.sede.replace(/^l/, "L"), x: suya.x, y: suya.y, region: suya.nombre, tipo: "ciudad" };
   const r = buscarRegion(nombre);
   if (r) return { nombre: `Las aldeas de ${r.nombre}`, x: r.x, y: r.y, region: r.nombre, tipo: "aldea" };
-  throw new Error(`No sé dónde está «${nombre}»: di un lugar del mapa o una región.`);
+  throw new Error(`No sé dónde está «${nombre}»: di un lugar del mapa o una región (${REGIONES.map((x) => x.nombre).join(", ")}).`);
 }
 
 /** Dónde está el grupo (a mitad de camino si viaja). */
