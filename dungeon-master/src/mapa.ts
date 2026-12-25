@@ -102,6 +102,13 @@ export const TERRITORIOS: Territorio[] = [
   },
 ];
 
+/** El dominio cuya sede se nombra («Vel Morhal», «el castillo de Vel Morhal», «la catedral de Aldenmar»); las sedes no son lugares guardados en el mapa. */
+export function sedeDe(nombre: string): Territorio | undefined {
+  const pelado = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/^(el|la|las|los) /, "");
+  const n = pelado(nombre);
+  return TERRITORIOS.find((t) => n.includes(pelado(t.sede)));
+}
+
 /** ¿Está el punto dentro del polígono? (trazado de rayos) */
 const dentro = (x: number, y: number, p: [number, number][]): boolean => {
   let r = false;

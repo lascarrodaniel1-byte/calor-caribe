@@ -252,6 +252,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
   const l1 = consultaDeEstado(p, "lugar", "Dunas de huesos");
   t(typeof l1 === "string" && /Dunas de huesos \(otro, Califato zhalsemenida\) \[x=600, y=752\]/.test(l1), "consultar_reglas lugar de un lugar fijo aún no visitado", String(l1).slice(0, 100));
   t(/Califato/.test(String(consultaDeEstado(p, "lugar", "califato"))) && /Skandia/.test(String(consultaDeEstado(p, "lugar", "Skandia"))), "y de las regiones por nombre");
+  t(/Ysolde/.test(String(consultaDeEstado(p, "lugar", "el castillo de Vel Morhal"))) && /SECRETO/.test(String(consultaDeEstado(p, "lugar", "Vel Morhal"))), "la sede de un regente existe aunque no esté en el mapa del grupo");
   t(/No hay ningún lugar/.test(String(consultaDeEstado(p, "lugar", "Narnia"))), "un lugar desconocido sigue dando el aviso de siempre");
   ejecutar("ubicacion", { lugar: "El oasis del Califato" }, p);
   t(/El oasis del Califato \(otro, Califato zhalsemenida\)/.test(String(consultaDeEstado(p, "lugar", "oasis"))), "y una vez visitado, el del mapa de la partida");

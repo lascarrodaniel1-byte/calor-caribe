@@ -11,7 +11,7 @@ import { tirar } from "./dados.js";
 import { avanzarSiHay, textoReloj } from "./espacio.js";
 import type { Partida, Personaje } from "./estado.js";
 import { registrarHazana } from "./leyenda.js";
-import { buscarLugar, buscarRegion, LUGARES_FIJOS, REGIONES, TERRITORIOS, tierraDeRegion, type Tierra } from "./mapa.js";
+import { buscarLugar, buscarRegion, LUGARES_FIJOS, REGIONES, sedeDe, tierraDeRegion, type Tierra } from "./mapa.js";
 import { registrarBaja } from "./progresion.js";
 import { resolverPrueba } from "./pruebas.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -173,8 +173,7 @@ function punto(p: Partida, nombre: string): Punto {
   const l = buscarLugar(p.mapa, nombre) ?? LUGARES_FIJOS.find((f) => norm(f.nombre) === norm(nombre)) ?? poblados(p, "Velmora").find((x) => norm(x.nombre) === norm(nombre));
   if (l) return { nombre: l.nombre, x: l.x, y: l.y, region: l.region, tipo: l.tipo };
   // Las sedes de los regentes (Vel Morhal, la catedral, las fosas) no son lugares fijos del mapa: se sitúan en el centro de su región.
-  const n = norm(nombre).replace(/^(el|la|las|los) /, "");
-  const sede = n.length < 5 ? undefined : TERRITORIOS.find((x) => norm(x.sede).includes(n) || n.includes(norm(x.sede).replace(/^(la|las) /, "")));
+  const sede = sedeDe(nombre);
   const suya = sede && REGIONES.find((x) => x.nombre === sede.region);
   if (sede && suya) return { nombre: sede.sede.replace(/^l/, "L"), x: suya.x, y: suya.y, region: suya.nombre, tipo: "ciudad" };
   const r = buscarRegion(nombre);

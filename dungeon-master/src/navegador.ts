@@ -20,7 +20,7 @@ import * as secuencia from "./secuencia.js";
 import { limpiarNarracion } from "./secuencia.js";
 import * as dados from "./dados.js";
 import { accionesDelTurno, cerrarAsalto, ejecutar, fijarAccionesDelTurno, herramientas, tiempoDeTurno } from "./herramientas.js";
-import { ALTO, ANCHO, REGIONES, TERRITORIOS, territorioEn, textoMapa } from "./mapa.js";
+import { ALTO, ANCHO, REGIONES, sedeDe, TERRITORIOS, territorioEn, textoMapa } from "./mapa.js";
 import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
@@ -121,7 +121,9 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
     const l = Object.values(p.mapa.lugares);
     const x = l.find((y) => y.nombre.toLowerCase() === n) ?? (n.length >= 3 ? l.find((y) => y.nombre.toLowerCase().includes(n) || n.includes(y.nombre.toLowerCase())) : undefined);
     if (x) return `${x.nombre} (${x.tipo}, ${x.region}) [x=${x.x}, y=${x.y}]${x.descripcion ? `: ${x.descripcion}` : ""}`;
-    return textoZona(String(nombre ?? "")) ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
+    const zona = textoZona(String(nombre ?? "")), sede = zona ? undefined : sedeDe(String(nombre ?? ""));
+    if (sede) return `${sede.sede}: sede de ${sede.regente}, ${sede.nombre} (región ${sede.region}). Ya existe en el mundo aunque el grupo no la tenga en su mapa: no la inventes de otra forma.${sede.regentePublico ? "" : " Quién manda allí es SECRETO: los jugadores no lo saben."} Detalles: consultar_reglas {tema: "criatura", nombre: "${sede.regente}"}.`;
+    return zona ?? `No hay ningún lugar "${nombre}". Lugares: ${l.map((y) => y.nombre).join(", ") || "ninguno"}.`;
   }
   // Trasfondo, ganchos y ataduras: solo partidas nuevas.
   if ((t === "arcos" || t === "narrativa") && (reglasTrasfondo(p) || reglasAtaduras(p))) return [consultarReglas(t), reglasTrasfondo(p) ? REGLAS_TRASFONDO : "", reglasAtaduras(p) ? REGLAS_ATADURAS : ""].filter(Boolean).join("\n\n");
