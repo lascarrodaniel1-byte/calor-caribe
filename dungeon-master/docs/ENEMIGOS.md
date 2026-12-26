@@ -37,6 +37,10 @@ La primera vez en el combate que actúa una pasiva (furia, formación, protecci�
 
 Las condiciones que ponen (sin voz, asustado) duran hasta el final del asalto siguiente y se quitan si cae quien las puso o acaba el combate. Una habilidad sellada por un Segador no se usa.
 
+## Nadie remata a quien acaba de caer
+
+Un enemigo con ficha no puede atacar a un personaje en el mismo asalto en que cayó: el grupo tiene lo que queda del asalto para socorrerlo. Desde el asalto siguiente el DM decide, con un motivo y anunciándolo. Solo con `reglas_enemigos`, y solo la gente: las bestias y los jefes, como siempre.
+
 ## Razas
 
 Además del temple de siempre: el Humano del Faro pierde una presión de miedo; el Enano aguanta el veneno, el Elfo lo necrótico, el Draconiano el ácido, el Tritón el frío y el Cenizo el fuego; al Varg no se le sorprende; el Nacido Pálido tiene −1 al ataque de día.

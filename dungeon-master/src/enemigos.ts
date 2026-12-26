@@ -124,6 +124,12 @@ export function presentacion(pnj: PnjCombate[], notas: string[]): string {
   return l.length ? `\nSOLO PARA TI (narra lo que se ve, sin decir clase, nivel ni habilidades):\n${l.join("\n")}${notas.length ? `\n${notas.join("\n")}` : ""}\nLo pasivo se aplica solo; lo activo: usar_recurso {quien, recurso, objetivo}. Cuando atacan ELLOS puedes omitir arma y dano (los PJ, siempre con dano).` : "";
 }
 
+/** La gente no remata a quien acaba de caer: sus compañeros tienen lo que queda del asalto para socorrerlo. Desde el asalto siguiente, el DM decide. */
+export function exigirRemate(partida: Partida, quien: string, p: Personaje): void {
+  if (!partida.combate || p.pv > 0 || partida.combate.en_suelo?.includes(p.nombre)) return;
+  throw new Error(`${p.nombre} acaba de caer: ${quien} no lo remata en este mismo asalto; que ataque a quien siga en pie, exija la rendición o se mueva. Desde el próximo asalto podría, pero solo con un motivo (odio, orden de matar) y anunciándolo antes en la narración.`);
+}
+
 const SE_VE: Record<string, string> = {
   furia: "aúlla, el pelo se le vuelve ceniza y los golpes parecen no pesarle",
   formacion: "cierra el hombro con su compañero y pelean como uno solo",

@@ -249,5 +249,22 @@ for (const raza of Object.keys(RASGO_RAZA)) {
   t(["clase", "raza", "rango", "nivel"].every((k) => nuevo.includes(`"${k}"`)), "el DM que consulta la acción ve los campos", nuevo);
 }
 
+// ---- nadie remata a quien acaba de caer: el grupo tiene ese asalto para socorrerlo
+{
+  const m = mk(); m.ini([{ nombre: "Uno", clase: "Flagelante", rango: "profesional" }, { nombre: "Dos", clase: "Hechicero", rango: "profesional" }]);
+  m.p.personajes.Ayla.pv = 0;
+  const pega = () => { m.turnoLibre(); return m.E("atacar", { atacante: "Uno", objetivo: "Ayla", dano: "1d4" }); };
+  const r = pega();
+  t(r.error && /acaba de caer/.test(r.txt) && !m.p.personajes.Ayla.condiciones.includes("muerto"), "en el asalto en que cae, no se la remata", r.txt);
+  m.turnoLibre();
+  const h = m.E("usar_recurso", { quien: "Dos", recurso: "Saeta de fuego", objetivo: "Ayla" });
+  t(h.error && m.n("Dos").ficha!.usos.saeta > 0, "tampoco con un conjuro, y no gasta el uso", h.txt);
+  m.E("siguiente_asalto", {});
+  t(!/acaba de caer/.test(pega().txt), "desde el asalto siguiente, el DM decide");
+  const v = mk(false); v.ini([{ nombre: "Uno", bono_ataque: 5, ca: 12, pv: 20 }]); v.p.personajes.Ayla.pv = 0;
+  t(!/acaba de caer/.test(v.E("atacar", { atacante: "Uno", objetivo: "Ayla", dano: "1d4" }).txt), "partida antigua: como siempre");
+  v.E("siguiente_asalto", {}); t(v.p.combate!.en_suelo === undefined, "partida antigua: sin campo nuevo");
+}
+
 console.log(`\n${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

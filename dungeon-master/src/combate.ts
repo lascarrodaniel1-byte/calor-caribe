@@ -6,7 +6,8 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
-import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
+import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
+import { reglasEnemigos } from "./enemigos_base.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -268,6 +269,8 @@ export interface EstadoCombate {
   /** `reglas_enemigos`: quién gastó recursos en el primer asalto y qué PJ han lanzado magia. */
   gasto?: string;
   lanzaron?: string[];
+  /** `reglas_enemigos`: personajes que ya estaban en el suelo al empezar este asalto (solo a ellos los puede rematar la gente). */
+  en_suelo?: string[];
   /** Inspiración del Cantor ya gastada en este combate: el asalto de la última y cuántas van (una por asalto, dos por combate). */
   inspiracion?: { ronda: number; usos: number };
   ronda: number;
@@ -515,6 +518,7 @@ export function siguienteAsalto(partida: Partida): string {
   const c = partida.combate;
   if (!c) throw new Error("No hay ningún combate en curso: empieza con iniciativa.");
   c.ronda += 1;
+  if (reglasEnemigos(partida)) c.en_suelo = Object.values(partida.personajes).filter((p) => p.pv <= 0 && !p.condiciones.includes("muerto")).map((p) => p.nombre);
   revisarHimnos(partida);
   delete c.avisoAsalto;
   const sueltos = retirarPuestas(partida);
@@ -1059,6 +1063,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const tragaOb = tragadoPor(condsDe(ob)), tragaAt = tragadoPor(condsDe(at));
   const corazon = ob.tipo === "criatura" && ob.j.definicion.tarasca === "corazon"; // dentro, cualquier arma lo alcanza
   if (corazon) exigirAlCorazon(partida, at.nombre);
+  if (at.tipo === "pnj" && at.n.ficha && ob.tipo === "pj") exigirRemate(partida, at.nombre, ob.p);
   if (tragaOb && !igual(tragaOb, at.nombre)) throw new Error(`${ob.nombre} está tragado por ${tragaOb}: tiene cobertura total frente a todo lo de fuera. Los aliados solo pueden ayudarlo dañando a ${tragaOb} (cada daño cuenta como presión para que lo escupa).`);
   if (tragaAt && !corazon) {
     if (!igual(tragaAt, ob.nombre)) throw new Error(`${at.nombre} está tragado por ${tragaAt}: desde dentro solo puede atacar a ${tragaAt}.`);
