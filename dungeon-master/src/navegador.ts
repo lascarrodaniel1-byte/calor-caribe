@@ -1,6 +1,8 @@
 // Punto de entrada de la versión web (artifact de claude.ai): el mismo motor que
 // la terminal, empaquetado para el navegador. El DM es Claude a través de la
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
+import { lineaEnemigo } from "./enemigos.js";
+import { REGLAS_ENEMIGOS, reglasEnemigos } from "./enemigos_base.js";
 import { textoTarascaDM } from "./tarasca.js";
 import { textoOlvidos } from "./canto.js";
 import { buscarCriatura, describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
@@ -111,6 +113,8 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   const t = String(tema ?? "").toLowerCase().trim();
   const n = String(nombre ?? "").toLowerCase().trim();
   if (t === "ficha") return fichaPorNombre(p, String(nombre ?? ""));
+  if (reglasEnemigos(p) && t === "combate") return `${consultarReglas("combate")}\n\n${REGLAS_ENEMIGOS}`;
+  if (reglasEnemigos(p) && t === "accion" && n === "iniciativa") { const h = herramientas.find((x) => x.name === n)!; return `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}`; }
   if (t === "notas") return p.notas_mundo.length ? p.notas_mundo.map((x) => `- ${x}`).join("\n") : "Sin notas todavía.";
   if (t === "pnj") {
     const l = Object.values(p.pnjs ?? {});
@@ -223,6 +227,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
     partes.push(
       `## Combate en curso (asalto ${p.combate.ronda})${p.combate.sorprendidos?.length ? `\nSorprendidos: ${p.combate.sorprendidos.join(", ")}` : ""}${p.combate.plan ? `\nPlan ${p.combate.plan.calidad} de ${p.combate.plan.bando.join(", ")}; lo leyeron: ${p.combate.plan.leido_por.join(", ") || "nadie"}` : ""}\nOrden de iniciativa: ${p.combate.orden.map((o) => `${o.nombre} (${o.total})`).join(" → ")}` +
         (pnj.length ? `\nPNJ: ${pnj.map((n) => `${n.nombre} (ataque ${n.bono_ataque >= 0 ? "+" : ""}${n.bono_ataque}, CA ${n.ca}, ${n.veterania ?? "curtido"}${n.temple ? `, ${n.temple}` : ""}${n.personalidad?.length ? `, ${n.personalidad.join(" y ")}` : ""}${n.invocado ? `, INVOCADO de ${n.invocado.dueno} (ataca con atacar {atacante} por su orden; sin iniciativa)` : n.aliado ? ", ALIADO" : ""}${n.ceniza ? `, Ceniza ${n.ceniza}` : ""}${n.pv !== undefined ? `, PV ${n.pv}/${n.pv_max ?? n.pv}` : ""}${n.condiciones?.length ? `, condiciones: ${n.condiciones.join(", ")}` : ""})`).join("; ")}` : "") +
+        pnj.map((n) => lineaEnemigo(p, n)).filter(Boolean).map((l) => `\n${l}`).join("") +
         `\n${estadoDelAsalto(p)}` +
         (p.combate.avisoAsalto ? `\nAVISO DEL ASALTO (el programa lo avanzó al cerrar la ronda; revisa si alguna condición debe terminar): ${p.combate.avisoAsalto}` : "") +
         (() => {
@@ -301,7 +306,7 @@ export function hayArtes(p: Partida): boolean {
 export function mesaParaPrompt(p: Partida, sinFicha: boolean): { clases?: string[]; mesa: ContextoMesa } {
   const fichas = Object.values(p.personajes ?? {});
   const clases = (!fichas.length || sinFicha) && !OPTIMIZACION_USO.creacionTipica ? undefined : [...new Set(fichas.map((f) => f.clase))];
-  return { clases, mesa: { ...(reglasAtaduras(p) ? { ataduras: true } : {}), artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
+  return { clases, mesa: { ...(reglasAtaduras(p) ? { ataduras: true } : {}), ...(reglasEnemigos(p) ? { enemigos: true } : {}), artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
 }
 
 /** El percentil `q` (0-1) de una lista ya ordenada de menor a mayor (el más cercano por arriba). */

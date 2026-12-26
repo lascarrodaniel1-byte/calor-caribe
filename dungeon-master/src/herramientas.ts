@@ -1,5 +1,7 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { armarPnj, lineaEnemigo, pnjConFicha, presentacion, retirarPuestas, usarHabilidadPnj } from "./enemigos.js";
+import { PESO_RANGO, RANGOS, reglasEnemigos } from "./enemigos_base.js";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { describir, dadosFijados, liberarDados, tirar } from "./dados.js";
@@ -707,8 +709,8 @@ const esquemas = {
       .array(
         z.object({
           nombre: z.string(),
-          bono_ataque: z.number().int().describe("Bonificador de ataque base (sin veteranía)"),
-          ca: z.number().int(),
+          bono_ataque: z.number().int().optional().describe("Bonificador de ataque base (sin veteranía)"),
+          ca: z.number().int().optional(),
           des: z.number().int().optional().describe("Destreza (10 por defecto)"),
           aliado: z.boolean().optional().describe("true si lucha del lado de los jugadores"),
           veterania: z.enum(VETERANIAS).optional().describe("Por defecto curtido"),
@@ -719,6 +721,10 @@ const esquemas = {
           criatura: z.string().optional().describe("Ficha del bestiario de la que toma resistencias, inmunidades y vulnerabilidades por tipo de daño y a condiciones (un no-muerto, un gólem…)"),
           armadura: z.array(z.enum(NOMBRES_PIEZAS)).optional(),
           personalidad: z.array(z.enum(NOMBRES_PERSONALIDADES)).max(2).optional(),
+          clase: z.string().optional().describe("Su clase (una de las 12): el motor le pone cifras, arma y habilidades"),
+          raza: z.string().optional().describe("Su raza (una de las 8)"),
+          rango: z.enum(RANGOS).optional().describe("tropa (raza y arma), profesional (clase y 1-2 habilidades) o rival (capitán o némesis, 3-5)"),
+          nivel: z.number().int().min(1).max(20).optional(),
         }),
       )
       .optional()
@@ -1897,6 +1903,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "habilidad_criatura": {
         const e = validado.data as z.infer<typeof esquemas.habilidad_criatura>;
+        const conOficio = pnjConFicha(partida, e.criatura); // el DM la pide por aquí a veces: es lo mismo que usar_recurso
+        if (conOficio) {
+          const r = usarHabilidadPnj(partida, conOficio, { recurso: e.habilidad ?? e.habilidad_nueva?.nombre ?? "", objetivo: e.objetivos[0], objetivos: e.objetivos });
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         const j = e.habilidad_nueva ? criaturaEnEscena(partida, e.criatura) : enEscena(partida, e.criatura);
         const h =
           e.habilidad_nueva ??
@@ -1966,6 +1977,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const objetivo = e.objetivo && !aLaBestia ? buscar(partida, e.objetivo) : undefined;
         if (objetivo && tragadoPor(objetivo.condiciones) && objetivo !== p) throw new Error(`${objetivo.nombre} está tragado: cobertura total, ningún conjuro de fuera lo alcanza.`);
         const texto0 = lanzar(p, { ...e, objetivo, partida });
+        if (reglasEnemigos(partida) && partida.combate && !(partida.combate.lanzaron ??= []).includes(p.nombre)) partida.combate.lanzaron.push(p.nombre);
         const hzc = e.hechizo_nuevo ?? (e.hechizo ? buscarHechizoDe(p, e.hechizo) : undefined);
         const deuda = hzc && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) ? deudaPorHechizo(p, Math.max(hzc.circulo, e.circulo ?? hzc.circulo), hzc.nombre) : "";
         const hz = hzc;
@@ -2166,6 +2178,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
+        const enemigo = pnjConFicha(partida, e.quien);
+        if (enemigo) {
+          if (e.accion === "ver" || !e.recurso) return { contenido: lineaEnemigo(partida, enemigo) || `${enemigo.nombre} no tiene habilidades.`, aviso: null };
+          const r = usarHabilidadPnj(partida, enemigo, { recurso: e.recurso, objetivo: e.objetivo, objetivos: e.objetivos });
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         const conAvatar = new Set(Object.values(partida.personajes).filter((p) => p.avatar));
         let texto = usarRecurso(partida, { ...e, recurso: e.recurso ?? "", alTerminar: (p) => terminarFuria(p, "se apaga por decisión suya"), conObjetivo: (p, recurso, objetivo, objetivos, opcion) => ((recurso === USO_BRASA_CORTA || recurso === "Brasa interior") ? brasaInterior(partida, p, objetivo) : recurso === USO_DESTELLO ? destello(partida, p, objetivo, cdSubespecie(p)) : recurso === USO_PULSO ? pulso(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : recurso === USO_ALIENTO ? alientoDeAcido(partida, p, objetivos ?? (objetivo ? [objetivo] : undefined), cdSubespecie(p)) : (rasgoConObjetivoCantor(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoBarbero(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoArtificiero(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoDruida(partida, p, recurso, objetivo, opcion) ?? rasgoConObjetivoSegador(partida, p, recurso, objetivo, opcion, objetivos) ?? rasgoConObjetivoSubSegador(partida, p, recurso, objetivo, opcion, (d) => ataqueCompleto(partida, d)) ?? rasgoConObjetivoSubclase(partida, p, recurso, objetivo, objetivos))) });
         // Segador, Filo de la siega (nivel 14): al entrar en el Avatar, la Cosecha total ocurre sola y no gasta su uso.
@@ -2264,10 +2282,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.iniciativa>;
         const nuevo = !(e.sumar && partida.combate);
         const heredados = nuevo ? purgarEstadosHeredados(partida) : []; // los estados de fuera de combate no pasan al combate nuevo
+        const armados = armarPnj(partida, e.pnj ?? [], !nuevo);
         const texto = (nuevo
-          ? tirarIniciativa(partida, e.participantes, e.pnj ?? [], e.tactica as Parameters<typeof tirarIniciativa>[3])
-          : agregarAlCombate(partida, e.participantes, e.pnj ?? [])) + (heredados.length ? `\n${heredados.join("\n")}` : "");
-        return { contenido: texto, aviso: `⏳ ${texto}` };
+          ? tirarIniciativa(partida, e.participantes, armados.pnj, e.tactica as Parameters<typeof tirarIniciativa>[3])
+          : agregarAlCombate(partida, e.participantes, armados.pnj)) + (heredados.length ? `\n${heredados.join("\n")}` : "");
+        return { contenido: texto + presentacion(armados.pnj, armados.notas), aviso: `⏳ ${texto}` };
       }
       case "atacar": {
         const e = validado.data as z.infer<typeof esquemas.atacar>;
@@ -2381,8 +2400,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "terminar_combate": {
         const furias = terminarTodas(partida, "se apaga al acabar el combate");
+        furias.push(...retirarPuestas(partida, true));
         // La experiencia de la victoria: criaturas caídas (ya anotadas) y enemigos con ficha de PNJ que cayeron.
-        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.pv !== undefined && n.pv <= 0).map((n) => ({ nombre: n.nombre, px: PX_PNJ[n.veterania ?? "curtido"] ?? 50 }));
+        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.pv !== undefined && n.pv <= 0).map((n) => ({ nombre: n.nombre, px: (PX_PNJ[n.veterania ?? "curtido"] ?? 50) * (n.ficha ? PESO_RANGO[n.ficha.rango] : 1) }));
         const xp = repartirBajas(partida, caidos);
         if (xp) furias.push(`✨ ${xp.split("\n")[0]}`);
         if (partida.runas) furias.push("📜 Las runas se agotan y los papeles se queman: la zona queda limpia.");

@@ -1,6 +1,7 @@
 // Encuentros aleatorios con variedad. El DM (el modelo) no tiene azar propio: si nadie se lo impone, tiende a repetir
 // los enemigos que más pesan en la ambientación (Hambrientos, la Inquisición). Aquí vive una tabla de encuentros que
 // tira el programa (según región, hora, nivel y dificultad) y una memoria de los últimos enemigos que penaliza repetirse.
+import { FAMILIAS_DE_GENTE, reglasEnemigos, usoEncuentro } from "./enemigos_base.js";
 import { reglasAtaduras } from "./ataduras.js";
 import { tirar } from "./dados.js";
 import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
@@ -432,7 +433,11 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   if (partida.encuentros.length > MAX_HISTORIAL) partida.encuentros.splice(0, partida.encuentros.length - MAX_HISTORIAL);
   const criatura = elegido.bestiario ? buscarCriatura(elegido.bestiario) : undefined;
   const secuaces = elegido.tipo === "combate" && criatura && !exentaDeDureza(criatura) ? secuacesTexto(partida, elegido.peligro) : ""; // dureza (solo con `reglas_dureza`): secuaces de peligro−1
-  const uso = elegido.bestiario
+  // `reglas_enemigos`: la gente viene con raza, oficio y composición hechos (menos cabezas si hay profesionales).
+  const conOficio = reglasEnemigos(partida) && !elegido.bestiario && FAMILIAS_DE_GENTE.includes(elegido.familia) && !!elegido.stats;
+  const uso = conOficio
+    ? `${elegido.tipo === "combate" ? "" : "no es necesariamente un combate; si lo es: "}${usoEncuentro(elegido.id, n, elegido.peligro, `${partida.encuentros.length}|${partida.secuencia?.total ?? 0}`)}`
+    : elegido.bestiario
     ? `aparecer_criatura con plantilla «${elegido.bestiario}» (${n}; nómbralas «${elegido.bestiario} 1», «${elegido.bestiario} 2»…) y luego iniciativa${secuaces ? `. ${secuaces}` : ""}`
     : elegido.tipo === "combate"
       ? `iniciativa con pnj (${n} enemigos) — ${elegido.stats ? statsConDureza(partida, elegido.stats, elegido.peligro) : "stats a tu criterio, acordes al nivel"}`

@@ -98,7 +98,7 @@ const turno = (p: any, sinFicha = false) => { const m = mesaParaPrompt(p, sinFic
   OPTIMIZACION_USO.reglasPorSituacion = true;
   t(turno(p).sistema.length < ref.length, "…y encendido ahorra");
   OPTIMIZACION_USO.catalogoPorFases = false;
-  t(turno(p).catalogo === catalogoCompacto(["Mercenario del Cuervo", "Cazador de Brujas"], { ataduras: true }), "catalogoPorFases = false: el catálogo vuelve a ser el de antes");
+  t(turno(p).catalogo === catalogoCompacto(["Mercenario del Cuervo", "Cazador de Brujas"], { ataduras: true, enemigos: true }), "catalogoPorFases = false: el catálogo vuelve a ser el de antes");
   OPTIMIZACION_USO.catalogoPorFases = true;
 }
 

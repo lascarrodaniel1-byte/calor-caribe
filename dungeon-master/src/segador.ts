@@ -2,6 +2,7 @@
 // trasladar su esencia a ellos. El Segador blande una guadaña de los huesos del dios, descarga fuerza sobrenatural, habla con
 // los muertos y sella las almas de los vivos a los que hiere (les quita su habilidad firma). Todo poder suma Deuda con
 // Neter, que pesa más cuanto más poder tiene y se paga con almas.
+import { HABILIDADES } from "./enemigos_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { localizar, NombreAmbiguo, turnoDe, type Combatiente, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
@@ -248,7 +249,7 @@ export function sellarAlma(partida: Partida, d: { quien: string; objetivo: strin
     habilidad = habilidad ? firmas.find((f) => norm(f).includes(norm(habilidad!)) || norm(habilidad!).includes(norm(f))) : firmas.find((f) => !selloDe(sellos, f));
     if (!habilidad) throw new Error(`${c.p.nombre} (${c.p.clase}) no tiene esa habilidad que sellar. Sus habilidades firma: ${firmas.join(", ")}.`);
   } else {
-    habilidad ??= c.tipo === "criatura" ? (c.j.definicion.habilidades[0]?.nombre ?? c.j.definicion.rasgos[0]) : undefined;
+    habilidad ??= c.tipo === "criatura" ? (c.j.definicion.habilidades[0]?.nombre ?? c.j.definicion.rasgos[0]) : c.n.ficha?.habilidades.map((h) => HABILIDADES[h].nombre)[0];
     if (!habilidad) throw new Error("Di qué poder o rasgo sella (habilidad).");
   }
   if (selloDe(sellos, habilidad)) throw new Error(`${c.nombre} ya tiene sellada su ${habilidad}.`);

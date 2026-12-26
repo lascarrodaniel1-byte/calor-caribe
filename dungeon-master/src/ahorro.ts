@@ -1,4 +1,5 @@
 import { rumboEntre, travesia } from "./mapa.js";
+import { reglasEnemigos } from "./enemigos_base.js";
 import { activa as tarascaActiva } from "./tarasca.js";
 import { FACTOR, KM_H } from "./sustento.js";
 // Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
@@ -215,7 +216,7 @@ const EXTRA_CATALOGO = `- actualizar_cronica(texto) — reescribe tu crónica co
 export function catalogoDeEscena(p: Partida, e: Escena): string {
   const con = new Set(accionesDeEscena(p, e));
   const enBloque = new Set(accionesAhora(p));
-  const lineas = herramientas.filter((h) => con.has(h.name)).map((h) => lineaDeAccion(h, reglasAtaduras(p)));
+  const lineas = herramientas.filter((h) => con.has(h.name)).map((h) => lineaDeAccion(h, reglasAtaduras(p), reglasEnemigos(p)));
   const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
   return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;
 }
@@ -662,6 +663,7 @@ export function estadoNarrar(estado: string, p: Partida, e: Escena, fuera: Fuera
     if (/^## Libro de sucesos/.test(x)) { const l = x.split("\n"); return [l[0], ...l.slice(1).slice(-4)].join("\n"); }
     // Sin viaje ni exploración: el mapa, sin fronteras ni descripciones largas.
     if (/^## Mapa/.test(x) && !e.viaje && !e.exploracion) return x.split("\n").filter((l) => !/^Fronteras de los regentes/.test(l)).map((l) => (l.startsWith("- ") ? corta(l, 80) : l)).join("\n");
+    if (/^## Combate en curso/.test(x)) return x.split("\n").filter((l) => !l.startsWith("↳ ")).join("\n");
     if (/^## Criaturas en escena/.test(x)) return x.split("\n").filter((l) => !/^(CA \d|Ataques:|Rasgos:|Habilidades especiales|Terror \(|Daño por tipo)/.test(l)).join("\n");
     return x;
   });

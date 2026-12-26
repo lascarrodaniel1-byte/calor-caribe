@@ -1827,3 +1827,41 @@ Ficha: VD 26, CA 20, 380 PV, ataques +11 (mordisco 2d8+5, dos garras 2d6+3, cola
 ```
 
 Lectura: a nivel 17 es muy peligrosa (3 PJ: 8 %; 4 PJ: 36 %) y huir es lo sensato; a 20, 4 PJ la derriban la mitad de las veces con bajas. Con 3 PJ queda dura (14 % a nivel 20): es la celda que habría que vigilar en la mesa. Kharoth sale a 0 % en todas las celdas porque su aliento (26d6) alcanza aquí a todo el grupo y la partida simulada no lo evita: sirve de techo, no de comparación fina; en la simulación la Tarasca es más blanda que Kharoth aunque su VD sea mayor.
+
+## 57. Enemigos con raza y clase (solo partidas nuevas; `reglas_enemigos` 1)
+
+Medido con `npx tsx tests/balance/enemigos.ts --n 300` (y `--clases`). El grupo es Mercenario, Caballero, Degollador (y Berserker con 4 PJ) y **solo pega**: sin conjuros, curas ni rasgos activos. Para cada celda se elige la cantidad de matones con la que el encuentro de siempre (humanos sin ficha con dureza, §46) queda más cerca del 70 % de victorias, y se compara con la composición de cada bando al mismo peso (profesional = 2 matones, rival = 3). Cada celda: victorias / PJ caídos (enemigos · asaltos).
+
+| grupo | nivel | matones | antes (victorias / caídos) | bandidos | cuervo | inquisicion | skandia | culto | corte_palida |
+| 3 PJ | 3 | 7 | 72 % / 63 % (7.0 en. · 8.3 as.) | 93 % / 38 % (6.0 en. · 6.3 as.) | 100 % / 15 % (4.0 en. · 4.2 as.) | 100 % / 14 % (4.0 en. · 4.3 as.) | 100 % / 6 % (4.0 en. · 3.7 as.) | 99 % / 18 % (4.0 en. · 4.0 as.) | 98 % / 17 % (4.0 en. · 4.1 as.) |
+| 3 PJ | 5 | 4 | 79 % / 58 % (4.0 en. · 5.5 as.) | 99 % / 31 % (3.0 en. · 3.2 as.) | 90 % / 42 % (2.0 en. · 3.6 as.) | 98 % / 25 % (2.0 en. · 3.0 as.) | 94 % / 24 % (2.0 en. · 3.0 as.) | 98 % / 29 % (2.0 en. · 2.9 as.) | 98 % / 30 % (2.0 en. · 2.9 as.) |
+| 3 PJ | 9 | 2 | 100 % / 30 % (2.0 en. · 5.4 as.) | 98 % / 30 % (1.0 en. · 3.5 as.) | 98 % / 32 % (1.0 en. · 3.6 as.) | 100 % / 22 % (1.0 en. · 3.1 as.) | 94 % / 28 % (1.0 en. · 3.7 as.) | 100 % / 20 % (1.0 en. · 3.1 as.) | 100 % / 22 % (1.0 en. · 3.0 as.) |
+| 3 PJ | 13 | 3 | 40 % / 84 % (3.0 en. · 8.5 as.) | 73 % / 65 % (2.0 en. · 6.2 as.) | 73 % / 68 % (2.0 en. · 6.4 as.) | 77 % / 57 % (2.0 en. · 5.8 as.) | 85 % / 43 % (2.0 en. · 6.0 as.) | 82 % / 50 % (2.0 en. · 5.7 as.) | 82 % / 48 % (2.0 en. · 5.6 as.) |
+| 3 PJ | 17 | 2 | 99 % / 44 % (2.0 en. · 8.0 as.) | 92 % / 42 % (1.0 en. · 5.2 as.) | 97 % / 39 % (1.0 en. · 5.2 as.) | 100 % / 26 % (1.0 en. · 4.5 as.) | 87 % / 39 % (1.0 en. · 5.7 as.) | 100 % / 25 % (1.0 en. · 4.3 as.) | 100 % / 24 % (1.0 en. · 4.3 as.) |
+| 4 PJ | 3 | 8 | 98 % / 37 % (8.0 en. · 6.5 as.) | 100 % / 24 % (7.0 en. · 4.9 as.) | 100 % / 10 % (5.0 en. · 3.6 as.) | 100 % / 11 % (5.0 en. · 3.6 as.) | 100 % / 5 % (5.0 en. · 3.3 as.) | 100 % / 14 % (5.0 en. · 3.5 as.) | 100 % / 16 % (5.0 en. · 3.7 as.) |
+| 4 PJ | 5 | 6 | 83 % / 62 % (6.0 en. · 5.6 as.) | 100 % / 27 % (5.0 en. · 3.0 as.) | 99 % / 35 % (3.0 en. · 3.2 as.) | 100 % / 27 % (3.0 en. · 3.0 as.) | 98 % / 19 % (3.0 en. · 2.7 as.) | 100 % / 29 % (3.0 en. · 2.8 as.) | 100 % / 31 % (3.0 en. · 2.9 as.) |
+| 4 PJ | 9 | 3 | 100 % / 39 % (3.0 en. · 5.5 as.) | 100 % / 18 % (2.0 en. · 3.1 as.) | 100 % / 19 % (2.0 en. · 3.1 as.) | 100 % / 12 % (2.0 en. · 2.8 as.) | 100 % / 14 % (2.0 en. · 3.2 as.) | 100 % / 11 % (2.0 en. · 2.7 as.) | 100 % / 12 % (2.0 en. · 2.7 as.) |
+| 4 PJ | 13 | 4 | 88 % / 65 % (4.0 en. · 8.1 as.) | 97 % / 48 % (3.0 en. · 5.9 as.) | 96 % / 42 % (2.0 en. · 4.5 as.) | 100 % / 27 % (2.0 en. · 4.0 as.) | 95 % / 26 % (2.0 en. · 4.3 as.) | 100 % / 29 % (2.0 en. · 3.9 as.) | 100 % / 30 % (2.0 en. · 3.9 as.) |
+| 4 PJ | 17 | 3 | 93 % / 62 % (3.0 en. · 9.3 as.) | 97 % / 51 % (2.0 en. · 6.6 as.) | 95 % / 54 % (2.0 en. · 6.7 as.) | 99 % / 47 % (2.0 en. · 6.1 as.) | 95 % / 41 % (2.0 en. · 6.6 as.) | 99 % / 40 % (2.0 en. · 5.9 as.) | 98 % / 44 % (2.0 en. · 6.0 as.) |
+
+Ningún bando baja la victoria del grupo más de 6 puntos frente al encuentro genérico; en la mayoría la sube (menos enemigos son menos golpes por asalto y se concentra mejor el fuego). Los niveles 13 (3 PJ) quedan bastante más fáciles que el genérico.
+
+**Las 12 clases** (4 PJ; dos profesionales de la misma clase más tropa hasta el mismo peso, 4 o más). Es el caso extremo: el límite normal mezcla clases.
+
+| clase | nv 3 | nv 5 | nv 9 | nv 13 | nv 17 |
+| Mercenario del Cuervo | 100 % / 15 % (6.0 en. · 4.2 as.) | 100 % / 32 % (4.0 en. · 3.2 as.) | 73 % / 70 % (2.0 en. · 5.6 as.) | 100 % / 38 % (2.0 en. · 4.4 as.) | 18 % / 95 % (2.0 en. · 7.5 as.) |
+| Berserker de Ceniza | 100 % / 13 % (6.0 en. · 3.8 as.) | 98 % / 35 % (4.0 en. · 3.2 as.) | 57 % / 75 % (2.0 en. · 5.5 as.) | 89 % / 50 % (2.0 en. · 5.1 as.) | 21 % / 93 % (2.0 en. · 7.2 as.) |
+| Caballero Juramentado | 100 % / 28 % (6.0 en. · 4.9 as.) | 99 % / 33 % (4.0 en. · 3.0 as.) | 80 % / 62 % (2.0 en. · 5.1 as.) | 100 % / 35 % (2.0 en. · 4.0 as.) | 47 % / 85 % (2.0 en. · 7.4 as.) |
+| Cazador de Brujas | 100 % / 17 % (6.0 en. · 4.2 as.) | 99 % / 36 % (4.0 en. · 3.2 as.) | 52 % / 80 % (2.0 en. · 5.7 as.) | 99 % / 43 % (2.0 en. · 4.5 as.) | 12 % / 96 % (2.0 en. · 7.2 as.) |
+| Degollador | 100 % / 14 % (6.0 en. · 4.0 as.) | 100 % / 31 % (4.0 en. · 2.9 as.) | 78 % / 64 % (2.0 en. · 5.0 as.) | 100 % / 34 % (2.0 en. · 4.0 as.) | 37 % / 88 % (2.0 en. · 7.2 as.) |
+| Flagelante | 100 % / 18 % (6.0 en. · 3.9 as.) | 99 % / 33 % (4.0 en. · 2.7 as.) | 80 % / 63 % (2.0 en. · 4.7 as.) | 99 % / 39 % (2.0 en. · 3.9 as.) | 40 % / 87 % (2.0 en. · 6.9 as.) |
+| Segador | 100 % / 15 % (6.0 en. · 4.1 as.) | 100 % / 30 % (4.0 en. · 3.1 as.) | 71 % / 71 % (2.0 en. · 5.6 as.) | 100 % / 40 % (2.0 en. · 4.4 as.) | 16 % / 95 % (2.0 en. · 7.4 as.) |
+| Hechicero | 99 % / 28 % (6.0 en. · 4.3 as.) | 100 % / 18 % (4.0 en. · 2.4 as.) | 100 % / 23 % (2.0 en. · 3.4 as.) | 100 % / 18 % (2.0 en. · 3.1 as.) | 100 % / 32 % (2.0 en. · 5.1 as.) |
+| Barbero-Cirujano | 100 % / 18 % (6.0 en. · 5.6 as.) | 100 % / 9 % (4.0 en. · 3.3 as.) | 100 % / 25 % (2.0 en. · 5.0 as.) | 100 % / 11 % (2.0 en. · 4.5 as.) | 97 % / 49 % (2.0 en. · 7.6 as.) |
+| Cantor de Pira | 100 % / 5 % (6.0 en. · 4.1 as.) | 100 % / 4 % (4.0 en. · 2.9 as.) | 100 % / 11 % (2.0 en. · 4.1 as.) | 100 % / 4 % (2.0 en. · 4.0 as.) | 100 % / 24 % (2.0 en. · 6.0 as.) |
+| Artificiero | 100 % / 19 % (6.0 en. · 4.3 as.) | 100 % / 20 % (4.0 en. · 3.0 as.) | 98 % / 43 % (2.0 en. · 4.6 as.) | 100 % / 21 % (2.0 en. · 4.0 as.) | 73 % / 70 % (2.0 en. · 7.2 as.) |
+| Druida | 100 % / 17 % (6.0 en. · 4.4 as.) | 100 % / 15 % (4.0 en. · 2.9 as.) | 100 % / 22 % (2.0 en. · 4.3 as.) | 100 % / 17 % (2.0 en. · 4.0 as.) | 100 % / 38 % (2.0 en. · 6.6 as.) |
+
+Las clases de combate quedan juntas (la más dura, el Cazador de Brujas, a 9 y 17); las de apoyo (Cantor, Druida, Hechicero, Barbero) son claramente más blandas que un par de guerreros. Ajustes respecto al matón, para que no se disparen: Berserker PV ×0,65 y CA −2 (la furia le quita medio daño físico), Flagelante ×0,85 y CA −2, Caballero ×0,9.
+
+No medido: grupos que usen sus habilidades, moral y rendición, plano y ataques de oportunidad, rivales (capitanes) en el simulador salvo cuando el peligro es 4 (nivel 17).

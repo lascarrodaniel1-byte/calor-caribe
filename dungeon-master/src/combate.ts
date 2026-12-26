@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, extrasDeDano, retirarPuestas, furiaAlAtacar, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -199,6 +200,8 @@ export interface PnjCombate {
   inmune?: string[];
   /** Druida: es un espíritu o una bestia invocada (no entra en la iniciativa; ataca por orden de su dueño con su acción adicional). Ver druida_base.ts. */
   invocado?: Invocado;
+  /** Raza, clase y habilidades (solo `reglas_enemigos`; enemigos.ts). */
+  ficha?: FichaEnemigo;
 }
 
 /** Lo que cada combatiente ha hecho este asalto (acciones de combate y reacción). */
@@ -262,6 +265,9 @@ export interface EstadoTurno {
 }
 
 export interface EstadoCombate {
+  /** `reglas_enemigos`: quién gastó recursos en el primer asalto y qué PJ han lanzado magia. */
+  gasto?: string;
+  lanzaron?: string[];
   /** Inspiración del Cantor ya gastada en este combate: el asalto de la última y cuántas van (una por asalto, dos por combate). */
   inspiracion?: { ronda: number; usos: number };
   ronda: number;
@@ -382,7 +388,7 @@ function bonoAlerta(c: Combatiente, que: "deteccion" | "lectura"): { bono: numbe
 }
 
 const nuncaSorprendido = (c: Combatiente) =>
-  c.tipo === "criatura" && (!!c.j.definicion.presagios || c.j.definicion.rasgos.some((r) => /no puede ser sorprendid/i.test(r)));
+  (c.tipo === "pnj" && c.n.ficha?.raza === "Varg") || c.tipo === "criatura" && (!!c.j.definicion.presagios || c.j.definicion.rasgos.some((r) => /no puede ser sorprendid/i.test(r)));
 
 function bonoIniciativa(c: Combatiente): { bono: number; modo: Modo; detalle: string } {
   const t = temple(templeDe(c));
@@ -511,6 +517,7 @@ export function siguienteAsalto(partida: Partida): string {
   c.ronda += 1;
   revisarHimnos(partida);
   delete c.avisoAsalto;
+  const sueltos = retirarPuestas(partida);
   const fin = c.ronda === 2 && (c.sorprendidos?.length || c.plan) ? " Se acaban la sorpresa y la ventaja del plan." : "";
   c.sorprendidos = [];
   // Nuevo asalto: la reacción se recupera y lo que duraba "hasta su próximo turno" caduca.
@@ -520,7 +527,7 @@ export function siguienteAsalto(partida: Partida): string {
   for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
-  return `Asalto ${c.ronda}.${fin}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
+  return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
 }
 
 /** ¿Actúa el atacante antes que el objetivo en este combate? */
@@ -1059,6 +1066,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (d.a_distancia || tipoDentro === "contundente") throw new Error(`${at.nombre} está dentro de ${tragaAt}: solo puede atacar cuerpo a cuerpo con arma cortante o perforante (o lanzar un conjuro y aplicar el daño con danar_criatura {por: «${at.nombre}»}).`);
   }
   if (ob.tipo === "pnj" && ob.n.pv !== undefined && ob.n.pv <= 0) throw new Error(`${ob.nombre} ya ha caído (0 PV): no se le puede atacar.`);
+  // Enemigo con ficha: su arma y su daño si el DM no los pone.
+  const suFicha = at.tipo === "pnj" ? at.n.ficha : undefined;
+  if (suFicha && !d.dano) d = { ...d, dano: suFicha.dano, arma: d.arma ?? suFicha.arma, tipo_dano: d.tipo_dano ?? suFicha.tipo_dano, a_distancia: d.a_distancia ?? suFicha.distancia };
   const distancia = !!d.a_distancia;
   // La Tarasca: el caparazón devuelve los proyectiles mágicos; sus golpes derriban lo que dé cobertura.
   if (ob.tipo === "criatura" && ob.j.definicion.tarasca === "bestia" && at.tipo === "pj" && d.arma && esProyectil(d.arma)) {
@@ -1148,7 +1158,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const primerAsalto = combate?.ronda === 1;
   const sorprendido = (n: string) => primerAsalto && !!combate?.sorprendidos?.some((x) => igual(x, n));
   // Primero las validaciones: si el ataque no puede hacerse, no se gasta nada (ni la ayuda ni la esquiva).
-  if (d.castigo) {
+  if (d.castigo && suFicha) {
+    if (!tieneHab(at.tipo === "pnj" ? at.n : undefined, "castigo") || !suFicha.usos.castigo) throw new Error(`${at.nombre} no tiene castigo (o ya lo gastó).`);
+  } else if (d.castigo) {
     if (at.tipo !== "pj" || !esCaballero(at.p)) throw new Error("El castigo divino es solo del Caballero Juramentado.");
     if (at.p.nivel < nvl(2)) throw new Error(`${at.nombre} aún no tiene el castigo divino (nivel 4).`);
     if (selloDe(at.p.sellos, "Castigo divino")) throw new Error(`${at.nombre} tiene sellado su castigo divino (su alma está en manos de un Segador): no puede usarlo.`);
@@ -1168,6 +1180,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (noPuede) throw new Error(`${noPuede}: no puede atacar.`);
   if (sorprendido(at.nombre)) throw new Error(`${at.nombre} está sorprendido: no puede actuar en el primer asalto. Cuando empiece el siguiente, usa siguiente_asalto.`);
   const efAt = efectos(condsDe(at));
+  // Lo pasivo de los enemigos con oficio (formación, temeridad, quien cubre al objetivo…).
+  const furiaSuya = suFicha && !d.reaccion && !puedeActuar(at) && !sorprendido(at.nombre) ? furiaAlAtacar(partida, (at as { n: PnjCombate }).n) : "";
+  const oficio = ajustesDeAtaque(partida, suFicha ? (at as { n: PnjCombate }).n : undefined, ob.tipo === "pnj" ? ob.n : undefined, ob.nombre, distancia);
+  bono += oficio.bono; ventaja ||= oficio.ventaja; desventaja ||= oficio.desventaja; motivos.push(...oficio.motivos);
+  if (oficio.bono) desglose.push(`oficio ${signo(oficio.bono)}`);
+  if (oficio.reaccionDe && combate) turnoDe(partida, oficio.reaccionDe).reaccion = true;
   if (cobBono) motivos.push(`${ob.nombre} tiene cobertura ${d.cobertura === "media" ? "media (+2 CA)" : "de tres cuartos (+5 CA)"}`);
   const efOb = efectos(condsDe(ob));
   // Cada fuente cuenta por separado: cualquier ventaja y cualquier desventaja, de donde vengan, se anulan al final.
@@ -1287,7 +1305,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (presionCaracter > 0 && deMiedo) presiones.push("carácter tenso");
   revisarHimnos(partida); // el Himno de pira (Cantor): una presión de miedo menos, que no se suma a sereno o confiado (vale el mayor)
   const himno = at.tipo === "pj" && !!at.p.himno;
-  const quita = Math.max(presionCaracter < 0 ? -presionCaracter : 0, himno ? 1 : 0);
+  const quita = Math.max(presionCaracter < 0 ? -presionCaracter : 0, himno || suFicha?.raza === "Humano del Faro" ? 1 : 0);
   const presion = Math.max(0, Math.min(4, presiones.length - Math.min(quita, deMiedo)));
   const nervios = at.tipo === "criatura" || tp.sinNervios ? 0 : of.nervios[presion];
   if (nervios) {
@@ -1321,12 +1339,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     repetido = ` (repite el 1: ${antes})`;
   }
   const natural = t.dados[0];
-  const umbralCritico = at.tipo === "criatura" ? 20 : Math.min(of.critico, at.tipo === "pj" && criticoVeterano(at.p) ? 19 : 20, at.tipo === "pj" && !distancia && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob) ? criticoFilo(at.p) : 20); // Veterano de compañía: 19-20; Filo de la siega contra heridos: 19-20
-  let margen = t.total - ca;
+  const umbralCritico = at.tipo === "criatura" ? 20 : Math.min(of.critico, at.tipo === "pj" && criticoVeterano(at.p) ? 19 : 20, at.tipo === "pj" && !distancia && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob) ? criticoFilo(at.p) : 20, suFicha ? criticoEnemigo((at as { n: PnjCombate }).n, bajoMitad(ob)) : 20); // Veterano de compañía: 19-20; Filo de la siega contra heridos: 19-20
+  let margen = t.total - ca - oficio.ca;
 
   let resultado: "torpeza" | "fallo" | "roce" | "impacto" | "critico";
   if (natural >= umbralCritico) resultado = "critico";
-  else if (efOb.critCuerpo && !distancia && natural > torpeza && t.total >= ca) resultado = "critico"; // paralizado o inconsciente, a quemarropa
+  else if (efOb.critCuerpo && !distancia && natural > torpeza && t.total >= ca + oficio.ca) resultado = "critico"; // paralizado o inconsciente, a quemarropa
   else if (natural <= torpeza) resultado = "torpeza";
   else if (margen >= 0) resultado = "impacto";
   else if (at.tipo !== "criatura" && -margen <= of.roce) resultado = "roce";
@@ -1357,6 +1375,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     `${at.nombre}${at.tipo !== "criatura" ? ` (${vet})` : ""} ataca a ${ob.nombre}${d.arma ? ` con ${d.arma}` : ""}${distancia ? " a distancia" : ""}: ` +
       `${describir(t)}${modo !== "normal" ? ` (${modo})` : ""}${repetido} [${desglose.join(", ")}] vs CA ${ca}`,
   ];
+  if (furiaSuya) lineas.push(furiaSuya);
   if (notaRedir) lineas.push(notaRedir);
   if (motivos.length) lineas.push(motivos.join("; "));
   if (posturaMuro) lineas.push(`🪨 Postura de muro (Piedra de Karak): ${ob.nombre} tiene +1 a la CA.`);
@@ -1403,6 +1422,14 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (at.tipo === "pj" && presaMarcada(at.p) && !tAt.presa) {
       const herido = ob.tipo === "criatura" ? ob.j.pv < ob.j.pv_max : ob.tipo === "pnj" ? ob.n.pv !== undefined && ob.n.pv_max !== undefined && ob.n.pv < ob.n.pv_max : ob.p.pv < ob.p.pv_max;
       if (herido) { presaStr = "+1d8"; tAt.presa = true; lineas.push("🎯 Presa marcada: +1d8 contra una criatura ya herida."); }
+    }
+    if (suFicha) {
+      const otros = ob.tipo === "pj" ? Object.values(partida.personajes).filter((p) => p !== ob.p && p.pv > 0) : [];
+      const x = extrasDeDano(partida, (at as { n: PnjCombate }).n, { distancia, modo, objetivoBajoMitad: bajoMitad(ob), yaUsado: !!tAt.presa, objetivoSolo: ob.tipo === "pj" && (!otros.length || (!!distanciaPlano(partida, ob.nombre, at.nombre) && !aliadosJuntoA(partida, ob, ob).length)),
+        objetivoHerido: ob.tipo === "pj" ? ob.p.pv < ob.p.pv_max : ob.tipo === "criatura" ? ob.j.pv < ob.j.pv_max : (ob.n.pv ?? 0) < (ob.n.pv_max ?? 0) });
+      presaStr += x.dano; lineas.push(...x.lineas);
+      if (x.unaVez) tAt.presa = true;
+      if (d.castigo) { castigoStr = "+2d8"; (at as { n: PnjCombate }).n.ficha!.usos.castigo -= 1; lineas.push("☀ Castigo: +2d8 de daño radiante."); }
     }
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
@@ -1473,6 +1500,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if (ob.tipo === "pnj" && dano > 0 && conPerfilPnj(ob.n)) { // PNJ con ficha de criatura: mismas defensas por tipo que una criatura
       const res = aplicarDano({ objetivo: perfilDePnj(ob.n), cantidad: dano, tipo: tipoCanon, fuente });
       if (res.detalle.length) { dano = res.final; lineas.push(`🛡 ${res.detalle.join("; ")}.`); }
+    }
+    if (ob.tipo === "pnj" && ob.n.ficha && dano > 0) {
+      const def = defensaEnemigo(partida, ob.n, dano, !tipoCanon || esFisico(tipoCanon), !!combate && !tOb.reaccion);
+      dano = def.dano; lineas.push(...def.lineas);
+      if (def.gastaReaccion) tOb.reaccion = true;
     }
     // Desviar proyectiles (Flagelante): reacción automática que reduce el daño de un proyectil que lo alcanza.
     if (dano > 0 && distancia && ob.tipo === "pj" && desviaProyectiles(ob.p) && combate && !tOb.reaccion && ob.p.pv > 0 && !efOb.incapacitado) {
@@ -1643,6 +1675,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const p = ob.p;
       const estabaEnSuelo = p.pv <= 0;
       const pvAntes = p.pv;
+      if (suFicha) dano = toparGolpe(p, dano); // un enemigo con oficio no mata de un golpe a quien está entero
       { const absF = absorberFusion(p, dano); if (absF.texto) lineas.push(absF.texto); dano = absF.resto; } // Artificiero fusionado: el autómata recibe el daño primero
       { const absT = absorberTemporales(p, dano); if (absT.texto) lineas.push(absT.texto); dano = absT.resto; } // PV temporales (Cosecha amarga)
       p.pv = Math.max(0, p.pv - dano);

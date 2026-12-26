@@ -159,16 +159,26 @@ export const ACCIONES_DE_CLASE: Record<string, string[]> = {
 const SOLO_ATADURAS: Record<string, string[]> = { trama: ["ata", "libre", "lo_suyo", "secuela", "cerrar_secuela"], experiencia: ["secuela"] };
 /** En las firmas, `secuela` de experiencia no sale: el retorno del cobro la pide por trama (cada turno pesa menos). */
 const SIN_FIRMA: Record<string, string[]> = { experiencia: ["secuela"] };
-export function lineaDeAccion(h: (typeof herramientas)[number], ataduras = false): string {
+/** El esquema de `iniciativa` sin `reglas_enemigos`: sin clase ni raza y con ataque y CA obligatorios, como siempre. */
+export function sinEnemigos(h: (typeof herramientas)[number]): (typeof herramientas)[number]["input_schema"] {
+  if (h.name !== "iniciativa") return h.input_schema;
+  const s = JSON.parse(JSON.stringify(h.input_schema)) as { properties: { pnj: { items: { properties: Record<string, unknown>; required: string[] } } } };
+  const i = s.properties.pnj.items;
+  for (const k of ["clase", "raza", "rango", "nivel"]) delete i.properties[k];
+  i.required = ["nombre", "bono_ataque", "ca"];
+  return s as never;
+}
+const LINEA_OFICIO = "\n  Enemigos con oficio: en pnj basta {nombre, clase, raza, rango: tropa|profesional|rival}; el motor pone cifras y habilidades. Clase según su gente (Inquisición: Cazador, Juramentado, Flagelante; Cuervo: Mercenario).";
+export function lineaDeAccion(h: (typeof herramientas)[number], ataduras = false, enemigos = false): string {
   const fuera = (ataduras ? SIN_FIRMA : SOLO_ATADURAS)[h.name] ?? [];
-  const sch = h.input_schema as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
+  const sch = (enemigos ? h.input_schema : sinEnemigos(h)) as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
   const req = new Set(sch.required ?? []);
   const campos = Object.entries(sch.properties ?? {})
     .filter(([k]) => !fuera.includes(k))
     .map(([k, v]) => `${k}${req.has(k) ? "" : "?"}: ${tipo(v)}`)
     .join(", ");
   const desc = (h.description ?? "").split(/(?<=\.)\s/)[0];
-  return `- ${h.name}(${campos}) — ${desc}`;
+  return `- ${h.name}(${campos}) — ${desc}${enemigos && h.name === "iniciativa" ? LINEA_OFICIO : ""}`;
 }
 
 /** Catálogo de acciones. Con las clases de la mesa (como en sistemaWeb), las acciones exclusivas de las clases ausentes solo salen por nombre. */
@@ -177,7 +187,7 @@ export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string
   const omitidas = presentes ? Object.entries(ACCIONES_DE_CLASE).filter(([c]) => !presentes.has(c)).flatMap(([, a]) => a) : [];
   // Catálogo por fases: de las acciones poco frecuentes solo se detallan las usadas o activas por la situación; el resto, por nombre (consultar_reglas accion).
   const fases = OPTIMIZACION_USO.catalogoPorFases && mesa?.accionesActivas ? ACCIONES_POR_FASE.filter((a) => !mesa.accionesActivas!.includes(a) && !(OPTIMIZACION_USO.situacionesEnFinal && ACCIONES_FIJAS_EN_R1.includes(a))) : [];
-  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map((h) => lineaDeAccion(h, mesa?.ataduras));
+  const lineas = herramientas.filter((h) => !omitidas.includes(h.name) && !(fases as readonly string[]).includes(h.name)).map((h) => lineaDeAccion(h, mesa?.ataduras, mesa?.enemigos));
   const aparte = omitidas.length ? `\n- Acciones de clases que ahora no están en la mesa (no se detallan para ahorrar espacio; su esquema: consultar_reglas {tema: "accion", nombre}): ${omitidas.join(", ")}.` : "";
   const porNombre = fases.length
     ? OPTIMIZACION_USO.situacionesEnFinal
@@ -218,6 +228,8 @@ export interface ContextoMesa {
   accionesActivas?: readonly string[];
   /** La partida usa ataduras (`reglas_ataduras`): las firmas de trama y experiencia llevan sus campos. */
   ataduras?: boolean;
+  /** La partida usa `reglas_enemigos`: la firma de iniciativa admite clase y raza. */
+  enemigos?: boolean;
 }
 
 /** Las reglas de cada situación y el tema de `consultar_reglas` que las devuelve. */
@@ -333,7 +345,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
     }
     case "accion": {
       const h = herramientas.find((x) => x.name === nombre);
-      return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
+      return h ? `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(sinEnemigos(h))}` : `No existe la acción "${nombre}". Acciones: ${herramientas.map((x) => x.name).join(", ")}.`;
     }
     case "tarasca":
       return GUIA_TARASCA;

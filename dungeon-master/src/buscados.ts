@@ -3,6 +3,7 @@
 // entregar al buscado vivo o muerto. DATOS PUROS + lógica; la combinación con la partida es mínima (`partida.buscados`).
 // El pago NUNCA se aplica solo: es una SUGERENCIA (oro_cambio) y se apunta en `partida.botinPendiente`, igual que el botín.
 // Solo lore PÚBLICO de Velmora: los carteles y las pistas usan las capas público, rumor y erudito de saber.ts (nunca restringido ni secreto).
+import { pnjBuscado, reglasEnemigos } from "./enemigos_base.js";
 import { alCobrar, type EntradaSecuela } from "./ataduras.js";
 import { z } from "zod";
 import { tirar } from "./dados.js";
@@ -504,8 +505,9 @@ function detalle(p: Partida, id: string | undefined): { texto: string; publico: 
   const b = estadoDe(p);
   const rev = b.pistas[x.id] ?? 0;
   const per = x.perfil;
+  const oficio = per.pnj && reglasEnemigos(p) ? `con oficio: iniciativa pnj=${JSON.stringify([pnjBuscado(x.id, x.nombre, x.peligro)])} y el motor pone las cifras (las de arriba, sin oficio)` : "";
   const stats = per.pnj ? `PNJ sin ficha (iniciativa pnj): ataque +${per.pnj.bono_ataque}, CA ${per.pnj.ca}, ${per.pnj.pv} PV, ${per.pnj.veterania}${per.pnj.ataques_por_asalto ? `, ${per.pnj.ataques_por_asalto} ataques` : ""}` : "";
-  const partes = [stats, per.criatura ? `ficha del bestiario: ${per.criatura}` : "", per.escolta ? `con ${per.escolta}` : "", per.nota ?? ""].filter(Boolean).join("; ");
+  const partes = [stats, oficio, per.criatura ? `ficha del bestiario: ${per.criatura}` : "", per.escolta ? `con ${per.escolta}` : "", per.nota ?? ""].filter(Boolean).join("; ");
   const pistas = x.pistas.map((y, i) => `  ${i + 1}. [${y.capa}] ${y.texto}${i < rev ? " (revelada)" : ""}`).join("\n") || "  (sin pistas preparadas: improvisa un rumor)";
   const e = estadoCartel(p, x.id);
   const c = b.contratos[x.id];
