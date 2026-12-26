@@ -1,6 +1,7 @@
 // Generador de botín con peligro, región y criatura (propuesta de loot): reparte sobre el catálogo de tesoro (tesoro.ts) además del equipo
 // de equipo.ts. Sin peligro, región, criatura ni categorías se comporta exactamente como el generador antiguo (`generarBotin`).
 // Nunca modifica la partida salvo registrar objetos [O#]: el oro es una SUGERENCIA (oro_cambio) que aplica el DM con modificar_personaje.
+import { ASTILLA, PROB_ASTILLA, reglasHuesos } from "./huesos_base.js";
 import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
 import { bonusDe, enMar, familiaDe } from "./encuentros.js";
@@ -101,6 +102,15 @@ function rumorHallado(criatura: string | undefined, lugar: string): { nombre: st
   return x && texto && x.id !== "aesir" ? { nombre: x.nombre, texto } : undefined;
 }
 
+/** Huesos (`reglas_huesos`): sin esto casi no habría astillas. Una tirada por botín peleado o hallado; una bestia tocada por el hueso la lleva siempre. */
+function extraAstilla(partida: Partida, origen: Origen, peligro: number, dm: string[], jug: string[], criatura?: string): void {
+  if (!reglasHuesos(partida) || origen === "compra") return;
+  const tocada = !!criatura && Object.values(partida.jefes).some((j) => j.definicion.tocada === "suelta" && j.definicion.nombre === criatura);
+  if (!tocada && tirar("1d100").total > PROB_ASTILLA + 4 * (peligro - 1)) return;
+  dm.push(`- ${ASTILLA} (40 po): fría al tacto. Añádela con ese nombre exacto a quien se la quede.`);
+  jug.push("- Una astilla de hueso, fría, con vetas azuladas");
+}
+
 /** Botín con peligro, región, criatura y categorías (retrocompatible: sin ellos, el antiguo). */
 export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: string; jugadores: string } {
   if (!esBotinNuevo(b)) {
@@ -109,6 +119,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
     const dm = [r.dm], jug = r.jugadores ? [r.jugadores] : [];
     extrasPergamino(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_pergaminos
     extrasVoto(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_votos (jefes y hallazgos de peligro 2 o más)
+    extraAstilla(partida, b.origen, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_huesos
     lineaOro(partida, b, PELIGRO_POR_DEFECTO, false, dm, jug);
     objetosPendientes(partida, b, dm);
     if (!partida.botinPendiente?.oro && !partida.botinPendiente?.objetos.length) delete partida.botinPendiente;
@@ -191,6 +202,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
   }
 
   // (2 ter) Un pergamino o grimorio de hechizo (solo en partidas con reglas_pergaminos; nunca con equipo o clase pedidos)
+  if (!forzarEquipo && (!permitidas || permitidas.has("material"))) extraAstilla(partida, b.origen, peligro, dm, jug, b.criatura);
   if (!forzarEquipo) { extrasPergamino(partida, b, peligro, dm, jug, b.categorias); extrasVoto(partida, b, peligro, dm, jug, b.categorias); } // votos: solo con reglas_votos
 
   // (3) Oro sugerido (nunca se aplica solo) y (4) extras de siempre: Behelit, catalizador y viales

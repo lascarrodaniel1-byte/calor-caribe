@@ -1,4 +1,6 @@
 import { rumboEntre, travesia } from "./mapa.js";
+import { estadoHuesosDM } from "./huesos.js";
+import { LINEA_CATALOGO_HUESOS, rastroActual, reglasHuesos } from "./huesos_base.js";
 import { reglasEnemigos } from "./enemigos_base.js";
 import { activa as tarascaActiva } from "./tarasca.js";
 import { FACTOR, KM_H } from "./sustento.js";
@@ -202,6 +204,7 @@ export function accionesDeEscena(p: Partida, e: Escena): string[] {
   if (!e.creacion) for (const c of e.clases) { for (const a of ACCIONES_DE_CLASE[c] ?? []) s.add(a); for (const a of DE_CLASE_GENERAL[c] ?? []) s.add(a); }
   for (const [re, acc] of POR_PALABRA) if (re.test(e.dicho)) for (const a of acc) s.add(a);
   if (tarascaActiva(p)) s.add("encuentro"); // la Tarasca despierta se maneja con encuentro
+  if (reglasHuesos(p) && (rastroActual(p) > 0 || estadoHuesosDM(p))) s.add("usar_recurso"); // huesos
   if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);
   if (e.correccion) s.add("reabrir_tiradas");
   if (avisoRegentes(p)) s.add("regente");
@@ -218,6 +221,7 @@ export function catalogoDeEscena(p: Partida, e: Escena): string {
   const enBloque = new Set(accionesAhora(p));
   const lineas = herramientas.filter((h) => con.has(h.name)).map((h) => lineaDeAccion(h, reglasAtaduras(p), reglasEnemigos(p)));
   const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
+  if (reglasHuesos(p)) lineas.push(LINEA_CATALOGO_HUESOS);
   return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;
 }
 

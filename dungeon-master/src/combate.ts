@@ -6,6 +6,8 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, sumarRastro, tieneSol } from "./huesos_base.js";
+import { gastarUnidad } from "./sustento.js";
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { reglasCriaturas, reglasEnemigos } from "./enemigos_base.js";
 import { materialDelArma } from "./regeneracion.js";
@@ -267,6 +269,8 @@ export interface EstadoTurno {
 }
 
 export interface EstadoCombate {
+  /** Huesos: quién ha quemado ya una astilla en este combate. */
+  hueso_quemado?: string[];
   /** `reglas_enemigos`: quién gastó recursos en el primer asalto y qué PJ han lanzado magia. */
   gasto?: string;
   lanzaron?: string[];
@@ -548,7 +552,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; delete p.marca; delete p.traspasado; delete p.cobro_marca; delete p.savia; delete p.alma_gastada; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; delete p.hueso_golpe; delete p.hueso_repetir; delete p.marca; delete p.traspasado; delete p.cobro_marca; delete p.savia; delete p.alma_gastada; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -1009,7 +1013,7 @@ function presionesDeSituacion(partida: Partida, at: Combatiente, d: DatosAtaque)
   const out: string[] = [];
   if (rivales >= aliados + 2 && rivales * 2 > aliados * 3) out.push("inferioridad numérica"); // 2 o más de diferencia y la mitad más (4 PJ: desde 7 rivales; 2 PJ: desde 4; 1 PJ: desde 3)
   if (caidos > 0 && caidos * 2 >= caidos + aliados) out.push("aliado caído"); // la mitad del grupo o más está en el suelo (4 PJ: 2 caídos; 2 PJ: 1)
-  const conLuz = Object.values(partida.personajes).some((p) => activoPJ(p) && p.inventario.some((x) => LUZ.test(x))); // alguien en pie lleva una antorcha, linterna o farol
+  const conLuz = Object.values(partida.personajes).some((p) => activoPJ(p) && (p.inventario.some((x) => LUZ.test(x)) || tieneSol(p))); // (o una astilla del sol engarzada) // alguien en pie lleva una antorcha, linterna o farol
   if ((d.oscuridad ?? (esDeNoche(partida) && !conLuz)) && visionEnOscuridad(at.p) <= 0) out.push("oscuridad");
   return out;
 }
@@ -1488,6 +1492,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     dano = Math.max(0, bruto - reduccion);
     // Fuente del daño (para las resistencias «no mágicas» y de material de las criaturas): el DM puede pasarla; si no, se deduce del arma.
     const fuente: FuenteDano = { magico: d.magico ?? ((at.tipo === "pj" && armaEsMagica(partida, at.p.inventario, d.arma ?? at.p.manos?.principal ?? delInventario)) || (at.tipo === "pj" && armaInfundidaMagica(at.p, d.arma ?? at.p.manos?.principal ?? delInventario))), material: d.material ?? materialDelArma(partida, d.arma ?? (at.tipo === "pj" ? at.p.manos?.principal ?? delInventario : undefined), at.tipo === "pj" ? at.p : undefined) };
+    const astilla = at.tipo === "pj" && at.p.hueso_golpe; // huesos (quemar): este golpe cuenta como mágico
+    if (astilla) { fuente.magico = true; delete at.p.hueso_golpe; gastarUnidad(at.p, PATRON_ASTILLA); sumarRastro(partida, 2); } // se gasta al acertar
     if (fuente.material === "plata" && ob.tipo === "criatura" && reglasCriaturas(partida) && ob.j.definicion.rasgos.some((x) => /regenera.*plata/i.test(x))) lineas.push(`⚪ El arma es de plata: ${ob.nombre} no se regenera en su próximo turno.`);
     danoVisible = (resultado === "roce" ? bruto : r.total) + (rad ? rad.total : 0);
     danoTirado = `${r.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")}${tipoCanon ? ` ${tipoCanon}` : ""}${resultado === "roce" ? ` (mitad: ${bruto})` : ""}${rad ? ` + ${rad.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante` : ""}`;
@@ -1645,6 +1651,18 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       dano += dr; danoVisible += ex.total;
       danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${dragon.tipo}`;
       lineas.push(`🐉 Sangre dracónica: +${ex.texto} de ${dragon.tipo} mágico${resultado === "roce" ? " (la mitad)" : ""} → ${dr}. Un solo dado extra por golpe.`);
+    }
+    // Huesos: la astilla quemada suma 2d6 radiante; la engarzada del sol, 1d4 contra no-muertos.
+    const noMuerto = ob.tipo === "criatura" && /no-muerto|vampiro|espectro/i.test(`${ob.j.definicion.temple ?? ""} ${ob.j.definicion.nombre}`);
+    for (const [dado, que] of [[astilla ? DADO_QUEMA : "", "🦴 Astilla quemada"], [at.tipo === "pj" && noMuerto && tieneSol(at.p) ? DADO_SOL : "", "☀ Astilla del sol"]] as const) {
+      if (!dado) continue;
+      const ex = tirarDano(resultado === "critico" ? doblarDados(dado) : dado);
+      let h = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: h, tipo: "radiante", fuente: { ...fuente, magico: true } });
+      if (rd.detalle.length) { h = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
+      dano += h; danoVisible += ex.total;
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante`;
+      lineas.push(`${que}: +${ex.texto} radiante${resultado === "roce" ? " (la mitad)" : ""} → ${h}.`);
     }
     // Guadaña hambrienta (Segador, partidas nuevas): +1d6 necrótico contra quien está por debajo de la mitad de sus PV (un solo dado extra por golpe).
     if (at.tipo === "pj" && !distancia && descargaFinal === 0 && runaFinal === 0 && !estigma && !armaBrasa && !dragon && tieneHambrienta(at.p) && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob)) {

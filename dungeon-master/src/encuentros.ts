@@ -1,6 +1,8 @@
 // Encuentros aleatorios con variedad. El DM (el modelo) no tiene azar propio: si nadie se lo impone, tiende a repetir
 // los enemigos que más pesan en la ambientación (Hambrientos, la Inquisición). Aquí vive una tabla de encuentros que
 // tira el programa (según región, hora, nivel y dificultad) y una memoria de los últimos enemigos que penaliza repetirse.
+import { EMPUJE_RASTRO, rastroActual, reglasHuesos } from "./huesos_base.js";
+const BUSCAN_HUESOS = ["inquisicion", "contrabandistas", "contrabandistas_sal", "saqueadores"];
 import { FAMILIAS_DE_GENTE, reglasCriaturas, reglasEnemigos, usoEncuentro } from "./enemigos_base.js";
 import { reglasAtaduras } from "./ataduras.js";
 import { tirar } from "./dados.js";
@@ -401,6 +403,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const ultimas2 = h.slice(-2);
   if (ultimas2.length === 2 && ultimas2[0].familia === ultimas2[1].familia) prohibidas.add(ultimas2[0].familia);
   const pesoInf = pesoPorInfluencia(partida, region);
+  const rastro = reglasHuesos(partida) ? rastroActual(partida) : 0;
   const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.costa || !reglasCriaturas(partida) || enMar(partida, d.region) || enMar(partida)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
@@ -409,6 +412,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     w *= pesoEstacion(partida, region, t.estaciones); // la estación (solo con calendario)
     w *= pesoInf[t.familia] ?? 1; // la política de los regentes empuja a sus familias
     w *= pesoPorFama(t.id, fama); // la fama atrae perseguidores (solo con `reglas_fama`)
+    if (rastro && BUSCAN_HUESOS.includes(t.id)) w *= 1 + rastro * EMPUJE_RASTRO; // huesos usados y encima atraen a quien los busca
     if (t.peligro > techo) w *= 1e-9; // tope firme de peligro por nivel (solo la dificultad «mortal» lo sube un punto: la emboscada excepcional); solo sale si no queda otra cosa
     if (t.peligro < techo - 2) w *= 0.6;
     // Memoria: cada vez que esta familia salió entre los últimos encuentros, pesa menos.
@@ -452,6 +456,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     `Cómo usarlo: ${uso}`,
     elegido.botin ? `Botín al acabar: generar_botin {${elegido.botin}}.` : "",
     porQueVienen(elegido.id, fama),
+    rastro >= 3 && BUSCAN_HUESOS.includes(elegido.id) ? "Buscan huesos de dioses: han seguido el rastro del grupo." : "",
     notaSinAmo(partida, elegido.familia, elegido.id),
     bonusReg ? `Bonus de la región (${bonusReg.clave}): ${bonusReg.bonus.nota}.` : "",
     `Mételo en la historia (por qué están aquí ahora, cómo toca a un arco o a un PNJ), no lo sueltes sin más. Familia: ${elegido.familia}${prohibidas.size ? ` (se evitaron: ${[...prohibidas].join(", ")} por repetición)` : ""}.`,

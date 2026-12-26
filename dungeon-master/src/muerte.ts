@@ -2,6 +2,7 @@
 // lleva la cuenta de éxitos y fallos: 10 o más en el d20 es un éxito; menos de 10, un fallo; un 1 son dos fallos; un 20
 // lo levanta con 1 PV. Tres éxitos lo estabilizan; tres fallos lo matan. Cada golpe que recibe en el suelo es un fallo
 // (dos si es crítico) y un golpe de tantos PV como su máximo lo mata en el acto.
+import { efectoSinNombre } from "./huesos_base.js";
 import { tiene } from "./dotes_base.js";
 import { sangreFria } from "./flagelante_base.js";
 import { describir, tirar } from "./dados.js";
@@ -89,7 +90,7 @@ export function salvacionMuerte(partida: Partida, nombre: string): string {
   if (m.estable) return `${p.nombre} está estable (inconsciente pero sin riesgo): no necesita más salvaciones. Con 1 PV de cualquier curación despierta; si no, recupera 1 PV en 1d4 horas.`;
   // Objetos que dan ventaja o desventaja en estas salvaciones (los que lleva puestos o consigo).
   const propios = (p.inventario ?? []).map((nom) => Object.values(partida.objetos ?? {}).find((o) => o.nombre.toLowerCase() === nom.toLowerCase())?.verdad ?? "").join(" | ");
-  const ventaja = tiene(p, "terco") || sangreFria(p) || /ventaja en (las )?salvaciones contra muerte/i.test(propios.replace(/desventaja/gi, ""));
+  const ventaja = tiene(p, "terco") || sangreFria(p) || efectoSinNombre(p, 3) || /ventaja en (las )?salvaciones contra muerte/i.test(propios.replace(/desventaja/gi, ""));
   const desventaja = !!m.desventaja || /desventaja en las salvaciones contra muerte/i.test(propios);
   const modo = ventaja && !desventaja ? "ventaja" : desventaja && !ventaja ? "desventaja" : "normal";
   const t = tirar("1d20", modo);

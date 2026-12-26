@@ -9,7 +9,7 @@ import { ejecutar } from "../../src/herramientas.ts";
 import { sistemaWeb } from "../../src/prompt-web.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
-const nueva = () => { const p = nuevaPartida(); normalizarPartida(p); return p; };
+const nueva = () => { const p = nuevaPartida(); normalizarPartida(p); delete p.reglas_huesos; return p; }; // sin la astilla extra de los huesos (aquí se prueba el catálogo)
 const lineas = (dm: string) => dm.split("\n").slice(1);
 const del = (dm: string) => lineas(dm).filter((l) => !/^- (Oro|Vial|Catalizador|Huevo|Pista escrita)/.test(l));
 const idsDe = (dm: string) => del(dm).map((l) => TESORO.find((x) => l.startsWith(`- ${x.nombre}`))).filter(Boolean) as typeof TESORO;

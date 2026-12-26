@@ -1,5 +1,7 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { accionHuesos, anotarTirada, bestiaSuelta, esAccionDeHuesos, type ExtraHueso } from "./huesos.js";
+import { reglasHuesos } from "./huesos_base.js";
 import { armarPnj, lineaEnemigo, pnjConFicha, presentacion, retirarPuestas, usarHabilidadPnj } from "./enemigos.js";
 import { RANGOS, matonBase, pesoRango, reglasEnemigos } from "./enemigos_base.js";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -1427,6 +1429,10 @@ const horasTexto = (seg: number): string => `${Math.round(seg / 360) / 10} h`;
 function exigirCitaDeSalto(cita: string | undefined, cuanto: string): void {
   if (!citaValida(cita)) throw new Error(`No avances el reloj por tu cuenta: esto pasa ${cuanto} (hambre y sed incluidos). Solo si los jugadores lo piden en este turno; pasa en cita la frase de su acción. Acciones de este turno: ${listaAcciones()}.`);
 }
+/** El deseo del Hueso Mayor no se gasta sin las palabras del jugador que lo confirma (en turno de mesa). */
+function exigirCitaDeHueso(cita: string | undefined): void {
+  if (contextoTurno && !citaValida(cita)) throw new Error(`El deseo solo se gasta si quien juega lo confirma en este turno: pasa en cita sus palabras. Acciones de este turno: ${listaAcciones()}.`);
+}
 const avisoSustento = (cuanto: string): string => `El reloj avanza ${cuanto}: recuerda que comer y beber corren (sustento): narra el paso del tiempo.`;
 
 /**
@@ -2187,6 +2193,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
+        if (reglasHuesos(partida) && esAccionDeHuesos(e.recurso)) { // huesos: fuera del esquema (guía: consultar_reglas huesos)
+          const r = accionHuesos(partida, { ...e, hueso: (entrada as { hueso?: ExtraHueso }).hueso }, { atacar: (d) => ataqueCompleto(partida, d), exigirCita: exigirCitaDeHueso });
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         const enemigo = pnjConFicha(partida, e.quien);
         if (enemigo) {
           if (e.accion === "ver" || !e.recurso) return { contenido: lineaEnemigo(partida, enemigo) || `${enemigo.nombre} no tiene habilidades.`, aviso: null };
@@ -2252,7 +2262,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.encuentro>;
         const tarasca = (entrada as { tarasca?: DatosTarasca }).tarasca; // fuera del esquema: no cuesta nada en el catálogo (guía: consultar_reglas tarasca)
         if (tarasca && reglasTarasca(partida)) { const r = accionTarasca(partida, tarasca); return { contenido: r.texto, aviso: r.aviso }; }
-        return { contenido: sortearEncuentro(partida, e), aviso: null };
+        return { contenido: bestiaSuelta(partida, e) ?? sortearEncuentro(partida, e), aviso: null };
       }
       case "plano": {
         const e = validado.data as z.infer<typeof esquemas.plano>;
@@ -2278,6 +2288,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "prueba": {
         const e = validado.data as z.infer<typeof esquemas.prueba>;
         const r = resolverPrueba(partida, e);
+        if (reglasHuesos(partida)) anotarTirada(partida, e.quien, "prueba", e, !r.exito);
         return { contenido: r.texto, aviso: r.texto };
       }
       case "ubicacion": {
@@ -2300,6 +2311,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "atacar": {
         const e = validado.data as z.infer<typeof esquemas.atacar>;
         const r = ataqueCompleto(partida, e);
+        if (reglasHuesos(partida)) anotarTirada(partida, nombreCompleto(partida, e.atacante), "atacar", e, r.resultado === "fallo" || r.resultado === "torpeza");
         return { contenido: r.texto, aviso: r.aviso };
       }
       case "saber": {

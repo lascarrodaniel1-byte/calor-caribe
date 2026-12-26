@@ -1867,3 +1867,48 @@ Medido con `npx tsx tests/balance/enemigos.ts --n 300` (y `--clases`). El grupo 
 Las clases de combate quedan juntas. Las de apoyo pesan más que en la primera medición (Cantor: de 4-24 % de caídos a 28-65 %; Hechicero: de 18-32 % a 31-64 %) sin llegar a un par de guerreros; Barbero y Druida siguen siendo los más blandos. El Cazador de Brujas baja un punto de ataque. Ajustes respecto al matón, para que no se disparen: Berserker PV ×0,65 y CA −2 (la furia le quita medio daño físico), Flagelante ×0,85 y CA −2, Caballero ×0,9.
 
 No medido: grupos que usen sus habilidades, moral y rendición, plano y ataques de oportunidad, rivales (capitanes) en el simulador salvo cuando el peligro es 4 (nivel 17).
+
+## 58. Huesos de dioses (`reglas_huesos`)
+
+`npx tsx tests/balance/huesos.ts --quemar | --guardian | --astillas` (motor real, sin plano; nadie cura ni huye, así que las cifras de victoria son de suelo).
+
+### Quemar una astilla (% de victorias; 400 combates contra matones, en número elegido para quedar cerca del 65 %)
+| grupo | nivel | matones | sin quemar | 1 golpe | todos golpe | repetir el 1.er fallo | levantar |
+|---|---|---|---|---|---|---|---|
+| 3 PJ | 1 | 4 | 67 | 75 | 86 (2,9 ast.) | 83 (1,7) | 74 (1,5) |
+| 3 PJ | 5 | 4 | 70 | 81 | 91 (3,0) | 86 (1,8) | 67 (1,9) |
+| 3 PJ | 9 | 2 | 99 | 100 | 100 (3,0) | 100 (0,9) | 100 (1,5) |
+| 3 PJ | 13 | 3 | 34 | 51 | 75 (3,0) | 35 (0,1) | 35 (2,0) |
+| 4 PJ | 1 | 5 | 83 | 88 | 95 (3,8) | 91 (2,2) | 90 (2,3) |
+| 4 PJ | 5 | 6 | 64 | 73 | 90 (4,0) | 82 (2,0) | 58 (2,9) |
+| 4 PJ | 9 | 1 | 100 | 100 | 100 (4,0) | 100 (0,4) | 100 (0,0) |
+| 4 PJ | 13 | 4 | 78 | 83 | 97 (4,0) | 79 (0,2) | 73 (2,9) |
+
+Una sola astilla mueve +7 puntos de media (0 a +17; los dos casos por encima de 10 son de 3 PJ, niveles 5 y 13). Cuando queman todos, entre 4 y 14 puntos por astilla. No se ha ajustado.
+
+### Guardianes: 4 PJ de frente (victorias / PJ caídos), 250 combates
+| guardián | 4 PJ nv 5 | 4 PJ nv 9 | 4 PJ nv 13 |
+|---|---|---|---|
+| Leshen (Velmora) | 56 % / 75 % (7.4 as.) | 67 % / 66 % (7.3 as.) | 69 % / 67 % (7.6 as.) |
+| Mantícora (Velmora) | 67 % / 69 % (7.5 as.) | 70 % / 66 % (7.6 as.) | 68 % / 63 % (7.9 as.) |
+| Elemental de fuego (Velmora) | 54 % / 75 % (7.8 as.) | 66 % / 68 % (7.7 as.) | 73 % / 61 % (7.9 as.) |
+| La Cosida (Velmora) | 65 % / 69 % (8.6 as.) | 63 % / 69 % (8.5 as.) | 60 % / 72 % (9.3 as.) |
+| El Aguador de Sal (Califato) | 58 % / 70 % (8.0 as.) | 64 % / 68 % (8.3 as.) | 68 % / 67 % (8.7 as.) |
+| Gusano de arena (Califato) | 29 % / 89 % (8.0 as.) | 71 % / 68 % (8.2 as.) | 84 % / 58 % (8.0 as.) |
+| Draugr (Skandia) | 62 % / 70 % (8.0 as.) | 65 % / 67 % (8.1 as.) | 64 % / 68 % (8.8 as.) |
+| Oso blanco de los fiordos (Skandia) | 72 % / 62 % (8.4 as.) | 70 % / 64 % (8.7 as.) | 58 % / 73 % (9.7 as.) |
+| Jötunn (Skandia) | 35 % / 85 % (8.1 as.) | 82 % / 62 % (8.5 as.) | 94 % / 47 % (8.2 as.) |
+| El Mascarón (Skandia) | 70 % / 65 % (7.8 as.) | 68 % / 61 % (7.9 as.) | 72 % / 61 % (8.4 as.) |
+
+Objetivo 55-75 %. Fuera: el Gusano (29 % a nivel 5, 84 % a 13) y el Jötunn (35 % a 5, 82-94 % a 9 y 13): sus habilidades de ficha hacen daño fijo, así que a nivel 5 son «huid y volved» y de sobra altos se quedan cortos.
+
+### Astillas por nivel (grupo con 6 botines por nivel: 4 tras pelear, 2 hallazgos)
+| nivel | astillas (media) | grupos sin ninguna |
+|---|---|---|
+| 1 | 0,58 | 54 % |
+| 3 | 0,84 | 42 % |
+| 5 | 0,85 | 42 % |
+| 9 | 1,13 | 29 % |
+| 13 | 1,39 | 20 % |
+
+Antes de la regla salían 0 a 0,2 por nivel (solo las plantillas de encuentro con botín propio y el catálogo, que la limita a la Marca Hueca y las Agujas).

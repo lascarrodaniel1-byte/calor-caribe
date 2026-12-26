@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { oyeVoces, PENA_VOCES } from "./huesos_base.js";
 import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, reglasRazasNuevas } from "./razas_reglas.js";
 import { opcionDe, tiene } from "./dotes_base.js";
 import { desventajaSigilo } from "./segador_base.js";
@@ -173,12 +174,13 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const bc = bonoClima(partida, pj);
   const extra = d.bono ?? 0;
   const bv = bonoVoto(pj, "hab", hab); // el voto vigente (Verdad, Vigilia, Camino, Pobreza…)
-  const bono = m + bonoComp + extra + bc.bono + bv;
+  const voces = hab === "percepcion" && oyeVoces(pj) ? PENA_VOCES : 0; // huesos
+  const bono = m + bonoComp + extra + bc.bono + bv - voces;
   const t = tirar(`1d20${signo(bono)}`, modoP);
   let exito = t.total >= d.cd; // sin 20/1 automáticos en pruebas (solo en ataques y salvaciones de muerte)
   let insp = "";
   if (!exito) { const ins = inspiracionAlFallar(pj, d.cd - t.total); if (ins) { exito = ins.exito; insp = ` ${ins.texto}`; } } // el dado de un Cantor, solo si puede cambiar la prueba
-  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : "", bv ? `voto ${signo(bv)}` : ""].filter(Boolean).join(", ");
+  const desglose = [`${ATR_CORTO[attr!]} ${signo(m)}`, bonoComp ? `competencia ${signo(bonoComp)}${pericia && competente ? " (pericia)" : ""}${aprendiz ? " (aprendiz de mucho)" : ""}` : hab ? "sin competencia" : "", extra ? `ajuste ${signo(extra)}` : "", bc.bono ? bc.texto : "", bv ? `voto ${signo(bv)}` : "", voces ? `voces del hueso −${voces}` : ""].filter(Boolean).join(", ");
   const notaRastro = razasNuevas && exito && esRastreo(hab, motivoT) ? ` 🐺 ${NOTA_RASTRO_FRESCO}` : ""; // Rastro fresco: pista concreta sin tirada extra si pasó hace menos de un día
   const notaVision = /oscurid|a oscuras|sin luz|noche|nocturn/.test(motivoT) && visionEnOscuridad(pj) > 0 ? ` 👁 Nota: ${pj.nombre} ve en la oscuridad a ${visionEnOscuridad(pj)} m (no cambia la tirada; la oscuridad MÁGICA sí la sufre salvo Pez linterna).` : "";
   return { texto: `🎲 ${nombrePrueba} de ${pj.nombre} (${desglose}) vs CD ${d.cd} — ${d.motivo} → ${describir(t)}${modoP !== "normal" ? ` (${modoP}${(ventajaSub || ventajaRacialP || ventajaArt) && modoP === "ventaja" ? `: ${ventajaSub ?? ventajaRacialP ?? ventajaArt}` : modoP === "desventaja" && desventajaPorArmadura(pj, hab, attr) ? `: ${desventajaPorArmadura(pj, hab, attr)}` : ""})` : ""}${insp} → ${exito ? "ÉXITO" : "FALLO"} (${t.total - d.cd >= 0 ? "+" : ""}${t.total - d.cd})${notaVision}${notaRastro}${ecoVoto(pj, { tipo: "prueba", habilidad: hab }).map((x) => `\n${x}`).join("")}`, exito, margen: t.total - d.cd };

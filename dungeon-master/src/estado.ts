@@ -1,6 +1,7 @@
 // Estado persistente de la partida: historial de la conversación, fichas y notas del mundo.
 import { VERSION_REGLAS_CRIATURAS, VERSION_REGLAS_ENEMIGOS } from "./enemigos_base.js";
 import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
+import { VERSION_REGLAS_HUESOS, sortearHuesos, textoHuesos } from "./huesos_base.js";
 import { IDIOMAS_NOMBRES, idiomasIniciales } from "./idiomas_base.js";
 import { rotuloDote } from "./dotes_base.js";
 import type { Leyenda } from "./leyenda.js";
@@ -223,6 +224,11 @@ export interface Personaje {
   /** La Guardia de hueso se activó: falta cobrar su Deuda (lo hace el Segador al acabar la acción). */
   guardia_deuda?: boolean;
   quema_golpe?: string;
+  /** Huesos (reglas_huesos): astillas engarzadas, la encendida para el próximo golpe, el origen ya reconocido y la última tirada fallada. */
+  hueso?: import("./huesos_base.js").Engaste[];
+  hueso_golpe?: boolean;
+  hueso_origen?: { dios: import("./huesos_base.js").Dios; efecto?: number };
+  hueso_repetir?: { tipo: "prueba" | "atacar"; datos: never; ronda: number; reloj: number };
   quema_salv?: string;
   /** Almas selladas por un Segador: habilidades que no puede usar. */
   sellos?: Sello[];
@@ -278,6 +284,9 @@ export interface Partida {
   reglas_tarasca?: number;
   /** Enemigos y aliados con raza y clase (enemigos.ts); solo partidas nuevas. */
   reglas_enemigos?: number;
+  /** Huesos de dioses con función (huesos.ts). Solo lo escribe `nuevaPartida()`; `huesos` guarda el sorteo secreto. */
+  reglas_huesos?: number;
+  huesos?: import("./huesos_base.js").EstadoHuesos;
   /** Regeneración automática, material del arma por su nombre y nave saqueadora solo en la costa (regeneracion.ts); solo partidas nuevas. */
   reglas_criaturas?: number;
   /** Don arcano que el DM tiró para cada jugador antes de crear su personaje (d20: 19 físico, 20 mágico); no se repite. `don` = tiene el mágico. */
@@ -350,7 +359,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -470,7 +479,7 @@ export function fichaTexto(p: Personaje): string {
     textoProgresion(p),
     textoRecursos(p),
     textoDadosGolpe(p),
-    textoRunasForja(p),
+    textoRunasForja(p), textoHuesos(p),
     textoLeyenda(p),
     textoManos(p),
     textoJuramento(p),

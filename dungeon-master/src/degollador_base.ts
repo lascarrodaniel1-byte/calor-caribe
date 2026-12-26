@@ -1,4 +1,5 @@
 // Parte sin dependencias del Degollador (la usan la ficha, el combate y las salvaciones).
+import { tieneLuna } from "./huesos_base.js";
 import type { Personaje } from "./estado.js";
 import { raza } from "./mundo.js";
 import { armaduraMasPesada, type ArmaduraFuria } from "./furia_base.js";
@@ -55,7 +56,7 @@ export function visionEnOscuridad(p: Personaje): number {
   const base = razaVeEnOscuridad(p) ? VISION_BASE : 0;
   const deSub = base && esSubespecie(p, "pez_linterna") ? VISION_PEZ_LINTERNA : base;
   const deGato = ojosDeGato(p) ? (base ? base * 2 : VISION_BASE) : 0;
-  return Math.max(deSub, deGato);
+  return Math.max(deSub, deGato, tieneLuna(p) ? VISION_BASE : 0);
 }
 /** Aviso fijo de la ficha para el DM: lo que significa ver en la oscuridad (el motor solo lo usa en los nervios de combate). Vacío si no ve. */
 export function avisoVisionOscuridad(p: Personaje): string[] {

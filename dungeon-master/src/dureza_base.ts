@@ -74,11 +74,11 @@ export function paramsDureza(partida: { reglas_dureza?: number; personajes: Reco
 }
 
 /** ¿Está exenta de la dureza? Jefes, regentes y quien tenga acciones legendarias. */
-export const exentaDeDureza = (c: Pick<Criatura, "categoria" | "regente" | "rasgos">): boolean =>
-  c.categoria === "jefe" || !!c.regente || c.rasgos.some((r) => /acciones legendarias/i.test(r));
+export const exentaDeDureza = (c: Pick<Criatura, "categoria" | "regente" | "rasgos" | "tocada">): boolean =>
+  !!c.tocada || c.categoria === "jefe" || !!c.regente || c.rasgos.some((r) => /acciones legendarias/i.test(r));
 
 /** PV de una criatura que aparece (sin dureza o exenta: los de la ficha). */
-export function pvConDureza(partida: Parameters<typeof paramsDureza>[0], c: Pick<Criatura, "categoria" | "regente" | "rasgos">, pv: number): number {
+export function pvConDureza(partida: Parameters<typeof paramsDureza>[0], c: Pick<Criatura, "categoria" | "regente" | "rasgos" | "tocada">, pv: number): number {
   const p = paramsDureza(partida);
   return p && !exentaDeDureza(c) && p.pv !== 1 ? Math.max(1, Math.round(pv * p.pv)) : pv;
 }
