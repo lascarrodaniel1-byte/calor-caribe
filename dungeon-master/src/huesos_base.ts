@@ -5,10 +5,10 @@
 export const VERSION_REGLAS_HUESOS = 1;
 export const reglasHuesos = (x?: { reglas_huesos?: number }): boolean => (x?.reglas_huesos ?? 0) >= 1;
 
-/** De quién es el Hueso Mayor: UN solo dato para todos los textos (el dueño le pondrá nombre cuando escriba su historia; ni Kashi ni Neter). */
 /** La única línea que añade el catálogo de acciones (partidas con la regla). */
 export const LINEA_CATALOGO_HUESOS = '- usar_recurso, huesos de dioses: recurso "Astilla" (opcion repetir|golpe|levantar|examinar|engarzar|quitar) o "Hueso mayor". Antes, consultar_reglas {tema: "huesos"}.';
 
+/** De quién es el Hueso Mayor: UN solo dato para todos los textos (el dueño le pondrá nombre cuando escriba su historia; ni Kashi ni Neter). */
 export const DIOS_HUESO = "un dios olvidado, sin nombre";
 
 export const ASTILLA = "Astilla de hueso de dios";

@@ -352,9 +352,9 @@ const PROHIBIDO: [RegExp, string][] = [
 ];
 const MATAR = /\b(mat\w+|muera|muerte de|asesin\w+|desaparezc\w+|elimin\w+|destru\w+)/i;
 const REGENTES = /\b(regente|la madre de|el juez|papisa|visir|califa|rey\b|reina\b)/i;
-function prohibido(texto: string): string | null {
+function prohibido(texto: string, tipo: string): string | null {
   for (const [re, que] of PROHIBIDO) if (re.test(texto)) return que;
-  if (!MATAR.test(texto)) return null;
+  if (tipo === "revivir" || !MATAR.test(texto)) return null; // «deshacer la muerte de mi padre, el rey» no es matar a nadie
   const t = limpiaObjeto(texto);
   if (REGENTES.test(texto) || BESTIARIO.some((c) => (c.categoria === "jefe" || c.regente) && t.includes(limpiaObjeto(c.nombre)))) return "matar a un regente o a un jefe con nombre";
   return null;
@@ -368,7 +368,7 @@ function deseo(partida: Partida, p: Personaje, d: ExtraHueso, ctx: CtxHuesos): S
   const tipo = (d.tipo ?? "") as (typeof TIPOS_DESEO)[number];
   const texto = (d.deseo ?? "").trim();
   if (!TIPOS_DESEO.includes(tipo) || texto.length < 8) throw new Error(`El deseo necesita hueso: {tipo: ${TIPOS_DESEO.join("|")}, deseo: "lo que pide, con sus palabras", sobre?: a quién o qué, atributo?: para caracteristica}.`);
-  const no = prohibido(texto);
+  const no = prohibido(texto, tipo);
   if (no) return { texto: `✋ El hueso no puede ${no}. NO se ha gastado: díselo al jugador antes de que siga, y que pida otra cosa.`, aviso: `🦴 Las piezas no responden: el hueso no puede ${no}. No se ha gastado nada.` };
   const sobre = d.sobre ? Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === d.sobre!.toLowerCase()) : undefined;
   const atr = d.atributo?.toLowerCase().slice(0, 3) as keyof Personaje["atributos"] | undefined;

@@ -253,6 +253,8 @@ function mk(nivel = 5, extra: object = {}) {
     t(!r.error && /NO se ha gastado/.test(txt(r)) && ana.inventario.includes(itemPieza("Velmora")) && !p.huesos!.deseo, `rechaza ${que} sin gastar`, txt(r));
   }
   dora.condiciones.push("muerto"); dora.pv = 0;
+  const padre = H("Ana", "Hueso mayor", "deseo", { hueso: { tipo: "revivir", deseo: "que se deshaga la muerte de mi padre, el rey" } });
+  t(!padre.error && /Todavía NO/.test(txt(padre)), "deshacer una muerte no es pedir la de un rey", txt(padre)); delete p.huesos!.pendiente;
   const pide = { tipo: "revivir", deseo: "que Dora vuelva a vivir con nosotros", sobre: "Dora" };
   const a = H("Ana", "Hueso mayor", "deseo", { hueso: pide });
   t(!a.error && !p.huesos!.deseo && /Todavía NO/.test(txt(a)), "primero pide confirmación", txt(a));
