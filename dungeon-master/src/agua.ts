@@ -32,7 +32,7 @@ export function esAcuatico(c: Combatiente): boolean {
     const d = c.j.definicion;
     return /nadar/i.test(d.velocidad) || d.rasgos.some((r) => /anfibi|acu[aá]tic|respira (bajo el )?agua/i.test(r)) || NOMBRE_ACUATICO.test(d.nombre);
   }
-  return NOMBRE_ACUATICO.test(c.nombre) || condsDe(c).some((x) => /nadador/i.test(x));
+  return c.n.ficha?.raza === "Tritón de las Mareas" || NOMBRE_ACUATICO.test(c.nombre) || condsDe(c).some((x) => /nadador/i.test(x));
 }
 
 /** Un minuto = 10 asaltos de 6 segundos. Aire: (1 + mod. CON) minutos, mínimo 30 s; luego mod. CON asaltos (mínimo 1). */

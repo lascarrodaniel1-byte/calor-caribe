@@ -3,7 +3,7 @@
 import { nuevaPartida, normalizarPartida, type Partida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { statsConDureza } from "../../src/dureza_base.ts";
-import { composicion, HABILIDADES, OFICIOS } from "../../src/enemigos_base.ts";
+import { composicion, HABILIDADES, OFICIOS, pesoRango } from "../../src/enemigos_base.ts";
 import { ataquesPorAccion } from "../../src/rasgos.ts";
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -114,7 +114,7 @@ if (process.argv.includes("--clases")) {
   for (const clase of arg("solo", Object.keys(OFICIOS).join(",")).split(",")) {
     const fila = NIVELES.map((nivel, k) => f(celda(`clase`, nivel, 4, cuantos[k], "nuevo", (n) => [
       ...[1, 2].map((i) => ({ nombre: `Pro ${i}`, rango: "profesional", clase, raza: "Humano del Faro" })),
-      ...Array.from({ length: Math.max(0, n - 4) }, (_, i) => ({ nombre: `Matón ${i + 1}`, rango: "tropa", raza: "Humano del Faro" })),
+      ...Array.from({ length: Math.max(0, Math.round(n - 2 * pesoRango("profesional", PELIGRO[NIVELES[k]]))) }, (_, i) => ({ nombre: `Matón ${i + 1}`, rango: "tropa", raza: "Humano del Faro" })),
     ])));
     console.log(`| ${clase} | ${fila.join(" | ")} |`);
   }

@@ -12,7 +12,7 @@ El retorno de `iniciativa` trae, solo para el DM, lo que se ve de cada uno (plum
 
 - **Tropa:** raza y arma. **Profesional:** clase y 1-2 habilidades. **Rival:** 3-5, con nombre y motivos.
 - Por combate, 3 con clase como mucho y además un rival. Los que sobran entran de tropa. Los aliados no cuentan.
-- Un profesional pesa como 2 matones y un rival como 3: los encuentros traen menos gente. La experiencia por derribarlos se multiplica igual.
+- Un profesional pesa como 1,25 matones a nivel 1-4, 1,5 a nivel 5-8 y 2 desde el 9; el rival, uno más: los encuentros traen menos gente. Un grupo organizado (Compañía, Inquisición, clan, corte) lleva 2-3 con clase; si das clase a la tropa de un grupo de 3 o más y aún no hay dos, sube a profesional. La experiencia por derribarlos se multiplica igual.
 - En el primer asalto solo uno de ellos gasta usos.
 - Un enemigo con ficha no mata de un golpe a un PJ con todos sus PV.
 
@@ -27,11 +27,13 @@ El retorno de `iniciativa` trae, solo para el DM, lo que se ve de cada uno (plum
 | Degollador | furtivo con ventaja o contra el que está solo | esquiva asombrosa |
 | Flagelante | más daño cuanto más herido | se cierra las heridas |
 | Segador | crítico 19-20 contra quien está bajo la mitad | +1d8 contra él |
-| Hechicero | Saeta de fuego y Rayo | Marchitar |
-| Barbero-Cirujano | cura o levanta a un caído (una vez a cada uno) | +1d6 por asalto |
-| Cantor de Pira | Disonancia (asustado) | Himno: +1 al ataque de los suyos |
+| Hechicero | Rayo (hasta 2 desde el nivel 5) y Saeta de fuego | Marchitar |
+| Barbero-Cirujano | cura o levanta a un caído (una vez a cada uno); Anatomía +1d6 a +3d6 por asalto | — |
+| Cantor de Pira | Disonancia (acción adicional, asustado); Himno: +1 al ataque de los suyos | — |
 | Artificiero | Granada de ceniza (hasta 3) | remienda a los suyos |
-| Druida | Látigo de agua; cura con savia | Lanza de piedra |
+| Druida | Lanza de piedra y Látigo de agua | savia (acción adicional) |
+
+La primera vez en el combate que actúa una pasiva (furia, formación, protección, dolor, furtivo, rastro, siega), el resultado de `atacar` trae una frase de lo que se ve para narrarla.
 
 Las condiciones que ponen (sin voz, asustado) duran hasta el final del asalto siguiente y se quitan si cae quien las puso o acaba el combate. Una habilidad sellada por un Segador no se usa.
 
@@ -45,4 +47,4 @@ Además del temple de siempre: el Humano del Faro pierde una presión de miedo; 
 
 ## Simplificaciones
 
-Son versiones cortas de las reglas de los jugadores, no copias: no hay dolor de furia (trance, INT y CAR a la mitad), ni voto del Juramentado, ni tributo de la magia, ni deuda del Segador. La respiración bajo el agua del Tritón no tiene efecto propio en los PNJ.
+Son versiones cortas de las reglas de los jugadores, no copias: no hay dolor de furia (trance, INT y CAR a la mitad), ni voto del Juramentado, ni tributo de la magia, ni deuda del Segador. Un PNJ Tritón está en su elemento bajo el agua (sin penalizaciones).

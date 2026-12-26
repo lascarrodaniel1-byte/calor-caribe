@@ -58,7 +58,7 @@ for (const clase of Object.keys(OFICIOS)) for (const rango of RANGOS) {
   const r = m.ini([{ nombre: "Uno", clase, rango }]);
   const f = m.n("Uno")?.ficha, tag = `${clase} ${rango}`;
   if (r.error || !f) { t(false, tag, r.txt); continue; }
-  const bien = rango === "tropa" ? !f.clase && !f.habilidades.length : f.clase === clase && f.habilidades.length >= (rango === "rival" ? OFICIOS[clase].pro.length + 1 : 1) && f.habilidades.every((h) => HABILIDADES[h]);
+  const bien = rango === "tropa" ? !f.clase && !f.habilidades.length : f.clase === clase && f.habilidades.length >= (rango === "rival" ? OFICIOS[clase].pro.length + OFICIOS[clase].rival.length : 1) && f.habilidades.every((h) => HABILIDADES[h]);
   t(bien && m.n("Uno").pv! > 0 && m.n("Uno").ca > 8, `ficha de ${tag}`, JSON.stringify(f));
   t(!SECRETO.test(m.avisos.at(-1)!), `aviso público sin clase (${tag})`, m.avisos.at(-1)!);
   const lin = estadoParaDM(m.p).split("\n").filter((l) => l.startsWith("↳"));
@@ -81,7 +81,7 @@ for (const clase of Object.keys(OFICIOS)) for (const rango of RANGOS) {
       usos++;
       t(!SECRETO.test(m.avisos.at(-1)!), `aviso de ${h} (${tag}) sin clase`, m.avisos.at(-1)!);
     }
-    t(usos >= 1 && usos <= 3 && /ya gastó/.test(ultimo), `${h} (${tag}): ${usos} usos y se agota`, ultimo);
+    t(usos >= 1 && usos <= 4 && /ya gastó/.test(ultimo), `${h} (${tag}): ${usos} usos y se agota`, ultimo);
   }
 }
 
@@ -173,6 +173,80 @@ for (const raza of Object.keys(RASGO_RAZA)) {
   const viejo = sortearEncuentro(v.p, { tipo: "combate", region: "Aldenmar", sin_jefe: true, excluir: ["no-muertos", "fauna", "monstruos"] });
   t(/iniciativa con pnj=\[/.test(nuevo), "encuentro de gente con composición", nuevo);
   t(!/pnj=\[/.test(viejo), "partida antigua: encuentro de siempre");
+}
+
+// ---- la clase puesta a la tropa de un grupo cuenta hasta dos
+{
+  const m = mk();
+  const r = m.ini([{ nombre: "Jefe", clase: "Berserker de Ceniza" }, { nombre: "A", clase: "Berserker de Ceniza", rango: "tropa" }, { nombre: "B", clase: "Berserker de Ceniza", rango: "tropa" }]);
+  t(m.n("A").ficha!.rango === "profesional" && !!m.n("A").ficha!.clase && m.n("B").ficha!.rango === "tropa" && /grupo organizado/.test(r.txt), "grupo organizado: dos con oficio", r.txt);
+  m.p.combate!.sorprendidos = [];
+  const u = m.E("usar_recurso", { quien: "Jefe", recurso: "Furia" });
+  t(!u.error && /👁 Nárralo: Jefe aúlla/.test(u.txt), "la furia pedida también trae lo que se ve", u.txt);
+}
+// ---- apoyo: efecto real en combate
+{
+  const m = mk();
+  m.ini([{ nombre: "Tambor", clase: "Cantor de Pira" }, { nombre: "Filo", clase: "Degollador" }]);
+  m.p.combate!.sorprendidos = []; m.p.combate!.ronda = 2;
+  const con = m.E("atacar", { atacante: "Filo", objetivo: "Ayla" });
+  t(/himno \+1/.test(con.txt), "Himno: +1 al ataque del compañero", con.txt);
+  m.n("Tambor").pv = 0; m.turnoLibre();
+  const sin = m.E("atacar", { atacante: "Filo", objetivo: "Ayla" });
+  t(!sin.error && !/himno/.test(sin.txt), "Himno: se apaga si el cantor cae", sin.txt);
+}
+{
+  const m = mk();
+  m.ini([{ nombre: "Matasanos", clase: "Barbero-Cirujano" }]);
+  m.p.combate!.sorprendidos = [];
+  let txt = "";
+  for (let i = 0; i < 40 && !/Anatomía/.test(txt); i++) { m.turnoLibre(); const a = m.p.personajes.Ayla ?? Object.values(m.p.personajes)[0]; a.pv = a.pv_max; txt = m.E("atacar", { atacante: "Matasanos", objetivo: a.nombre }).txt; }
+  t(/Anatomía: \+1d6/.test(txt), "Anatomía: dados extra en el golpe", txt);
+}
+{
+  // Papeles de runas y Disonancia: se repite hasta que falle la salvación.
+  const prueba = (clase: string, recurso: string, condicion: RegExp, efecto: (m: ReturnType<typeof mk>) => { txt: string; error: boolean }, vale: (r: { txt: string; error: boolean }) => boolean) => {
+    for (let i = 0; i < 40; i++) {
+      const m = mk();
+      m.ini([{ nombre: "Uno", clase }]);
+      m.p.combate!.sorprendidos = []; m.p.combate!.ronda = 2;
+      m.E("usar_recurso", { quien: "Uno", recurso, objetivo: "Bruno" });
+      if (!Object.values(m.p.personajes).some((p) => p.nombre === "Bruno" && p.condiciones.some((c) => condicion.test(c)))) continue;
+      const r = efecto(m);
+      return t(vale(r), `${recurso}: efecto real`, r.txt);
+    }
+    t(false, `${recurso}: nunca se aplicó`);
+  };
+  prueba("Cazador de Brujas", "Papeles de runas", /^sin voz/, (m) => m.E("lanzar_hechizo", { lanzador: "Bruno", hechizo: "Saeta de fuego", objetivos: ["Uno"] }), (r) => r.error && /sin voz/.test(r.txt));
+  prueba("Cantor de Pira", "Disonancia", /^asustado/, (m) => m.E("atacar", { atacante: "Bruno", objetivo: "Uno", arma: "Espada corta", dano: "1d6+1" }), (r) => /desventaja/i.test(r.txt) && /asustado/i.test(r.txt));
+}
+// ---- el tritón con ficha está en su elemento bajo el agua
+{
+  const m = mk();
+  m.ini([{ nombre: "Branquias", raza: "Tritón de las Mareas", rango: "tropa" }, { nombre: "Seco", raza: "Cenizo", rango: "tropa" }]);
+  const r = m.E("agua", { accion: "sumergir", quienes: ["Branquias", "Seco"] });
+  t(/Branquias está en su elemento/.test(r.txt) && /Seco está bajo el agua/.test(r.txt), "tritón PNJ sin penalizaciones bajo el agua", r.txt);
+}
+// ---- lo que se ve: una frase por pasiva y enemigo, sin nombrar reglas
+{
+  const m = mk();
+  m.ini([{ nombre: "Uno", clase: "Mercenario del Cuervo" }, { nombre: "Dos", clase: "Mercenario del Cuervo" }]);
+  m.p.combate!.sorprendidos = [];
+  const a = m.E("atacar", { atacante: "Uno", objetivo: "Ayla" }); m.turnoLibre();
+  const b = m.E("atacar", { atacante: "Uno", objetivo: "Ayla" });
+  t(/👁 Nárralo: Uno cierra el hombro/.test(a.txt) && !/👁 Nárralo: Uno/.test(b.txt), "formación: se cuenta una vez", `${a.txt}\n---\n${b.txt}`);
+  t(!/👁|hombro/.test(m.avisos.join("\n")), "la frase no va al aviso público");
+  t(a.txt.split("\n").filter((l) => l.startsWith("👁")).every((l) => !SECRETO.test(l)), "la frase no nombra clase ni regla", a.txt);
+}
+// ---- el aviso de grupo organizado y el error de las partidas antiguas
+{
+  const m = mk();
+  const r = m.ini([{ nombre: "Sargento", clase: "Cazador de Brujas" }, { nombre: "A", rango: "tropa" }, { nombre: "B", rango: "tropa" }]);
+  t(/lleva 2-3 con clase/.test(r.txt), "recuerda que un grupo organizado lleva 2-3", r.txt);
+  const v = mk(false).ini([{ nombre: "Matón", clase: "x" }]);
+  t(v.txt === "Argumentos no válidos: ✖ Invalid input: expected number, received undefined\n  → at pnj[0].bono_ataque\n✖ Invalid input: expected number, received undefined\n  → at pnj[0].ca", "partida antigua: el mismo error de siempre, byte a byte", JSON.stringify(v.txt));
+  const nuevo = consultaDeEstado(mk().p, "accion", "Iniciativa") ?? "";
+  t(["clase", "raza", "rango", "nivel"].every((k) => nuevo.includes(`"${k}"`)), "el DM que consulta la acción ve los campos", nuevo);
 }
 
 console.log(`\n${ok} ok, ${mal} fallas`);

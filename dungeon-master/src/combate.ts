@@ -6,7 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
-import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, extrasDeDano, retirarPuestas, furiaAlAtacar, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
+import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -1376,6 +1376,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       `${describir(t)}${modo !== "normal" ? ` (${modo})` : ""}${repetido} [${desglose.join(", ")}] vs CA ${ca}`,
   ];
   if (furiaSuya) lineas.push(furiaSuya);
+  lineas.push(...oficio.vistos.filter(Boolean));
+  if (suFicha && at.tipo === "pnj" && tieneHab(at.n, "siega") && bajoMitad(ob)) { const v = seVe(at.n, "siega"); if (v) lineas.push(v); }
   if (notaRedir) lineas.push(notaRedir);
   if (motivos.length) lineas.push(motivos.join("; "));
   if (posturaMuro) lineas.push(`🪨 Postura de muro (Piedra de Karak): ${ob.nombre} tiene +1 a la CA.`);

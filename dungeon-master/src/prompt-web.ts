@@ -168,7 +168,7 @@ export function sinEnemigos(h: (typeof herramientas)[number]): (typeof herramien
   i.required = ["nombre", "bono_ataque", "ca"];
   return s as never;
 }
-const LINEA_OFICIO = "\n  Enemigos con oficio: en pnj basta {nombre, clase, raza, rango: tropa|profesional|rival}; el motor pone cifras y habilidades. Clase según su gente (Inquisición: Cazador, Juramentado, Flagelante; Cuervo: Mercenario).";
+const LINEA_OFICIO = "\n  Enemigos con oficio: en pnj basta {nombre, clase, raza, rango: tropa|profesional|rival}; el resto lo pone. Grupo organizado: 2-3 con clase (Inquisición: Cazador, Juramentado; Cuervo: Mercenario; clan: Berserker).";
 export function lineaDeAccion(h: (typeof herramientas)[number], ataduras = false, enemigos = false): string {
   const fuera = (ataduras ? SIN_FIRMA : SOLO_ATADURAS)[h.name] ?? [];
   const sch = (enemigos ? h.input_schema : sinEnemigos(h)) as { properties?: Record<string, Record<string, unknown>>; required?: string[] };

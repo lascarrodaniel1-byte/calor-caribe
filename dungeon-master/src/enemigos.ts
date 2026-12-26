@@ -10,6 +10,7 @@ import { nivelDolor } from "./flagelante_base.js";
 import { furtivoDados } from "./degollador_base.js";
 import { dadosGranada } from "./artificiero_base.js";
 import { nvl } from "./niveles.js";
+import { objetivosDisonancia } from "./bardo_base.js";
 import { nivelMedioGrupo, statsConDureza } from "./dureza_base.js";
 import { selloDe, absorberTemporales } from "./segador_base.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -36,6 +37,8 @@ export interface FichaEnemigo {
   furia?: number;
   /** A quién ya levantó o curó de la caída (uno por cabeza). */
   levantados?: string[];
+  /** Pasivas que ya se han dejado ver en este combate. */
+  visto?: string[];
   /** Condiciones que puso y cuándo se acaban. */
   puestas?: { a: string; condicion: string; hasta: number }[];
 }
@@ -55,6 +58,9 @@ export function armarPnj(partida: Partida, pedidos: PnjPedido[], sumar: boolean)
   const previos = sumar ? Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.ficha?.clase) : [];
   let conClase = previos.length, rivales = previos.filter((n) => n.ficha!.rango === "rival").length;
   const grupo = nivelMedioGrupo(partida);
+  // El DM suele poner clase a la «tropa» de un grupo organizado: con 3 o más enemigos, hasta que haya dos con oficio, esa clase cuenta.
+  const enemigos = pedidos.filter((x) => !x.aliado);
+  let faltan = on && !sumar && enemigos.length >= 3 ? 2 - enemigos.filter((x) => x.clase && x.rango !== "tropa").length : 0;
   const pnj = pedidos.map((pedido): PnjCombate => {
     const { clase, raza, rango: rango0, nivel: nivel0, ...n } = pedido;
     if (!on || !(clase || rango0 || raza)) {
@@ -67,6 +73,7 @@ export function armarPnj(partida: Partida, pedidos: PnjPedido[], sumar: boolean)
     if (clase && !cl) throw new Error(`Clase «${clase}» desconocida. Clases: ${Object.keys(OFICIOS).join(", ")}.`);
     let rango: Rango = rango0 ?? (cl ? "profesional" : "tropa");
     if (rango !== "tropa" && !cl) throw new Error(`${n.nombre}: un ${rango} necesita clase.`);
+    if (rango === "tropa" && cl && !n.aliado && faltan > 0) { rango = "profesional"; faltan--; notas.push(`${n.nombre}: con clase va de profesional (grupo organizado).`); }
     if (rango === "tropa") cl = undefined;
     if (cl && !n.aliado) {
       if (rango === "rival" && rivales >= MAX_RIVALES) { rango = "profesional"; notas.push(`${n.nombre}: solo un rival por combate; queda de profesional.`); }
@@ -106,6 +113,8 @@ export function armarPnj(partida: Partida, pedidos: PnjPedido[], sumar: boolean)
       ficha,
     };
   });
+  const suyos = [...previos, ...pnj.filter((n) => !n.aliado)];
+  if (on && !sumar && suyos.length >= 3 && suyos.some((n) => n.ficha) && suyos.filter((n) => n.ficha?.clase).length < 2) notas.push("Si es gente organizada (Compañía, Inquisición, clan, corte), lleva 2-3 con clase.");
   return { pnj, notas };
 }
 
@@ -113,6 +122,23 @@ export function armarPnj(partida: Partida, pedidos: PnjPedido[], sumar: boolean)
 export function presentacion(pnj: PnjCombate[], notas: string[]): string {
   const l = pnj.filter((n) => n.ficha).map((n) => `- ${n.nombre}: ${n.ficha!.senal} (${n.ficha!.clase ?? "tropa"}, ${n.ficha!.raza}; ${n.ficha!.arma} ${n.ficha!.dano})${Object.keys(n.ficha!.usos).filter((h) => h !== "furia").map((h) => ` · ${h === "castigo" ? "atacar {castigo: true}" : `usar_recurso «${HABILIDADES[h].nombre}»`}`).join("")}`);
   return l.length ? `\nSOLO PARA TI (narra lo que se ve, sin decir clase, nivel ni habilidades):\n${l.join("\n")}${notas.length ? `\n${notas.join("\n")}` : ""}\nLo pasivo se aplica solo; lo activo: usar_recurso {quien, recurso, objetivo}. Cuando atacan ELLOS puedes omitir arma y dano (los PJ, siempre con dano).` : "";
+}
+
+const SE_VE: Record<string, string> = {
+  furia: "aúlla, el pelo se le vuelve ceniza y los golpes parecen no pesarle",
+  formacion: "cierra el hombro con su compañero y pelean como uno solo",
+  proteger: "se cruza y para con su cuerpo lo que iba a por los suyos",
+  dolor: "sangra y cada herida parece darle más fuerza",
+  furtivo: "asoma por el lado ciego y busca las junturas",
+  rastro: "no aparta los ojos de quien ha hecho magia y va derecho a por él",
+  siega: "busca con el filo las heridas ya abiertas",
+};
+/** La primera vez en el combate que actúa una pasiva: una frase de lo que se VE (sin clase ni regla) para que el DM la narre. */
+export function seVe(n: PnjCombate, h: string): string {
+  const f = n.ficha;
+  if (!f || f.visto?.includes(h)) return "";
+  (f.visto ??= []).push(h);
+  return `👁 Nárralo: ${n.nombre} ${SE_VE[h]}.`;
 }
 
 const enPie = (n: PnjCombate) => (n.pv === undefined || n.pv > 0) && !efectos(n.condiciones ?? []).incapacitado;
@@ -124,22 +150,22 @@ const enFuria = (partida: Partida, n: PnjCombate) => (n.ficha?.furia ?? 0) >= (p
 const deDia = (partida: Partida) => { const h = Math.floor(((partida.reloj?.segundos ?? 0) % 86400) / 3600); return h >= 7 && h < 19; };
 
 /** Lo pasivo que cambia la tirada de un ataque. `protege` indica quién gastó la reacción. */
-export function ajustesDeAtaque(partida: Partida, at: PnjCombate | undefined, ob: PnjCombate | undefined, obNombre: string, distancia: boolean): { bono: number; ca: number; ventaja: boolean; desventaja: boolean; motivos: string[]; reaccionDe?: string } {
-  const r = { bono: 0, ca: 0, ventaja: false, desventaja: false, motivos: [] as string[], reaccionDe: undefined as string | undefined };
+export function ajustesDeAtaque(partida: Partida, at: PnjCombate | undefined, ob: PnjCombate | undefined, obNombre: string, distancia: boolean): { bono: number; ca: number; ventaja: boolean; desventaja: boolean; motivos: string[]; vistos: string[]; reaccionDe?: string } {
+  const r = { bono: 0, ca: 0, ventaja: false, desventaja: false, motivos: [] as string[], vistos: [] as string[], reaccionDe: undefined as string | undefined };
   if (at?.ficha) {
-    if (tieneHab(at, "formacion") && companeros(partida, at).length) { r.bono += 1; r.motivos.push("formación +1"); }
+    if (tieneHab(at, "formacion") && companeros(partida, at).length) { r.bono += 1; r.motivos.push("formación +1"); r.vistos.push(seVe(at, "formacion")); }
     if (bando(partida, at).some((x) => x.nombre !== at.nombre && enPie(x) && tieneHab(x, "himno"))) { r.bono += 1; r.motivos.push("himno +1"); }
     if (!distancia && tieneHab(at, "temerario") && enFuria(partida, at)) { r.ventaja = true; r.motivos.push("ventaja: ataque temerario"); }
     if (at.ficha.raza === "Nacido Pálido" && deDia(partida)) { r.bono -= 1; r.motivos.push("luz del día −1"); }
-    if (tieneHab(at, "rastro") && partida.combate?.lanzaron?.some((x) => norm(x) === norm(obNombre))) { r.ventaja = true; r.motivos.push("ventaja: rastro de su magia"); }
+    if (tieneHab(at, "rastro") && partida.combate?.lanzaron?.some((x) => norm(x) === norm(obNombre))) { r.ventaja = true; r.motivos.push("ventaja: rastro de su magia"); r.vistos.push(seVe(at, "rastro")); }
   }
   if (ob?.ficha) {
     if (tieneHab(ob, "temerario") && enFuria(partida, ob)) { r.ventaja = true; r.motivos.push("ventaja: atacó con temeridad"); }
-    if (tieneHab(ob, "formacion") && companeros(partida, ob).length) { r.ca += 1; r.motivos.push("formación: +1 CA"); }
+    if (tieneHab(ob, "formacion") && companeros(partida, ob).length) { r.ca += 1; r.motivos.push("formación: +1 CA"); r.vistos.push(seVe(ob, "formacion")); }
   }
   if (ob) {
     const guardian = companeros(partida, ob).find((x) => tieneHab(x, "proteger") && !partida.combate?.turnos?.[x.nombre]?.reaccion);
-    if (guardian) { r.desventaja = true; r.reaccionDe = guardian.nombre; r.motivos.push(`desventaja: ${guardian.nombre} lo cubre`); }
+    if (guardian) { r.desventaja = true; r.reaccionDe = guardian.nombre; r.motivos.push(`desventaja: ${guardian.nombre} lo cubre`); r.vistos.push(seVe(guardian, "proteger")); }
   }
   return r;
 }
@@ -150,8 +176,8 @@ export function furiaAlAtacar(partida: Partida, n: PnjCombate): string {
   const c = partida.combate, f = n.ficha;
   if (!c || !f || !tieneHab(n, "furia") || !f.usos.furia || enFuria(partida, n) || !enPie(n)) return "";
   if (c.turnos?.[n.nombre]?.adicional || (c.ronda === 1 && !n.aliado && c.gasto && c.gasto !== n.nombre)) return "";
-  usarHabilidadPnj(partida, n, { recurso: "Furia" });
-  return `🔥 ${n.nombre} entra en furia: el pelo se le vuelve ceniza.`;
+  const visto = usarHabilidadPnj(partida, n, { recurso: "Furia" }).texto.split("\n").filter((l) => l.startsWith("👁"));
+  return [`🔥 ${n.nombre} entra en furia.`, ...visto].join("\n");
 }
 
 /** Dados y daño fijo que suma al golpe. `unaVez` marca que ya gastó el extra del asalto. */
@@ -159,13 +185,13 @@ export function extrasDeDano(partida: Partida, n: PnjCombate, ctx: { distancia: 
   let dano = "", unaVez = false;
   const lineas: string[] = [];
   if (!ctx.distancia && enFuria(partida, n)) { dano += "+2"; lineas.push("🔥 Furia: +2."); }
-  if (tieneHab(n, "dolor") && n.pv !== undefined && n.pv_max) { const d = nivelDolor({ pv: n.pv, pv_max: n.pv_max } as Personaje); if (d) { dano += `+${d}`; lineas.push(`🩸 Su dolor lo empuja: +${d}.`); } }
-  const extra = (h: string, dados: string, texto: string) => { if (!ctx.yaUsado && !unaVez && tieneHab(n, h)) { dano += `+${dados}`; lineas.push(`🎯 ${texto}: +${dados}.`); unaVez = true; } };
+  if (tieneHab(n, "dolor") && n.pv !== undefined && n.pv_max) { const d = nivelDolor({ pv: n.pv, pv_max: n.pv_max } as Personaje); if (d) { dano += `+${d}`; lineas.push(`🩸 Su dolor lo empuja: +${d}.`, seVe(n, "dolor")); } }
+  const extra = (h: string, dados: string, texto: string) => { if (!ctx.yaUsado && !unaVez && tieneHab(n, h)) { dano += `+${dados}`; lineas.push(`🎯 ${texto}: +${dados}.`, h === "furtivo" ? seVe(n, "furtivo") : ""); unaVez = true; } };
   if (ctx.modo === "ventaja" || (ctx.objetivoSolo && ctx.modo !== "desventaja")) extra("furtivo", `${furtivoDados(n.ficha!.nivel)}d6`, "Ataque furtivo");
   if (ctx.objetivoHerido) extra("presa", "1d8", "Presa marcada");
   if (ctx.objetivoBajoMitad) extra("remate", "1d8", "Remate");
-  extra("bisturi", "1d6", "Anatomía");
-  return { dano, lineas, unaVez };
+  extra("bisturi", `${1 + Math.min(2, Math.floor(n.ficha!.nivel / 6))}d6`, "Anatomía");
+  return { dano, lineas: lineas.filter(Boolean), unaVez };
 }
 
 /** Lo que aguanta un enemigo con oficio: la furia y la esquiva. */
@@ -263,13 +289,17 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
   switch (id) {
     case "aliento": curar(n, "1d10", f.nivel, false); break;
     case "curarse": curar(n, "2d8", mod(f.atr.sab), false); break;
-    case "furia": f.furia = c.ronda + ASALTOS_FURIA - 1; lineas.push(`${n.nombre} entra en furia.`); break;
+    case "furia": f.furia = c.ronda + ASALTOS_FURIA - 1; lineas.push(`${n.nombre} entra en furia.`, seVe(n, "furia")); break;
     case "imposicion": { const x = suyo(d.objetivo); curar(x, "1d4", 3 * f.nivel, false); break; }
     case "cura": curar(suyo(d.objetivo), "1d8", mod(f.atr.int) + Math.floor(f.nivel / 2), true); break;
     case "reparar": curar(suyo(d.objetivo), "1d8", mod(f.atr.int) + Math.floor(f.nivel / 2), false); break;
     case "savia": curar(suyo(d.objetivo), "2d8", mod(f.atr.sab), false); break;
     case "papeles": { const p = pj(d.objetivo); ponerCondicion(p, "sin voz (runas)"); break; }
-    case "disonancia": ponerCondicion(pj(d.objetivo), "asustado"); break;
+    case "disonancia": { // como la del jugador: acción adicional y, a niveles altos, dos a la vez
+      const blancos = [...new Set((d.objetivos?.length ? d.objetivos : [d.objetivo]).map((x) => pj(x)))].slice(0, objetivosDisonancia(f.nivel));
+      for (const p of blancos) ponerCondicion(p, "asustado");
+      break;
+    }
     case "saeta": case "latigo": {
       const p = pj(d.objetivo), atq = competencia(f.nivel) + mod(f.atr[OFICIOS[f.clase!].principal]) + 1;
       const r = tirar(`1d20${signo(atq)}`), ca = caEfectiva(p);
@@ -280,7 +310,8 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
       break;
     }
     case "rayo": case "marchitar": case "piedra": case "bomba": {
-      const blancos = id === "bomba" ? [...new Set((d.objetivos?.length ? d.objetivos : [d.objetivo]).map((x) => pj(x)))].slice(0, 3) : [pj(d.objetivo)];
+      // La bomba alcanza hasta 3; el Rayo es una línea: hasta 2 desde el nivel 5.
+      const blancos = [...new Set((d.objetivos?.length ? d.objetivos : [d.objetivo]).map((x) => pj(x)))].slice(0, id === "bomba" ? 3 : id === "rayo" && f.nivel >= nvl(3) ? 2 : 1);
       const r = tirar(id === "bomba" ? `${dadosGranada(f.nivel)}d6` : dadosDe(CONJURO[id], f.nivel));
       lineas.push(`Daño: ${describir(r)}. Salvación de ${SALVA[id].toUpperCase()} CD ${cd}.`);
       for (const p of blancos) {
@@ -296,7 +327,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
   else t.ataques = n.ataques_por_asalto ?? 1;
   if (c.ronda === 1 && !n.aliado) c.gasto = n.nombre;
   const resumen = lineas.filter((l) => /−\d+ PV/.test(l)).map((l) => l.match(/[^.:]+: −\d+ PV → \d+\/\d+/)?.[0].trim()).filter(Boolean).join("; ");
-  return { texto: `${n.nombre} usa ${h.nombre} (le quedan ${f.usos[id]}).\n${lineas.join("\n")}`, aviso: `✨ ${n.nombre}: ${visto}${resumen ? ` (${resumen})` : ""}.` };
+  return { texto: `${n.nombre} usa ${h.nombre} (le quedan ${f.usos[id]}).\n${lineas.filter(Boolean).join("\n")}`, aviso: `✨ ${n.nombre}: ${visto}${resumen ? ` (${resumen})` : ""}.` };
 }
 /** Al cambiar de asalto (o al acabar el combate, con `todo`) se quitan las condiciones que pusieron. */
 export function retirarPuestas(partida: Partida, todo = false): string[] {

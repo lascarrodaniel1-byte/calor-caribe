@@ -1,7 +1,7 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
 import { armarPnj, lineaEnemigo, pnjConFicha, presentacion, retirarPuestas, usarHabilidadPnj } from "./enemigos.js";
-import { PESO_RANGO, RANGOS, reglasEnemigos } from "./enemigos_base.js";
+import { RANGOS, matonBase, pesoRango, reglasEnemigos } from "./enemigos_base.js";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { describir, dadosFijados, liberarDados, tirar } from "./dados.js";
@@ -1501,9 +1501,17 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   return { ...r, contenido: `${r.contenido}\n${avisos.join("\n")}`, aviso: [r.aviso, ...avisos.map((a) => a.split(/\.\s/)[0].replace(/\.?$/, "."))].filter(Boolean).join("\n") };
 }
 
+function iniciativaDeSiempre() {
+  const item = esquemas.iniciativa.shape.pnj.unwrap().element;
+  const viejo = item.omit({ clase: true, raza: true, rango: true, nivel: true }).extend({ bono_ataque: z.number().int(), ca: z.number().int() });
+  return esquemas.iniciativa.extend({ pnj: z.array(viejo).optional() });
+}
+
 function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Resultado {
   if (!(nombre in esquemas)) return { contenido: `Herramienta desconocida: ${nombre}`, aviso: null, error: true };
-  const validado = esquemas[nombre as Nombre].safeParse(entrada);
+  // Sin enemigos con oficio, iniciativa valida con el esquema de siempre (mismo error, byte a byte).
+  const esquema: z.ZodType<unknown> = nombre === "iniciativa" && !reglasEnemigos(partida) ? iniciativaDeSiempre() : esquemas[nombre as Nombre];
+  const validado = esquema.safeParse(entrada);
   if (!validado.success) {
     return { contenido: `Argumentos no válidos: ${z.prettifyError(validado.error)}`, aviso: null, error: true };
   }
@@ -2402,7 +2410,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const furias = terminarTodas(partida, "se apaga al acabar el combate");
         furias.push(...retirarPuestas(partida, true));
         // La experiencia de la victoria: criaturas caídas (ya anotadas) y enemigos con ficha de PNJ que cayeron.
-        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.pv !== undefined && n.pv <= 0).map((n) => ({ nombre: n.nombre, px: (PX_PNJ[n.veterania ?? "curtido"] ?? 50) * (n.ficha ? PESO_RANGO[n.ficha.rango] : 1) }));
+        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.pv !== undefined && n.pv <= 0).map((n) => ({ nombre: n.nombre, px: (PX_PNJ[n.veterania ?? "curtido"] ?? 50) * (n.ficha ? pesoRango(n.ficha.rango, matonBase(n.ficha.nivel).peligro) : 1) }));
         const xp = repartirBajas(partida, caidos);
         if (xp) furias.push(`✨ ${xp.split("\n")[0]}`);
         if (partida.runas) furias.push("📜 Las runas se agotan y los papeles se queman: la zona queda limpia.");
