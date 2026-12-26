@@ -92,7 +92,7 @@ for (const [nv, def] of [[5, JEFE], [13, JEFE], [13, LEGEND]] as [number, Criatu
   t(TABLAS[2].humanos.every((h) => h.ca <= 1) && TABLAS[1].humanos.every((h) => h.ca <= 1), "ninguna tabla sube la CA de los humanos más de +1");
   // el sorteo lo usa: un combate de humanos de nivel 9 trae el texto escalado y más enemigos
   let visto = false, mas = false;
-  for (let i = 0; i < 200 && !(visto && mas); i++) { const r = sortearEncuentro(mundo(9).p, { sin_jefe: true, tipo: "combate", region: "Aldenmar" }); if (/iniciativa con pnj \((\d+) enemigos\) — ataque \+\d+, CA \d+, \d+ PV, daño /.test(r)) { visto = true; const m = /Qué es: (.+?) \(combate, (\d+)\)/.exec(r); const pl = TABLA.find((x) => x.nombre === m?.[1]); if (m && pl && Number(m[2]) >= pl.cuantos[0] + 2) mas = true; } }
+  for (let i = 0; i < 200 && !(visto && mas); i++) { const q = mundo(9).p; delete q.reglas_enemigos; /* con él, la gente viene con oficio y sin cifras: t-enemigos */ const r = sortearEncuentro(q, { sin_jefe: true, tipo: "combate", region: "Aldenmar" }); if (/iniciativa con pnj \((\d+) enemigos\) — ataque \+\d+, CA \d+, \d+ PV, daño /.test(r)) { visto = true; const m = /Qué es: (.+?) \(combate, (\d+)\)/.exec(r); const pl = TABLA.find((x) => x.nombre === m?.[1]); if (m && pl && Number(m[2]) >= pl.cuantos[0] + 2) mas = true; } }
   t(visto, "el encuentro de humanos del sorteo trae los stats escalados con el nivel (nivel 9)");
   t(mas, "y vienen 2 enemigos más que el mínimo de su plantilla como poco (los humanos no traen secuaces de otra plantilla)"); }
 
