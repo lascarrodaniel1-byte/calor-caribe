@@ -85,6 +85,7 @@ import { agregarCondicion, mismaCondicion, reconocer } from "./condiciones.js";
 import { registrarEstado } from "./estados_base.js";
 import { actualizarRegentes, TIPOS_JUGADA } from "./regentes.js";
 import { registrarFases } from "./fases.js";
+import { regenerarCriaturas } from "./regeneracion.js";
 import { accionTarasca, activa as activaTarasca, avisoDeFase, corazonDe, despertar as despertarTarasca, esNombreTarasca, esProyectil, exigirAlCorazon, procesarTarasca, rebotado, rebote, reglasTarasca, regenerar, type DatosTarasca } from "./tarasca.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
@@ -2325,7 +2326,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida), ...regenerarCriaturas(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

@@ -7,7 +7,8 @@
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
-import { reglasEnemigos } from "./enemigos_base.js";
+import { reglasCriaturas, reglasEnemigos } from "./enemigos_base.js";
+import { materialDelArma } from "./regeneracion.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -1486,7 +1487,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     dano = Math.max(0, bruto - reduccion);
     // Fuente del daño (para las resistencias «no mágicas» y de material de las criaturas): el DM puede pasarla; si no, se deduce del arma.
-    const fuente: FuenteDano = { magico: d.magico ?? ((at.tipo === "pj" && armaEsMagica(partida, at.p.inventario, d.arma ?? at.p.manos?.principal ?? delInventario)) || (at.tipo === "pj" && armaInfundidaMagica(at.p, d.arma ?? at.p.manos?.principal ?? delInventario))), material: d.material };
+    const fuente: FuenteDano = { magico: d.magico ?? ((at.tipo === "pj" && armaEsMagica(partida, at.p.inventario, d.arma ?? at.p.manos?.principal ?? delInventario)) || (at.tipo === "pj" && armaInfundidaMagica(at.p, d.arma ?? at.p.manos?.principal ?? delInventario))), material: d.material ?? materialDelArma(partida, d.arma ?? (at.tipo === "pj" ? at.p.manos?.principal ?? delInventario : undefined), at.tipo === "pj" ? at.p : undefined) };
+    if (fuente.material === "plata" && ob.tipo === "criatura" && reglasCriaturas(partida) && ob.j.definicion.rasgos.some((x) => /regenera.*plata/i.test(x))) lineas.push(`⚪ El arma es de plata: ${ob.nombre} no se regenera en su próximo turno.`);
     danoVisible = (resultado === "roce" ? bruto : r.total) + (rad ? rad.total : 0);
     danoTirado = `${r.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")}${tipoCanon ? ` ${tipoCanon}` : ""}${resultado === "roce" ? ` (mitad: ${bruto})` : ""}${rad ? ` + ${rad.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante` : ""}`;
     if (ob.tipo === "pj" && dano > 0) { // resistencias del PJ (Furia, raciales, voto de Luz) en una sola mitad, tras la armadura; sin tipo se supone físico

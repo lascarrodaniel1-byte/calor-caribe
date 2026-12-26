@@ -195,6 +195,8 @@ export interface Criatura {
   aterrador?: boolean | 1 | 2;
   /** Canta un canto que borra la memoria (la Falsa hidra; ver canto.ts): sus habilidades «Canto de olvido», «Silencio del festín» y «Devorar» activan las reglas del canto. */
   canto?: boolean;
+  /** PV que recupera al abrirse cada asalto si no la ha tocado el fuego (regeneracion.ts). */
+  regenera?: number;
   /** Cabezas cortables (la Falsa hidra; ver cabezas.ts): empieza con `max`; un crítico, o `umbral` o más de daño de un solo golpe apuntado a una cabeza, le quita una para siempre (un ataque menos por asalto, sin regenerar). */
   cabezas?: { max: number; umbral: number };
   /** Solo vive en el mar: el encuentro solo sale donde hay mar y el DM no la saca a tierra. */
@@ -241,6 +243,8 @@ export interface EstadoJefe {
   fasesAvisadas?: string[];
   /** Tipos de daño a los que se ha adaptado (Kuru) y desde qué asalto vale la resistencia. */
   adaptaciones?: { tipo: TipoDano; desde: number }[];
+  /** Asalto en que la tocó el fuego por última vez (solo las que se regeneran). */
+  fuegoEn?: number;
 }
 
 // Atajos para las resistencias de las fichas. «Resistencia al daño no mágico» (sin tipo) se lee como el daño FÍSICO no mágico, como en 5e.
@@ -2098,6 +2102,7 @@ export const BESTIARIO: Criatura[] = [
   {
     nombre: "Trol de escarcha",
     alias: ["Troll de escarcha"],
+    regenera: 10,
     inmunidades: tipos("frío"),
     blindaje: ["pellejo"],
     personalidad: ["impulsivo"],
@@ -2114,7 +2119,7 @@ export const BESTIARIO: Criatura[] = [
     atributos: "FUE 18 DES 12 CON 19 INT 7 SAB 9 CAR 7",
     ataques: ["Garras (x2): +7, 2d6+4 cortante", "Mordisco: +7, 1d8+4 perforante"],
     rasgos: [
-      "Regeneración (la aplicas tú con danar_criatura {cantidad: -10} al inicio de su turno): recupera 10 PV salvo que haya recibido fuego desde su último turno; solo muere si empieza su turno a 0 PV sin regenerar",
+      "Regeneración: recupera 10 PV cada asalto salvo que haya recibido fuego en el anterior (si el programa no lo anuncia al pasar de asalto, la aplicas tú con danar_criatura {cantidad: -10})",
       "Hijo del hielo: inmune al frío y no resbala en hielo ni nieve",
     ],
     habilidades: [
@@ -2399,6 +2404,7 @@ export function danarConTipo(j: EstadoJefe, cantidad: number, tipo?: TipoDano, f
 }
 /** Adaptación (Kuru): el primer daño de un tipo nuevo le da resistencia a ese tipo desde su siguiente turno (hasta `adaptacion` tipos por combate). Solo los tipos NO físicos (propuesta a confirmar: el daño de armas no la endurece, o Kuru resistiría todo el acero). */
 export function adaptarse(j: EstadoJefe, tipo: TipoDano, final: number, ronda: number): void {
+  if (j.definicion.regenera && tipo === "fuego" && final > 0) j.fuegoEn = ronda;
   const max = j.definicion.adaptacion ?? 0;
   if (!max || final <= 0 || esFisico(tipo)) return;
   const lista = (j.adaptaciones ??= []);

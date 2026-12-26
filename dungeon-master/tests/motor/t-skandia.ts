@@ -87,7 +87,9 @@ t(nuevaPartida().reglas_skandia === 1, "nuevaPartida escribe reglas_skandia");
 { const vieja = nuevaPartida(); delete vieja.reglas_skandia; normalizarPartida(vieja); t(vieja.reglas_skandia === undefined, "normalizarPartida no lo activa"); }
 for (const reg of ["Aldenmar", "Las Ciénagas de Hollín"]) {
   const con = sondear(reg, 5), sin = sondear(reg, 5, (q) => { delete q.reglas_skandia; });
-  t(COSTA.every((i) => con.has(i)) && !COSTA.some((i) => sin.has(i)), `${reg}: la Salida solo con reglas_skandia`, COSTA.map((i) => `${i}:${con.get(i) ?? 0}`).join(" "));
+  const mar = sondear(`costa de ${reg}`, 5); // la nave saqueadora solo toca tierra en la costa
+  t(!con.has("nave_skandia") && mar.has("nave_skandia"), `${reg}: la nave, solo en la costa`, `${con.get("nave_skandia") ?? 0} · ${mar.get("nave_skandia") ?? 0}`);
+  t(COSTA.slice(1).every((i) => con.has(i)) && !COSTA.some((i) => sin.has(i)), `${reg}: la Salida solo con reglas_skandia`, COSTA.map((i) => `${i}:${con.get(i) ?? 0}`).join(" "));
 }
 for (const reg of [SKA, "La Marca Hueca", "Zhal"]) t(!COSTA.some((i) => sondear(reg, 5).has(i)), `${reg}: la Salida no sale`);
 // sin el interruptor, el sorteo es idéntico al de antes: igual que con la tabla sin las plantillas nuevas (misma semilla)

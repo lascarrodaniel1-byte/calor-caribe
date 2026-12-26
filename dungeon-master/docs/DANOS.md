@@ -130,3 +130,7 @@ Datos en `src/resistencia_objeto.ts` (sin dependencias del motor); los aplica `p
 ## Vulnerabilidades por la armadura pesada (reforma de armaduras; solo partidas nuevas)
 
 La armadura de mallas o loriga que CUENTA (Caballero Juramentado) hace vulnerable al daño **eléctrico**; la de placas, al **eléctrico y al trueno** (daño doble). Entra en `perfilDePersonaje` como `vulnerable` con su motivo; como siempre, una resistencia al mismo tipo (armadura «de pararrayos» o «del campanario», Anguila) la anula y el daño es normal. Sin vulnerabilidad al fuego. La armadura que no cuenta (otra clase) y las partidas antiguas no la tienen. Detalle en `docs/ARMADURAS.md`.
+
+## Material por el nombre del arma
+
+Con `reglas_criaturas` (partidas nuevas), `atacar` lee el material del nombre del arma o del objeto que lleva el personaje («de plata», «plateada», «de hierro frío») si el DM no pasa `material` (src/regeneracion.ts). Si lleva dos armas que encajan y son de materiales distintos, no adivina.

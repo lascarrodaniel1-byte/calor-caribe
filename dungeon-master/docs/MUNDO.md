@@ -136,7 +136,7 @@ El invierno dura 260 de los 360 días. Cuando el grano y la pesca no alcanzan, e
 |---|---|---|---|
 | Oso blanco de los fiordos | 2 · 3 | `oso_blanco_skandia` (invierno y primavera, peso 5) | nada; «Rompehielos» tira al agua («en el agua» + ralentizado) |
 | Draugr | 3 · 6 | `draugr_skandia` (de noche, peso 7, 1-2) | muerto alzado; resiste lo físico no mágico salvo hierro frío, al que es vulnerable; crece a media vida (lo lleva el DM); rito de sal y fuego |
-| Trol de escarcha | 3 · 6 | `trol_escarcha_skandia` (invierno, peso 4) | regenera 10 PV salvo fuego (lo aplica el DM, como el Troll de ciénaga); inmune al frío |
+| Trol de escarcha | 3 · 6 | `trol_escarcha_skandia` (invierno, peso 4) | regenera 10 PV por asalto salvo fuego, sal, runas o sello (automático en partidas con `reglas_criaturas`; a 0 PV muere; el Troll de ciénaga sigue a mano); inmune al frío |
 | Jötunn | 4 · 10 | `jotunn_skandia` (invierno, peso 2) | roca y ventisca; habla, negocia y acepta tributo (lo lleva el DM) |
 | Hafgufa | 5 · 16 | `hafgufa_skandia` (solo en mar abierto, peso 1) | parece una isla; ola, vaho y tragado (una persona); el daño a la nave lo aplica el DM con `nave` |
 

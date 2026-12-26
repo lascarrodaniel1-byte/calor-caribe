@@ -220,7 +220,9 @@ const enCombate = () => {
   t(j().pv === 310 && /regenera/.test(sr.aviso), "regenera 10 por asalto");
   // umbral: a un tercio se puede; el daño del tragado no la hace escupir por la mitad
   j().pv = 110;
-  const go = m.E("atacar", { atacante: "Ayla", objetivo: T.NOMBRE_CORAZON, arma: "Martillo de guerra", dano: "1d8+4", ventaja: true, bono: 30 });
+  const golpe = () => m.E("atacar", { atacante: "Ayla", objetivo: T.NOMBRE_CORAZON, arma: "Martillo de guerra", dano: "1d8+4", ventaja: true, bono: 30 });
+  let go = golpe();
+  for (let i = 0; i < 20 && !go.error && m.p.tarasca!.corazon!.pv >= 150; i++) { m.p.combate!.turnos = {}; go = golpe(); } // un 1 natural falla siempre: se repite
   t(!go.error && m.p.tarasca!.corazon!.pv < 150, "a un tercio, un golpe contundente desde dentro lo hiere", go.txt);
   t(m.E("danar_criatura", { nombre: T.NOMBRE_CORAZON, cantidad: 10 }).error, "danar_criatura al corazón exige «por»");
   t(!m.E("danar_criatura", { nombre: T.NOMBRE_CORAZON, cantidad: 10, por: "Ayla", tipo_dano: "radiante", magico: true }).error, "un conjuro desde dentro lo daña");
