@@ -233,7 +233,7 @@ t(puedeLlevar("Druida", "cuero").cuenta && puedeLlevar("Druida", "pieles").cuent
     return { p, E, d: () => p.personajes.Brisa as any, r };
   };
   const a = crea(false, false, 1, { hechizos: ["Rayo", "Chispa"] });
-  t(JSON.stringify(a.d().magia.hechizos) === JSON.stringify(["Rayo", "Chispa"]) && a.d().reglas_clases === 1, "el Druida de partida nueva guarda al crear los 2 hechizos que eligió en el formulario", a.r.slice(0, 120));
+  t(JSON.stringify(a.d().magia.hechizos) === JSON.stringify(["Rayo", "Chispa"]) && a.d().reglas_clases === 2, "el Druida de partida nueva guarda al crear los 2 hechizos que eligió en el formulario", a.r.slice(0, 120));
   t(/Hechizos elementales conocidos: Rayo \(c1\), Chispa \(truco\)/.test(fichaTexto(a.d())), "la ficha los lista con su círculo");
   const mal = crea(false, true, 1, { hechizos: ["Cárcel de agua", "Chispa"] });
   t(mal.r.startsWith("ERROR") && /no se ha guardado/.test(mal.r) && !mal.p.personajes.Brisa, "un hechizo de círculo que aún no tiene se rechaza y no se guarda la ficha", mal.r.slice(0, 160));

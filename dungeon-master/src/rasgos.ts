@@ -117,6 +117,22 @@ export const razaParaElDM = (p: Personaje): string[] =>
   : p.raza === "Elfo Marchito" ? ["Memoria larguísima: qué recuerda del pasado de un tema lo narras tú a partir de la capa erudito; el motor da la ventaja por el motivo de la prueba y gasta el uso por arco"]
   : [];
 
+/** Lo que su cuerpo puede y no puede, en una línea, para NARRAR: viaja siempre y de todo el grupo (también de quien no actúa y en la narración del modo ahorro, que no lleva los rasgos del motor). */
+const CUERPO: Record<string, string> = {
+  "Tritón de las Mareas": "RESPIRA BAJO EL AGUA: nunca le falta el aire, no contiene el aliento ni sale a respirar; nada con soltura y aguanta bien el frío",
+  Cenizo: "no se quema; el fuego apenas le hiere y el humo no le ciega",
+  "Enano de Karak-Dûm": "aguanta bien el veneno",
+  "Elfo Marchito": "no duerme: medita 4 horas; aguanta bien lo necrótico",
+  "Draconiano de Hollín": "aguanta bien el ácido; cuernos y cola",
+  Varg: "olfato de lobo",
+};
+export function cuerpoParaNarrar(p: Personaje, veOscuro = false): string {
+  const l = [CUERPO[p.raza] ?? ""];
+  if (p.respira_conjuro && p.raza !== "Tritón de las Mareas") l.push("AHORA RESPIRA BAJO EL AGUA (conjuro)");
+  if (veOscuro) l.push("ve en la oscuridad");
+  return l.filter(Boolean).join("; ");
+}
+
 /** Lo que el motor aplica por sí solo a este personaje (se lo dice al DM para que no lo repita ni lo olvide). */
 export function rasgosAutomaticos(p: Personaje): string[] {
   const l: string[] = [];

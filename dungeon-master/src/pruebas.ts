@@ -65,6 +65,10 @@ export const COMPETENCIAS_CLASE: Record<string, string[]> = {
   Artificiero: [...COMPETENCIAS_FIJAS], // más 2-3 a su elección (competencias_art; artificiero_base.ts)
 };
 
+/** Habilidades competentes por su clase. El Cazador de Brujas suma Trato con animales (por su mascota) con `reglas_clases` 2: solo partidas nuevas. */
+export const competenciasDe = (p: Pick<Personaje, "clase" | "reglas_clases">): string[] =>
+  [...(COMPETENCIAS_CLASE[p.clase] ?? []), ...(p.clase === "Cazador de Brujas" && (p.reglas_clases ?? 0) >= 2 ? ["trato_con_animales"] : [])];
+
 /** ¿Tiene Pericia (competencia doble) en esta habilidad? El Barbero-Cirujano en Medicina; el Cantor de Pira, en las que eligió. */
 export const tienePericia = (p: Personaje, hab?: string): boolean => !!hab && ((p.clase === "Barbero-Cirujano" && hab === "medicina") || periciasDe(p).includes(hab) || periciasArtificiero(p).includes(hab));
 
@@ -171,7 +175,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);
-  const deClase = hab ? (COMPETENCIAS_CLASE[pj.clase] ?? []).includes(hab) || competenciasArtificiero(pj).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
+  const deClase = hab ? competenciasDe(pj).includes(hab) || competenciasArtificiero(pj).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
   const competente = d.competente ?? deClase;
   const pericia = tienePericia(pj, hab);
   const aprendiz = !!hab && !competente && esCantor(pj); // Aprendiz de mucho (Cantor de Pira): la mitad de la competencia en las pruebas de habilidad sin competencia
@@ -195,7 +199,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
 export function textoCompetencia(p: Personaje): string {
   const base = 2 + Math.floor((p.nivel - 1) / 4);
   const partes = [`nivel ${p.nivel} ${signo(base)}`, p.don === "fisico" ? "don arcano físico +1" : "", p.leyenda?.coronada ? "leyenda +1" : ""].filter(Boolean).join(", ");
-  const hab = [...(COMPETENCIAS_CLASE[p.clase] ?? []), ...(p.raza === "Humano del Faro" && p.habilidad_extra ? [clave(p.habilidad_extra)] : [])];
+  const hab = [...competenciasDe(p), ...(p.raza === "Humano del Faro" && p.habilidad_extra ? [clave(p.habilidad_extra)] : [])];
   return `  Competencia ${signo(competencia(p))} (${partes}): la suman sus ataques, salvaciones de clase, CD y las habilidades en que es competente${hab.length ? ` (${[...new Set(hab)].join(", ")})` : ""}. prueba, atacar y lanzar ya la aplican: no la sumes a mano.`;
 }
 

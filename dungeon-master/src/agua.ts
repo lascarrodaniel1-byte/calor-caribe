@@ -185,7 +185,7 @@ export function agua(partida: Partida, d: DatosAgua): string {
   const todos = Object.values(partida.personajes).filter((p) => !p.condiciones.includes("muerto"));
   if (d.accion === "ver") {
     const l = todos.filter((p) => p.sumergido);
-    return l.length ? l.map((p) => `${p.nombre}: ${p.sumergido!.anfibio ? "respira bajo el agua" : p.sumergido!.aire > 0 ? `${p.sumergido!.aire} asaltos de aire` : `SIN AIRE (${p.sumergido!.sinAire} asaltos)`}${p.pv <= 0 ? " — a 0 PV" : ""}`).join("\n") : "Nadie está bajo el agua.";
+    return l.length ? l.map((p) => `${p.nombre}: ${p.sumergido!.anfibio || p.respira_conjuro ? "respira bajo el agua" : p.sumergido!.aire > 0 ? `${p.sumergido!.aire} asaltos de aire` : `SIN AIRE (${p.sumergido!.sinAire} asaltos)`}${p.pv <= 0 ? " — a 0 PV" : ""}`).join("\n") : "Nadie está bajo el agua.";
   }
   const nombres = d.quienes?.length ? d.quienes : todos.map((p) => p.nombre);
   if (d.accion === "sumergir") return alAgua(partida, nombres, d.nadador).join("\n");
@@ -200,7 +200,7 @@ export function agua(partida: Partida, d: DatosAgua): string {
 export function textoAgua(partida: Partida): string {
   const l = Object.values(partida.personajes).filter((p) => p.sumergido);
   if (!l.length) return "";
-  return `## Bajo el agua\n${l.map((p) => `- ${p.nombre}: ${p.sumergido!.anfibio ? "respira bajo el agua" : p.sumergido!.aire > 0 ? `${p.sumergido!.aire} asaltos de aire` : `¡SIN AIRE! ${p.sumergido!.sinAire} asalto(s) de ahogo`}${p.sumergido!.nadador ? " (nadador)" : ""}`).join("\n")}`;
+  return `## Bajo el agua\n${l.map((p) => `- ${p.nombre}: ${p.sumergido!.anfibio || p.respira_conjuro ? "respira bajo el agua" : p.sumergido!.aire > 0 ? `${p.sumergido!.aire} asaltos de aire` : `¡SIN AIRE! ${p.sumergido!.sinAire} asalto(s) de ahogo`}${p.sumergido!.nadador ? " (nadador)" : ""}`).join("\n")}`;
 }
 
 export const REGLAS_AGUA = `## Combate bajo el agua

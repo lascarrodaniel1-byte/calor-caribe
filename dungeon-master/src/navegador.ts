@@ -61,7 +61,7 @@ import * as linea from "./linea.js";
 import { lineaClimaFicha, textoEstacion } from "./clima.js";
 import * as clima from "./clima.js";
 import { avisoVisionOscuridad } from "./degollador_base.js";
-import { rasgosAutomaticos, razaParaElDM, subespecieParaElDM } from "./rasgos.js";
+import { cuerpoParaNarrar, rasgosAutomaticos, razaParaElDM, subespecieParaElDM } from "./rasgos.js";
 import { bestiarioGrupo } from "./codice.js";
 import * as buscadosMotor from "./buscados.js";
 import { lineaBuscados } from "./buscados.js";
@@ -203,6 +203,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
     `## Personajes jugadores${conFoco ? " (ficha completa solo del que actúa; la de los demás, con consultar_reglas {tema: \"ficha\", nombre})" : ""}\n` +
       (pjs.length ? pjs.map((x) => { if (conFoco && !esFoco(x)) return fichaCorta(x); const c = lineaClimaFicha(x, p); return fichaTexto(x) + (c ? `\n  ${c}` : ""); }).join(conFoco ? "\n" : "\n\n") : "Aún no hay personajes: hay que crearlos."),
   );
+  const cuerpos = pjs.map((x) => { const c = cuerpoParaNarrar(x, avisoVisionOscuridad(x).length > 0); return c && `- ${x.nombre}: ${c}.`; }).filter(Boolean);
+  if (cuerpos.length) partes.push(`## Cuerpo de cada personaje (nárralo así siempre, también si no es su turno)\n${cuerpos.join("\n")}`);
   // Lo que el motor aplica solo: así el DM no lo repite ni lo da por olvidado.
   const auto = (conFoco ? pjs.filter(esFoco) : pjs).map((x) => { const r = rasgosAutomaticos(x); return r.length ? `- ${x.nombre}: ${r.join("; ")}` : ""; }).filter(Boolean);
   if (auto.length) partes.push(`## Rasgos que el MOTOR aplica solo (no los apliques a mano ni los repitas: ya cuentan en las tiradas)\n${auto.join("\n")}`);

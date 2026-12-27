@@ -184,7 +184,7 @@ const POR_PALABRA: [RegExp, string[]][] = [
   [/\bruna/, ["grabar_runa", "papeles"]],
   [/\b(barco|nave|bote|timon|zarp|naveg)/, ["nave"]],
   [/\btrampa/, ["trampa"]],
-  [/\b(nado|nadar|buceo|sumerj|ahog)/, ["agua"]],
+  [/\b(nado|nadar|nadando|nadamos|buce|sumer[gj]|zambull|ahog)|\b(al|en el|bajo el|por el|del) agua\b/, ["agua"]],
   [/\b(montura|caballo|monto|cabalg)/, ["montura"]],
   [/\b(enferm|fiebre|peste|contagi)/, ["enfermedad"]],
   [/\bbehelit/, ["behelit"]],
