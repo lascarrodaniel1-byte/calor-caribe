@@ -149,6 +149,8 @@ export interface Criatura {
   /** Cómo habla y negocia (jefes parlantes; ver `Trato`). Solo lo lee el DM: nunca el bestiario del grupo. */
   trato?: Trato;
   categoria: "bestia" | "monstruo" | "jefe";
+  /** Jefa de la Mano Vacía (mano.ts): no entra en el bestiario del grupo. */
+  mano_vacia?: boolean;
   /** 1 (peligro común) a 5 (mata a un grupo entero si se descuida). */
   peligro: 1 | 2 | 3 | 4 | 5;
   /** Valor de desafío (VD) orientativo, derivado del peligro. Es informativo: las reglas siguen usando el peligro. */

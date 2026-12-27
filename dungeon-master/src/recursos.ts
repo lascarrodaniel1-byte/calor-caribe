@@ -125,6 +125,7 @@ export const RECURSOS_SUBESPECIE: Record<string, DefRecurso[]> = {
   pez_linterna: [{ nombre: USO_DESTELLO, desde: 1, max: () => 1, recarga: "corto", efecto: (p) => `${p.nombre} enciende el bulbo de la frente de golpe (acción o reacción).` }],
 };
 
+ALDESCANSAR.push((p, tipo) => { if (tipo === "largo") { const a = p.condiciones.indexOf("apagado"); if (a >= 0) p.condiciones.splice(a, 1); } });
 ALDESCANSAR.push((p) => { delete p.luna; const i = p.condiciones.indexOf("andar de araña"); if (i >= 0) p.condiciones.splice(i, 1); });
 
 const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -139,7 +140,7 @@ const ALIENTO_LEYENDA: DefRecurso = {
 
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
   return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...RECURSOS_DINAMICOS.flatMap((f) => f(p)), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
-    .filter((d) => p.nivel >= nvl(d.desde))
+    .filter((d) => p.nivel >= nvl(d.desde) && !(p.sin_furia && d.nombre === "Furia"))
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.grupo ?? def.nombre] ?? 0) }));
 }
 
@@ -148,6 +149,9 @@ export function textoRecursos(p: Personaje): string {
   if (!r.length) return "";
   return `  Usos: ${r.filter((x) => !x.def.gastaEspacios).map((x) => `${x.def.nombre} ${x.max - x.gastados}/${x.max} (${x.def.recarga === "corto" ? "descanso corto" : "descanso largo"})${selloDe(p.sellos, x.def.nombre) ? " 🔒 SELLADO" : ""}`).join(" · ")}`;
 }
+
+/** Lo que viene de los dioses (se apaga en la Sala Sin Cielo o al toque de la Primera Mano). */
+export const esDivino = (p: Personaje): boolean => p.clase === "Caballero Juramentado" || p.clase === "Segador";
 
 function personaje(partida: Partida, quien: string): Personaje {
   const n = norm(quien);
@@ -172,6 +176,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   if (sello) throw new Error(`${p.nombre} tiene sellada su ${r.def.nombre} (su alma está en manos de ${sello.por}): no puede usarla hasta que la liberen.`);
   if (efectos(p.condiciones).incapacitado) throw new Error(`${p.nombre} está incapacitado: no puede usar ${r.def.nombre}.`);
   if (p.forma && r.def.nombre !== R_FORMA) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: transformado no usa ${r.def.nombre}.`);
+  if ((p.en_sala || p.condiciones.includes("apagado")) && esDivino(p)) throw new Error(`${r.def.nombre} de ${p.nombre} no responde: ${p.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino (hasta un descanso largo)"}.`);
   if (r.def.automatico) throw new Error(`${r.def.nombre} no se gasta con usar_recurso: el programa lo gasta solo al usarlo con ${r.def.automatico}.`);
   if (!r.def.gastaEspacios && r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${r.def.nombre} (0/${r.max}); lo recupera con un ${r.def.recarga === "corto" ? "descanso corto o largo" : "descanso largo"}.`);
   // Acción adicional: solo una por asalto en combate.

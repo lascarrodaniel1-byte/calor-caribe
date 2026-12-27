@@ -48,7 +48,7 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (esDraconiano(p)) resiste.push({ tipo: "ácido", motivo: "Escamas de hollín: resistencia al ácido del Draconiano" });
   if (esSubespecie(p, "anguila")) resiste.push({ tipo: "eléctrico", motivo: "Resistencia eléctrica de la Anguila" });
   { const rd = resistenciaDragon(p); if (rd) resiste.push({ tipo: rd, motivo: `Sangre dracónica (Dragón ascendente): resistencia a ${rd}` }); }
-  if (p.furia?.activa) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: "Furia: resiste el daño físico" });
+  if (p.furia?.activa || p.sin_furia) for (const tipo of ["cortante", "perforante", "contundente"] as const) resiste.push({ tipo, motivo: p.sin_furia ? "Fuerza de Æsir: la piel no cede" : "Furia: resiste el daño físico" });
   if (juramentoActivo(p) && p.nivel >= nvl(3) && p.juramento!.votos.includes("luz")) resiste.push({ tipo: "necrótico", motivo: "Voto de Luz: resiste el daño necrótico" });
   if (p.condiciones?.some((x) => /^sumergido/i.test(x))) resiste.push({ tipo: "fuego", motivo: "Sumergido: el agua amortigua el fuego" });
   for (const x of resistenciasResonancia(p)) if (!resiste.some((r) => r.tipo === x.tipo)) resiste.push({ tipo: x.tipo as TipoDano, motivo: x.motivo }); // Coraza de resonancia (Artificiero): resistencia completa al tipo infundido

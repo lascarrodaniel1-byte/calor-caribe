@@ -4,6 +4,7 @@
 // con la acción consultar_reglas.
 import { LINEA_CATALOGO_FORMA } from "./forma_base.js";
 import { LINEA_CATALOGO_HECHIZOS } from "./hechizos_base.js";
+import { LINEA_CATALOGO_MANO } from "./mano_base.js";
 import { LINEA_CATALOGO_HUESOS } from "./huesos_base.js";
 import { GUIA_TARASCA } from "./tarasca.js";
 import { REGLAS_ELFO_PALIDO, REGLAS_ENANO, REGLAS_TRITON, REGLAS_VARG } from "./razas_reglas.js";
@@ -199,7 +200,7 @@ export function catalogoCompacto(clases?: string[], mesa?: ContextoMesa): string
       : `\n- Acciones poco frecuentes (sin firma hasta que se usen o la situación las active; la primera vez, su esquema: consultar_reglas {tema: "accion", nombre}): ${fases.join(", ")}.`
     : "";
   return `## Acciones del motor (herramienta "motor")
-${lineas.join("\n")}${aparte}${porNombre}${mesa?.huesos ? `\n${LINEA_CATALOGO_HUESOS}` : ""}${mesa?.hechizos ? `\n${LINEA_CATALOGO_HECHIZOS}` : ""}${mesa?.forma ? `\n${LINEA_CATALOGO_FORMA}` : ""}
+${lineas.join("\n")}${aparte}${porNombre}${mesa?.huesos ? `\n${LINEA_CATALOGO_HUESOS}` : ""}${mesa?.mano ? `\n${LINEA_CATALOGO_MANO}` : ""}${mesa?.hechizos ? `\n${LINEA_CATALOGO_HECHIZOS}` : ""}${mesa?.forma ? `\n${LINEA_CATALOGO_FORMA}` : ""}
 - actualizar_cronica(texto) — reescribe tu crónica completa (tu memoria).
 - consultar_reglas(tema, nombre?) — tema: ficha (con nombre: la ficha completa de un personaje) | pnj (con nombre) | lugar (con nombre) | notas (todas) | ambientacion | razas_clases | combate | viales | equipo | tesoro | estados | behelits | bestiario | mapa | magia | votos | artes | arcos | saber | clima | buscados | naves | agua | enfermedades | trampas | montura | guarida | clase (con nombre: las reglas de esa clase) | criatura (con nombre) | accion (con nombre: esquema completo de esa acción, con la descripción de cada campo).
 Si una acción falla por los datos, el error dice qué falta; consulta su esquema con consultar_reglas {tema: "accion", nombre}.`;
@@ -236,6 +237,7 @@ export interface ContextoMesa {
   enemigos?: boolean;
   /** La partida usa `reglas_huesos`: una línea en el catálogo. */
   huesos?: boolean;
+  mano?: boolean;
   hechizos?: boolean;
   forma?: boolean;
 }

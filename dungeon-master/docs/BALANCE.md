@@ -1980,3 +1980,25 @@ Simulación con el motor real (Druida y Mercenario contra ogros; 2000 combates p
 Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él queda a la par: gana un poco menos a menudo y suele acabar con algo más de vida. La excepción es el águila contra enemigos que no pueden alcanzarla. La simulación no mide lo que el Druida pierde al no poder curar (Tejer savia) ni lo que ganan las formas al explorar.
 
 **Puertas de nivel:** 3 (`NIVEL_FORMA`, nivel real, excepción en `t-regresion`), 5, 9 y 13 (`nvl(3)`, `nvl(7)`, `nvl(11)`).
+
+## 61. La Primera Mano y devolver el fuego (`reglas_mano`)
+
+`npx tsx tests/balance/mano.ts --jefa --berserker`. Motor real, sin plano; nadie cura ni huye; el Berserker entra en furia. 3 PJ = Mercenario, Caballero y Degollador; 4 = los mismos y Berserker. Victorias (400-1000 combates por celda):
+
+| jefe | 3 PJ nv 15 | 3 PJ nv 17 | 4 PJ nv 15 | 4 PJ nv 17 |
+|---|---|---|---|---|
+| La Primera Mano | 64 % | 57 % | 63 % | 67 % |
+| El Juez Sin Ojos | 0 % | 0 % | 20 % | 29 % |
+| Vaskar | 10 % | 15 % | 65 % | 77 % |
+| Ysolde | 85 % | 93 % | 100 % | 100 % |
+| La Primera Mano, sacada de la Sala | 92 % | 95 % | 98 % | 96 % |
+| 4 PJ, el Berserker devuelve el fuego | — | — | 80 % | 83 % |
+
+- PV: 260 (3 PJ) y 455 (4) a nivel 15-16; 265 y 440 desde el 17; +110 por cada PJ más. Con 3 PJ, dos golpes y una acción legendaria; con 4 o más, tres y dos.
+- Queda entre los jefes difíciles sin ser el muro del Juez. **Sacarla de la Sala pesa mucho**: en la mesa debe costar (empujarla, cerrarle el paso); la simulación la saca desde el primer asalto sin coste.
+- Devolver el fuego sube 16-17 puntos. Con un 30 % de golpe y un asalto de aturdimiento subía a 99 % (decidía solo); por eso es 20 % y sin aturdir.
+
+**Berserker sin furia** (mismo grupo, cambiando el cuarto; contra el Juez, nv 15 / 17): con furia 19 / 33 %; sin furia tras devolverlo 19 / 34 % (FUE +2); con FUE +4 quedaba por encima (28 / 44 %) y sin FUE por debajo (12 / 26 %). Un segundo Mercenario en ese puesto: 0 / 0 %. Contra Ysolde todos ganan el 100 %.
+
+**No medido:** condiciones de «Nadie vino», la resistencia legendaria, la escolta de Palmas, ni grupos de 5-6.
+

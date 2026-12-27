@@ -465,6 +465,7 @@ export function accionHuesos(partida: Partida, d: DatosHuesos, ctx: CtxHuesos): 
   const op = (d.opcion ?? "").trim().toLowerCase();
   const x = d.hueso ?? {};
   const mayor = /mayor/i.test(d.recurso ?? "");
+  if (p.en_sala || p.condiciones.includes("apagado")) throw new Error(`Los huesos de ${p.nombre} no responden: ${p.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino"}.`);
   if (!mayor && p.forma) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: su equipo, astillas incluidas, está fundido con la forma. Que vuelva antes.`);
   if (mayor) {
     if (op === "rumor") return rumor(partida);

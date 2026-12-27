@@ -1,6 +1,7 @@
 // Estado persistente de la partida: historial de la conversación, fichas y notas del mundo.
 import { VERSION_REGLAS_CRIATURAS, VERSION_REGLAS_ENEMIGOS } from "./enemigos_base.js";
 import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
+import { sortearMano, VERSION_REGLAS_MANO } from "./mano_base.js";
 import { VERSION_REGLAS_HUESOS, sortearHuesos, textoHuesos } from "./huesos_base.js";
 import { IDIOMAS_NOMBRES, idiomasIniciales } from "./idiomas_base.js";
 import { rotuloDote } from "./dotes_base.js";
@@ -74,6 +75,9 @@ export interface Personaje {
   /** Forma salvaje: el animal que es ahora, lo que lleva siéndolo sin que le recuerden quién es y el daño que ha parado la forma. */
   reglas_forma?: number;
   forma?: FormaActiva;
+  /** Mano Vacía: dentro de la Sala Sin Cielo, y el Berserker que devolvió el fuego. */
+  en_sala?: boolean;
+  sin_furia?: boolean;
   forma_seg?: number;
   dano_forma?: number;
   respira_conjuro?: boolean;
@@ -185,7 +189,7 @@ export interface Personaje {
   /** Hazañas, fama y, si la hay, la Leyenda (ver leyenda.ts). */
   leyenda?: Leyenda;
   /** Furia del Berserker (ver furia.ts). */
-  furia?: { activa: boolean; asaltos: number; marcados?: string[] };
+  furia?: { activa: boolean; asaltos: number; marcados?: string[]; desbordada?: boolean };
   /** Marcas de Ceniza que no se pueden quitar (las de la furia). */
   ceniza_fija?: number;
   /** Juramento del Caballero Juramentado (ver juramento_base.ts). */
@@ -298,6 +302,9 @@ export interface Partida {
   reglas_enemigos?: number;
   /** Huesos de dioses con función (huesos.ts). Solo lo escribe `nuevaPartida()`; `huesos` guarda el sorteo secreto. */
   reglas_huesos?: number;
+  /** La Mano Vacía (mano.ts). Solo lo escribe `nuevaPartida()`; `mano` guarda el sorteo secreto. */
+  reglas_mano?: number;
+  mano?: import("./mano_base.js").EstadoMano;
   /** Treinta hechizos más (hechizos_base.ts); solo partidas nuevas. */
   reglas_hechizos?: number;
   /** Forma salvaje del Druida (forma_base.ts); solo partidas nuevas. */
@@ -379,7 +386,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_mano: VERSION_REGLAS_MANO, mano: sortearMano((n) => Math.floor(Math.random() * n)), reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -517,6 +524,7 @@ export function fichaTexto(p: Personaje): string {
     textoArtificiero(p),
     textoDruida(p),
     textoForma(p),
+    p.sin_furia ? "  🔥 Fuerza de Æsir (devolvió el fuego: sin furia): +2 al daño cuerpo a cuerpo y resistencia al daño contundente, cortante y perforante" : "",
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),

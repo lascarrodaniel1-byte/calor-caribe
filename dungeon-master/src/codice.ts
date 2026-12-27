@@ -91,6 +91,7 @@ export function actualizarCodice(p: Partida, antes: (EstadoJefe | PnjCombate)[])
   for (const j of visibles) {
     const m = j as (EstadoJefe | PnjCombate) & { cod_visto?: boolean; cod_derrota?: boolean };
     if ("definicion" in j) {
+      if (j.definicion.mano_vacia) continue; // secreta: nunca entra en el bestiario del grupo
       if (j.definicion.tarasca) continue; // la Tarasca tiene su entrada de leyenda (abajo), sin rasgos ni secretos
       const cat = delCatalogo(j.definicion.nombre);
       if (cat) {

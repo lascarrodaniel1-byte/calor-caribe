@@ -1208,6 +1208,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const primerAsalto = combate?.ronda === 1;
   const sorprendido = (n: string) => primerAsalto && !!combate?.sorprendidos?.some((x) => igual(x, n));
   // Primero las validaciones: si el ataque no puede hacerse, no se gasta nada (ni la ayuda ni la esquiva).
+  if (d.castigo && at.tipo === "pj" && (at.p.en_sala || at.p.condiciones.includes("apagado"))) throw new Error(`Aquí el castigo divino de ${at.nombre} no prende (${at.p.en_sala ? "Sala Sin Cielo" : "apagado por la Primera Mano"}): ataca sin castigo.`);
   if (d.castigo && suFicha) {
     if (!tieneHab(at.tipo === "pnj" ? at.n : undefined, "castigo") || !suFicha.usos.castigo) throw new Error(`${at.nombre} no tiene castigo (o ya lo gastó).`);
   } else if (d.castigo) {
@@ -1458,7 +1459,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     // En furia, +2 al daño cuerpo a cuerpo (y otros +2 con la Furia de la luna del Varg).
     const lunaMas = at.tipo === "pj" && (at.p.luna ?? 0) > 0 && !distancia ? bonoFuriaLuna(at.p) : 0; // +2 (con `reglas_razas`: +3 desde el nivel 9, +4 desde el 13)
     const votoMas = at.tipo === "pj" ? bonoVoto(at.p, "dano") : 0; // el voto vigente (Piedad, Sangre) suma al daño
+    const fuerzaAesir = at.tipo === "pj" && at.p.sin_furia && !distancia ? 2 : 0; // Mano Vacía: devolvió el fuego, la fuerza se quedó
     const furiaMas = (at.tipo === "pj" && at.p.furia?.activa && !distancia ? 2 : 0) + lunaMas;
+    const salaStr = at.tipo === "pj" && at.p.en_sala && at.p.furia?.activa && !distancia ? "+1d6" : ""; // la furia dentro del cadáver de Æsir
+    if (salaStr) lineas.push("🔥 El fuego de Æsir arde más aquí: +1d6.");
+    if (fuerzaAesir) lineas.push("🔥 Fuerza de Æsir: +2 al daño cuerpo a cuerpo.");
     // Castigo divino: dados de daño radiante (más contra no-muertos y malditos); gasta 5 PV de la reserva al impactar.
     let castigoStr = "";
     if (d.castigo && at.tipo === "pj") {
@@ -1486,7 +1491,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
     else if (embestidaNota) lineas.push(`🔱 ${embestidaNota}`);
-    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr) : d.dano + presaStr + embStr) + (furiaMas + votoMas ? `+${furiaMas + votoMas}` : ""), !!d.repetir_bajos);
+    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr + salaStr) : d.dano + presaStr + embStr + salaStr) + (furiaMas + votoMas + fuerzaAesir ? `+${furiaMas + votoMas + fuerzaAesir}` : ""), !!d.repetir_bajos);
     if (votoMas) lineas.push(`⛓ Voto: +${votoMas} al daño.`);
     // El radiante del Castigo NO es físico: se tira aparte y se suma al final, sin pasar por la armadura ni la resistencia de la Furia.
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;

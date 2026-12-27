@@ -1,5 +1,7 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
+import { reglasMano } from "./mano_base.js";
 import { accionHuesos, anotarTirada, bestiaSuelta, esAccionDeHuesos, type ExtraHueso } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
 import { costumbreDelLugar } from "./dioses_base.js";
@@ -1436,7 +1438,7 @@ function exigirCitaDeSalto(cita: string | undefined, cuanto: string): void {
 }
 /** El deseo del Hueso Mayor no se gasta sin las palabras del jugador que lo confirma (en turno de mesa). */
 function exigirCitaDeHueso(cita: string | undefined): void {
-  if (contextoTurno && !citaValida(cita)) throw new Error(`El deseo solo se gasta si quien juega lo confirma en este turno: pasa en cita sus palabras. Acciones de este turno: ${listaAcciones()}.`);
+  if (contextoTurno && !citaValida(cita)) throw new Error(`Solo se hace si quien juega lo confirma en este turno: pasa en cita sus palabras. Acciones de este turno: ${listaAcciones()}.`);
 }
 const avisoSustento = (cuanto: string): string => `El reloj avanza ${cuanto}: recuerda que comer y beber corren (sustento): narra el paso del tiempo.`;
 
@@ -1493,6 +1495,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     const conj = revisarConjuros(partida, segundos, nombre === "siguiente_asalto");
     if (conj.length) { r.contenido += `\n${conj.join("\n")}`; r.aviso = [r.aviso, ...conj].filter(Boolean).join("\n"); }
   }
+  if (nombre === "siguiente_asalto" && reglasMano(partida)) { const m = consumirJefa(partida); if (m.length) r.contenido += `\n${m.join("\n")}`; }
   if (reglasForma(partida)) { // Forma salvaje: PV de la forma, olvido y descanso
     const d = entrada as { tipo?: string; quienes?: string[]; dias?: number; personajes?: string[] } | null;
     const descansa = nombre === "descanso" ? { largo: d?.tipo === "largo", quienes: d?.quienes } : nombre === "pasar_tiempo" ? { largo: true, quienes: d?.personajes } : undefined;
@@ -1623,7 +1626,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["forma", "forma_seg", "dano_forma", "armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["en_sala", "sin_furia", "forma", "forma_seg", "dano_forma", "armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
@@ -2105,6 +2108,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "invocacion": {
         const e = validado.data as z.infer<typeof esquemas.invocacion>;
+        { const q = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === String((entrada as { quien?: string; nombre_pj?: string }).quien ?? "").toLowerCase()); if (e.accion !== "ver" && q && (q.en_sala || q.condiciones.includes("apagado"))) throw new Error(`La guadaña de ${q.nombre} no responde: ${q.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino"}.`); }
         const texto = invocacion(partida, e);
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💀 ${texto}` };
       }
@@ -2221,6 +2225,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
+        if (reglasMano(partida) && esAccionDeMano(e.recurso)) { // la Mano Vacía (guía: consultar_reglas mano)
+          const r = accionMano(partida, { ...e, mano: (entrada as { mano?: ExtraMano }).mano }, { exigirCita: exigirCitaDeHueso });
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         if (reglasHuesos(partida) && esAccionDeHuesos(e.recurso)) { // huesos: fuera del esquema (guía: consultar_reglas huesos)
           const r = accionHuesos(partida, { ...e, hueso: (entrada as { hueso?: ExtraHueso }).hueso }, { atacar: (d) => ataqueCompleto(partida, d), exigirCita: exigirCitaDeHueso });
           return { contenido: r.texto, aviso: r.aviso };

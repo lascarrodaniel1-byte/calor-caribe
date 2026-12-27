@@ -15,7 +15,7 @@ import { armaduraBloqueaFuria, textoBloqueoFuria } from "./furia_base.js";
 
 import { nvl } from "./niveles.js";
 RECURSOS_CLASE["Berserker de Ceniza"] = [
-  { nombre: "Furia", adicional: true, desde: 1, max: (p) => usosFuria(p.nivel), recarga: "largo", efecto: (p) => entrarFuria(p) },
+  { nombre: "Furia", adicional: true, desde: 1, max: (p) => usosFuria(p.nivel) + (p.en_sala ? 2 : 0), recarga: "largo", efecto: (p) => entrarFuria(p) },
 ];
 
 export interface Furia {
@@ -24,17 +24,20 @@ export interface Furia {
   marcados?: string[];
   /** Asaltos que le quedan (1 minuto = 10). */
   asaltos: number;
+  /** En la Sala Sin Cielo: ya se resistió a apagarse (ese último asalto es en trance). */
+  desbordada?: boolean;
 }
 
 export const ASALTOS_FURIA = 10;
 export const enFuria = (p: Personaje) => !!p.furia?.activa;
 /** Nivel 1-4: el trance lo ciega. */
-export const enTrance = (p: Personaje) => enFuria(p) && p.nivel < nvl(3);
+export const enTrance = (p: Personaje) => enFuria(p) && (p.nivel < nvl(3) || !!p.furia!.desbordada);
 /** Nivel 7: la furia contiene la hemorragia mientras dura (se reabre al terminar). */
 export const cierraRojas = (p: Personaje) => enFuria(p) && p.nivel >= nvl(5);
 export const usosFuria = (nivel: number) => (nivel >= nvl(12) ? 5 : nivel >= nvl(6) ? 4 : nivel >= nvl(3) ? 3 : 2);
 
 export function entrarFuria(p: Personaje): string {
+  if (p.sin_furia) throw new Error(`${p.nombre} devolvió su fuego: ya no tiene furia.`);
   if (enFuria(p)) throw new Error(`${p.nombre} ya está en furia.`);
   const pesada = armaduraBloqueaFuria(p);
   if (pesada) throw new Error(textoBloqueoFuria(pesada)); // no se gasta el uso: el error corta antes
@@ -50,6 +53,11 @@ export function entrarFuria(p: Personaje): string {
 
 export function terminarFuria(p: Personaje, motivo = "se apaga"): string {
   if (!enFuria(p)) return "";
+  // En la Sala Sin Cielo (Mano Vacía) el fuego cuesta apagarlo: un asalto más, en trance. Una sola vez por furia.
+  if (p.en_sala && !p.furia!.desbordada && motivo !== "vuelve a su dueño") {
+    const s = salvacion(p, "sab", 14);
+    if (!s.exito) { p.furia = { activa: true, asaltos: 1, desbordada: true }; return `El fuego de ${p.nombre} no quiere apagarse (SAB CD 14: ${s.texto}): arde un asalto más, y en trance puede alcanzar a quien tenga cerca.`; }
+  }
   const sangraba = cierraRojas(p) && sangra(p); // la hemorragia que la furia tenía contenida
   p.furia = undefined;
   const lineas = [`La furia de ${p.nombre} ${motivo}: el pelo recobra su color, y el cuerpo cobra lo que la furia ignoró.`];
