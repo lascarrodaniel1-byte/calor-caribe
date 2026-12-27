@@ -339,16 +339,23 @@ export function prepararHechizo(partida: Partida, p: Personaje, h: Hechizo, obje
       } };
     }
     case "Conjurar agua": {
-      // Apaga si hay quien arda (o se nombra una cosa que arde); nombrar al grupo para darle de beber llena los odres igual.
-      const arden = textos.map((n) => buscaC(partida, n)).filter((c): c is Combatiente => !!c && condsDe(c).some((x) => /^quemad/i.test(x)));
+      // Agua para lo que haga falta: sin objetivo o nombrando a los suyos, el grupo bebe y llena; quien arde se apaga; cualquier otra cosa se llena, lava o empapa.
+      const litros = 40 * (1 + extra);
+      const seres = textos.map((n) => buscaC(partida, n)).filter((c): c is Combatiente => !!c);
+      const arden = seres.filter((c) => condsDe(c).some((x) => /^quemad/i.test(x)));
+      const mojados = seres.filter((c) => esEnemigo(c) && !arden.includes(c));
+      const beben = !textos.length || seres.some((c) => !esEnemigo(c) && !arden.includes(c));
       const cosas = textos.filter((n) => !buscaC(partida, n));
       return { aplicar: () => {
-        if (arden.length || cosas.length) return [...arden.map((c) => {
+        const out: string[] = [`Brotan hasta ${litros} litros de agua limpia a 9 m.`];
+        for (const c of arden) {
           for (const x of condsDe(c).filter((y) => /^quemad/i.test(y))) quitarCondicion(partida, c.nombre, x);
           if (partida.estadosDano) partida.estadosDano = partida.estadosDano.filter((e) => !(igual(e.nombre, c.nombre) && e.id === "quemado" && e.inmuneHasta === undefined));
-          return `El agua cae sobre ${c.nombre}: el fuego se apaga.`;
-        }), ...cosas.map((n) => `El agua cae sobre ${n}: el fuego se apaga.`)];
-        const out: string[] = [];
+          out.push(`El agua cae sobre ${c.nombre}: el fuego se apaga.`);
+        }
+        for (const c of mojados) out.push(`${c.nombre} queda empapado (sin daño).`);
+        for (const n of cosas) out.push(/fuego|hoguera|incendi|llama|brasa|antorcha|ardiendo|fogata/i.test(n) ? `El agua cae sobre ${n}: se apaga.` : `El agua va a ${n}: llena, lava, empapa o corre por donde haga falta; nárralo según lo que quería el jugador.`);
+        if (!beben) return out;
         for (const q of grupo(partida)) {
           if (partida.reloj) out.push(sustento(partida, { accion: "beber", quienes: [q.nombre], libre: true }).split("\n").slice(1).join("\n"));
           q.inventario = q.inventario.map((o) => o.replace(/odre vac[ií]o/i, "Odre de agua"));

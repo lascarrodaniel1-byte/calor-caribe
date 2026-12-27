@@ -171,6 +171,11 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   m.durin.condiciones.push("quemado");
   r = m.L("Conjurar agua", "Durin");
   t(!/quemado/.test(m.conds("Durin")), "el agua apaga", r.t);
+  m.durin.inventario = ["Odre vacío"];
+  r = m.L("Conjurar agua", "el abrevadero seco");
+  t(!r.error && /abrevadero seco: llena/.test(r.t) && !/se apaga/.test(r.t) && m.durin.inventario.includes("Odre vacío"), "agua para cualquier cosa, sin llamarla fuego", r.t);
+  r = m.L("Conjurar agua", "la hoguera del campamento, Durin");
+  t(/hoguera del campamento: se apaga/.test(r.t) && m.durin.inventario.includes("Odre de agua"), "varios usos a la vez", r.t);
   r = m.L("Conjurar comida");
   t(!r.error && /come \(/.test(r.t) && /Precio en sangre/.test(r.t), "Conjurar comida cuesta y da de comer", r.t);
   r = m.L("Caída de pluma");
@@ -229,12 +234,14 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   t(/Reducido/.test(r.t) && !/agrandado/.test(m.conds("Durin")), "Reducir: −1d4 y suelta el anterior", r.t);
   m.E("siguiente_asalto", {});
   r = m.L("Acelerar", "Durin");
+  dados(9); // sin pifias: una torpeza lo dejaría derribado o sin turno
   const a = [m.golpe("Durin", "Ogro"), m.golpe("Durin", "Ogro"), m.golpe("Durin", "Ogro")];
   t(!r.error && a.every((x) => !x.error) && !!m.golpe("Durin", "Ogro").error, "Acelerar: un ataque más (2+1) y no cuatro", a.map((x) => x.error ? x.t : "ok"));
   m.E("lanzar_hechizo", { lanzador: "Mago", hechizo: "Soltar" });
   t(!!m.golpe("Durin", "Ogro").error && /agotado por Acelerar/.test(m.conds("Durin")), "al acabar pierde un asalto", m.conds("Durin"));
   m.E("siguiente_asalto", {});
   t(!/Acelerar/.test(m.conds("Durin")) && !m.golpe("Durin", "Ogro").error, "y luego se recupera", m.conds("Durin"));
+  dados(null);
 }
 // ---------- clases de lista cerrada, DM y formulario
 {
@@ -285,5 +292,13 @@ for (const vieja of [false, true]) {
 }
 
 crypto.getRandomValues = original;
+{
+  // El Druida puede elegir los nuevos al CREARSE, por la misma vía que el formulario; en una partida empezada, no.
+  const crea = (vieja: boolean) => { const q = nuevaPartida(); if (vieja) delete q.reglas_hechizos; const r = ejecutar("guardar_personaje", { don_arcano: false, nombre: "Brisa", jugador: "Leo", clase: "Druida", raza: "Humano del Faro", nivel: 1, pv_max: 12, ca: 12, oro: 10, atributos: { fue: 10, des: 12, con: 12, int: 10, sab: 15, car: 10 }, inventario: ["Bastón"], hechizos: ["Conjurar agua", "Látigo de agua"], dote: "Alerta" } as never, q) as { error?: boolean; contenido: string }; return { r, q }; };
+  const n = crea(false), v = crea(true);
+  t(!n.r.error && !!n.q.personajes.Brisa?.magia?.hechizos.includes("Conjurar agua"), "el Druida nuevo elige Conjurar agua al crearse", n.r.contenido);
+  t(!!v.r.error && /no está/.test(v.r.contenido), "en una partida empezada no se ofrece", v.r.contenido);
+}
+
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);
