@@ -63,3 +63,7 @@ No medidos: las plantillas de encuentro nuevas.
 
 ### Carteles
 Doce (M01-M12; detalle en docs/BUSCADOS.md). Entregar al que manda un golpe lo frena. Entregarlo vivo suelta una cosa: un rumor, el aviso del siguiente golpe (que será ese) o señala a alguien de una célula sorteada (nivel 5+; no la rompe ni da trozos de la Sala).
+
+### Comprobado con un DM de verdad
+Tres escenas a nivel 7: enterarse de una caravana secuestrada, frenar un pueblo tomado negociando y mirar el tablón de Skandia. En la primera pasada el DM se inventó el cartel de Skandia (y un jarl): por eso `lineaBuscados` lleva hasta tres carteles de la palma del lugar en el estado, y al pasar por un sitio con tablón ya hay uno puesto. Con eso usó el cartel, su firma y `aceptar`.
+Ritmo medido (30 campañas de 120 días, en Velmora): 4 golpes cada 120 días, alguno activo el 43 % de los días, 9 % de los encuentros son de la palma.

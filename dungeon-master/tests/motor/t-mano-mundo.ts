@@ -262,6 +262,19 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   t(estadoManoDM(m.p) === "" && efectos(m.p).length === 0 && plantillasMundo(m.p, "Aldenmar").length === 0, "vencida la Mano, se acaban golpes y efectos");
 }
 
+{ // el DM ve los carteles de aquí sin pedirlos, y lo que paga un jarl no es cosa de la Llama
+  const m = mk(7); m.ir("Skandia");
+  const e = estadoParaDM(m.p);
+  const id = CARTELES_MANO.filter((x) => x.tierra === "Skandia").find((x) => m.mundo().carteles[x.id] !== undefined)!.id;
+  t(/En el tablón de aquí/.test(e) && e.includes(cartelPorId(m.p, id)!.nombre), "los carteles del lugar van en el estado");
+  t(!m.B({ accion: "aceptar", id, quien: "Durin" }).error && !new RegExp(`tablón de aquí:.*${id}`).test(estadoParaDM(m.p)), "el cogido ya no se ofrece");
+  m.B({ accion: "capturar", id, quien: "Durin", estado: "vivo" });
+  const r = m.B({ accion: "entregar", id, estado: "vivo" });
+  t(!r.error && !/Llama/.test(String(r.aviso)), "entregar a un jarl no da fama con la Llama", r.aviso ?? r.t);
+  const v = mk(7, 1); v.ir("Skandia");
+  t(!/tablón de aquí/.test(estadoParaDM(v.p)), "partida anterior: sin esa línea");
+}
+
 crypto.getRandomValues = original;
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

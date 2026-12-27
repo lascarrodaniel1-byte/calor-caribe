@@ -324,6 +324,8 @@ function esDelGrupo(p: Partida, nombre: string): boolean {
 
 /** El Califato y Skandia tienen sus propios tablones (solo `reglas_mano` 2). */
 const regionLejana = (t: string | undefined): string | undefined => (/califato|zhal/i.test(t ?? "") ? R_CALIFATO : /skandia|islas del norte/i.test(t ?? "") ? R_SKANDIA : undefined);
+/** Cartel del Califato o de un jarl: ni paga la Llama ni el trato es con ella. */
+const ajeno = (x: Buscado | undefined): boolean => !!x?.cargo && !/Llama/.test(x.emisor.sello);
 const delitoDe = (x: Buscado): string => x.cargo ?? DELITOS[x.delito].nombre;
 
 /** Región y tablón del lugar actual: {region, lugar, hay}. Sin ubicación: sin región (se ven todos). */
@@ -354,22 +356,31 @@ export function revisarPlazos(p: Partida): string[] {
     delete b.contratos[c.id];
     b.estados[c.id] = "activo";
     b.rep = Math.max(REP.min, b.rep + REP.vencido);
-    av.push(`⏳ Venció el plazo del contrato ${c.id} (${cartelPorId(p, c.id)?.nombre ?? c.id}, día ${c.vence}): la Casa de Registros lo reasigna. Reputación ${REP.vencido} (${textoRango(b.rep)}).`);
+    av.push(`⏳ Venció el plazo del contrato ${c.id} (${cartelPorId(p, c.id)?.nombre ?? c.id}, día ${c.vence}): ${ajeno(cartelPorId(p, c.id)) ? "se lo encargan a otro" : "la Casa de Registros lo reasigna"}. Reputación ${REP.vencido} (${textoRango(b.rep)}).`);
   }
   return av;
 }
 
+/** Los carteles de la palma clavados donde está el grupo: sin verlos aquí, el DM se inventaba otros. */
+function tablonAqui(p: Partida): string {
+  if (!reglasManoMundo(p) || p.combate) return "";
+  const t = tablonDe(p);
+  if (!t.hay || !t.region) return "";
+  const l = cartelesDeRegion(p, t.region, true).filter((x) => x.cargo && estadoCartel(p, x.id) === "activo").sort((x, y) => x.peligro - y.peligro).slice(0, 3);
+  return l.length ? `En el tablón de aquí: ${l.map((x) => `${x.id} ${x.nombre} «${x.alias}», por ${x.cargo} (${x.viva} po; firma ${x.emisor.oficial})`).join("; ")}. Si miran carteles, buscados {accion: "ver"} y usa esos; coger uno: "aceptar".` : "";
+}
 /** Línea corta para el estado del DM: solo si hay contratos en curso. */
 export function lineaBuscados(p: Partida): string {
   const b = p.buscados;
   const cs = Object.values(b?.contratos ?? {});
-  if (!b || !cs.length) return "";
+  const aqui = tablonAqui(p);
+  if (!b || !cs.length) return aqui && `## Cazarrecompensas\n${aqui}`;
   const hoy = diaDe(p);
   const l = cs.map((c) => `${cartelPorId(p, c.id)?.nombre ?? c.id} (${c.quien}${c.vence !== null ? `, ${hoy > c.vence ? `VENCIDO (era el día ${c.vence})` : `vence día ${c.vence}`}` : ""}${estadoCartel(p, c.id) === "capturado" ? ", capturado" : ""})`);
   const r = reglasManoMundo(p) ? p.mano?.mundo?.rival : undefined;
   const tras = r && b.contratos[r.id] ? ` ${r.nombre} va tras ${cartelPorId(p, r.id)?.nombre} (día ${r.dia}).` : "";
-  const ajeno = Object.keys(b.contratos).some((id) => { const x = cartelPorId(p, id); return !!x?.cargo && !/Llama/.test(x.emisor.sello); });
-  return `## Cazarrecompensas\nContratos ${ajeno ? "en curso" : "de la Llama"}: ${l.join("; ")}.${tras} Rango ${textoRango(b.rep)}. (buscados)`;
+  const deFuera = Object.keys(b.contratos).some((id) => ajeno(cartelPorId(p, id)));
+  return `## Cazarrecompensas\nContratos ${deFuera ? "en curso" : "de la Llama"}: ${l.join("; ")}.${tras} Rango ${textoRango(b.rep)}. (buscados)${aqui && `\n${aqui}`}`;
 }
 
 // ------------------------------------------------------------------------------------------------ vista para la página
@@ -399,7 +410,7 @@ export function vistaTablon(p: Partida): VistaTablon | undefined {
       const c = b.contratos[x.id];
       return {
         id: x.id, nombre: x.nombre, ...(x.alias ? { alias: x.alias } : {}), delito: delitoDe(x), descripcion: x.descripcion, lugar: x.lugar, region: x.region, peligro: x.peligro,
-        viva: x.viva, muerta: x.muerta, firma: `${x.emisor.oficial}, ${x.emisor.rango}`, ...(x.cargo && !/Llama/.test(x.emisor.sello) ? { sello: x.emisor.sello } : {}), ...(x.cargo && p.mano?.mundo?.rival?.id === x.id ? { rival: p.mano.mundo.rival.nombre } : {}), estado: estadoCartel(p, x.id), plazo: x.plazo,
+        viva: x.viva, muerta: x.muerta, firma: `${x.emisor.oficial}, ${x.emisor.rango}`, ...(ajeno(x) ? { sello: x.emisor.sello } : {}), ...(x.cargo && p.mano?.mundo?.rival?.id === x.id ? { rival: p.mano.mundo.rival.nombre } : {}), estado: estadoCartel(p, x.id), plazo: x.plazo,
         pistas: x.pistas.slice(0, b.pistas[x.id] ?? 0).map((y) => y.texto),
         ...(c ? { contrato: { quien: c.quien, vence: c.vence, ...(c.vence !== null && diaDe(p) > c.vence ? { vencido: true } : {}) } } : {}),
       };
@@ -594,7 +605,7 @@ function entregar(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra
   if (extra.equivocado) {
     delete b.contratos[x.id]; b.estados[x.id] = "activo";
     sumaRep(b, REP.equivocado);
-    return { texto: `Falta grave: ${quien} entregó a quien no era ${x.nombre}. Sin pago; la Llama abre expediente. Reputación ${REP.equivocado} (${textoRango(b.rep)}). El buscado real sigue en libertad (cartel activo).`, publico: `⚖ ${quien} entregó al hombre equivocado: la Llama no paga y abre un expediente.` };
+    return { texto: `Falta grave: ${quien} entregó a quien no era ${x.nombre}. Sin pago; ${ajeno(x) ? "quien firma el cartel exige una compensación" : "la Llama abre expediente"}. Reputación ${REP.equivocado} (${textoRango(b.rep)}). El buscado real sigue en libertad (cartel activo).`, publico: `⚖ ${quien} entregó al hombre equivocado: ${ajeno(x) ? "no hay pago y exigen una compensación" : "la Llama no paga y abre un expediente"}.` };
   }
   if (estado === "muerto" && !extra.pruebas) return { texto: `Sin pruebas no hay pago: para cobrar a un buscado muerto hay que presentar el cuerpo, la cabeza o su sello (datos {pruebas}). El contrato sigue en curso.`, publico: null };
   const rango = rangoLlama(b.rep);
@@ -611,7 +622,7 @@ function entregar(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra
   const huella = pago ? alCobrar(p, quien, typeof s === "string" || typeof (s as { texto?: unknown } | undefined)?.texto === "string" ? s : undefined) : "";
   return {
     texto: `${quien} entrega a ${x.nombre} (${nota}${extra.pruebas ? `; pruebas: ${extra.pruebas}` : ""}). Pago: ${pago} po${plus ? ` (+${Math.round(plus * 100)}% por ser ${rango.nombre})` : ""} (sugerido: súmalo con modificar_personaje {oro_cambio: ${pago}}; reparte entre el grupo). Reputación ${rep >= 0 ? "+" : ""}${rep}: ${textoRango(b.rep)}.${huella ? `\n${huella}` : ""}`,
-    publico: `📜 ${quien} entrega a ${x.nombre} (${estado}): ${pago} po. Reputación con la Llama: ${textoRango(b.rep)}.`,
+    publico: `📜 ${quien} entrega a ${x.nombre} (${estado}): ${pago} po. Reputación ${ajeno(x) ? "como cazarrecompensas" : "con la Llama"}: ${textoRango(b.rep)}.`,
   };
 }
 

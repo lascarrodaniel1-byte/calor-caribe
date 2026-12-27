@@ -290,7 +290,7 @@ const txt = (r: any) => (typeof r === "string" ? r : r?.contenido ?? "");
 
 // ---- 10. el estado del DM: una línea y solo con contratos; y el prompt fijo no engorda
 {
-  const m = mk();
+  const m = mk(); m.p.reglas_mano = 1; // desde la 2, los carteles de la palma del lugar sí salen (t-mano-mundo)
   t(!/Cazarrecompensas/.test(estadoParaDM(m.p)), "sin contratos activos el estado del DM no dice nada");
   m.B({ accion: "ver" });
   t(!/Cazarrecompensas/.test(estadoParaDM(m.p)), "ni siquiera tras ver el tablón");

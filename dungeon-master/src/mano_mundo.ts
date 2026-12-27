@@ -5,7 +5,7 @@ import { tirar } from "./dados.js";
 import { tierraDeRegion, type Tierra } from "./mapa.js";
 import { nvl } from "./niveles.js";
 import { anotarSuceso } from "./repaso.js";
-import { buscadosVacio, estadoCartel, normalizarBuscados } from "./buscados.js";
+import { buscadosVacio, estadoCartel, normalizarBuscados, tablonDe } from "./buscados.js";
 import { CELULAS } from "./mano_base.js";
 import {
   CARTELES_MANO, FUERZA_MAX, NIVEL_CARTEL, R_CALIFATO, R_SKANDIA, TIPOS_GOLPE, cartelMano, diaMundo, efectos, enElLugar, lugarActual, mundoVacio,
@@ -173,6 +173,7 @@ function rivales(p: Partida, m: EstadoMundo): string[] {
 export function avanzarMundo(p: Partida): string[] {
   if (!activo(p) || p.combate || !lugarActual(p)) return [];
   const m = mundoDe(p), hoy = diaMundo(p);
+  if (tablonDe(p).hay) publicarSiFalta(p);
   if (m.visto !== undefined && hoy <= m.visto) return [];
   m.visto = hoy;
   if (m.proximo === undefined) { m.proximo = hoy + entre(4, 7); m.cartelDia = hoy + entre(1, 3); return []; }

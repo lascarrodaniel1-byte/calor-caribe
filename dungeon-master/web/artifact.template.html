@@ -3428,7 +3428,7 @@
     $("ver-buscados").hidden = !v;
     if (!v) { $("velo-buscados").hidden = true; return; }
     if ($("velo-buscados").hidden) return;
-    $("buscados-rango").textContent = `Rango de la mesa ante la Llama Gris: ${v.rango} (${v.puntos} ${Math.abs(v.puntos) === 1 ? "punto" : "puntos"}).${v.lugar ? ` Tablón de ${v.lugar}.` : ""}`;
+    $("buscados-rango").textContent = `Rango de la mesa ${v.mundo ? "como cazarrecompensas" : "ante la Llama Gris"}: ${v.rango} (${v.puntos} ${Math.abs(v.puntos) === 1 ? "punto" : "puntos"}).${v.lugar ? ` Tablón de ${v.lugar}.` : ""}`;
     const cont = $("buscados-lista");
     cont.textContent = "";
     const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
