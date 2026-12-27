@@ -28,7 +28,7 @@ interface Salida { texto: string; aviso: string | null }
 
 export const esAccionDeHuesos = (recurso: string | undefined): boolean => /^\s*(astilla|hueso mayor|hueso de dios)/i.test(recurso ?? "");
 
-const azar = (n: number) => tirar(`1d${n}`).total - 1;
+const azar = (n: number) => (n < 2 ? 0 : tirar(`1d${n}`).total - 1);
 export const estadoHuesos = (p: Partida): EstadoHuesos => (p.huesos ??= sortearHuesos(azar));
 const dia = (p: Partida) => Math.floor((p.reloj?.segundos ?? 0) / 86400);
 const aqui = (p: Partida) => (p.mapa.posicion ? p.mapa.lugares[p.mapa.posicion] : undefined);

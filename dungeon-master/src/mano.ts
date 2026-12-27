@@ -30,7 +30,7 @@ export const FUERZA_DE_AESIR = 2;
 export const GOLPE_AESIR = 0.2;
 export const NOMBRE_JEFA = "La Primera Mano";
 const igual = (a: string, b: string) => a.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim() === b.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-const azar = (n: number) => tirar(`1d${n}`).total - 1;
+const azar = (n: number) => (n < 2 ? 0 : tirar(`1d${n}`).total - 1); // un dado de una cara no existe
 export const estadoMano = (p: Partida): EstadoMano => (p.mano ??= sortearMano(azar));
 const dia = (p: Partida) => (p.reloj ? Math.floor(p.reloj.segundos / 86400) + 1 : 1);
 const nivelGrupo = (p: Partida) => { const l = Object.values(p.personajes); return l.length ? Math.round(l.reduce((s, x) => s + x.nivel, 0) / l.length) : 1; };

@@ -41,6 +41,7 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
 {
   const m = mk(3);
   t(estadoManoDM(m.p).includes("palma abierta"), "hay línea cuando toca una señal");
+  { const u = mk(3); for (const q of Object.values(u.p.personajes)) delete q.ganchos; u.pj("Dora").ganchos = [{ texto: "busca a su hermana" }] as never; const s = u.M("senal"); t(!s.error && /hermana/.test(s.t), "con un solo gancho la señal también sale", s.t); }
   t(estadoManoDM(m.p, "## Hueso mayor\nCuando venga bien, suelta el rumor") === "", "no compite con los huesos");
   const r = m.M("senal");
   t(!r.error && /palma/i.test(m.avisos.at(-1) ?? ""), "la señal pública es la palma y el rumor", m.avisos.at(-1));

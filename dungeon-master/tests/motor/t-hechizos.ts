@@ -226,6 +226,7 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   dados(1); r = m.E("modificar_personaje", { nombre: "Mago", pv_cambio: -10 }); dados(null);
   t(!volando(m.p, "Ana") && /cae/.test(r.t), "si el que lanza pierde la concentración, cae", r.t);
 
+  m.p.jefes["Ogro"]!.pv = m.p.jefes["Ogro"]!.pv_max = 500; // que no muera antes del último golpe
   r = m.L("Agrandar", "Durin");
   r = m.golpe("Durin", "Ogro");
   t(/Agrandado/.test(r.t), "Agrandar: +1d4", r.t);
