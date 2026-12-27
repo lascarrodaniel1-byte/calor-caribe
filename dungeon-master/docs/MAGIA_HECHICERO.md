@@ -78,3 +78,4 @@ Datos en `src/hechizos_base.ts`, efectos en `src/hechizos.ts`. No cambian los 99
 
 **Lo que el motor no vigila.** El Silencio sagrado bloquea a los personajes y a los enemigos con oficio; las habilidades mágicas de una criatura del bestiario las decide el DM. Mano de mago y Prestidigitación son narrativos.
 
+**Conjurar agua** crea 40 litros (+40 por círculo de más) para lo que haga falta: sin objetivo o nombrando a los suyos, el grupo bebe y llena los odres; a quien arde o a un fuego, lo apaga; cualquier otra cosa (un pozo, una cuba, un hueco, una mancha) se llena, lava, empapa o inunda según lo que pidió el jugador. Admite varios a la vez.

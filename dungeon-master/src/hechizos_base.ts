@@ -28,7 +28,7 @@ export const HECHIZOS_NUEVOS: readonly Hechizo[] = [
   h("Mano de mago", "elemental", 0, "una mano de aire mueve o coge algo de hasta 4 kg a 9 m", "viento"),
   h("Prestidigitación", "mente", 0, "trucos menores: chispa, limpiar, templar, un sonido o un olor"),
   h("Reparar", "elemental", 0, "arregla un objeto roto o la corrosión del equipo del objetivo", "tierra"),
-  h("Conjurar agua", "elemental", 1, "el grupo bebe y llena sus odres, o apaga el fuego de los objetivos; cuesta tributo siempre", "agua"),
+  h("Conjurar agua", "elemental", 1, "crea 40 litros de agua limpia (+40 por círculo de más) para lo que haga falta: beber y llenar odres (sin objetivo), apagar un fuego, llenar un pozo o una cuba, lavar, empapar o inundar un hueco (objetivo: qué); siempre cuesta", "agua"),
   h("Caída de pluma", "elemental", 1, "10 min: el grupo (o los objetivos) no sufre daño por caídas", "viento"),
   h("Disfrazarse", "mente", 1, "1 h con otro aspecto: ventaja para hacerse pasar por otro"),
   h("Armadura de mago", "proteccion", 1, "8 h: sin armadura, CA 13 + DES"),

@@ -1580,7 +1580,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           }
         }
         if (nuevoEnClase && reglasClasesNuevas(partida) && esDruida(e) && e.hechizos?.length) { // hechizos elegidos en el formulario: se comprueban ANTES de gastar el don o guardar nada
-          const mal = new Set(e.hechizos.map((x) => x.toLowerCase())).size !== e.hechizos.length ? "No repitas hechizos." : errorHechizosDru({ nombre: e.nombre, nivel: e.nivel, magia: { hechizos: [] } } as unknown as Personaje, e.hechizos);
+          const mal = new Set(e.hechizos.map((x) => x.toLowerCase())).size !== e.hechizos.length ? "No repitas hechizos." : errorHechizosDru({ nombre: e.nombre, nivel: e.nivel, reglas_hechizos: partida.reglas_hechizos, magia: { hechizos: [] } } as unknown as Personaje, e.hechizos);
           if (mal) throw new Error(`${mal} Corrige «hechizos»: la ficha no se ha guardado.`);
         }
         // Subespecie: solo el Tritón la tiene. Volver a guardar la ficha sin ella conserva la que tenía (más abajo).

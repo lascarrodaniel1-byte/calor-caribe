@@ -2,7 +2,7 @@
 // Es el INVOCADOR de Velmora: llama a los espíritus de los elementos y a las bestias del páramo para que luchen a su lado. Su magia es MEDIA y solo ELEMENTAL
 // (fuego, rayo, hielo, viento, agua y tierra): un cupo corto de hechizos de una lista cerrada que paga con ESPACIOS DE CONJURO por círculo (sin tributo de magia); el núcleo son las invocaciones, que también gastan espacios. No es el Hechicero (único mago de escuelas
 // completas) ni ata restos de dioses (eso lo hace el Artificiero con sus reliquias). Reglas y propuestas a confirmar en docs/DRUIDA.md y BALANCE §44.
-import { nuevoDeLista, NUEVOS_DRUIDA } from "./hechizos_base.js";
+import { nuevoDeLista, NUEVOS_DRUIDA, reglasHechizos } from "./hechizos_base.js";
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
@@ -157,7 +157,7 @@ export const hechizosSabidosDru = (p: Personaje): string[] => (p.magia?.hechizos
 /** ¿Puede aprender estos? Devuelve el motivo del rechazo o null. */
 export function errorHechizosDru(p: Personaje, nuevos: string[]): string | null {
   const fuera = nuevos.filter((n) => !hechizoDru(n, p));
-  if (fuera.length) return `${p.nombre} es Druida: solo aprende hechizos elementales de su lista (${HECHIZOS_DRUIDA.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
+  if (fuera.length) return `${p.nombre} es Druida: solo aprende hechizos elementales de su lista (${[...HECHIZOS_DRUIDA.map((x) => x.nombre), ...(reglasHechizos(p) ? NUEVOS_DRUIDA : [])].join(", ")}); «${fuera.join(", ")}» no está.`;
   const alto = nuevos.filter((n) => hechizoDru(n, p)!.circulo > circuloMaxDru(p.nivel));
   if (alto.length) return `${p.nombre} (nivel ${p.nivel}) aún no llega al círculo de ${alto.join(", ")}: el círculo 2 llega en el nivel ${nvl(2)}, el 3 en el ${nvl(9)} y el 4 en el ${nvl(13)}.`;
   const suma = new Set([...hechizosSabidosDru(p).map(norm), ...nuevos.map((n) => norm(hechizoDru(n, p)!.nombre))]);
