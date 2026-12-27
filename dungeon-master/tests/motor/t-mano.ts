@@ -40,7 +40,7 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
 // ---------- ritmo y estado
 {
   const m = mk(3);
-  t(estadoManoDM(m.p).includes("señal"), "hay línea cuando toca una señal");
+  t(estadoManoDM(m.p).includes("palma abierta"), "hay línea cuando toca una señal");
   t(estadoManoDM(m.p, "## Hueso mayor\nCuando venga bien, suelta el rumor") === "", "no compite con los huesos");
   const r = m.M("senal");
   t(!r.error && /palma/i.test(m.avisos.at(-1) ?? ""), "la señal pública es la palma y el rumor", m.avisos.at(-1));
@@ -64,7 +64,7 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   m.E("pnj", { accion: "guardar", nombre: "Tomás el posadero", rol: "posadero", voz: "bajo", quiere: "paz", agenda: "cerrar pronto", saber: "vulgo", descripcion: "Gordo y amable." });
   const r = m.M("infiltrar", "Tomás el posadero");
   t(!r.error && !!r.t.match(/Tomás el posadero/) && !r.aviso, "un PNJ querido resulta ser de ellos, sin aviso", r.t);
-  t(/Tomás el posadero: de la Mano/.test(estadoParaDM(m.p)), "el DM lo sabe sin consultar la guía", estadoManoDM(m.p));
+  t(/Tomás el posadero es de la Mano.*Perdió/.test(estadoParaDM(m.p)), "el DM lo sabe sin consultar la guía", estadoManoDM(m.p));
   t(!/Mano/.test(m.p.pnjs!["Tomás el posadero"]?.rol ?? Object.values(m.p.pnjs!).find((x) => /Tomás/.test(x.nombre))!.rol ?? ""), "su rol no lo dice");
 }
 // ---------- Sala, jefa, límites
@@ -92,8 +92,14 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   for (let i = 0; i < 4; i++) { m.E("siguiente_asalto", {}); fijos(20); m.M("apagar", "Durin"); fijos(null); }
   m.E("siguiente_asalto", {});
   t(m.p.mano!.recuerdos === 0 && !!m.M("apagar", "Durin").error, "se le acaban los recuerdos", m.p.mano!.recuerdos);
-  const antes = j.pv; m.M("sacar"); m.E("siguiente_asalto", {});
+  const antes = j.pv; t(!!m.M("sacar").error, "sacarla exige decir cómo"); m.M("sacar", undefined, { como: "Korr la agarró y la arrastró hasta la puerta" }); m.E("siguiente_asalto", {});
   t(j.pv < antes, "fuera de la Sala se consume", [antes, j.pv]);
+  const alVolver = j.pv; m.M("regresa"); m.E("siguiente_asalto", {});
+  t(j.pv === alVolver && !!m.M("regresa").error, "si vuelve a entrar, deja de consumirse");
+  for (const [a, d] of [["imposicion_manos", { quien: "Dora", objetivo: "Durin", pv: 1 }], ["lanzar_hechizo", { lanzador: "Dora", nombre: "Bendición", tipo: "curacion", nivel: 1 }]] as const) t(/no hay magia divina|apagó/.test(m.E(a, d).t), `${a} no responde`, m.E(a, d).t);
+  t(!!m.M("devolver", "Un cualquiera").error, "un PNJ que nadie conoce no puede devolver el fuego");
+  m.E("pnj", { accion: "guardar", nombre: "Halla Pelo de Ceniza", rol: "berserker de Skandia", voz: "ronca", quiere: "descansar", agenda: "ninguna", saber: "vulgo", descripcion: "Vieja guerrera de mecha gris." });
+  t(!m.M("devolver", "Halla Pelo de Ceniza").error && !!m.M("devolver", "Halla Pelo de Ceniza").error, "un PNJ Berserker, una sola vez");
   t(!!m.M("dudar", undefined, { como: "le enseñaron la muñeca de la Sala" }).error, "dudar pide pistas y recuerdos");
 }
 // ---------- devolver el fuego

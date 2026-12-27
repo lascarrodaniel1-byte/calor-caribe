@@ -11,7 +11,7 @@ Creen que los dioses eran amos y que su muerte fue una liberación; reliquias, h
 - **Seis células** (dos por tierra) de una reserva de doce, cada una con quién es de día, qué perdió, qué hace, qué pista guarda y cómo se rompe. Los Cinco son fijos.
 
 ## Cómo se juega
-`consultar_reglas {tema: "mano"}` y `usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}`: `senal`, `atentado`, `celula`, `infiltrar` (un PNJ querido resulta ser de ellos), `romper`, `pista`, `convencer`, `sala`, `salir`, `jefa`, `apagar`, `sacar`, `dudar`, `devolver`, `fin`.
+`consultar_reglas {tema: "mano"}` y `usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}`: `senal`, `atentado`, `celula`, `infiltrar` (un PNJ querido resulta ser de ellos), `romper`, `pista`, `convencer`, `sala`, `salir`, `jefa`, `apagar`, `sacar` (con `mano.como`), `regresa`, `dudar`, `devolver`, `fin`.
 
 - **Ritmo:** como mucho una señal (o atentado) por tramo de niveles (1-4, 5-8, 9-12, 13-14, 15+). La línea del estado solo sale cuando toca y nunca a la vez que la de los huesos. Las células se abren desde el nivel 5.
 - **Centenario:** día 361 de la campaña (la misma fecha, un año después). Avisos a 90 y 30 días si la Mano ya se ha dejado ver. Si llegan tarde: apagón del rito y la magia divina a ratos en una tierra, y otra cada 90 días. No acaba la partida; vencerla lo revierte. El apagón lo narra el DM: el motor no lo aplica.

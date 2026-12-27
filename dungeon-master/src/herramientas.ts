@@ -56,7 +56,7 @@ import { accionVoto } from "./votos.js";
 import { ecoVoto } from "./votos_base.js";
 import { concurso } from "./compania.js";
 import { coronarLeyenda, registrarHazana } from "./leyenda.js";
-import { descanso, usarRecurso } from "./recursos.js";
+import { descanso, esDivino, usarRecurso } from "./recursos.js";
 import { USO_BRASA_CORTA } from "./razas_buffs.js";
 import { IDS_SUBESPECIE, RAZA_CON_SUBESPECIE, USO_DESTELLO, USO_PULSO } from "./subespecies.js";
 import { grabarRuna } from "./runas_forja.js";
@@ -1535,6 +1535,15 @@ function iniciativaDeSiempre() {
   return esquemas.iniciativa.extend({ pnj: z.array(viejo).optional() });
 }
 
+/** Mano Vacía: lo que viene de los dioses no responde en la Sala Sin Cielo ni a quien la Primera Mano apagó. */
+const ACCIONES_DIVINAS = ["lanzar_hechizo", "imposicion_manos", "guadana", "descarga", "sellar_alma", "liberar_alma", "hablar_con_muertos", "invocacion"];
+function exigirDivino(partida: Partida, nombre: string, entrada: unknown): void {
+  const d = entrada as { quien?: string; lanzador?: string; accion?: string } | null;
+  if (!ACCIONES_DIVINAS.includes(nombre) || d?.accion === "ver" || d?.accion === "despedir") return;
+  const q = Object.values(partida.personajes).find((x) => [x.nombre, x.jugador].some((n) => n && n.toLowerCase() === String(d?.quien ?? d?.lanzador ?? "").toLowerCase()));
+  if (q && esDivino(q) && (q.en_sala || q.condiciones.includes("apagado"))) throw new Error(`Eso no le responde a ${q.nombre}: ${q.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino (hasta un descanso largo)"}.`);
+}
+
 function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Resultado {
   if (!(nombre in esquemas)) return { contenido: `Herramienta desconocida: ${nombre}`, aviso: null, error: true };
   // Sin enemigos con oficio, iniciativa valida con el esquema de siempre (mismo error, byte a byte).
@@ -1545,6 +1554,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
   }
 
   try {
+    if (reglasMano(partida)) exigirDivino(partida, nombre, entrada);
     switch (nombre as Nombre) {
       case "tirar_dados": {
         const e = validado.data as z.infer<typeof esquemas.tirar_dados>;
@@ -2108,7 +2118,6 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "invocacion": {
         const e = validado.data as z.infer<typeof esquemas.invocacion>;
-        { const q = Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === String((entrada as { quien?: string; nombre_pj?: string }).quien ?? "").toLowerCase()); if (e.accion !== "ver" && q && (q.en_sala || q.condiciones.includes("apagado"))) throw new Error(`La guadaña de ${q.nombre} no responde: ${q.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino"}.`); }
         const texto = invocacion(partida, e);
         return { contenido: texto, aviso: e.accion === "ver" ? null : `💀 ${texto}` };
       }
@@ -2420,6 +2429,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const largo = !!contextoTurno && e.horas >= 6; // viajar avanza el reloj exactamente `horas` (ritmo y terreno solo cambian los km)
         if (largo) exigirCitaDeSalto(e.cita, `${e.horas} h`);
         const texto = viajar(partida, e);
+        if (!partida.combate) for (const q of Object.values(partida.personajes)) delete q.en_sala; // de viaje ya no están en la Sala
         return { contenido: largo ? `${texto}\n${avisoSustento(`${e.horas} h`)}` : texto, aviso: `🥾 ${texto.split("\n")[0]}` };
       }
       case "idioma": {

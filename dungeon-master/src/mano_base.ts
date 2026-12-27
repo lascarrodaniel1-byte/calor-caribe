@@ -10,7 +10,7 @@ export const reglasMano = (x?: { reglas_mano?: number }): boolean => (x?.reglas_
 export const SIGNO = "una palma abierta pintada con ceniza";
 export const RUMOR = "Dicen que hay quien deja una palma de ceniza donde antes se rezaba.";
 
-export const LINEA_CATALOGO_MANO = '- usar_recurso, la Mano Vacía: recurso "Mano Vacía" (opcion senal|atentado|celula|infiltrar|romper|pista|convencer|sala|salir|jefa|apagar|sacar|dudar|devolver|fin). Antes, consultar_reglas {tema: "mano"}.';
+export const LINEA_CATALOGO_MANO = '- usar_recurso, la Mano Vacía: recurso "Mano Vacía" (opcion senal|atentado|celula|infiltrar|romper|pista|convencer|sala|salir|jefa|apagar|sacar|regresa|dudar|devolver|fin). Antes, consultar_reglas {tema: "mano"}.';
 
 export type TierraMano = "Velmora" | "Califato" | "Skandia";
 
@@ -133,6 +133,8 @@ export interface EstadoMano {
   plazo_visto?: number;
   vencida?: boolean;
   pendiente?: { quien: string };
+  /** El PNJ Berserker que ya devolvió su fuego (uno por partida). */
+  pnj_fuego?: string;
 }
 
 export function sortearMano(azar: (n: number) => number): EstadoMano {

@@ -212,10 +212,18 @@ function apagar(partida: Partida, h: EstadoMano, objetivo: string | undefined): 
   const t = `🖐️ La anciana toca a ${p.nombre}: ${s.texto}. ${dano} de daño${s.exito ? "" : algo ? "; lo divino que lleva se apaga (votos, reliquias, Deuda y Ceniza), hasta un descanso largo" : ""}. ${resto}`.trim();
   return { texto: `${t}\nLe cuesta un recuerdo (quedan ${h.recuerdos}): ${olvido}. Que se le note.`, aviso: t };
 }
-function sacar(partida: Partida, h: EstadoMano): Salida {
-  if (!jefa(partida)) throw new Error("No está en escena.");
-  h.fuera ??= 0;
-  return { texto: "La han sacado de la Sala: desde ahora, cada asalto pierde fuerza (el programa lo aplica en siguiente_asalto) y en una hora muere. Volverá a entrar si puede (empujar, arrastrar, cerrar el paso).", aviso: "Al cruzar la puerta, a la anciana se le echan encima los años." };
+function sacar(partida: Partida, h: EstadoMano, como: string | undefined): Salida {
+  const j = jefa(partida);
+  if (!j || j[1].pv <= 0) throw new Error("La Primera Mano no está en pie en escena.");
+  if (h.fuera !== undefined) throw new Error("Ya está fuera. Si consigue volver a entrar: opcion «regresa».");
+  if (!como || como.trim().length < 12) throw new Error("Sacarla cuesta: pide maniobras (agarrar, empujar) o un plan que funcione, asalto a asalto hasta la puerta, y di cómo lo han logrado (mano: {como: …}).");
+  h.fuera = 0;
+  return { texto: "La han sacado de la Sala: desde ahora, cada asalto pierde fuerza (el programa lo aplica en siguiente_asalto) y en una hora muere. Hará lo que sea por volver a entrar: tienen que cerrarle el paso. Si lo consigue: opcion «regresa».", aviso: "Al cruzar la puerta, a la anciana se le echan encima los años." };
+}
+function regresa(partida: Partida, h: EstadoMano): Salida {
+  if (h.fuera === undefined || !jefa(partida)) throw new Error("No está fuera de la Sala.");
+  delete h.fuera;
+  return { texto: "Vuelve a estar dentro: deja de consumirse (lo perdido no lo recupera).", aviso: "La anciana cruza la puerta de vuelta y respira." };
 }
 /** Cada asalto fuera de la Sala. */
 export function consumirJefa(partida: Partida): string[] {
@@ -244,6 +252,11 @@ function devolver(partida: Partida, h: EstadoMano, d: DatosMano, ctx: CtxMano): 
   const j = jefa(partida);
   if (!j || j[1].pv <= 0 || !p.en_sala) throw new Error("El fuego solo vuelve dentro de la Sala, con la Primera Mano delante y en pie.");
   const quien = esPnj ? d.objetivo! : p.nombre;
+  if (esPnj) {
+    if (!Object.values(partida.pnjs ?? {}).some((x) => igual(x.nombre, quien))) throw new Error(`«${quien}» no es un PNJ guardado: solo puede ser un Berserker que la mesa ya conozca (guárdalo con pnj).`);
+    if (h.pnj_fuego) throw new Error(`${h.pnj_fuego} ya devolvió el suyo: solo un PNJ puede hacerlo.`);
+    h.pnj_fuego = quien;
+  }
   if (!esPnj) {
     const no = puedeActuar({ tipo: "pj", nombre: p.nombre, p });
     if (no) throw new Error(`${no}.`);
@@ -297,7 +310,7 @@ El plan (solo la cúpula): en el Centenario, apagar con el cuerpo de Æsir lo ú
 ${textoPlazo(partida)}
 No escribas el plan, lo de Æsir ni quién es de la Mano en premisas, objetivos, roles de PNJ ni nada que vea la mesa hasta que lo hayan oído en escena.
 Ritmo: como mucho una señal por tramo (niveles 1-4, 5-8, 9-12, 13-14, 15+). No compite con arcos ni huesos. Se puede combatir, infiltrarse, dividirlos contando el plan o unirse. Chocan con la Inquisición, los Juramentados, los Segadores y quien busque el Hueso Mayor (quieren destruirlo).
-Acciones (usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}): senal, atentado, celula (objetivo: id), infiltrar (objetivo: PNJ querido; mano.celula), romper (objetivo: id; mano.como), pista, convencer (objetivo: ${LOS_CINCO.map((c) => c.id).join("/")}; mano.como), sala, salir, jefa, apagar (objetivo: PJ), sacar, dudar (mano.como), devolver (objetivo: Berserker; mano.confirmar y cita), fin (mano.como).
+Acciones (usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}): senal, atentado, celula (objetivo: id), infiltrar (objetivo: PNJ querido; mano.celula), romper (objetivo: id; mano.como), pista, convencer (objetivo: ${LOS_CINCO.map((c) => c.id).join("/")}; mano.como), sala, salir, jefa, apagar (objetivo: PJ), sacar (mano.como: exige maniobras), regresa, dudar (mano.como), devolver (objetivo: Berserker; mano.confirmar y cita), fin (mano.como).
 
 ## Quién mató a los dioses, ESTA partida (no lo digas; que las pistas lleven)
 ${respuesta(h).verdad}
@@ -317,21 +330,25 @@ ${LOS_CINCO.map((c) => `- ${c.nombre} [${c.id}]: ${c.quien}. Quiere ${c.quiere}.
 ${h.celulas.map((id) => fichaCelula(h, celula(id))).join("\n")}${g.length ? `\n\n## A quién puede tocar (ataduras y ganchos de los PJ)\n- ${g.join("\n- ")}` : ""}`;
 }
 
-/** Una línea (≤200) para el estado del DM, solo cuando viene al caso. `huesos`: la línea de huesos de este turno (no competir). */
+/** Unas líneas (≤300; con un PNJ infiltrado, lo suyo) para el estado del DM, solo cuando viene al caso. `huesos`: la línea de huesos de este turno (no competir). */
 export function estadoManoDM(partida: Partida, huesos = ""): string {
   const h = partida.mano;
   if (!reglasMano(partida) || !h || h.vencida || !Object.keys(partida.personajes).length) return "";
   const linea = (t: string) => `## Mano Vacía (secreto del DM)\n${t}`.slice(0, 200);
-  if (Object.values(partida.personajes).some((p) => p.en_sala)) return linea("En la Sala Sin Cielo: sin magia divina. Antes de narrar: consultar_reglas mano.");
+  if (Object.values(partida.personajes).some((p) => p.en_sala)) return linea("En la Sala Sin Cielo: sin magia divina (al irse: opcion «salir»). Antes de narrar: consultar_reglas mano.");
   // Quien ya es de la Mano: sin esto el DM no lo sabría al sacarlo a escena y le inventaría otra historia.
-  const dentro = Object.entries(h.infiltrados ?? {}).filter(([id]) => !h.rotas?.includes(id)).map(([, n]) => n);
-  if (dentro.length) return linea(`${dentro.join(" y ")}: de la Mano, sin que el grupo lo sepa. Antes de narrar sobre ${dentro.length > 1 ? "ellos" : "esa persona"}: consultar_reglas mano.`);
+  // Lo esencial va aquí mismo: con solo «consulta la guía», el DM de verdad no la abría y contaba otra cosa.
+  const dentro = Object.entries(h.infiltrados ?? {}).filter(([id]) => !h.rotas?.includes(id));
+  if (dentro.length) return `## Mano Vacía (secreto del DM: esto MANDA sobre cualquier otra explicación)\n${dentro.map(([id, n]) => {
+    const c = celula(id);
+    return `- ${n} es de la Mano Vacía, el grupo secreto que ataca lo que queda de los dioses y firma con ${SIGNO}; el grupo no lo sabe. Perdió ${c.perdio}. Para ellos ${c.hace}. Si lo descubren, que mienta, tema o lo cuente según eso; se rompe así: ${c.rompe}.`;
+  }).join("\n")}\nMás: consultar_reglas mano.`;
   const e = etapaPlazo(dia(partida));
   if (h.senales && e > (h.plazo_visto ?? 0)) return linea(e >= 3 ? "Pasó el Centenario: hay apagón. consultar_reglas mano y que se note." : "Se acerca el Centenario: consultar_reglas mano y que se oiga.");
   // Los huesos van primero; la invitación a soltar su rumor solo manda en los primeros niveles (si no, taparía a la Mano para siempre).
   const hayOtra = !!huesos && (tramoDeNivel(nivelGrupo(partida)) === 1 || !/rumor/i.test(huesos));
   if (hayOtra || partida.combate || nivelGrupo(partida) < 2 || h.senales?.[String(tramoDeNivel(nivelGrupo(partida)))] !== undefined) return "";
-  return linea("Cuando venga bien (sin forzar), una señal: usar_recurso {recurso: \"Mano Vacía\", opcion: \"senal\"} o \"atentado\".");
+  return `## Mano Vacía (secreto del DM)\nSi sale un templo, un rito, sal o un incendio, puede ser cosa suya: que quede ${SIGNO} en un muro, sin explicarla. Regístralo con usar_recurso {recurso: "Mano Vacía", opcion: "senal"} o "atentado" (una sola vez en este tramo).`;
 }
 
 // ---------------------------------------------------------------- entrada
@@ -354,10 +371,11 @@ export function accionMano(partida: Partida, d: DatosMano, ctx: CtxMano): Salida
     case "salir": return salir(partida);
     case "jefa": return sacarJefa(partida, h, x.grupo);
     case "apagar": return apagar(partida, h, d.objetivo);
-    case "sacar": return sacar(partida, h);
+    case "sacar": return sacar(partida, h, x.como);
+    case "regresa": return regresa(partida, h);
     case "dudar": return dudar(partida, h, x.como);
     case "devolver": return devolver(partida, h, d, ctx);
     case "fin": return fin(partida, h, x.como);
   }
-  throw new Error("Opción de la Mano no válida: senal, atentado, celula, infiltrar, romper, pista, convencer, sala, salir, jefa, apagar, sacar, dudar, devolver o fin (consultar_reglas mano).");
+  throw new Error("Opción de la Mano no válida: senal, atentado, celula, infiltrar, romper, pista, convencer, sala, salir, jefa, apagar, sacar, regresa, dudar, devolver o fin (consultar_reglas mano).");
 }
