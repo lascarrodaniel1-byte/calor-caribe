@@ -7,6 +7,7 @@ import type { Plantilla } from "./encuentros.js";
 import { tierraDeRegion, type Tierra } from "./mapa.js";
 
 export const reglasManoMundo = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 2;
+export const reglasManoGrande = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 3;
 
 export const R_CALIFATO = "Califato zhalsemenida";
 export const R_SKANDIA = "Islas del norte (Skandia)";
@@ -37,6 +38,14 @@ export interface Golpe {
 export interface Previsto { tipo: TipoGolpe; tierra: Tierra; lugar: string; region: string }
 export interface Rival { id: string; nombre: string; aliado: boolean; dia: number }
 
+/** Ataque mayor con cuenta atrás (mano_grande.ts). */
+export interface GranGolpe {
+  tierra: Tierra; region: string; lugar: string; blanco: string; plan: string; senales: [string, string]; debil: string; efectos: TipoGolpe[]; siPasa: string;
+  dia: number;
+  /** Lo que sabe el grupo: 1 el blanco, 2 la fecha, 3 el punto débil. */
+  indicios: number;
+}
+
 export interface EstadoMundo {
   /** −4 (la han frenado mucho) a +4 (la han dejado crecer). */
   fuerza: number;
@@ -57,6 +66,13 @@ export interface EstadoMundo {
   rival?: Rival;
   /** Carteles a los que ya se les puso un cazador detrás. */
   rivales: string[];
+  /** Golpes cerrados desde el último grande. */
+  cerrados?: number;
+  grande?: GranGolpe;
+  ultimoGrande?: number;
+  grandesVistos?: string[];
+  /** Gran golpe que nadie evitó: sus efectos en la región. */
+  secuelaGrande?: { efectos: TipoGolpe[]; tierra: Tierra; region: string; lugar: string; hasta: number; texto: string };
   /** Mandan gente a por el grupo hasta este día. */
   represalia?: number;
 }
@@ -66,6 +82,8 @@ export const FUERZA_MAX = 4;
 export const PV_POR_FUERZA = 0.0125;
 export const RECARGO = 1.3;
 
+export const sumaFuerza = (m: EstadoMundo, d: number): void => { m.fuerza = Math.max(-FUERZA_MAX, Math.min(FUERZA_MAX, m.fuerza + d)); };
+export const nivelGrupo = (p: Partida): number => { const l = Object.values(p.personajes); return l.length ? Math.round(l.reduce((s, x) => s + x.nivel, 0) / l.length) : 1; };
 export const mundoVacio = (): EstadoMundo => ({ fuerza: 0, carteles: {}, rivales: [] });
 export function normalizarMundo(p: Partida): void {
   const m = p.mano?.mundo;
@@ -87,7 +105,8 @@ export interface Efecto { tipo: TipoGolpe; region: string; tierra: Tierra; lugar
 export function efectos(p: Partida): Efecto[] {
   const m = reglasManoMundo(p) && !p.mano?.vencida ? p.mano?.mundo : undefined;
   if (!m) return [];
-  return [m.golpe, m.secuela && diaMundo(p) < m.secuela.hasta ? m.secuela : undefined].filter((x): x is NonNullable<typeof x> => !!x);
+  const g = m.secuelaGrande && diaMundo(p) < m.secuelaGrande.hasta ? m.secuelaGrande : undefined;
+  return [...(g ? g.efectos.map((tipo) => ({ ...g, tipo })) : []), m.golpe, m.secuela && diaMundo(p) < m.secuela.hasta ? m.secuela : undefined].filter((x): x is NonNullable<typeof x> => !!x);
 }
 // La región puede venir abreviada («Ciénagas», «Califato»).
 const hay = (p: Partida, tipo: TipoGolpe, region: string) => norm(region).length > 3 && efectos(p).some((e) => e.tipo === tipo && norm(e.region).includes(norm(region)));

@@ -7,9 +7,10 @@ import { nvl } from "./niveles.js";
 import { anotarSuceso } from "./repaso.js";
 import { buscadosVacio, estadoCartel, normalizarBuscados, tablonDe } from "./buscados.js";
 import { CELULAS } from "./mano_base.js";
+import { avanzarGrande, evitarGrande, grandeActivo, indicioGrande, lanzarGrande, lineasGrande, puedeGrande, textoGrande, tocaGrande } from "./mano_grande.js";
 import {
-  CARTELES_MANO, FUERZA_MAX, NIVEL_CARTEL, R_CALIFATO, R_SKANDIA, TIPOS_GOLPE, cartelMano, diaMundo, efectos, enElLugar, lugarActual, mundoVacio,
-  normalizarMundo, reglasManoMundo, textoEfecto, tierraAqui,
+  CARTELES_MANO, NIVEL_CARTEL, R_CALIFATO, R_SKANDIA, TIPOS_GOLPE, cartelMano, diaMundo, efectos, enElLugar, lugarActual, mundoVacio, nivelGrupo,
+  normalizarMundo, reglasManoGrande, reglasManoMundo, sumaFuerza, textoEfecto, tierraAqui,
   type CartelMano, type EstadoMundo, type Previsto, type TipoGolpe,
 } from "./mano_mundo_base.js";
 
@@ -19,14 +20,12 @@ const uno = <T>(l: readonly T[]): T => l[azar(l.length)]!;
 /** Sin repetir lo último mientras haya otra cosa. */
 const otro = <T>(l: readonly T[], ultimo: T | undefined): T => { const r = l.filter((x) => x !== ultimo); return uno(r.length ? r : l); };
 const entre = (a: number, b: number) => a + azar(b - a + 1);
-const nivelGrupo = (p: Partida) => { const l = Object.values(p.personajes); return l.length ? Math.round(l.reduce((s, x) => s + x.nivel, 0) / l.length) : 1; };
 export function mundoDe(p: Partida): EstadoMundo {
   const h = p.mano!;
   h.mundo ??= mundoVacio();
   normalizarMundo(p);
   return h.mundo;
 }
-const fuerza = (m: EstadoMundo, d: number) => { m.fuerza = Math.max(-FUERZA_MAX, Math.min(FUERZA_MAX, m.fuerza + d)); };
 const activo = (p: Partida) => reglasManoMundo(p) && !!p.mano && !p.mano.vencida && Object.keys(p.personajes).length > 0;
 
 // ---------------------------------------------------------------- el golpe
@@ -127,12 +126,13 @@ function cerrar(p: Partida, m: EstadoMundo): void {
   const g = m.golpe!;
   m.ultimo = { tipo: g.tipo, lugar: g.lugar };
   delete m.golpe;
+  if (reglasManoGrande(p)) m.cerrados = (m.cerrados ?? 0) + 1;
   m.proximo = diaMundo(p) + entre(14, 21);
 }
 function frenado(p: Partida, m: EstadoMundo): void {
   const g = m.golpe!;
   cerrar(p, m);
-  fuerza(m, -1);
+  sumaFuerza(m, -1);
   m.represalia = diaMundo(p) + 20;
   anotarSuceso(p, `Se frenó un golpe de la palma de ceniza en ${g.lugar}`);
 }
@@ -178,22 +178,23 @@ export function avanzarMundo(p: Partida): string[] {
   m.visto = hoy;
   if (m.proximo === undefined) { m.proximo = hoy + entre(4, 7); m.cartelDia = hoy + entre(1, 3); return []; }
   const g = m.golpe;
+  const gordo = grandeActivo(p, m) ? avanzarGrande(p, m) : [];
   if (g && hoy >= g.vence) {
     g.paso++;
     g.vence = hoy + entre(4, 6);
     if (g.paso >= g.sucesos.length) {
       cerrar(p, m);
-      fuerza(m, 1);
+      sumaFuerza(m, 1);
       m.secuela = { tipo: g.tipo, tierra: g.tierra, region: g.region, lugar: g.lugar, hasta: m.proximo! };
     }
-  } else if (!g && hoy >= m.proximo) lanzar(p, m);
+  } else if (!g && !m.grande && hoy >= m.proximo) (tocaGrande(p, m) ? lanzarGrande : lanzar)(p, m);
   if (m.cartelDia !== undefined && hoy >= m.cartelDia) {
     const aqui = tierraAqui(p)!;
     const l = publicables(p, m, aqui);
     if (l.length) publicar(p, m, uno(l));
     m.cartelDia = hoy + entre(6, 10);
   }
-  return rivales(p, m);
+  return [...gordo, ...rivales(p, m)];
 }
 
 // ---------------------------------------------------------------- descanso y prisioneros
@@ -215,10 +216,11 @@ export function alEntregar(p: Partida, id: string, vivo: boolean): string {
     out.push(`Mandaba en ${m.golpe.lugar}: sin esa cabeza el golpe se deshace y se levantan sus efectos.`);
     frenado(p, m);
   }
-  if (vivo) {
+  if (vivo && grandeActivo(p, m) && m.grande!.indicios < 3) out.push(`El preso conoce el gran golpe. ${indicioGrande(p, m, "interrogan al preso entregado").texto}`);
+  else if (vivo) {
     const h = p.mano!;
     const celulas = nivelGrupo(p) >= nvl(3) ? h.celulas.filter((c) => !h.rotas?.includes(c)) : [];
-    const dato = otro(DATOS.filter((d) => (d !== "celula" || celulas.length) && (d !== "golpe" || !m.golpe)), m.ultimoDato as (typeof DATOS)[number] | undefined);
+    const dato = otro(DATOS.filter((d) => (d !== "celula" || celulas.length) && (d !== "golpe" || (!m.golpe && !m.grande))), m.ultimoDato as (typeof DATOS)[number] | undefined);
     m.ultimoDato = dato;
     if (dato === "golpe") {
       m.previsto ??= sortearPrevisto(p, m);
@@ -239,6 +241,7 @@ const FORMAS_DE_FRENAR = ["fuerza", "negociar", "infiltrar", "rescatar"];
 
 export function textoGolpe(p: Partida): string {
   const m = mundoDe(p), g = m.golpe;
+  if (grandeActivo(p, m)) return `${textoGrande(p, m.grande!)}\n${REGENTES}`;
   if (!g) return `No hay ningún golpe en marcha${m.secuela && diaMundo(p) < m.secuela.hasta ? ` (quedó sin frenar lo de ${m.secuela.lugar}: ${textoEfecto(m.secuela.tipo)})` : ""}.`;
   return `${NOMBRE_TIPO[g.tipo]} en ${g.lugar} (${g.region}). Quieren ${g.quieren}. Manda: ${g.manda}.
 Cómo se enteran: ${g.entera}.
@@ -250,11 +253,13 @@ ${REGENTES}`;
 
 export function frenarGolpe(p: Partida, objetivo: string | undefined, como: string | undefined): { texto: string; aviso: string } {
   const m = mundoDe(p), g = m.golpe;
-  if (!g) throw new Error("No hay ningún golpe en marcha que frenar.");
+  const x = grandeActivo(p, m) ?? g;
+  if (!x) throw new Error("No hay ningún golpe en marcha que frenar.");
   const forma = (objetivo ?? "").trim().toLowerCase();
   if (!FORMAS_DE_FRENAR.includes(forma)) throw new Error(`Di cómo se frena (objetivo: ${FORMAS_DE_FRENAR.join(", ")}).`);
   if (!como || como.trim().length < 12) throw new Error("Di qué han hecho en la escena (mano: {como: …}): no se frena solo.");
-  if (tierraAqui(p) && tierraAqui(p) !== g.tierra) throw new Error(`El grupo no está en ${g.tierra}: desde aquí no puede frenar lo de ${g.lugar}.`);
+  if (tierraAqui(p) && tierraAqui(p) !== x.tierra) throw new Error(`El grupo no está en ${x.tierra}: desde aquí no puede frenar lo de ${x.lugar}.`);
+  if (!g || m.grande) return evitarGrande(p, m, forma);
   frenado(p, m);
   return {
     texto: `Frenado el golpe de ${g.lugar} (${forma}). Se levantan sus efectos. Los de la palma lo saben: en las próximas semanas pueden ir a por el grupo (el sorteo de encuentro lo tiene en cuenta). El siguiente golpe tardará.${g.dilema ? " Cuenta qué pasa con la gente que vivía mejor con ellos." : ""}`,
@@ -269,6 +274,8 @@ export function lineasGolpe(p: Partida, corto: boolean): string {
   if (!activo(p)) return "";
   const m = p.mano!.mundo;
   if (!m) return "";
+  const grande = lineasGrande(p, m, corto);
+  if (grande && (m.grande || !m.golpe)) return grande; // la secuela del grande no tapa un golpe nuevo
   const titulo = "## La palma de ceniza (golpe; nadie sabe quién hay detrás)\n";
   const g = m.golpe;
   if (!g) {
@@ -281,10 +288,10 @@ export function lineasGolpe(p: Partida, corto: boolean): string {
   if (tierraAqui(p) !== g.tierra) return `${titulo}Lejos: ${resumen.charAt(0).toLowerCase()}${resumen.slice(1)}. Puede llegar como noticia: ${g.entera}.`;
   return `${titulo}${resumen}: quieren ${g.quieren}. Manda ${g.manda}. Que se enteren así: ${g.entera}.
 Si nadie lo frena, el día ${g.vence} ${g.sucesos[g.paso]}. Mientras, ${textoEfecto(g.tipo)}.${g.dilema ? ` ${g.dilema}` : ""}
-Si lo frenan: usar_recurso {recurso: "Mano Vacía", opcion: "frenar", objetivo: "fuerza|negociar|infiltrar|rescatar", mano: {como}}.`;
+Si lo frenan: usar_recurso {recurso: "Mano Vacía", opcion: "frenar", objetivo: "fuerza|negociar|infiltrar|rescatar", mano: {como}}.${puedeGrande(p, m) ? ` Si la historia pide algo mucho mayor: opcion "gran_golpe", objetivo: la ciudad o tierra (mano.como: tu plan).` : ""}`;
 }
 
 export const guiaMundo = (p: Partida): string => `## En el mundo (público: la gente conoce la palma de ceniza y la teme, la admira o la culpa de todo)
 ${textoGolpe(p)}
 Perseguidores, que chocan entre sí: la Llama (detiene inocentes), agentes del Califa (la sal), jarls (venganza por Æsir), mercaderes con escolta y recompensa propia, cazarrecompensas rivales${mundoDe(p).rival ? ` (ahora ${mundoDe(p).rival!.nombre}, ${mundoDe(p).rival!.aliado ? "buscará pactar" : "va a adelantarse"}, tras ${mundoDe(p).rival!.id})` : ""}. Carteles: herramienta buscados.
-Fuerza de la Mano: ${mundoDe(p).fuerza} (−4 a +4; frenar la baja, ignorar la sube y la Primera Mano aguanta más).`;
+${reglasManoGrande(p) ? `Gran golpe: cuando la historia lo pida (un enemigo lo anuncia, los golpes van a más, la mesa lo busca), opcion «gran_golpe» {objetivo: ciudad o tierra; mano.como: tu propio plan, si quieres uno distinto}: ataque mayor con cuenta atrás en Aldenmar, el Califato o Skandia; la misión es evitarlo. Si no lo usas, llega solo tras varios golpes. No es el Centenario.\n` : ""}Fuerza de la Mano: ${mundoDe(p).fuerza} (−4 a +4; frenar la baja, ignorar la sube y la Primera Mano aguanta más).`;

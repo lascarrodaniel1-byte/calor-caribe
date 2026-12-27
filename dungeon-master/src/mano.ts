@@ -16,8 +16,9 @@ import {
   CELULAS, DIA_CENTENARIO, LOS_CINCO, PLAZO_APAGON, RECUERDOS, RESPUESTAS, RUMOR, SALAS, SIGNO, etapaPlazo, reglasMano, sortearMano, tramoDeNivel,
   type Celula, type EstadoMano, type TierraMano,
 } from "./mano_base.js";
-import { PV_POR_FUERZA, reglasManoMundo } from "./mano_mundo_base.js";
-import { frenarGolpe, guiaMundo, lineasGolpe, textoGolpe } from "./mano_mundo.js";
+import { PV_POR_FUERZA, reglasManoGrande, reglasManoMundo } from "./mano_mundo_base.js";
+import { indicioGrande, organizarGrande } from "./mano_grande.js";
+import { frenarGolpe, guiaMundo, lineasGolpe, mundoDe, textoGolpe } from "./mano_mundo.js";
 
 export interface ExtraMano { celula?: string; como?: string; confirmar?: boolean; cita?: string; grupo?: number }
 export interface DatosMano { quien: string; recurso?: string; opcion?: string; objetivo?: string; mano?: ExtraMano }
@@ -374,6 +375,10 @@ export function accionMano(partida: Partida, d: DatosMano, ctx: CtxMano): Salida
   if (h.vencida && op !== "salir") throw new Error("La Mano Vacía ya está deshecha.");
   if (reglasManoMundo(partida)) {
     if (op === "golpe") return { texto: textoGolpe(partida), aviso: null };
+    if (reglasManoGrande(partida)) {
+      if (/^gran.?golpe$/.test(op)) return { texto: organizarGrande(partida, mundoDe(partida), d.objetivo, x.como), aviso: null };
+      if (op === "indicio") return indicioGrande(partida, mundoDe(partida), x.como);
+    }
     if (op === "frenar") return frenarGolpe(partida, d.objetivo, x.como);
   }
   switch (op) {

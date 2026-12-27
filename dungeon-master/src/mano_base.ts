@@ -4,7 +4,7 @@
 import { nvl } from "./niveles.js";
 import type { EstadoMundo } from "./mano_mundo_base.js";
 
-export const VERSION_REGLAS_MANO = 2; // 2: la Mano en el mundo (src/mano_mundo_base.ts)
+export const VERSION_REGLAS_MANO = 3; // 2: la Mano en el mundo (src/mano_mundo_base.ts); 3: el gran golpe (src/mano_grande.ts)
 export const reglasMano = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 1;
 
 /** Lo único público. */

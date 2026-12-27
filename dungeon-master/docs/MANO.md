@@ -67,3 +67,12 @@ Doce (M01-M12; detalle en docs/BUSCADOS.md). Entregar al que manda un golpe lo f
 ### Comprobado con un DM de verdad
 Tres escenas a nivel 7: enterarse de una caravana secuestrada, frenar un pueblo tomado negociando y mirar el tablón de Skandia. En la primera pasada el DM se inventó el cartel de Skandia (y un jarl): por eso `lineaBuscados` lleva hasta tres carteles de la palma del lugar en el estado, y al pasar por un sitio con tablón ya hay uno puesto. Con eso usó el cartel, su firma y `aceptar`.
 Ritmo medido (30 campañas de 120 días, en Velmora): 4 golpes cada 120 días, alguno activo el 43 % de los días, 9 % de los encuentros son de la palma.
+
+## El gran golpe (`reglas_mano` 3; `src/mano_grande.ts`)
+Un ataque mayor con cuenta atrás (12 a 18 días) cuya misión es evitarlo. No es el Centenario ni lo adelanta.
+- **Quién lo lanza:** el DM cuando la historia lo pide, `opcion: "gran_golpe"` con `objetivo` (ciudad, tierra o id de un blanco) y, si quiere el suyo, `mano.como` con el plan. Si no lo usa, llega solo tras tres golpes pequeños cerrados. Desde nivel 5, uno a la vez, nunca junto a un golpe pequeño y con 45 días entre uno y otro.
+- **Blancos:** tres en Aldenmar (catedral, reserva de sal, Casa de Registros), dos en el Califato (oasis, flota de la sal) y uno en Skandia (asamblea de los jarls). No se repiten mientras quede otro en esa tierra.
+- **Indicios:** `opcion: "indicio"` con `mano.como`; tres: blanco, fecha y punto débil. Un buscado de la palma entregado vivo da uno.
+- **Evitarlo:** `frenar`, con al menos un indicio o estando allí el día señalado. Con menos de dos indicios se evita, pero algo se pierde (lo cuenta el DM). Fuerza −2, pago sugerido de 100 po por nivel y 30 días de represalia.
+- **Si pasa el día:** ocurre. Fuerza +2 y 40 días de efectos en la región (dos de los de los golpes pequeños). Aviso público.
+- Solo narrado: las señales, quién cree al grupo, lo que se pierde y las consecuencias políticas.
