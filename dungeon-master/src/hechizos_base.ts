@@ -102,7 +102,7 @@ const igual = (a: string, b: string) => norm(a) === norm(b);
 const activos = (p: Partida, hz: string, quien: string): ConjuroActivo | undefined => p.conjuros?.find((k) => k.h === hz && k.a.some((x) => igual(x, quien)));
 
 /** Vuelo (también lo usará la Forma salvaje): quién está en el aire. */
-export const volando = (p: Partida, quien: string): boolean => !!activos(p, "Volar", quien);
+export const volando = (p: Partida, quien: string): boolean => !!activos(p, "Volar", quien) || Object.values(p.personajes ?? {}).some((x) => igual(x.nombre, quien) && !!x.forma?.vuela && x.forma.pv > 0);
 export const conPluma = (p: Partida, quien: string): boolean => !!activos(p, "Caída de pluma", quien);
 export const confundido = (p: Partida, quien: string): boolean => !!activos(p, "Confundir", quien);
 export const acelerado = (p: Partida, quien: string): number => (activos(p, "Acelerar", quien) ? 1 : 0);

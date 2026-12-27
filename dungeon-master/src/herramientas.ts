@@ -64,6 +64,8 @@ import { ajustarMagiaCantor, CLASE_CANTOR, errorPericias, errorSecretos, fijarPa
 import { rasgoConObjetivoCantor } from "./bardo.js";
 import { accionArtificiero, pasarAsaltoTorreta, rasgoConObjetivoArtificiero } from "./artificiero.js";
 import { rasgoConObjetivoDruida } from "./druida.js";
+import { revisarFormas } from "./forma.js";
+import { reglasForma } from "./forma_base.js";
 import { prepararHechizo, revisarConjuros, soltar } from "./hechizos.js";
 import { hechizoNuevo, reglasHechizos, silenciado } from "./hechizos_base.js";
 import { ajustarMagiaDruida, errorHechizosDru, esDruida, hechizoDru } from "./druida_base.js";
@@ -1491,6 +1493,13 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     const conj = revisarConjuros(partida, segundos, nombre === "siguiente_asalto");
     if (conj.length) { r.contenido += `\n${conj.join("\n")}`; r.aviso = [r.aviso, ...conj].filter(Boolean).join("\n"); }
   }
+  if (reglasForma(partida)) { // Forma salvaje: PV de la forma, olvido y descanso
+    const d = entrada as { tipo?: string; quienes?: string[]; dias?: number; personajes?: string[] } | null;
+    const descansa = nombre === "descanso" ? { largo: d?.tipo === "largo", quienes: d?.quienes } : nombre === "pasar_tiempo" ? { largo: true, quienes: d?.personajes } : undefined;
+    const segundos = nombre === "siguiente_asalto" ? 6 : partida.reloj && segAntes !== undefined ? partida.reloj.segundos - segAntes : 0;
+    const formas = revisarFormas(partida, segundos, descansa);
+    if (formas.length) { r.contenido += `\n${formas.join("\n")}`; r.aviso = [r.aviso, ...formas.map((x) => x.split("\n")[0])].filter(Boolean).join("\n"); }
+  }
   const monturas = revisarMonturas(partida); // si cae la montura, el jinete cae con ella
   if (monturas.length) { r.contenido += `\n${monturas.join("\n")}`; r.aviso = [r.aviso, ...monturas.map((m) => `🐎 ${m.split("\n")[0]}`)].filter(Boolean).join("\n"); }
   sucesoDeHerramienta(partida, nombre, entrada, r.contenido, r.aviso ?? undefined); // el libro de sucesos
@@ -1614,13 +1623,14 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["forma", "forma_seg", "dano_forma", "armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rs = nuevoPj ? partida.reglas_subclases : previo?.reglas_subclases; if (rs) p.reglas_subclases = rs; else delete p.reglas_subclases; } // subclases del Flagelante: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rg = nuevoPj ? partida.reglas_segador : previo?.reglas_segador; if (rg) p.reglas_segador = rg; else delete p.reglas_segador; } // Segador: igual, el personaje hereda el interruptor de SU partida al crearse
         { const rf = nuevoPj ? partida.reglas_fuerza : previo?.reglas_fuerza; if (rf) p.reglas_fuerza = rf; else delete p.reglas_fuerza; }
+        { const rm = nuevoPj ? partida.reglas_forma : previo?.reglas_forma; if (rm) p.reglas_forma = rm; else delete p.reglas_forma; } // Forma salvaje: hereda el interruptor de SU partida
         { const rh = nuevoPj ? partida.reglas_hechizos : previo?.reglas_hechizos; if (rh) { p.reglas_hechizos = rh; sincronizarGrimorio(p); } else delete p.reglas_hechizos; } // hechizos nuevos: hereda el interruptor de SU partida // Fuerza mermada: igual, el personaje hereda el interruptor de SU partida al crearse
         if (!nuevoPj && previo) {
           for (const k of ["mermada", "sangre_asaltos", "debil_activo", "debil_marca", "merma_vista", "drena_marca"] as const) if (previo[k] !== undefined) (p as unknown as Record<string, unknown>)[k] = previo[k];

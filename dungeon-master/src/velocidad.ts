@@ -54,7 +54,8 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     if (vuela !== undefined && vuela > v) { v = vuela; motivos.push(`vuela a ${vuela} m`); } // un volador se mueve a su velocidad de vuelo
     else if (vuela === undefined && anda === undefined && nada === undefined) v = BASE;
   }
-  if (volando(partida, c.nombre) && v < 18) { v = 18; motivos.push("vuela a 18 m (Volar)"); }
+  if (c.tipo === "pj" && c.p.forma) { v = c.p.forma.vel; nada = undefined; motivos.length = 0; motivos.push(`forma de ${c.p.forma.nombre.toLowerCase()}: ${v} m`); }
+  else if (volando(partida, c.nombre) && v < 18) { v = 18; motivos.push("vuela a 18 m (Volar)"); }
   const enAgua = estaEnAgua(conds) || estaSumergido(conds);
   if (enAgua) {
     if (esAcuatico(c) || conds.some((x) => /nadador/i.test(x))) { if (nada !== undefined) { v = nada; motivos.push(`nada a ${nada} m`); } }

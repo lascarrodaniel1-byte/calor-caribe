@@ -98,6 +98,7 @@ function enInventario(p: Personaje, nombre: string): string | undefined {
 
 /** CA real: la de la ficha (que cuenta el escudo si lo lleva) menos 2 si el escudo no está en una mano, más 1 con el estilo Defensa. */
 export function caEfectiva(p: Personaje): number {
+  if (p.forma && p.forma.pv > 0) return p.forma.ca; // Forma salvaje: el equipo se funde con el animal
   let ca = p.ca, escudoRestado = false;
   if (p.manos) {
     const tieneEscudo = p.inventario.some((x) => esEscudo(x));

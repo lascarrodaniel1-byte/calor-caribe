@@ -4,7 +4,9 @@
 import type { Partida, Personaje } from "./estado.js";
 import type { PnjCombate } from "./combate.js";
 import { tirar } from "./dados.js";
-import { RECURSOS_CLASE, type DefRecurso } from "./recursos.js";
+import { RECURSOS_CLASE, RECURSOS_DINAMICOS, type DefRecurso } from "./recursos.js";
+import { formaSalvaje } from "./forma.js";
+import { NIVEL_FORMA, R_FORMA, R_FORMA_GRATIS, reglasForma } from "./forma_base.js";
 import { efectos } from "./condiciones.js";
 import {
   AJUSTE, CLASE_DRUIDA, cdDruida, COSTE_BESTIA, COSTE_ESPIRITU, curaSavia, esDruida, espaciosDru, espaciosExtraDru, estadisticas, FORMAS, formaDe, gastarEspaciosDru, maxActivos, MAX_MESA, NIVEL_DILUVIO, NIVEL_MAREA, nombreEspacio, R_BESTIA, R_DILUVIO, R_ESPIRITU, R_MAREA, R_SAVIA, usosSavia, type TipoInvocacion,
@@ -33,6 +35,11 @@ const DEFS: DefRecurso[] = [
   { nombre: R_DILUVIO, desde: NIVEL_DILUVIO, max: () => 1, recarga: "largo", efecto: (p) => `${p.nombre} llama al diluvio.` },
 ];
 RECURSOS_CLASE[CLASE_DRUIDA] = DEFS;
+// Forma salvaje (solo personajes de partidas con `reglas_forma`): sin reserva propia (gasta espacios) y una forma de explorar gratis por descanso.
+RECURSOS_DINAMICOS.push((p) => (esDruida(p) && reglasForma(p) && p.nivel >= NIVEL_FORMA ? [
+  { nombre: R_FORMA, desde: 1, max: () => 99, recarga: "largo", gastaEspacios: true, efecto: () => "" },
+  { nombre: R_FORMA_GRATIS, desde: 1, max: () => 1, recarga: "corto", automatico: "Forma salvaje (rata, gato, cuervo o ciervo)", efecto: () => "" },
+] : []));
 
 /** Marea y Diluvio (rasgos de nivel alto): el mismo motor que el hechizo del catálogo, sin espacio, sin tirada de lanzamiento ni precio. */
 function rasgoAgua(partida: Partida, p: Personaje, nombre: string): string {
@@ -45,6 +52,7 @@ function rasgoAgua(partida: Partida, p: Personaje, nombre: string): string {
 /** Gancho de usar_recurso para las llamadas y Tejer savia (lanza un Error, y por tanto no gasta el uso, si algo no vale). */
 export function rasgoConObjetivoDruida(partida: Partida, p: Personaje, recurso: string, objetivo: string | undefined, opcion: string | undefined): string | undefined {
   if (!esDruida(p)) return undefined;
+  if (recurso === R_FORMA) return formaSalvaje(partida, p, opcion, objetivo);
   if (recurso === R_ESPIRITU) return llamar(partida, p, "espiritu", opcion ?? objetivo);
   if (recurso === R_BESTIA) return llamar(partida, p, "bestia", opcion ?? objetivo);
   if (recurso === R_SAVIA) return tejerSavia(partida, p, objetivo);

@@ -34,6 +34,26 @@ Sustituye a la idea del «Invocador / Ligador de Ascuas» (ese nombre queda desc
 
 Cada forma ajusta PV, CA y daño (tierra y jabalí, más duros; rayo y halcón, frágiles; el rayo ataca a distancia). Los espíritus son inmunes a su elemento y no tienen nervios; sus golpes pueden dejar estados por tipo de daño (quemado, ralentizado) con la CD del Druida (8 + competencia + SAB).
 
+## Forma salvaje (`reglas_forma`; solo partidas nuevas)
+
+El Druida se vuelve animal. Se pide con `usar_recurso {quien, recurso: "Forma salvaje", opcion}`.
+
+| Nivel | Formas | Pelean |
+|---|---|---|
+| 3 | rata, gato, cuervo (vuela), ciervo | no: explorar, colarse, huir |
+| 5 | lobo, jabalí | sí |
+| 9 | oso, serpiente gigante, águila gigante (vuela) | sí |
+| 13 | la bestia grande de la región (camello de guerra, oso blanco, uro del Velo…) | sí |
+
+- **Coste:** un espacio de conjuro; la primera forma de explorar entre descansos es gratis. Transformarse gasta la acción; volver es libre.
+- **PV propios.** Lo que daña a la forma no toca al Druida; **el daño que sobra pasa a él**. A 0 PV de la forma vuelve a ser quien era, con los PV que tenía. Si volaba, cae (9 m).
+- **Equipo:** se funde con la forma; no cuenta su armadura (la CA es la del animal) ni puede usar objetos hasta volver.
+- **No habla ni lanza hechizos ni usa otros rasgos.** No puede tener a la vez una bestia o un espíritu llamados (en ningún orden).
+- **Concentración ya iniciada:** se mantiene. El daño a la forma también obliga a la salvación de CON.
+- **Condiciones** (veneno, derribado, miedo…): siguen en él, dentro y fuera de la forma.
+- **Fin del combate:** sigue siendo animal. **Descansar** (corto, largo o varios días) lo devuelve.
+- **El olvido** (así murió Velia): a las 4 h acumuladas como animal, desventaja en pruebas de INT; a las 8 h, en INT y CAR. Se ve en la ficha. Nunca se pierde el control del personaje: el programa no decide por el jugador. Lo cura que **alguien le diga su nombre** (`opcion: "recordar", objetivo: quién`) y cada descanso largo quita 4 h.
+
 ## Hechizos nuevos (en `src/magia.ts`, escuela elemental; los puede aprender cualquier lanzador elemental)
 | Hechizo | Círculo | Dados | Efecto |
 |---|---|---|---|

@@ -1,6 +1,7 @@
 // Rasgos de clase con usos limitados (Segundo aliento, Acción súbita…): el programa lleva cuántos usos quedan y
 // los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. El LARGO devuelve todos los PV y la mitad de los dados de golpe;
 // en el CORTO se gastan dados de golpe (dadosgolpe.ts). Ninguno detiene una hemorragia ni cura heridas de lectura; el reposo por días es pasar_tiempo.
+import { R_FORMA } from "./forma_base.js";
 import { nvl } from "./niveles.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -170,6 +171,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   const sello = selloDe(p.sellos, r.def.nombre);
   if (sello) throw new Error(`${p.nombre} tiene sellada su ${r.def.nombre} (su alma está en manos de ${sello.por}): no puede usarla hasta que la liberen.`);
   if (efectos(p.condiciones).incapacitado) throw new Error(`${p.nombre} está incapacitado: no puede usar ${r.def.nombre}.`);
+  if (p.forma && r.def.nombre !== R_FORMA) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: transformado no usa ${r.def.nombre}.`);
   if (r.def.automatico) throw new Error(`${r.def.nombre} no se gasta con usar_recurso: el programa lo gasta solo al usarlo con ${r.def.automatico}.`);
   if (!r.def.gastaEspacios && r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${r.def.nombre} (0/${r.max}); lo recupera con un ${r.def.recarga === "corto" ? "descanso corto o largo" : "descanso largo"}.`);
   // Acción adicional: solo una por asalto en combate.

@@ -520,6 +520,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
   const quieto = motivoNoActua(p);
   if (quieto) throw new Error(`${quieto}: no puede lanzar hechizos.`);
   if (p.condiciones.some((c) => /^sin voz/i.test(c))) throw new Error(`${p.nombre} se ha quedado sin voz (el aliento): no puede lanzar hechizos durante un minuto.`);
+  if (p.forma) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: un animal no habla ni lanza hechizos (usar_recurso Forma salvaje, opcion «volver»).`);
   if (!m || m.maestria === "profano") return `${p.nombre} no sabe magia: necesita un maestro, un grimorio o un objeto que la contenga.`;
   if (p.clase === "Caballero Juramentado") {
     if (!p.juramento) return `${p.nombre} aún no ha jurado: su poder viene del juramento.`;

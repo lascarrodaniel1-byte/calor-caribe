@@ -84,11 +84,20 @@ export const AJUSTE_SEGADOR = { quemarCura: "2d8", quemarGolpe: "2d8", hambrient
 
 /** PV temporales (Cosecha amarga): absorben el daño antes que los PV. Solo existen en el Segador de una partida nueva. */
 export function absorberTemporales(p: Personaje, dano: number): { resto: number; texto: string } {
+  // Forma salvaje: primero los PV del animal; lo que sobra pasa al Druida.
+  let forma = "";
+  if (p.forma && p.forma.pv > 0 && dano > 0) {
+    const para = Math.min(dano, p.forma.pv);
+    p.forma.pv -= para;
+    p.dano_forma = (p.dano_forma ?? 0) + para;
+    dano -= para;
+    forma = `🐾 La forma de ${p.forma.nombre.toLowerCase()} recibe ${para} (le quedan ${p.forma.pv}/${p.forma.pv_max}${dano ? `; los ${dano} que sobran pasan a ${p.nombre}` : ""}).`;
+  }
   const t = p.pv_temp ?? 0;
-  if (dano <= 0 || t <= 0) return { resto: dano, texto: "" };
+  if (dano <= 0 || t <= 0) return { resto: dano, texto: forma };
   const toma = Math.min(dano, t);
   if (t > toma) p.pv_temp = t - toma; else delete p.pv_temp;
-  return { resto: dano - toma, texto: `🦴 PV temporales de ${p.nombre}: absorben ${toma} (quedan ${p.pv_temp ?? 0}).` };
+  return { resto: dano - toma, texto: [forma, `🦴 PV temporales de ${p.nombre}: absorben ${toma} (quedan ${p.pv_temp ?? 0}).`].filter(Boolean).join(" ") };
 }
 
 /** Resta daño a los PV gastando antes los temporales. `resto` es lo que llegó a los PV (lo que cuenta para caer o morir). */

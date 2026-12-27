@@ -16,6 +16,7 @@ import { textoSegador, VERSION_REGLAS_SEGADOR, type AlmaSellada, type Sello } fr
 import { textoBarbero } from "./barbero_base.js";
 import { textoCantor, type Inspiracion, type Himno } from "./bardo_base.js";
 import { textoDruida } from "./druida_base.js";
+import { textoForma, VERSION_REGLAS_FORMA, type FormaActiva } from "./forma_base.js";
 import { textoArtificiero, type Automata, type Infusion, type Torreta } from "./artificiero_base.js";
 import { caEfectiva, textoManos } from "./manos.js";
 import type { Juramento } from "./juramento_base.js";
@@ -70,6 +71,11 @@ export interface Personaje {
   reglas_hechizos?: number;
   /** Armadura de mago y Respirar bajo el agua, mientras duran. */
   armadura_mago?: boolean;
+  /** Forma salvaje: el animal que es ahora, lo que lleva siéndolo sin que le recuerden quién es y el daño que ha parado la forma. */
+  reglas_forma?: number;
+  forma?: FormaActiva;
+  forma_seg?: number;
+  dano_forma?: number;
   respira_conjuro?: boolean;
   nombre: string;
   jugador?: string;
@@ -294,6 +300,8 @@ export interface Partida {
   reglas_huesos?: number;
   /** Treinta hechizos más (hechizos_base.ts); solo partidas nuevas. */
   reglas_hechizos?: number;
+  /** Forma salvaje del Druida (forma_base.ts); solo partidas nuevas. */
+  reglas_forma?: number;
   /** Conjuros que duran (reglas_hechizos). */
   conjuros?: ConjuroActivo[];
   /** Segundo del reloj en que murió cada uno (Ancla de alma). */
@@ -371,7 +379,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -508,6 +516,7 @@ export function fichaTexto(p: Personaje): string {
     textoCantor(p),
     textoArtificiero(p),
     textoDruida(p),
+    textoForma(p),
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),
     (() => { const b = armaduraBloqueaFuria(p); return b ? `  ${avisoFichaFuria(b)}` : ""; })(),

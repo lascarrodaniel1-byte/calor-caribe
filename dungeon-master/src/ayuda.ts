@@ -23,6 +23,7 @@ import { IDIOMAS } from "./idiomas.js";
 import { IDIOMAS_NOMBRES } from "./idiomas_base.js";
 import { artesDe, ESTILOS, maestria, NOMBRE_MAESTRIA } from "./estilos.js";
 import { nvl } from "./niveles.js";
+import { AYUDA_FORMA, R_FORMA, R_FORMA_GRATIS } from "./forma_base.js";
 import { AYUDA_DRUIDA, esDruida } from "./druida_base.js";
 import { AYUDA_ARTIFICIERO, esArtificiero } from "./artificiero_base.js";
 import { ayudaSegador, segadorNuevo } from "./segador_base.js";
@@ -209,6 +210,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
       return d ? { titulo: d.nombre, cuerpo: [d.efecto + ".", `Requisito: ${d.requisito.atributos.map((a) => a.toUpperCase()).join(" o ")} ${d.requisito.minimo}${d.requisito.clase ? `, solo ${d.requisito.clase}` : ""}.`] } : { titulo: nombre, cuerpo: ["Dote sin descripción."] };
     }
     case "recurso": {
+      if (nombre === R_FORMA || nombre === R_FORMA_GRATIS) return { titulo: nombre, cuerpo: [AYUDA_FORMA, p.gastados?.[R_FORMA_GRATIS] ? "La forma de explorar gratis ya está gastada hasta que descanses." : "Tienes una forma de explorar gratis."] };
       const r = recursosDe(p).find((x) => x.def.nombre === nombre);
       return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && ayudaSegador(p)[nombre] ? [ayudaSegador(p)[nombre]] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
     }

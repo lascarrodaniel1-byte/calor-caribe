@@ -3,6 +3,7 @@
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
 import { estadoHuesosDM, guiaHuesos } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
+import { GUIA_FORMA, reglasForma } from "./forma_base.js";
 import { guiaHechizos, reglasHechizos, textoConjuros } from "./hechizos_base.js";
 import { lineaEnemigo } from "./enemigos.js";
 import { REGLAS_ENEMIGOS, reglasEnemigos } from "./enemigos_base.js";
@@ -119,6 +120,7 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   if (reglasEnemigos(p) && t === "combate") return `${consultarReglas("combate")}\n\n${REGLAS_ENEMIGOS}`;
   if (reglasEnemigos(p) && t === "accion" && n === "iniciativa") { const h = herramientas.find((x) => x.name === n)!; return `${h.name}: ${h.description}\nEsquema: ${JSON.stringify(h.input_schema)}`; }
   if (reglasHuesos(p) && t === "huesos") return guiaHuesos(p);
+  if (reglasForma(p) && t === "clase" && n.includes("druida")) return `${consultarReglas("clase", String(nombre))}\n\n${GUIA_FORMA}`;
   if (reglasHechizos(p) && t === "magia") return `${consultarReglas("magia")}\n\n${guiaHechizos()}`;
   if (t === "notas") return p.notas_mundo.length ? p.notas_mundo.map((x) => `- ${x}`).join("\n") : "Sin notas todavía.";
   if (t === "pnj") {
@@ -314,7 +316,7 @@ export function hayArtes(p: Partida): boolean {
 export function mesaParaPrompt(p: Partida, sinFicha: boolean): { clases?: string[]; mesa: ContextoMesa } {
   const fichas = Object.values(p.personajes ?? {});
   const clases = (!fichas.length || sinFicha) && !OPTIMIZACION_USO.creacionTipica ? undefined : [...new Set(fichas.map((f) => f.clase))];
-  return { clases, mesa: { ...(reglasAtaduras(p) ? { ataduras: true } : {}), ...(reglasEnemigos(p) ? { enemigos: true } : {}), ...(reglasHuesos(p) ? { huesos: true } : {}), ...(reglasHechizos(p) ? { hechizos: true } : {}), artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
+  return { clases, mesa: { ...(reglasAtaduras(p) ? { ataduras: true } : {}), ...(reglasEnemigos(p) ? { enemigos: true } : {}), ...(reglasHuesos(p) ? { huesos: true } : {}), ...(reglasHechizos(p) ? { hechizos: true } : {}), ...(reglasForma(p) && fichas.some((f) => f.clase === "Druida") ? { forma: true } : {}), artes: hayArtes(p), situaciones: OPTIMIZACION_USO.situacionesEnFinal ? [] : situacionesDeMesa(p), accionesActivas: OPTIMIZACION_USO.situacionesEnFinal ? [] : accionesActivas(p) } };
 }
 
 /** El percentil `q` (0-1) de una lista ya ordenada de menor a mayor (el más cercano por arriba). */

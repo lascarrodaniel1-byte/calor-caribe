@@ -888,6 +888,7 @@
           <li>La magia es rara y siempre cobra un precio: calor, aliento, sangre, cordura o años de vida. El Hechicero es el único mago de verdad: estudió en una escuela de hechicería (enseñan los tipos de magia con licencia de la Inquisición y entran nobles, ricos y quien nace con el don; la magia negra, de sombra y necromancia, no tiene licencia: quien la practica es un hereje), domina un tipo de magia —fuego, hielo, viento, agua, tierra, oscuridad, luz…— y aprende hasta tres con el nivel. Antes de crear a cada personaje, el DM tira un d20 para ver si nace con un don arcano: un 19 es el don físico (un cuerpo prodigioso) y un 20, el don mágico (al Draconiano nunca le toca el mágico). Con el don mágico, el Hechicero domina todos los tipos y comprende cualquier hechizo con solo verlo. Un guerrero solo sabe magia si nace con el don mágico (es raro) o si llega a élite y la aprende en la historia; el Mercenario con don la despierta al subir de nivel. Los catalizadores (como la Piedra de brasa) y el bastón del hechicero absorben parte del precio.</li>
           <li>Otras clases tienen magia propia, más corta: el Druida invoca, el Artificiero infunde objetos, el Cantor de Pira aprende unos pocos hechizos prestados al crecer y el Segador paga sus poderes con una Deuda. Lo ves en su vista previa.</li>
           <li>La curación divina deja <strong>Ceniza</strong>: vetas grises, frío y sueños raros. Con mucha, los muertos te tratan como a uno de los suyos.</li>
+          <li id="guia-forma" hidden><strong>Forma salvaje</strong> (Druida): desde el nivel 3 puedes volverte rata, gato, cuervo o ciervo (no pelean; la primera vez entre descansos es gratis, luego cuesta un espacio de conjuro); desde el 5, lobo o jabalí; desde el 9, oso, serpiente o águila gigante; desde el 13, la gran bestia de la tierra donde estés. El animal tiene sus propios puntos de golpe y lo que sobre te lo llevas tú. No hablas ni lanzas hechizos, y para volver basta decirlo. Cuidado: tras muchas horas como animal se te empieza a olvidar quién eres, hasta que alguien te diga tu nombre.</li>
           <li id="guia-huesos" hidden><strong>Huesos de dioses</strong>: las astillas guardan poder. Di que <strong>quemas</strong> una para repetir una prueba o un ataque que acabas de fallar (no vale contra los poderes de una criatura), para que tu próximo golpe que acierte sea mágico y haga 2d6 radiante más, o para levantar a un caído a tu lado con 1 PV (una por persona y combate; se gasta). O pide que un Artificiero, un Enano de Karak-Dûm o un herrero la <strong>engarce</strong> en un arma, armadura o amuleto: queda para siempre y sale en tu ficha. Una se lleva bien; con dos empiezas a oír cosas. Usarlas y cargarlas llama la atención de quien las busca. Y corre un rumor sobre un hueso mayor.</li>
         </ul>
       </div>
@@ -1134,6 +1135,7 @@
     const hayAlgo = turnos.length || turnoVivo || pendientes.length || privados.length;
     $("vacio").hidden = !!hayAlgo;
     $("guia-huesos").hidden = !partida?.reglas_huesos;
+    $("guia-forma").hidden = !partida?.reglas_forma;
     registro.querySelectorAll(".dinamico").forEach((n) => n.remove());
     const frag = document.createDocumentFragment();
     const vigentes = new Set();
@@ -1948,6 +1950,19 @@
         });
         if (i < todas.length - 1) d.append(document.createTextNode("\n"));
       });
+      if (p.forma) { // Forma salvaje: botón para volver (escribe la acción; el jugador la envía)
+        const f = p.forma, t = document.createElement("p"); t.className = "nota forma-actual";
+        t.textContent = `🐾 ${f.nombre}: PV de la forma ${f.pv}/${f.pv_max} · CA ${f.ca} · ${f.vel} m${f.vuela ? " volando" : ""}. No habla ni lanza hechizos.`;
+        d.append(t);
+        const v = document.createElement("button"); v.type = "button"; v.className = "chip"; v.textContent = "🐾 Volver a ser yo";
+        v.addEventListener("click", () => { $("accion").value = "Vuelvo a ser yo (dejo la forma de " + p.forma.nombre.toLowerCase() + ")."; $("accion").focus(); });
+        d.append(v);
+      }
+      if ((p.forma_seg || 0) >= 4 * 3600) {
+        const o = document.createElement("p"); o.className = "nota";
+        o.textContent = "🕯 Se le está olvidando quién es: que alguien le diga su nombre.";
+        d.append(o);
+      }
       // Medidores de hambre y sed: cuánto llevas sin comer y sin beber frente a lo que aguantas.
       const sus = V.sustentoDe(partida, p);
       if (sus && !(p.condiciones || []).includes("muerto")) {

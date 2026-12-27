@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { olvidoEnPrueba } from "./forma_base.js";
 import { ventajaConjuro } from "./hechizos_base.js";
 import { oyeVoces, PENA_VOCES } from "./huesos_base.js";
 import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, reglasRazasNuevas } from "./razas_reglas.js";
@@ -153,7 +154,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
     return { texto: `🎲 ${pj.nombre}: ${s.texto}${bcS.bono ? ` [${bcS.texto}]` : ""} — ${d.motivo} (${s.exito ? "ÉXITO" : "FALLO"}, ${s.margen >= 0 ? "+" : ""}${s.margen})`, exito: s.exito };
   }
   const efP = efectos(pj.condiciones);
-  const hayD = !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)) || !!desventajaPorArmadura(pj, hab, attr); // huesos que crujen (Segador, Deuda 5+)
+  const hayD = olvidoEnPrueba(pj, attr) || !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)) || !!desventajaPorArmadura(pj, hab, attr); // huesos que crujen (Segador, Deuda 5+)
   const ley = pj.leyenda?.coronada && d.conoce_su_nombre && ((hab === "persuasion" && pj.leyenda.tono !== "infamia") || (hab === "intimidacion" && pj.leyenda.tono !== "gloria"));
   const motivoT = sinTildes(d.motivo ?? "");
   const razasNuevas = pj.raza === RAZA_VARG && reglasRazasNuevas(pj);
@@ -163,7 +164,9 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
   const ventajaArt = ventajaArtificiero(pj, hab, motivoT) ?? (lenteDeVigia(pj, hab, motivoT) ? "Lente de vigía (infusión)" : null); // oficio de ingeniero de reliquias y lente infundida
   const ventajaDru = ventajaDruida(pj, hab, motivoT); // oficio del páramo: rastrear, hierbas y animales
-  const ventajaConj = ventajaConjuro(partida, pj, hab, attr === "fue", motivoT);
+  if (pj.forma && ["persuasion", "engano", "interpretacion"].includes(hab ?? "")) throw new Error(`${pj.nombre} es ${pj.forma.nombre.toLowerCase()}: un animal no habla.`);
+  const ventajaForma = pj.forma && ((hab === "sigilo" && ["rata", "gato"].includes(pj.forma.id)) || (hab === "percepcion" && pj.forma.id === "cuervo")) ? `Forma de ${pj.forma.nombre.toLowerCase()}` : null;
+  const ventajaConj = ventajaForma ?? ventajaConjuro(partida, pj, hab, attr === "fue", motivoT);
   const ventajaDote = !!ventajaConj || ventajaRaza || !!ventajaArt || !!ventajaDru || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));

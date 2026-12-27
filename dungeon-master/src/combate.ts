@@ -977,6 +977,15 @@ function ataqueInvocado(partida: Partida, d: DatosAtaque): DatosAtaque | null {
   return { ...d, arma: inv.ataque, dano: inv.dano, tipo_dano: (d.tipo_dano ?? inv.tipoDano) as DatosAtaque["tipo_dano"], a_distancia: !!inv.distancia, bono_arma: 0, ...(inv.sinEstado ? { sin_estado: true } : { cd_estado: inv.cd }) };
 }
 
+/** Forma salvaje: el Druida pelea con las armas del animal (su bono, daño y tipo); las de explorar no pelean. */
+function ataqueEnForma(partida: Partida, d: DatosAtaque): DatosAtaque | null {
+  const p = Object.values(partida.personajes).find((x) => igual(x.nombre, d.atacante));
+  if (!p?.forma) return null;
+  const f = p.forma;
+  if (!f.ataque) throw new Error(`${p.nombre} es ${f.nombre.toLowerCase()}: esa forma no pelea (puede huir, explorar o volver).`);
+  return { ...d, arma: f.ataque, dano: f.dano, tipo_dano: f.tipoDano as DatosAtaque["tipo_dano"], a_distancia: false, atributo: "fue", bono_arma: 0 };
+}
+
 /** Bando a grandes rasgos: los personajes jugadores por un lado; criaturas y PNJ por el otro. */
 /** Armas que llegan a quien vuela bajo. */
 const ARMA_CON_ALCANCE = /lanza|alabarda|\bpica\b|guada[ñn]a|l[aá]tigo|cadena|alcance/i;
@@ -1079,6 +1088,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (racial) d = racial;
   const invocado = ataqueInvocado(partida, d);
   if (invocado) d = invocado;
+  const animal = ataqueEnForma(partida, d);
+  if (animal) d = animal;
   if (d.dano && !/^[0-9dD+\-\s]+$/.test(d.dano)) throw new Error(`Daño no válido «${d.dano}»: usa solo dados y números, como «1d8+3» o «2d6+4+1d6» (el tipo de daño va en tipo_dano, no en el texto).`);
   const at = localizar(partida, d.atacante);
   exigirAccionDisponible(partida, d, at); // antes de cualquier efecto (la Muralla gasta reacciones): si se excede, se rechaza sin tocar nada
@@ -1137,6 +1148,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const extraTemple = distancia ? tp.distancia : tp.cuerpo;
     const extraClase = distancia ? estilo.distancia : estilo.cuerpo;
     bono = mAttr + comp + of.golpe + extraTemple + extraClase + (d.bono_arma ?? 0);
+    if (at.p.forma) bono = at.p.forma.bono!; // Forma salvaje: el del animal
     desglose.push(`${attr.toUpperCase()} ${signo(mAttr)}`, `competencia ${signo(comp)}`);
     if (of.golpe) desglose.push(`${vet} ${signo(of.golpe)}`);
     if (extraTemple) desglose.push(`raza ${signo(extraTemple)}`);

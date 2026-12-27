@@ -2,6 +2,7 @@
 // Es el INVOCADOR de Velmora: llama a los espíritus de los elementos y a las bestias del páramo para que luchen a su lado. Su magia es MEDIA y solo ELEMENTAL
 // (fuego, rayo, hielo, viento, agua y tierra): un cupo corto de hechizos de una lista cerrada que paga con ESPACIOS DE CONJURO por círculo (sin tributo de magia); el núcleo son las invocaciones, que también gastan espacios. No es el Hechicero (único mago de escuelas
 // completas) ni ata restos de dioses (eso lo hace el Artificiero con sus reliquias). Reglas y propuestas a confirmar en docs/DRUIDA.md y BALANCE §44.
+import { NIVEL_FORMA, R_FORMA, reglasForma } from "./forma_base.js";
 import { nuevoDeLista, NUEVOS_DRUIDA } from "./hechizos_base.js";
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
@@ -185,7 +186,7 @@ export const AYUDA_DRUIDA: Record<string, string> = {
 export function textoDruida(p: Personaje): string {
   if (!esDruida(p)) return "";
   const nv = (n: number) => p.nivel >= n;
-  const rasgos = [`${R_ESPIRITU} (${COSTE_ESPIRITU} espacios)`, `${R_BESTIA} (${COSTE_BESTIA})`, "Mando de invocados", R_SAVIA, "Espacios de conjuro", "Magia elemental", nv(nvl(NIVEL_MAREA)) ? R_MAREA : "", nv(nvl(NIVEL_DILUVIO)) ? R_DILUVIO : "", espaciosExtraDru(p) ? "Don arcano (+2 espacios)" : ""].filter(Boolean);
+  const rasgos = [`${R_ESPIRITU} (${COSTE_ESPIRITU} espacios)`, `${R_BESTIA} (${COSTE_BESTIA})`, reglasForma(p) && nv(NIVEL_FORMA) ? R_FORMA : "", "Mando de invocados", R_SAVIA, "Espacios de conjuro", "Magia elemental", nv(nvl(NIVEL_MAREA)) ? R_MAREA : "", nv(nvl(NIVEL_DILUVIO)) ? R_DILUVIO : "", espaciosExtraDru(p) ? "Don arcano (+2 espacios)" : ""].filter(Boolean);
   const conocidos = hechizosSabidosDru(p).map((h) => `${h} (${hechizoDru(h, p)!.circulo === 0 ? "truco" : `c${hechizoDru(h, p)!.circulo}`})`);
   return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez · espacios ${espaciosLibresDru(p).map((l, i) => `c${i + 1} ${l}/${espaciosDru(p.nivel, espaciosExtraDru(p))[i]}`).join(" ")} · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}
   🌿 Rasgos: ${rasgos.join(" · ")}

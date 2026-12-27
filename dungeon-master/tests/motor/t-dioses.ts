@@ -126,7 +126,7 @@ const salidas = (version: number) => {
   t(frio("yorr") === frio("nombre") - 2, "Yorr: −2 al daño de frío", [frio("nombre"), frio("yorr")]);
   const muerte = (dios: Dios) => { const { E, ana, con, txt } = mk(); con(dios); ana.pv = 0; return txt(E("salvacion_muerte", { quien: "Ana" })); };
   const s = muerte("sehra"), sn = muerte("nombre");
-  t(/ventaja/i.test(s) && !/ventaja/i.test(sn), "Sehra: ventaja contra la muerte", [s, sn]);
+  t(/ventaja|descartado/i.test(s) && !/ventaja|descartado/i.test(sn), "Sehra: ventaja contra la muerte", [s, sn]); // con un 20 natural el texto no dice «ventaja», solo el dado descartado
   const mente = (dios: Dios, motivo: string) => { const { E, con, txt } = mk(); con(dios); return txt(E("prueba", { quien: "Ana", tipo: "salvacion", atributo: "sab", cd: 12, motivo })); };
   t(/Astilla de Velia/.test(mente("velia", "resistir el hechizo que hechiza")) && /Astilla de Velia/.test(mente("velia", "no caer dormida por el sueño")), "Velia: ventaja contra lo que entra en la cabeza", mente("velia", "no caer dormida por el sueño"));
   t(!/Velia/.test(mente("velia", "saltar el foso")) && !/Velia/.test(mente("nombre", "resistir un hechizo")), "Velia: solo contra la mente y solo con ella");

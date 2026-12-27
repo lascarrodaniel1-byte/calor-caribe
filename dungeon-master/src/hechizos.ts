@@ -19,9 +19,10 @@ import { volando, type ConjuroActivo } from "./hechizos_base.js";
 const ALTURA_VUELO = 9;
 const MIN = 60, HORA = 3600;
 
-const pvDe = (c: Combatiente): number | undefined => (c.tipo === "pj" ? c.p.pv : c.tipo === "criatura" ? c.j.pv : c.n.pv);
+/** PV para saber si alguien recibió daño (lo que para una Forma salvaje también cuenta). */
+const pvDe = (c: Combatiente): number | undefined => (c.tipo === "pj" ? c.p.pv - (c.p.dano_forma ?? 0) : c.tipo === "criatura" ? c.j.pv : c.n.pv);
 const buscaC = (partida: Partida, n: string): Combatiente | undefined => { try { return localizar(partida, n); } catch { return undefined; } };
-const vivo = (c: Combatiente) => (pvDe(c) ?? 1) > 0 && !condsDe(c).includes("muerto");
+const vivo = (c: Combatiente) => (c.tipo === "pj" ? c.p.pv : pvDe(c) ?? 1) > 0 && !condsDe(c).includes("muerto");
 const esEnemigo = (c: Combatiente) => c.tipo === "criatura" || (c.tipo === "pnj" && !c.n.aliado);
 const esJefe = (c: Combatiente) => c.tipo === "criatura" && (c.j.definicion.categoria === "jefe" || !!c.j.definicion.regente || !!c.j.definicion.tarasca || c.j.definicion.rasgos.some((r) => /acciones legendarias/i.test(r)));
 const grupo = (partida: Partida) => Object.values(partida.personajes).filter((p) => !p.condiciones.includes("muerto"));

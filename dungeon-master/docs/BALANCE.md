@@ -1962,3 +1962,21 @@ Ninguna gana en todo: Sol y Zhal solo contra no-muertos (+10 a +20 puntos), Æsi
 
 Acelerar solo compensa en combates largos. Convertir en bestia saca a uno sin matarlo y se deshace al herirlo; no vale con jefes ni regentes. Silencio sagrado pesa poco contra el bestiario y bastante contra hechiceros humanos (y calla también al grupo). Sin cambios en las cifras del encargo.
 
+## 60. Forma salvaje del Druida (`reglas_forma`)
+
+Encargo aprobado: las formas de combate deben **igualar** a llamar una bestia, sin superarla. Cuestan lo mismo (1 espacio y la primera acción), pero transformado el Druida renuncia a actuar por sí mismo. Por eso, sobre las cifras de una bestia llamada de su nivel (`estadisticas`), la forma lleva PV × 1,5 (antes de los ajustes de cada animal) y +1d8+1 al daño (`AJUSTE_FORMA` en `src/forma.ts`).
+
+Simulación con el motor real (Druida y Mercenario contra ogros; 2000 combates por fila; victorias / PV que le quedan al grupo):
+
+| Caso | Sin nada | Llamar bestia | Forma |
+|---|---|---|---|
+| nv 5, lobo, 1 ogro | 93 % / 54 % | 99 % / 69 % | 97 % / 71 % |
+| nv 5, jabalí, 1 ogro | 93 % / 54 % | 99 % / 71 % | 98 % / 74 % |
+| nv 9, oso, 2 ogros | 74 % / 26 % | 98 % / 56 % | 95 % / 61 % |
+| nv 13, oso, 3 ogros | 41 % / 9 % | 96 % / 46 % | 90 % / 50 % |
+| nv 13, bestia de la tierra, 3 ogros | 41 % / 9 % | 94 % / 45 % | 95 % / 58 % |
+| nv 9, águila, 2 ogros sin ataques a distancia | 74 % / 26 % | 98 % / 56 % | 100 % / 53 % |
+
+Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él queda a la par: gana un poco menos a menudo y suele acabar con algo más de vida. La excepción es el águila contra enemigos que no pueden alcanzarla. La simulación no mide lo que el Druida pierde al no poder curar (Tejer savia) ni lo que ganan las formas al explorar.
+
+**Puertas de nivel:** 3 (`NIVEL_FORMA`, nivel real, excepción en `t-regresion`), 5, 9 y 13 (`nvl(3)`, `nvl(7)`, `nvl(11)`).
