@@ -3441,10 +3441,11 @@
       if (c.estado !== "activo") a.append(el("span", "estado", c.contrato ? `${c.estado} · ${c.contrato.quien}${c.contrato.vence !== null ? ` · plazo hasta el día ${c.contrato.vence}${c.contrato.vencido ? " · VENCIDO" : ""}` : ""}` : c.estado));
       else if (c.plazo) a.append(el("p", "ubicacion", `⏳ Plazo: ${c.plazo} días desde que se acepta el contrato`));
       if (c.pistas.length) { const ul = el("ul"); for (const t of c.pistas) ul.append(el("li", "", t)); a.append(el("p", "ubicacion", "🔎 Pistas reveladas:"), ul); }
-      a.append(el("p", "firma", `Firma: ${c.firma} · sello de la Llama Gris`));
+      if (c.rival) a.append(el("p", "ubicacion", `🏹 Se dice que ${c.rival} también va tras este cartel.`));
+      a.append(el("p", "firma", `Firma: ${c.firma} · ${c.sello || "sello de la Llama Gris"}`));
       cont.append(a);
     }
-    $("buscados-vacio").textContent = !v.hay ? "Aquí no hay un tablón de la Llama (los hay en la Casa de Registros, los puertos, las plazas y las posadas)." : v.carteles.length ? "" : "No hay carteles a la vista en este tablón.";
+    $("buscados-vacio").textContent = !v.hay && v.mundo ? "Aquí no hay un tablón de carteles." : !v.hay ? "Aquí no hay un tablón de la Llama (los hay en la Casa de Registros, los puertos, las plazas y las posadas)." : v.carteles.length ? "" : "No hay carteles a la vista en este tablón.";
   }
   $("ver-buscados").onclick = () => { $("velo-buscados").hidden = false; pintarBuscados(); $("cerrar-buscados").focus(); };
   $("cerrar-buscados").onclick = () => { $("velo-buscados").hidden = true; $("ver-buscados").focus(); };

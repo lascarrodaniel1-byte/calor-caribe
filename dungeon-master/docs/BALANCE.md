@@ -2002,3 +2002,5 @@ Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él 
 
 **No medido:** condiciones de «Nadie vino», la resistencia legendaria, la escolta de Palmas, ni grupos de 5-6.
 
+
+**Fuerza de la Mano** (`reglas_mano` 2): ±1,25 % de PV por punto, de −4 a +4 (±5 %). Con ±10 % las victorias se movían unos 20 puntos; con ±5 %, unos 10 (docs/MANO.md). `--mundo N` lo mide.

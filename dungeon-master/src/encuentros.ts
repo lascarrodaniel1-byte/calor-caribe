@@ -9,6 +9,7 @@ import { tirar } from "./dados.js";
 import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
+import { pesoMundo, plantillasMundo, masMuertos } from "./mano_mundo_base.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
 import { pesoPorInfluencia, regenteCaido, notaSinAmo, reglasCalifaNuevas, CALIFA_ID } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
@@ -404,7 +405,8 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   if (ultimas2.length === 2 && ultimas2[0].familia === ultimas2[1].familia) prohibidas.add(ultimas2[0].familia);
   const pesoInf = pesoPorInfluencia(partida, region);
   const rastro = reglasHuesos(partida) ? rastroActual(partida) : 0;
-  const pesos = TABLA.filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.costa || !reglasCriaturas(partida) || enMar(partida, d.region) || enMar(partida)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
+  const palma = plantillasMundo(partida, region); // vacío sin `reglas_mano` 2 o sin nada vivo
+  const pesos = [...TABLA, ...palma].filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.costa || !reglasCriaturas(partida) || enMar(partida, d.region) || enMar(partida)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
     if (t.momento && noche !== null) w *= (t.momento === "noche") === noche ? 1.6 : 0.3;
@@ -412,6 +414,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     w *= pesoEstacion(partida, region, t.estaciones); // la estación (solo con calendario)
     w *= pesoInf[t.familia] ?? 1; // la política de los regentes empuja a sus familias
     w *= pesoPorFama(t.id, fama); // la fama atrae perseguidores (solo con `reglas_fama`)
+    w *= pesoMundo(partida, region, t); // golpes de la palma de ceniza (solo `reglas_mano` 2)
     if (rastro && BUSCAN_HUESOS.includes(t.id)) w *= 1 + rastro * EMPUJE_RASTRO; // huesos usados y encima atraen a quien los busca
     if (t.peligro > techo) w *= 1e-9; // tope firme de peligro por nivel (solo la dificultad «mortal» lo sube un punto: la emboscada excepcional); solo sale si no queda otra cosa
     if (t.peligro < techo - 2) w *= 0.6;
@@ -432,7 +435,8 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   }
   const [min, max] = elegido.soloUnoHastaNivel && nivel < elegido.soloUnoHastaNivel ? [1, 1] : elegido.cuantos; // dureza medida solo de uno en uno a niveles bajos
   const mult = { facil: 0.6, media: 1, dificil: 1.5, mortal: 2 }[dif];
-  const n0 = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult * cantidadPorFama(fama) : 1)));
+  const muertos = elegido.familia === "no-muertos" && masMuertos(partida, region) ? 1 : 0; // sacerdotes raptados: uno más
+  const n0 = Math.max(1, Math.round((min + ((max - min) * (tirar("1d100").total - 1)) / 99) * (max > 1 ? mult * cantidadPorFama(fama) : 1))) + muertos;
   const n = n0 + (!elegido.bestiario && elegido.tipo === "combate" && elegido.stats && max > 1 ? humanosDeMas(partida) : 0); // dureza: los humanos sin ficha vienen más numerosos (solo con `reglas_dureza`)
   partida.encuentros ??= [];
   partida.encuentros.push({ familia: elegido.familia, nombre: elegido.nombre, paso: partida.secuencia?.total ?? 0 });

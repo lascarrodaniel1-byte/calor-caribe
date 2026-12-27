@@ -2,8 +2,9 @@
 // SECRETO DEL DM: todo lo de este archivo salvo SIGNO y RUMOR. Nunca en avisos, códice, bestiario, guía ni textos del jugador.
 
 import { nvl } from "./niveles.js";
+import type { EstadoMundo } from "./mano_mundo_base.js";
 
-export const VERSION_REGLAS_MANO = 1;
+export const VERSION_REGLAS_MANO = 2; // 2: la Mano en el mundo (src/mano_mundo_base.ts)
 export const reglasMano = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 1;
 
 /** Lo único público. */
@@ -135,6 +136,8 @@ export interface EstadoMano {
   pendiente?: { quien: string };
   /** El PNJ Berserker que ya devolvió su fuego (uno por partida). */
   pnj_fuego?: string;
+  /** Golpes, carteles y perseguidores (solo `reglas_mano` 2). */
+  mundo?: EstadoMundo;
 }
 
 export function sortearMano(azar: (n: number) => number): EstadoMano {

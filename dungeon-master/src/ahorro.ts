@@ -2,6 +2,7 @@ import { rumboEntre, travesia } from "./mapa.js";
 import { estadoHuesosDM } from "./huesos.js";
 import { estadoManoDM } from "./mano.js";
 import { LINEA_CATALOGO_MANO, reglasMano } from "./mano_base.js";
+import { reglasManoMundo } from "./mano_mundo_base.js";
 import { LINEA_CATALOGO_FORMA, reglasForma } from "./forma_base.js";
 import { LINEA_CATALOGO_HECHIZOS, reglasHechizos } from "./hechizos_base.js";
 import { LINEA_CATALOGO_HUESOS, rastroActual, reglasHuesos } from "./huesos_base.js";
@@ -223,6 +224,7 @@ export function accionesDeEscena(p: Partida, e: Escena): string[] {
   if (tarascaActiva(p)) s.add("encuentro"); // la Tarasca despierta se maneja con encuentro
   if (reglasForma(p) && Object.values(p.personajes ?? {}).some((x) => x.forma || x.forma_seg)) s.add("usar_recurso"); // Forma salvaje en curso
   if (estadoManoDM(p)) s.add("usar_recurso"); // Mano Vacía
+  if (reglasManoMundo(p) && /\b(palma|cartel)/.test(e.dicho)) { s.add("usar_recurso"); s.add("buscados"); }
   if (reglasHuesos(p) && (rastroActual(p) > 0 || estadoHuesosDM(p))) s.add("usar_recurso"); // huesos
   if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);
   if (e.correccion) s.add("reabrir_tiradas");

@@ -118,3 +118,29 @@ El cartel de la partida actual no está en el código (la partida vive en la bas
 - El estado del DM lleva **una línea** solo si hay contratos en curso: nombre, quién y plazo, y el rango.
 - Encuentro de hallazgo «Tablón de buscados» en Aldenmar y las Ciénagas (casa de registros, muelle, plaza).
 - La página: botón **«📜 Tablero de buscados»** bajo el mapa (no en la barra inferior; solo aparece cuando el DM ya ha usado el tablero) que abre un diálogo de **solo lectura** con los carteles **visibles** del lugar actual: nombre y alias, delito, descripción pública, última ubicación, recompensa viva y muerta, firma, estado del contrato (quién y plazo), las pistas ya reveladas y el rango de la mesa con la Llama. Los carteles con `visible: false`, el perfil de combate y las pistas sin revelar no llegan a la página (`V.buscados.vistaTablon`, de `src/navegador.ts`); no hay nada editable ni llamadas al modelo; se actualiza en directo con la partida compartida. En un lugar sin tablón dice que no lo hay. Prueba: `tests/ui/buscados.mjs`.
+
+## Carteles de la palma de ceniza (partidas con `reglas_mano` 2)
+
+Datos en `src/mano_mundo_base.ts` (`CARTELES_MANO`); usan el mismo `aceptar`/`pista`/`capturar`/`entregar`.
+
+| Id | Buscado | Tierra (firma) | P | Viva / muerta |
+|---|---|---|---|---|
+| M01 | Nuria Talavén | Velmora (Llama) | 1 | 45 / 25 |
+| M02 | Elías Corro | Velmora (Llama) | 2 | 140 / 85 |
+| M03 | Berta Lomas | Velmora (Llama) | 2 | 120 / solo vivo |
+| M04 | Rodrigo Ferro | Velmora (Llama) | 3 | 320 / 190 |
+| M05 | Sabela Quiroga | Velmora (Llama) | 4 | 700 / 420 |
+| M06 | Gaspar Umbría | Velmora (Llama) | 5 | 1.500 / 900 |
+| M07 | Yazid al-Mirr | Califato (aduana de la sal) | 1 | 55 / 30 |
+| M08 | Safiya Durrani | Califato (caravanas) | 3 | 350 / 210 |
+| M09 | Bashir el-Tawil | Califato (aduana de la sal) | 4 | 800 / 480 |
+| M10 | Asta Korsdottir | Skandia (jarl) | 2 | 150 / 90 |
+| M11 | Brandr Hollin | Skandia (jarl) | 3 | 300 / 180 |
+| M12 | Hroald Peñasco | Skandia (jarl) | 5 | 1.400 / 850 |
+
+- Salen uno a uno: cada 6-10 días en la tierra del grupo, al mirar por primera vez el tablón de una tierra, o cuando mandan un golpe. Nivel mínimo por peligro 1-5: 1, 3, 5, 9, 13.
+- El Califato y Skandia tienen su propio tablón (la Llama no clava allí); las circulares de peligro 4-5 no cruzan el mar.
+- Varios acusan de más: la nota (`nota`) sale solo en `detalle`, para el DM.
+- **Cazadores rivales:** uno a la vez se pone tras un cartel publicado hace 4 días o más, con 10 + 3×peligro días. Si es rival, cobra antes (el contrato se cierra sin pago); si es aliado (1 de 3), comparte una pista. La página dice quién va detrás, no sus intenciones.
+- El rango con la Llama se usa también en las otras tierras (no hay reputación aparte).
+- El botón del tablero aparece en cuanto sale el primer cartel, aunque el DM no haya usado la herramienta.

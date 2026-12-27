@@ -9,7 +9,8 @@ import { z } from "zod";
 import { tirar } from "./dados.js";
 import { resolverPrueba } from "./pruebas.js";
 import type { Partida } from "./estado.js";
-import { REGIONES } from "./mapa.js";
+import { REGIONES, tierraDeRegion } from "./mapa.js";
+import { CARTELES_MANO, R_CALIFATO, R_SKANDIA, reglasManoMundo } from "./mano_mundo_base.js";
 import { VETERANIAS } from "./combate.js";
 
 // ---------------------------------------------------------------------------------------------------------------- tipos
@@ -62,6 +63,10 @@ export interface Buscado {
   perfil: Perfil;
   pistas: Pista[];
   emisor: { oficial: string; rango: string; sello: string };
+  /** Cargo propio en lugar del nombre del delito (carteles de la palma de ceniza). */
+  cargo?: string;
+  /** Nota del DM: nunca llega a los jugadores. */
+  nota?: string;
 }
 
 /** Un cartel que el DM publica para la trama (puede apuntar a alguien del grupo). */
@@ -302,7 +307,8 @@ export const diaDe = (p: Partida): number => Math.floor((p.reloj?.segundos ?? 0)
 /** Todos los carteles de la partida: fijos, generados y propios (visibles o no). */
 export function todosLosCarteles(p: Partida): (Buscado & { visible: boolean })[] {
   const b = p.buscados;
-  return [...BUSCADOS.map((x) => ({ ...x, visible: true })), ...(b?.generados ?? []).map((x) => ({ ...x, visible: true })), ...(b?.propios ?? [])];
+  const palma = reglasManoMundo(p) ? CARTELES_MANO.filter((x) => p.mano?.mundo?.carteles[x.id] !== undefined).map((x) => ({ ...x, visible: true })) : [];
+  return [...palma, ...BUSCADOS.map((x) => ({ ...x, visible: true })), ...(b?.generados ?? []).map((x) => ({ ...x, visible: true })), ...(b?.propios ?? [])];
 }
 export const cartelPorId = (p: Partida, id: string | undefined): (Buscado & { visible: boolean }) | undefined => {
   const k = String(id ?? "").trim().toUpperCase();
@@ -316,17 +322,22 @@ function esDelGrupo(p: Partida, nombre: string): boolean {
   return Object.values(p.personajes).some((x) => norm(x.nombre) === n || (!!x.jugador && norm(x.jugador) === n));
 }
 
+/** El Califato y Skandia tienen sus propios tablones (solo `reglas_mano` 2). */
+const regionLejana = (t: string | undefined): string | undefined => (/califato|zhal/i.test(t ?? "") ? R_CALIFATO : /skandia|islas del norte/i.test(t ?? "") ? R_SKANDIA : undefined);
+const delitoDe = (x: Buscado): string => x.cargo ?? DELITOS[x.delito].nombre;
+
 /** Región y tablón del lugar actual: {region, lugar, hay}. Sin ubicación: sin región (se ven todos). */
 export function tablonDe(p: Partida): { region?: string; lugar?: string; hay: boolean } {
   const l = p.mapa?.lugares?.[p.mapa?.posicion ?? ""];
   if (!l) return { hay: true };
-  return { region: regionDe(l.region) ?? regionDe(l.nombre), lugar: l.nombre, hay: TIPOS_CON_TABLON.includes(l.tipo) };
+  const lejos = reglasManoMundo(p) ? regionLejana(l.region) : undefined;
+  return { region: lejos ?? regionDe(l.region) ?? regionDe(l.nombre), lugar: l.nombre, hay: TIPOS_CON_TABLON.includes(l.tipo) };
 }
 
 /** Los carteles del tablón de una región (los de la región y las circulares de peligro 4-5 de todo el reino). */
 export function cartelesDeRegion(p: Partida, region: string | undefined, soloVisibles: boolean): (Buscado & { visible: boolean })[] {
   return todosLosCarteles(p).filter((x) => (!soloVisibles || x.visible) && estadoCartel(p, x.id) !== "prescrito"
-    && (!region || x.region === region || x.peligro >= 4));
+    && (!region || x.region === region || (x.peligro >= 4 && (!reglasManoMundo(p) || tierraDeRegion(x.region) === tierraDeRegion(region)))));
 }
 
 const po = (n: number) => `${n} po`;
@@ -355,7 +366,10 @@ export function lineaBuscados(p: Partida): string {
   if (!b || !cs.length) return "";
   const hoy = diaDe(p);
   const l = cs.map((c) => `${cartelPorId(p, c.id)?.nombre ?? c.id} (${c.quien}${c.vence !== null ? `, ${hoy > c.vence ? `VENCIDO (era el día ${c.vence})` : `vence día ${c.vence}`}` : ""}${estadoCartel(p, c.id) === "capturado" ? ", capturado" : ""})`);
-  return `## Cazarrecompensas\nContratos de la Llama: ${l.join("; ")}. Rango ${textoRango(b.rep)}. (buscados)`;
+  const r = reglasManoMundo(p) ? p.mano?.mundo?.rival : undefined;
+  const tras = r && b.contratos[r.id] ? ` ${r.nombre} va tras ${cartelPorId(p, r.id)?.nombre} (día ${r.dia}).` : "";
+  const ajeno = Object.keys(b.contratos).some((id) => { const x = cartelPorId(p, id); return !!x?.cargo && !/Llama/.test(x.emisor.sello); });
+  return `## Cazarrecompensas\nContratos ${ajeno ? "en curso" : "de la Llama"}: ${l.join("; ")}.${tras} Rango ${textoRango(b.rep)}. (buscados)`;
 }
 
 // ------------------------------------------------------------------------------------------------ vista para la página
@@ -364,10 +378,14 @@ export interface VistaCartel {
   viva: number; muerta: number | null; firma: string; estado: EstadoCartel; plazo: number | null;
   /** Pistas ya reveladas (texto). */
   pistas: string[];
+  /** Sello del emisor, si no es el de la Llama. */
+  sello?: string;
+  /** Cazador que también va tras este cartel. */
+  rival?: string;
   /** Contrato en curso: quién y hasta qué día. */
   contrato?: { quien: string; vence: number | null; vencido?: boolean };
 }
-export interface VistaTablon { rango: string; puntos: number; lugar?: string; hay: boolean; carteles: VistaCartel[] }
+export interface VistaTablon { rango: string; puntos: number; lugar?: string; hay: boolean; carteles: VistaCartel[]; mundo?: boolean }
 
 /** Lo que ven los jugadores: solo los carteles VISIBLES del tablón del lugar actual, con las pistas ya reveladas (nada de lo no revelado ni del perfil). */
 export function vistaTablon(p: Partida): VistaTablon | undefined {
@@ -376,12 +394,12 @@ export function vistaTablon(p: Partida): VistaTablon | undefined {
   const t = tablonDe(p);
   const lista = t.hay ? cartelesDeRegion(p, t.region, true) : [];
   return {
-    rango: rangoLlama(b.rep).nombre, puntos: b.rep, lugar: t.lugar, hay: t.hay,
+    rango: rangoLlama(b.rep).nombre, puntos: b.rep, lugar: t.lugar, hay: t.hay, ...(reglasManoMundo(p) ? { mundo: true } : {}),
     carteles: lista.map((x) => {
       const c = b.contratos[x.id];
       return {
-        id: x.id, nombre: x.nombre, ...(x.alias ? { alias: x.alias } : {}), delito: DELITOS[x.delito].nombre, descripcion: x.descripcion, lugar: x.lugar, region: x.region, peligro: x.peligro,
-        viva: x.viva, muerta: x.muerta, firma: `${x.emisor.oficial}, ${x.emisor.rango}`, estado: estadoCartel(p, x.id), plazo: x.plazo,
+        id: x.id, nombre: x.nombre, ...(x.alias ? { alias: x.alias } : {}), delito: delitoDe(x), descripcion: x.descripcion, lugar: x.lugar, region: x.region, peligro: x.peligro,
+        viva: x.viva, muerta: x.muerta, firma: `${x.emisor.oficial}, ${x.emisor.rango}`, ...(x.cargo && !/Llama/.test(x.emisor.sello) ? { sello: x.emisor.sello } : {}), ...(x.cargo && p.mano?.mundo?.rival?.id === x.id ? { rival: p.mano.mundo.rival.nombre } : {}), estado: estadoCartel(p, x.id), plazo: x.plazo,
         pistas: x.pistas.slice(0, b.pistas[x.id] ?? 0).map((y) => y.texto),
         ...(c ? { contrato: { quien: c.quien, vence: c.vence, ...(c.vence !== null && diaDe(p) > c.vence ? { vencido: true } : {}) } } : {}),
       };
@@ -393,7 +411,7 @@ export function vistaTablon(p: Partida): VistaTablon | undefined {
 export const ACCIONES_BUSCADOS = ["ver", "detalle", "aceptar", "pista", "capturar", "entregar", "abandonar", "cartel", "retirar"] as const;
 
 const textoCartel = (x: Buscado): string =>
-  `${x.id} ${x.nombre}${x.alias ? ` «${x.alias}»` : ""} — ${DELITOS[x.delito].nombre} · P${x.peligro} · ${recompensa(x)}`;
+  `${x.id} ${x.nombre}${x.alias ? ` «${x.alias}»` : ""} — ${delitoDe(x)} · P${x.peligro} · ${recompensa(x)}`;
 
 const cartelSchema = z.object({
   nombre: z.string().min(1).max(60),
@@ -458,6 +476,7 @@ function pjDe(p: Partida, quien: string | undefined) {
 function renovar(p: Partida, region: string | undefined, forzar: boolean): string | undefined {
   const b = estadoDe(p);
   const hoy = diaDe(p);
+  if (reglasManoMundo(p) && regionLejana(region)) return undefined; // allí no clava la Llama
   if (!forzar && b.renovado !== undefined && b.renovado >= hoy) return undefined;
   b.renovado = hoy;
   const r = region ?? R.aldenmar;
@@ -477,13 +496,13 @@ function renovar(p: Partida, region: string | undefined, forzar: boolean): strin
 function ver(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>): { texto: string; publico: string | null } {
   const b = estadoDe(p);
   const t = tablonDe(p);
-  const region = extra.region ? regionDe(extra.region) ?? extra.region : t.region;
+  const region = extra.region ? (reglasManoMundo(p) ? regionLejana(extra.region) : undefined) ?? regionDe(extra.region) ?? extra.region : t.region;
   const nuevo = t.hay || extra.region ? renovar(p, region, !!extra.renovar) : undefined;
   if (!t.hay && !extra.region)
     return { texto: `En ${t.lugar} no hay tablón de la Llama (están en la Casa de Registros, puertos, plazas y posadas). Pasa por uno o consulta con datos {region}.`, publico: null };
   const todos = cartelesDeRegion(p, region, false);
   const lista = extra.todos ? todos : todos.filter((x) => ["activo", "tomado", "capturado"].includes(estadoCartel(p, x.id)));
-  const MAX = 12;
+  const MAX = 12 + lista.filter((x) => x.cargo).length; // los de la palma no quitan sitio a los demás
   const linea = (x: Buscado & { visible: boolean }) => {
     const e = estadoCartel(p, x.id);
     return `${textoCartel(x)}${e !== "activo" ? ` [${e}${b.contratos[x.id] ? `: ${b.contratos[x.id].quien}` : ""}]` : ""}${x.visible ? "" : " (OCULTO a los jugadores)"}`;
@@ -492,7 +511,7 @@ function ver(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>): {
   const vis = lista.filter((x) => x.visible);
   const pub = vis.slice(0, MAX).map((x) => `${textoCartel(x)}${estadoCartel(p, x.id) !== "activo" ? ` [${estadoCartel(p, x.id)}]` : ""}`);
   const mas = (n: number) => (n > MAX ? `\n(+${n - MAX} más: detalle {id} o ver {datos:{todos:true}})` : "");
-  const cab = `Tablón de la Llama${t.lugar ? ` en ${t.lugar}` : ""}${region ? ` (${region})` : ""} · rango ${textoRango(b.rep)}`;
+  const cab = `${reglasManoMundo(p) && regionLejana(region) ? "Tablón" : "Tablón de la Llama"}${t.lugar ? ` en ${t.lugar}` : ""}${region ? ` (${region})` : ""} · rango ${textoRango(b.rep)}`;
   return {
     texto: `${cab}\n${dm.join("\n") || "Sin carteles."}${mas(lista.length)}${nuevo ? `\n${nuevo}` : ""}\nContratos: ${Object.values(b.contratos).map((c) => `${c.id} (${c.quien})`).join(", ") || "ninguno"}.`,
     publico: pub.length ? `📜 ${cab}\n${pub.join("\n")}${mas(vis.length)}` : null,
@@ -511,9 +530,9 @@ function detalle(p: Partida, id: string | undefined): { texto: string; publico: 
   const pistas = x.pistas.map((y, i) => `  ${i + 1}. [${y.capa}] ${y.texto}${i < rev ? " (revelada)" : ""}`).join("\n") || "  (sin pistas preparadas: improvisa un rumor)";
   const e = estadoCartel(p, x.id);
   const c = b.contratos[x.id];
-  const texto = `${x.id} ${x.nombre}${x.alias ? ` «${x.alias}»` : ""} — ${DELITOS[x.delito].nombre} (ley de la Llama: ${DELITOS[x.delito].ley})${x.visible ? "" : " · OCULTO a los jugadores"}\n` +
+  const texto = `${x.id} ${x.nombre}${x.alias ? ` «${x.alias}»` : ""} — ${x.cargo ? x.cargo : `${DELITOS[x.delito].nombre} (ley de la Llama: ${DELITOS[x.delito].ley})`}${x.visible ? "" : " · OCULTO a los jugadores"}\n` +
     `Cartel: ${x.descripcion} Última ubicación conocida: ${x.lugar} (${x.region}). Peligro ${x.peligro}. ${recompensa(x)}. Plazo ${x.plazo ? `${x.plazo} días` : "sin plazo"}. Firma: ${x.emisor.oficial}, ${x.emisor.rango}, con ${x.emisor.sello}.\n` +
-    `Estado: ${e}${c ? ` (${c.quien}${c.vence !== null ? `, vence el día ${c.vence}` : ""})` : ""}. Combate: ${partes || "sin datos"}.\nPistas (${rev}/${x.pistas.length}):\n${pistas}`;
+    `Estado: ${e}${c ? ` (${c.quien}${c.vence !== null ? `, vence el día ${c.vence}` : ""})` : ""}. Combate: ${partes || "sin datos"}.\nPistas (${rev}/${x.pistas.length}):\n${pistas}${x.nota ? `\nNOTA DEL DM (nunca a los jugadores): ${x.nota}` : ""}`;
   return { texto, publico: x.visible ? `📜 ${textoCartel(x)}\n${x.descripcion} Última ubicación conocida: ${x.lugar}. Firma: ${x.emisor.oficial}, ${x.emisor.rango}.` : null };
 }
 
@@ -550,11 +569,11 @@ function pista(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>):
   // Ganchos de clase (sin cambiar su equilibrio): el Cazador de Brujas rastrea brujas y cultos («primero se rastrea»); el Degollador, a la presa que ya estudió.
   const cazador = pj.clase === "Cazador de Brujas" && (x.delito === "brujeria" || x.delito === "culto_prohibido");
   const presa = pj.clase === "Degollador" && !!pj.presa && [x.nombre, x.alias ?? ""].some((s) => s && norm(s) === norm(pj.presa!.objetivo));
-  const r = resolverPrueba(p, { quien: pj.nombre, habilidad: hab, cd, motivo: `seguir el rastro de ${x.nombre}${siguiente.capa === "erudito" ? " en los archivos de la Casa de Registros" : " entre rumores de taberna"}`, ventaja: cazador || presa });
+  const r = resolverPrueba(p, { quien: pj.nombre, habilidad: hab, cd, motivo: `seguir el rastro de ${x.nombre}${siguiente.capa === "erudito" ? (x.cargo ? " en los registros" : " en los archivos de la Casa de Registros") : " entre rumores de taberna"}`, ventaja: cazador || presa });
   const gancho = cazador ? " (Cazador de Brujas: ventaja, «primero se rastrea»)" : presa ? " (Degollador: ya estudió a su presa, ventaja)" : "";
   if (!r.exito) return { texto: `${r.texto}${gancho}\nFallo: nadie dice nada útil por ahora (se puede intentar otra vez con otra habilidad, un soborno o más tiempo).`, publico: r.texto };
   b.pistas[x.id] = n + 1;
-  const cab = siguiente.capa === "erudito" ? "Archivos de la Casa de Registros" : "Rumor de taberna (puede estar deformado)";
+  const cab = siguiente.capa === "erudito" ? (x.cargo ? "Registros" : "Archivos de la Casa de Registros") : "Rumor de taberna (puede estar deformado)";
   return { texto: `${r.texto}${gancho}\nPista ${n + 1}/${x.pistas.length} de ${x.nombre} — ${cab}: ${siguiente.texto}`, publico: `${r.texto}\n🔎 ${cab}: ${siguiente.texto}` };
 }
 

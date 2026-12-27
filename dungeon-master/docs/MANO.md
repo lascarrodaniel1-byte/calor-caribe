@@ -1,5 +1,7 @@
 # La Mano Vacía (`reglas_mano`; solo partidas nuevas)
 
+Versión 1: la trama secreta. Versión 2 (partidas nuevas desde ahora): además, «La Mano en el mundo» (abajo). Una partida empezada conserva la suya sin cambios.
+
 **Secreto del DM** (este archivo es para quien mantiene el juego). En público solo existen la palma de ceniza y el rumor.
 
 ## Qué es
@@ -22,3 +24,42 @@ De niña tocó a un dios que moría. Tres límites explican que no lo haya hecho
 
 ## Devolver el fuego
 Un Berserker en la Sala, con ella en pie. El programa avisa primero y solo actúa con `confirmar` y la cita de sus palabras. Pierde la furia para siempre; Æsir golpea (20 % de sus PV máximos, nunca la mata) y le queda FUE +2, +2 al daño cuerpo a cuerpo y resistencia al daño físico. Sin Berserker en el grupo, un PNJ puede hacerlo (`objetivo`: su nombre).
+
+## La Mano en el mundo (`reglas_mano` ≥ 2; `src/mano_mundo_base.ts` y `src/mano_mundo.ts`)
+
+Lo público es solo «la palma de ceniza». La vieja norma de una señal por tramo sigue valiendo para lo secreto; golpes y carteles van aparte.
+
+El mundo avanza al cambiar de día, con el grupo en un lugar del mapa y fuera de combate. Cada revisión da **un paso como mucho**, así que un viaje largo no encadena golpes.
+
+### Golpes (uno a la vez)
+- El primero llega 4-7 días después de la primera revisión; el siguiente, 14-21 días después de frenarse o consumarse el anterior.
+- Tipos: pueblo tomado (nivel 5+), caravana secuestrada, sacerdotes raptados (no en el Califato), asesinatos (Llama, guardias del Califa o hirdmen), recurso ocupado (mina, molinos, salinas, astillero).
+- Se sortean tierra (pesa la del grupo), lugar, qué quieren, quién manda (a veces un cartel), cómo se entera el grupo (cartel, rumor, camino, refugiados, perseguidor, mercader, defensor) y 2-3 sucesos, uno cada 4-6 días. No repite seguidos tipo, lugar ni forma.
+- La mitad de los pueblos tomados lleva un dilema para el DM (viven mejor con ellos que con la Inquisición).
+- El DM: `usar_recurso {recurso: "Mano Vacía", opcion: "golpe"}` y `{opcion: "frenar", objetivo: "fuerza|negociar|infiltrar|rescatar", mano: {como}}` (desde la misma tierra). El estado lleva 2-4 líneas; una sola si ya hay otro bloque secreto largo. No están en la línea de catálogo: viajan en el estado y en la guía.
+
+### Qué está conectado al motor (se quita al frenar; si se consuma, dura hasta el siguiente golpe)
+| Golpe | Efecto |
+|---|---|
+| caravana, recurso | `generar_botin {origen: compra}` en la región: precios +30 % (los de `crear_objeto` los pone el DM) |
+| sacerdotes | encuentros en la región: no-muertos pesan ×2,5 y viene uno más |
+| asesinatos | inquisición, cazadores de brujas y perseguidores pesan ×3 |
+| pueblo | descanso largo en ese lugar: con 1-2 en 1d6 se queda en corto (`pasar_tiempo` no lo mira) |
+
+Con un golpe, carteles o represalia vivos, el sorteo de `encuentro` suma plantillas propias: refugiados, mercader arruinado, escuadra de la Llama / agentes de la sal / gente del jarl, cazarrecompensas rivales y, 20 días tras frenar un golpe, gente de la palma contra el grupo.
+
+**Solo narrado:** lo que quieren, los sucesos de cada plazo (salvo su efecto de la tabla), quién manda si no es un cartel, los rehenes, los roces entre perseguidores y la postura de los regentes (Juez: la combate; Califa: solo por la sal o sus caravanas; Ysolde: calla y la usa; la Madre: no la conoce y sus Devotos la celebran).
+
+### Fuerza de la Mano
+Contador de −4 a +4: frenar −1, dejar consumar +1. Cada punto cambia un 1,25 % los PV de la Primera Mano (±5 %). Con 1.000 combates por celda (`npx tsx tests/balance/mano.ts --jefa --mundo 4`):
+
+| La Primera Mano | 3 PJ nv 15 | 3 PJ nv 17 | 4 PJ nv 15 | 4 PJ nv 17 |
+|---|---|---|---|---|
+| fuerza −4 | 72 % | 67 % | 74 % | 77 % |
+| fuerza 0 | 63 % | 56 % | 61 % | 66 % |
+| fuerza +4 | 54 % | 46 % | 51 % | 56 % |
+
+No medidos: las plantillas de encuentro nuevas.
+
+### Carteles
+Doce (M01-M12; detalle en docs/BUSCADOS.md). Entregar al que manda un golpe lo frena. Entregarlo vivo suelta una cosa: un rumor, el aviso del siguiente golpe (que será ese) o señala a alguien de una célula sorteada (nivel 5+; no la rompe ni da trozos de la Sala).

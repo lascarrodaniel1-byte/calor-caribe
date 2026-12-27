@@ -38,6 +38,7 @@ function pelea(nivel: number, quienes: Nombre[], jefe: string, o: Opciones) {
   const nuestra = jefe === NOMBRE_JEFA;
   if (o.sinFuria) { const b = p.personajes["Berserker"]!; b.sin_furia = true; b.atributos.fue += FUE; }
   if (nuestra) {
+    p.mano!.mundo = { fuerza: Number(arg("mundo", "0")), carteles: {}, rivales: [] };
     for (const x of Object.values(p.personajes)) x.en_sala = true;
     const r = E("usar_recurso", { quien: quienes[0], recurso: "Mano Vacía", opcion: "jefa" });
     if (r.error) throw new Error(String(r.contenido));
@@ -52,7 +53,7 @@ function pelea(nivel: number, quienes: Nombre[], jefe: string, o: Opciones) {
   const vivos = () => quienes.map((q) => p.personajes[q]!).filter((x) => x.pv > 0);
   const pvJ = () => p.jefes[jefe]?.pv ?? 0;
   const usadas = new Set<string>();
-  if (o.fuera) E("usar_recurso", { quien: quienes[0], recurso: "Mano Vacía", opcion: "sacar" });
+  if (o.fuera) E("usar_recurso", { quien: quienes[0], recurso: "Mano Vacía", opcion: "sacar", mano: { como: "la arrastraron hasta la puerta" } });
   let asalto = 0, devuelto = false;
   for (; asalto < 30 && pvJ() > 0 && vivos().length; asalto++) {
     if (asalto) E("siguiente_asalto", {});

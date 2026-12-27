@@ -1,6 +1,7 @@
 // Generador de botín con peligro, región y criatura (propuesta de loot): reparte sobre el catálogo de tesoro (tesoro.ts) además del equipo
 // de equipo.ts. Sin peligro, región, criatura ni categorías se comporta exactamente como el generador antiguo (`generarBotin`).
 // Nunca modifica la partida salvo registrar objetos [O#]: el oro es una SUGERENCIA (oro_cambio) que aplica el DM con modificar_personaje.
+import { recargoEn } from "./mano_mundo_base.js";
 import { ASTILLA, PROB_ASTILLA, reglasHuesos } from "./huesos_base.js";
 import { tirar } from "./dados.js";
 import { buscarCriatura } from "./bestiario.js";
@@ -80,10 +81,10 @@ function lineaOro(partida: Partida, b: PeticionBotinTesoro, peligro: number, cof
 }
 
 /** Registra una entrada del catálogo: devuelve la línea para el DM y la de los jugadores. */
-function entrada(partida: Partida, x: EntradaTesoro, compra: boolean): { dm: string; jug: string } {
+function entrada(partida: Partida, x: EntradaTesoro, compra: boolean, recargo = 1): { dm: string; jug: string } {
   const n = !x.cant ? 1 : x.cant[0] === x.cant[1] ? x.cant[0] : tirar(`1d${x.cant[1] - x.cant[0] + 1}`).total + x.cant[0] - 1;
   const nombre = x.cant ? `${x.nombre} (${n})` : x.nombre;
-  const valor = x.valor_po * n;
+  const valor = Math.ceil(x.valor_po * n * recargo);
   if (x.unico) {
     const o = crearObjeto(partida, { nombre: x.nombre, calidad: "normal", apariencia: x.sabor ?? x.nombre, verdad: x.uso ?? x.sabor ?? x.nombre, precio: valor });
     return { dm: `- ${o.nombre} — ${valor} po: ${x.uso ?? x.sabor ?? ""}`, jug: `- ${o.nombre}${compra ? ` — ${valor} po` : ""}${x.sabor ? `: ${x.sabor}` : ""}` };
@@ -117,6 +118,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
     // Petición antigua: el mismo equipo y viales de siempre, pero con oro (peligro 2)
     const r = generarBotin(partida, b);
     const dm = [r.dm], jug = r.jugadores ? [r.jugadores] : [];
+    if (b.origen === "compra" && recargoEn(partida, partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region ?? "") > 1) dm.push("En esta región todo se vende un 30 % más caro (golpe de la palma de ceniza): cóbralo así.");
     extrasPergamino(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_pergaminos
     extrasVoto(partida, b, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_votos (jefes y hallazgos de peligro 2 o más)
     extraAstilla(partida, b.origen, PELIGRO_POR_DEFECTO, dm, jug); // solo en partidas con reglas_huesos
@@ -134,6 +136,8 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
   const dm: string[] = [], jug: string[] = [];
   if (c && esAlzado(c) && enZhal(b.region ?? partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region)) dm.push(avisoAlzadoEnZhal(c.nombre)); // un muerto alzado no existe en Zhal (el botín se genera igual por si el DM lo forzó)
   const compra = b.origen === "compra";
+  const recargo = compra ? recargoEn(partida, b.region ?? partida.mapa.lugares[partida.mapa.posicion ?? ""]?.region ?? "") : 1; // golpe de la palma de ceniza
+  if (recargo > 1) dm.push("Precios un 30 % más altos en esta región (ya aplicado): falta mercancía por el golpe de la palma de ceniza.");
   const cofre = !compra && (b.cofre ?? (b.origen === "hallazgo" && ((!!c && !!tesoroGuarida(c.nombre)) || /cofre|pecio|naufrag/.test(lugar))));
   const vistos = new Set<string>();
 
@@ -146,7 +150,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
       const x = tesoroPorId(it.id);
       if (!x || vistos.has(x.id) || (x.unico && yaHay(partida, x.nombre)) || tirar("1d100").total > it.probabilidad) continue;
       vistos.add(x.id);
-      const l = entrada(partida, x, compra);
+      const l = entrada(partida, x, compra, recargo);
       dm.push(l.dm); jug.push(l.jug);
     }
   }
@@ -170,8 +174,8 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
       if (!cat) break;
       if (cat === "equipo") {
         const o = generarUno(partida, b.origen, b.clase, b.calidad ?? (tirarCalidad(b.origen, peligro) as CalidadObjeto));
-        dm.push(`- ${o.nombre} (${o.calidad}, ${o.precio} po): ${o.verdad}`);
-        jug.push(`- ${o.nombre}${compra ? ` — ${o.precio} po` : ""}: ${o.apariencia}`);
+        dm.push(`- ${o.nombre} (${o.calidad}, ${Math.ceil(o.precio * recargo)} po): ${o.verdad}`);
+        jug.push(`- ${o.nombre}${compra ? ` — ${Math.ceil(o.precio * recargo)} po` : ""}: ${o.apariencia}`);
         hecho = true;
         continue;
       }
@@ -189,7 +193,7 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
       const x = elegirPeso(cand);
       if (!x) continue;
       vistos.add(x.id);
-      const l = entrada(partida, x, compra);
+      const l = entrada(partida, x, compra, recargo);
       dm.push(l.dm); jug.push(l.jug);
       hecho = true;
     }

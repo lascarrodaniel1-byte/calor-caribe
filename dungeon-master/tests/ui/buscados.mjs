@@ -101,6 +101,17 @@ for (const [w, h, n] of [[1280, 900, "escritorio"], [390, 844, "movil"]]) {
   await abrir();
   t((await cartas()).length === 0 && /no hay un tablón/i.test(await pg.textContent("#buscados-vacio")), n + " · en una cueva no hay tablón: mensaje y lista vacía");
   await pg.keyboard.press("Escape");
+
+  // 8. La palma de ceniza: el tablón del Califato tiene sus propios carteles, con su emisor y su sello, sin la nota del DM
+  await subir(`E("ubicacion", { lugar: "Puerto de las Salinas", region: "Califato zhalsemenida", tipo: "puerto" }); E("buscados", { accion: "ver" });`);
+  await abrir();
+  const cal = await cartas();
+  const m7 = cal.find((c) => c.id === "M07")?.texto ?? "";
+  t(cal.every((c) => /^[MP]/.test(c.id)) && /Yazid/.test(m7) && /palma de ceniza/.test(m7) && /recaudadora de la sal/.test(m7) && /sello verde/.test(m7) && !/sello de la Llama/.test(m7), n + " · Califato: cartel de la palma con su emisor y su sello", m7.replace(/\n+/g, " | ").slice(0, 260));
+  t(!/NOTA DEL DM|Acusado de más|Mano Vacía/.test(await pg.innerText("#velo-buscados")), n + " · sin notas del DM ni secretos");
+  t(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), n + " · sin desbordes");
+  await pg.screenshot({ path: salida("buscados-palma-" + n + ".png") });
+  await pg.keyboard.press("Escape");
   await b.close();
 }
 console.log("errores de página:", errs.length, errs.slice(0, 3));

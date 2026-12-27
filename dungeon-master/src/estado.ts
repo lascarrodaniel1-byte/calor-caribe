@@ -64,6 +64,7 @@ import type { Calendario } from "./clima.js";
 import { secuenciaVacia, type Secuencia } from "./secuencia.js";
 import { valor } from "./reglas.js";
 import { normalizarBuscados } from "./buscados.js";
+import { normalizarMundo } from "./mano_mundo_base.js";
 
 import { nvl } from "./niveles.js";
 import { VERSION_REGLAS_SUBCLASES } from "./subclases_flagelante_base.js";
@@ -440,6 +441,7 @@ export function normalizarPartida(partida: Partida): Partida {
   for (const pj of Object.values(partida.personajes)) pj.idiomas ??= idiomasIniciales(pj).idiomas; // partidas anteriores a los idiomas
   migrarMapa(partida.mapa);
   normalizarBuscados(partida);
+  normalizarMundo(partida); // solo si la partida ya trae el estado del mundo de la Mano
   for (const j of Object.values(partida.jefes)) {
     j.presagios ??= [];
     j.robos ??= [];

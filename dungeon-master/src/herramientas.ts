@@ -2,6 +2,8 @@
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
 import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
 import { reglasMano } from "./mano_base.js";
+import { reglasManoMundo } from "./mano_mundo_base.js";
+import { alEntregar, avanzarMundo, descansoInseguro, publicarSiFalta } from "./mano_mundo.js";
 import { accionHuesos, anotarTirada, bestiaSuelta, esAccionDeHuesos, type ExtraHueso } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
 import { costumbreDelLugar } from "./dioses_base.js";
@@ -38,7 +40,7 @@ import {
 import { aceptar, CIRCUNSTANCIAS, crearCarmesi, despertar, RAZONES, rechazar, type Circunstancia } from "./behelit.js";
 import { CALIDADES_OBJETO, crearObjeto, ORIGENES } from "./equipo.js";
 import { CATEGORIAS_BOTIN, generarBotinDe } from "./botin.js";
-import { ACCIONES_BUSCADOS, buscados } from "./buscados.js";
+import { ACCIONES_BUSCADOS, buscados, cartelPorId } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
 import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
 import { UBICACIONES } from "./armadura.js";
@@ -1414,7 +1416,7 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
   if (!seg || !partida.reloj) return [];
   const antes = partida.reloj.segundos;
   partida.reloj.segundos += seg;
-  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida)];
+  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida), ...(reglasManoMundo(partida) ? avanzarMundo(partida) : [])];
 }
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
@@ -1496,6 +1498,8 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     if (conj.length) { r.contenido += `\n${conj.join("\n")}`; r.aviso = [r.aviso, ...conj].filter(Boolean).join("\n"); }
   }
   if (nombre === "siguiente_asalto" && reglasMano(partida)) { const m = consumirJefa(partida); if (m.length) r.contenido += `\n${m.join("\n")}`; }
+  const mundo = reglasManoMundo(partida) ? avanzarMundo(partida) : []; // golpes, carteles y rivales: al cambiar de día
+  if (mundo.length) { r.contenido += `\n${mundo.join("\n")}`; r.aviso = [r.aviso, ...mundo].filter(Boolean).join("\n"); }
   if (reglasForma(partida)) { // Forma salvaje: PV de la forma, olvido y descanso
     const d = entrada as { tipo?: string; quienes?: string[]; dias?: number; personajes?: string[] } | null;
     const descansa = nombre === "descanso" ? { largo: d?.tipo === "largo", quienes: d?.quienes } : nombre === "pasar_tiempo" ? { largo: true, quienes: d?.personajes } : undefined;
@@ -1878,8 +1882,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "buscados": {
         const e = validado.data as z.infer<typeof esquemas.buscados>;
+        if (e.accion === "ver" && reglasManoMundo(partida)) publicarSiFalta(partida);
         const r = buscados(partida, e);
-        return { contenido: r.texto, aviso: r.publico };
+        const entregado = e.accion === "entregar" && reglasManoMundo(partida) ? cartelPorId(partida, e.id)?.id : undefined;
+        const preso = entregado && partida.buscados?.estados[entregado] === "entregado" ? alEntregar(partida, entregado, e.estado === "vivo") : ""; // carteles de la palma
+        return { contenido: preso ? `${r.texto}\n${preso}` : r.texto, aviso: r.publico };
       }
       case "crear_objeto": {
         const e = validado.data as z.infer<typeof esquemas.crear_objeto>;
@@ -2264,8 +2271,10 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "descanso": {
         const e = validado.data as z.infer<typeof esquemas.descanso>;
         const furias = terminarTodas(partida, "se apaga con el descanso");
-        const texto = [...furias, descanso(partida, e)].join("\n");
-        return { contenido: texto, aviso: `🛏 Descanso ${e.tipo}: ${e.tipo === "largo" ? "se recuperan PV, fuerzas y rasgos" : "se recuperan rasgos y se gastan dados de golpe"}.` };
+        const alarma = e.tipo === "largo" && reglasManoMundo(partida) ? descansoInseguro(partida) : null; // pueblo tomado
+        const tipo = alarma ? "corto" : e.tipo;
+        const texto = [...furias, ...(alarma ? [alarma] : []), descanso(partida, { ...e, tipo })].join("\n");
+        return { contenido: texto, aviso: `${alarma ? `${alarma}\n` : ""}🛏 Descanso ${tipo}: ${tipo === "largo" ? "se recuperan PV, fuerzas y rasgos" : "se recuperan rasgos y se gastan dados de golpe"}.` };
       }
       case "caida": {
         const e = validado.data as z.infer<typeof esquemas.caida>;

@@ -16,6 +16,8 @@ import {
   CELULAS, DIA_CENTENARIO, LOS_CINCO, PLAZO_APAGON, RECUERDOS, RESPUESTAS, RUMOR, SALAS, SIGNO, etapaPlazo, reglasMano, sortearMano, tramoDeNivel,
   type Celula, type EstadoMano, type TierraMano,
 } from "./mano_base.js";
+import { PV_POR_FUERZA, reglasManoMundo } from "./mano_mundo_base.js";
+import { frenarGolpe, guiaMundo, lineasGolpe, textoGolpe } from "./mano_mundo.js";
 
 export interface ExtraMano { celula?: string; como?: string; confirmar?: boolean; cita?: string; grupo?: number }
 export interface DatosMano { quien: string; recurso?: string; opcion?: string; objetivo?: string; mano?: ExtraMano }
@@ -182,6 +184,8 @@ function sacarJefa(partida: Partida, h: EstadoMano, grupo: number | undefined): 
   if (!pjs.some((p) => p.en_sala)) throw new Error("Solo se la encuentra en la Sala Sin Cielo (opcion «sala»).");
   const def = primeraMano(grupo ?? pjs.length, nivelGrupo(partida));
   h.recuerdos ??= RECUERDOS;
+  const f = reglasManoMundo(partida) ? h.mundo?.fuerza ?? 0 : 0;
+  if (f) def.pv = String(Math.round(Number(def.pv) * (1 + f * PV_POR_FUERZA)));
   const t = aparecer(partida, def, NOMBRE_JEFA);
   const solos = (h.convencidos?.length ?? 0) >= 3;
   return { texto: `${t}\n${solos ? "Los Cinco la han dejado: no hay escolta." : "La escolta que quede son dos o tres Palmas (PNJ): gente conocida, que puede soltar el arma."}\nHabla antes de pelear y escucha. Su mentira: ${respuesta(h).mentira}`, aviso: "Una anciana menuda os mira desde el fondo de la Sala, con las manos desnudas." };
@@ -304,6 +308,7 @@ export function guiaMano(partida: Partida): string {
   h.plazo_visto = etapaPlazo(dia(partida));
   const g = ganchos(partida);
   if (h.vencida) return "## La Mano Vacía\nDeshecha. Quedan personas sueltas con sus razones.";
+  const mundo = reglasManoMundo(partida) ? `\n\n${guiaMundo(partida)}` : "";
   return `## La Mano Vacía (SECRETO del DM salvo la palma de ceniza y el rumor)
 Creen que los dioses eran amos y su muerte una liberación; todo resto divino (reliquias, huesos, votos, fe) es una cadena. Aciertan en parte: la Inquisición quema inocentes y muchos de ellos perdieron a alguien. Son personas: que tengan razones, miedo y gente a la que quieren. Atentan contra templos, procesiones, sal de rito y sacerdotes; narra solo las consecuencias. Firma: ${SIGNO}. Células de cinco que no se conocen; rangos Dedo, Palma y los Cinco.
 El plan (solo la cúpula): en el Centenario, apagar con el cuerpo de Æsir lo último de los dioses. Se llevaría la magia divina y el rito: todos los muertos se alzarían.
@@ -327,11 +332,19 @@ Berserkers: la Mano los teme y los caza (son restos de un dios que andan). Pista
 ${LOS_CINCO.map((c) => `- ${c.nombre} [${c.id}]: ${c.quien}. Quiere ${c.quiere}. Cede ante ${c.dobla}.`).join("\n")}
 
 ## Células de esta partida
-${h.celulas.map((id) => fichaCelula(h, celula(id))).join("\n")}${g.length ? `\n\n## A quién puede tocar (ataduras y ganchos de los PJ)\n- ${g.join("\n- ")}` : ""}`;
+${h.celulas.map((id) => fichaCelula(h, celula(id))).join("\n")}${g.length ? `\n\n## A quién puede tocar (ataduras y ganchos de los PJ)\n- ${g.join("\n- ")}` : ""}${mundo}`;
 }
 
 /** Unas líneas (≤300; con un PNJ infiltrado, lo suyo) para el estado del DM, solo cuando viene al caso. `huesos`: la línea de huesos de este turno (no competir). */
 export function estadoManoDM(partida: Partida, huesos = ""): string {
+  const secreto = secretoManoDM(partida, huesos);
+  if (!reglasManoMundo(partida) || Object.values(partida.personajes).some((p) => p.en_sala)) return secreto;
+  const invita = secreto.includes('opcion: "senal"');
+  // Nunca dos bloques largos: con un secreto largo (infiltrados, una pieza de hueso) el golpe va en una línea; el golpe desplaza a la invitación a una señal.
+  const golpe = lineasGolpe(partida, !invita && (secreto.length > 200 || (!!huesos && !/rumor/i.test(huesos))));
+  return [golpe && invita ? "" : secreto, golpe].filter(Boolean).join("\n\n");
+}
+function secretoManoDM(partida: Partida, huesos: string): string {
   const h = partida.mano;
   if (!reglasMano(partida) || !h || h.vencida || !Object.keys(partida.personajes).length) return "";
   const linea = (t: string) => `## Mano Vacía (secreto del DM)\n${t}`.slice(0, 200);
@@ -359,6 +372,10 @@ export function accionMano(partida: Partida, d: DatosMano, ctx: CtxMano): Salida
   const op = (/devolver el fuego/i.test(d.recurso ?? "") ? "devolver" : d.opcion ?? "").trim().toLowerCase().replace("señal", "senal");
   const x = d.mano ?? {};
   if (h.vencida && op !== "salir") throw new Error("La Mano Vacía ya está deshecha.");
+  if (reglasManoMundo(partida)) {
+    if (op === "golpe") return { texto: textoGolpe(partida), aviso: null };
+    if (op === "frenar") return frenarGolpe(partida, d.objetivo, x.como);
+  }
   switch (op) {
     case "senal": return senal(partida, h);
     case "atentado": return atentado(partida, h);
