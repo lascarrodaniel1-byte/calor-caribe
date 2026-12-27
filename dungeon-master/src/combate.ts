@@ -359,7 +359,7 @@ export function localizar(partida: Partida, nombre: string, exacto = false): Com
   const parcial = exacto ? undefined : criaturaEnEscena(partida, nombre);
   if (parcial) return { tipo: "criatura", nombre: parcial.nombre, j: parcial };
   throw new Error(
-    `"${nombre}" no es un personaje, ni una criatura en escena, ni un PNJ del combate. Registra a los PNJ sin ficha en iniciativa (pnj) y a las criaturas con aparecer_criatura. Criaturas en escena: ${Object.keys(partida.jefes).join(", ") || "ninguna"}.`,
+    `"${nombre}" no es un personaje, ni una criatura en escena, ni un PNJ del combate. Registra a los PNJ sin ficha en iniciativa (pnj) y a las criaturas con aparecer_criatura; si es una persona corriente: iniciativa {"participantes":[…los PJ…],"pnj":[{"nombre":"${nombre}","bono_ataque":…,"ca":…,"pv":…}]} y repite la acción. Criaturas en escena: ${Object.keys(partida.jefes).join(", ") || "ninguna"}.`,
   );
 }
 
