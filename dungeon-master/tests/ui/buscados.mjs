@@ -37,9 +37,9 @@ for (const [w, h, n] of [[1280, 900, "escritorio"], [390, 844, "movil"]]) {
   const cartas = () => pg.evaluate(() => [...document.querySelectorAll("#buscados-lista .cartel")].map((c) => ({ id: c.dataset.id, texto: c.innerText })));
 
   // 1. Sin buscados: la página se ve como hoy (sin botón, sin diálogo)
-  await subir(`E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 90, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 12, sab: 14, car: 10 }, inventario: ["Espada larga"] });
-    E("ubicacion", { lugar: "Casa de Registros", region: "Aldenmar", tipo: "ciudad" });`);
+  await subir(`E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Mercenario del Cuervo", nivel: 5, pv_max: 90, ca: 12, atributos: { fue: 16, des: 14, con: 14, int: 12, sab: 14, car: 10 }, inventario: ["Espada larga"] });`);
   t(await pg.evaluate(() => document.getElementById("ver-buscados").hidden && document.getElementById("velo-buscados").hidden), n + " · sin buscados no hay botón ni diálogo");
+  await subir(`E("ubicacion", { lugar: "Casa de Registros", region: "Aldenmar", tipo: "ciudad" });`);
 
   // 2. El DM abre el tablero: aparece el botón y se listan los carteles visibles del lugar
   await subir(`E("buscados", { accion: "ver" });`);
@@ -54,7 +54,11 @@ for (const [w, h, n] of [[1280, 900, "escritorio"], [390, 844, "movil"]]) {
   t(/solo vivo/.test(b07), n + " · «solo vivo» se ve en el cartel");
   const todo = await pg.innerText("#buscados-lista");
   t(!/ataque \+|Hambrientos|iniciativa|escolta|PNJ sin ficha|\[rumor\]|\[erudito\]/.test(todo.replace(/Marga Veyl[^]*?Firma/, (m) => m.replace(/Hambrientos/g, ""))), n + " · no llega el perfil de combate ni nada del DM");
-  t(/Rango de la mesa ante la Llama Gris: Sin licencia \(0 puntos\)/.test(await pg.textContent("#buscados-rango")), n + " · muestra el rango de la mesa con la Llama");
+  const rango = () => pg.textContent("#buscados-rango");
+  t(/Rango de la mesa como cazarrecompensas: Sin licencia \(0 puntos\)/.test(await rango()), n + " · muestra el rango de la mesa");
+  await subir(`p.reglas_mano = 1;`);
+  t(/Rango de la mesa ante la Llama Gris: Sin licencia \(0 puntos\)/.test(await rango()), n + " · una partida anterior sigue como estaba");
+  await subir(`p.reglas_mano = 2;`);
   t(await pg.evaluate(() => document.querySelectorAll("#velo-buscados input, #velo-buscados textarea, #velo-buscados select, #velo-buscados button").length === 1 && document.querySelectorAll("#velo-buscados [contenteditable]").length === 0), n + " · solo lectura: lo único pulsable es «Cerrar»");
 
   // 3. Los carteles ocultos no se muestran; al publicarlos, aparecen (y en directo, con el panel abierto)
