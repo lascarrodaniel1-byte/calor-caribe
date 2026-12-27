@@ -3,7 +3,7 @@
 // tira el programa (según región, hora, nivel y dificultad) y una memoria de los últimos enemigos que penaliza repetirse.
 import { EMPUJE_RASTRO, rastroActual, reglasHuesos } from "./huesos_base.js";
 const BUSCAN_HUESOS = ["inquisicion", "contrabandistas", "contrabandistas_sal", "saqueadores"];
-import { FAMILIAS_DE_GENTE, reglasCriaturas, reglasEnemigos, usoEncuentro } from "./enemigos_base.js";
+import { FAMILIAS_DE_GENTE, reglasCriaturas, reglasEnemigos, reglasMimico, usoEncuentro } from "./enemigos_base.js";
 import { reglasAtaduras } from "./ataduras.js";
 import { tirar } from "./dados.js";
 import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
@@ -46,6 +46,8 @@ export interface Plantilla {
   altaMar?: boolean;
   /** La Salida de Skandia en la costa de Velmora: solo entra en el sorteo de partidas con `reglas_skandia`. */
   skandia?: boolean;
+  /** Solo en partidas con `reglas_criaturas` 2. */
+  mimico?: boolean;
   /** Estaciones en que más abunda (con calendario: peso ×2 en ellas y ×0,5 fuera; sin calendario no cuenta). */
   estaciones?: string[];
   peso: number;
@@ -97,6 +99,7 @@ export const TABLA: Plantilla[] = [
   { id: "lobos", nombre: "Jauría de lobos de ceniza", familia: "fauna", tipo: "combate", regiones: ["Velo Rojo", "Marca Hueca", "Aldenmar"], peligro: 1, cuantos: [3, 5], estaciones: ["Otoño", "Invierno"], peso: 7, bestiario: "Lobo de Ceniza", quienes: "Lobos flacos de pelaje gris, hambrientos por el invierno largo.", quieren: "Comida; un animal herido o una presa fácil.", salida: "Fuego, carne que lanzar y no correr: prefieren la presa que huye." },
   { id: "ogro", nombre: "Ogro al servicio de un señor de la guerra", familia: "monstruos", tipo: "combate", regiones: ["Marca Hueca", "Aldenmar"], peligro: 2, cuantos: [1, 1], peso: 3, bestiario: "Ogro", quienes: "Un ogro cobrador que vigila un paso o cobra un peaje en carne.", quieren: "Comida y órdenes; es tozudo, no listo.", salida: "Se le puede engañar, sobornar con comida o desviar su atención." },
   { id: "troll", nombre: "Troll de ciénaga", familia: "monstruos", tipo: "combate", regiones: ["Ciénagas"], peligro: 3, cuantos: [1, 1], peso: 4, bestiario: "Troll de ciénaga", quienes: "Una masa de brazos largos y cieno que acecha bajo el agua negra.", quieren: "Carne y territorio.", salida: "El fuego lo daña de verdad; las barcas y los senderos firmes le quitan ventaja." },
+  { id: "mimico", nombre: "Un cofre donde no debería haber nada", familia: "monstruos", tipo: "combate", regiones: [], mimico: true, peligro: 2, cuantos: [1, 1], peso: 1.5, bestiario: "Mímico", quienes: "Un cofre cerrado (o una puerta, o un altar) en un sitio raro: una celda vacía, el cruce de un camino, la bodega de una posada. Es un mímico. No lo digas: descríbelo como cofre y deja pistas (madera tibia, ni polvo encima).", quieren: "Comer. Espera a que alguien lo toque.", salida: "Fijarse antes de abrirlo, pincharlo de lejos, fuego, echarle comida o dejarlo en paz." },
   { id: "wyverno", nombre: "Wyverno cazando", familia: "monstruos", tipo: "combate", regiones: ["Agujas", "Marca Hueca"], peligro: 3, cuantos: [1, 1], momento: "dia", peso: 2, bestiario: "Wyverno", quienes: "Un wyverno que baja en picado a por la presa más aislada.", quieren: "Un solo cuerpo que llevarse al nido.", salida: "Cubierto y en grupo, pierde interés." },
   { id: "wendigo", nombre: "Wendigo que sigue al grupo", familia: "monstruos", tipo: "combate", regiones: ["Agujas", "Velo Rojo"], peligro: 4, cuantos: [1, 1], momento: "noche", estaciones: ["Invierno"], peso: 1, bestiario: "Wendigo", quienes: "Algo alto y famélico que lleva días siguiendo al grupo a distancia; los llama con la voz de alguien que no está.", quieren: "Carne, y que el hambre del grupo se le parezca cada vez más.", salida: "Fuego grande y constante (no cruza una hoguera), no responder a las voces, o darle algo que comer que no sea uno de ellos." },
   { id: "arpias", nombre: "Arpías sobre un paso", familia: "monstruos", tipo: "combate", regiones: ["Agujas"], peligro: 2, cuantos: [2, 4], estaciones: ["Primavera", "Verano"], peso: 2, bestiario: "Arpía", quienes: "Una bandada que anida en el risco y baja a robar lo que brilla.", quieren: "Comida, bolsas y objetos brillantes.", salida: "Dejarles una ofrenda, taparse los oídos o espantarlas con fuego." },
@@ -406,7 +409,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const pesoInf = pesoPorInfluencia(partida, region);
   const rastro = reglasHuesos(partida) ? rastroActual(partida) : 0;
   const palma = plantillasMundo(partida, region); // vacío sin `reglas_mano` 2 o sin nada vivo
-  const pesos = [...TABLA, ...palma].filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.costa || !reglasCriaturas(partida) || enMar(partida, d.region) || enMar(partida)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
+  const pesos = [...TABLA, ...palma].filter((t) => (!d.tipo || t.tipo === d.tipo) && !prohibidas.has(t.familia) && (!t.mar || enMar(partida, d.region)) && (!t.costa || !reglasCriaturas(partida) || enMar(partida, d.region) || enMar(partida)) && (!t.subterraneo || enSubterraneo(partida, d.region)) && (!t.altaMar || enAltaMar(partida, d.region)) && (!t.skandia || reglasSkandia(partida)) && (!t.mimico || reglasMimico(partida)) && (!t.exclusiva || t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase()))) && !(zhal && plantillaAlzada(t))).map((t) => {
     let w = t.peso;
     if (t.regiones.length) w *= t.regiones.some((r) => region.toLowerCase().includes(r.toLowerCase())) ? 3 : 0.25;
     if (t.momento && noche !== null) w *= (t.momento === "noche") === noche ? 1.6 : 0.3;

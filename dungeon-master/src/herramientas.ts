@@ -40,6 +40,7 @@ import {
 import { aceptar, CIRCUNSTANCIAS, crearCarmesi, despertar, RAZONES, rechazar, type Circunstancia } from "./behelit.js";
 import { CALIDADES_OBJETO, crearObjeto, ORIGENES } from "./equipo.js";
 import { CATEGORIAS_BOTIN, generarBotinDe } from "./botin.js";
+import { cofreFalso } from "./mimico.js";
 import { ACCIONES_BUSCADOS, buscados, cartelPorId } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
 import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
@@ -1877,6 +1878,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "generar_botin": {
         const e = validado.data as z.infer<typeof esquemas.generar_botin>;
+        const falso = cofreFalso(partida, e as Parameters<typeof generarBotinDe>[1]); // un cofre que es un mímico (solo `reglas_criaturas` 2)
+        if (falso) return { contenido: falso.texto, aviso: falso.publico };
         const b = generarBotinDe(partida, e as Parameters<typeof generarBotinDe>[1]);
         return { contenido: b.dm, aviso: b.jugadores ? `💰 ${e.origen === "compra" ? "A la venta" : "Botín"}:\n${b.jugadores}` : null };
       }

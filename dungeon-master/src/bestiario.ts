@@ -144,6 +144,8 @@ export interface Criatura {
   trasfondo?: Trasfondo;
   /** Solo existe en partidas con `reglas_califa` (el cuarto regente): sin ese interruptor el bestiario del grupo (códice) no lo cuenta ni lo lista. */
   soloConCalifa?: boolean;
+  /** Solo se cuenta y se lista en partidas con `reglas_criaturas` 2. */
+  soloConMimico?: boolean;
   /** Si gobierna un dominio: sus subordinados, y que puede enviarlos o llevarlos consigo. */
   regente?: Regente;
   /** Cómo habla y negocia (jefes parlantes; ver `Trato`). Solo lo lee el DM: nunca el bestiario del grupo. */
@@ -357,6 +359,37 @@ export const BESTIARIO: Criatura[] = [
     rasgos: ["Regeneración: recupera 10 PV al inicio de su turno salvo que haya recibido fuego o ácido; solo muere si empieza su turno a 0 PV sin regenerar"],
     habilidades: [
       { nombre: "Desgarro", descripcion: "Si acierta con ambas garras, desgarra la carne.", salvacion: "con", cd: 15, sangrante: true },
+    ],
+  },
+  {
+    nombre: "Mímico",
+    alias: ["Mimic", "Mímica", "Cofre falso", "Cofre vivo"],
+    soloConMimico: true,
+    inmunidades: tipos("ácido"),
+    inmunidadesCondicion: ["derribado"],
+    blindaje: ["pellejo"],
+    personalidad: ["calculador"],
+    temple: "bestia",
+    categoria: "monstruo",
+    peligro: 2,
+    region: "Donde alguien guarda algo: criptas, sótanos, templos saqueados y bodegas de cualquier tierra",
+    botin: "Un frasco de su cola, que lo pega todo, y las monedas que llevaban encima los que lo abrieron antes",
+    botinItems: [{ id: "cola_mimico", probabilidad: 70 }, { id: "bolsa_cambio", probabilidad: 50 }],
+    descripcion: "Un cofre de herrajes gastados, demasiado bien colocado. La madera está tibia y, si se espera lo suficiente, respira. Cuando se abre no hay fondo: hay dientes, y una lengua larga con anillos de otros dedos.",
+    ca: 12,
+    pv: "9d8+18",
+    velocidad: "4,5 m",
+    atributos: "FUE 17 DES 12 CON 15 INT 5 SAB 13 CAR 8",
+    ataques: ["Seudópodo: +5, 1d8+3 contundente; agarrado (FUE CD 13 para zafarse)", "Mordisco: +5, 2d8+3 perforante; con ventaja contra quien tenga agarrado"],
+    rasgos: [
+      "Falsa apariencia: quieto no se distingue de un cofre, una puerta o un altar. Pistas para quien se fija: la madera tibia, ni una mota de polvo encima, el suelo limpio alrededor",
+      "Sin patas ni huesos: inmune al ácido y a la condición derribado",
+      "Se pega: quien lo toca queda agarrado, y el arma cuerpo a cuerpo que lo golpea se queda pegada (FUE CD 13 para arrancarla)",
+      "Teme el fuego: la cola se le reseca y suelta a quien tenga agarrado",
+      "No es listo, pero recuerda: repite dos o tres palabras de sus víctimas («ábrelo tú», «es mío»). Con comida de sobra deja pasar; se dice que nacieron de los cofres de ofrendas de los templos, cuando nadie volvió a llenarlos",
+    ],
+    habilidades: [
+      { nombre: "Tragarse la mano", descripcion: "Cierra la tapa sobre quien tiene agarrado: ácido y dientes.", salvacion: "fue", cd: 13, dano: "3d6", tipo_dano: "ácido", mitad_si_exito: true, condicion: "agarrado", recarga: 5 },
     ],
   },
   {
@@ -2201,7 +2234,7 @@ export const VD: Record<string, string> = {
   "Hugin, el Pensamiento": "12", "Munin, la Memoria": "11", "Vaskar, el Lobo del Eclipse": "15", "El Juez Sin Ojos": "14", "Ysolde, la Reina Pálida": "16",
   "La Madre de los Hambrientos": "16", "Khosrau I, el Alma Inmortal": "15", "El Que Golpea Bajo la Piedra": "18", "Ilvara, la Tejedora de Mañanas": "15", "Vaerth, el Sin Rostro": "16",
   "Kharoth, Dragón Antiguo del Sol Herido": "24", "Kuru, el Cazador de Leyendas": "15",
-  "Oso blanco de los fiordos": "3", Draugr: "6", "Trol de escarcha": "6", "Jötunn": "10", Hafgufa: "16",
+  "Mímico": "2", "Oso blanco de los fiordos": "3", Draugr: "6", "Trol de escarcha": "6", "Jötunn": "10", Hafgufa: "16",
 };
 for (const c of BESTIARIO) { c.vd = VD[c.nombre]; if (TRATOS[c.nombre]) c.trato = TRATOS[c.nombre]; }
 

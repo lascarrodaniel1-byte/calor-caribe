@@ -176,7 +176,7 @@ const DE_CLASE_GENERAL: Record<string, string[]> = {
 /** Lo que el jugador escribe activa la firma de la acción aunque la escena no la traiga. */
 const POR_PALABRA: [RegExp, string[]][] = [
   [/\b(compr|vend[eio]|pago|paga|dinero|oro\b|monedas?)/, ["generar_botin", "crear_objeto"]],
-  [/\b(saqu|botin|registro el cadaver|registro los cuerpos|cofre)/, ["generar_botin", "examinar_objeto"]],
+  [/\b(saqu|botin|registro el cadaver|registro los cuerpos|cofre|arcon|baul)/, ["generar_botin", "examinar_objeto"]],
   [/\b(vial|antidoto|brebaje|pocion|bebo la|sangre de santo|amapola)/, ["usar_vial"]],
   [/\b(cae|caigo|salto|trepo|precipicio)/, ["caida"]],
   [/\b(presagi)/, ["presagio_criatura"]],

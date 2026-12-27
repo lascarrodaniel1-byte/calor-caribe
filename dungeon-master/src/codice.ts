@@ -2,6 +2,7 @@
 // vista con su información general; los jefes aparecen cuando el grupo los conoce (los encuentra o se descubren). Cada
 // ficha crece con la experiencia: enfrentarse a una criatura enseña cómo ataca, derrotarla enseña sus rasgos y
 // debilidades, y el DM puede dar al grupo más conocimiento de lore (capas de saber.ts) o notas con saber {descubrir}.
+import { reglasMimico } from "./enemigos_base.js";
 import { reglasTarasca } from "./tarasca.js";
 import { ligaEstado } from "./fuerza_base.js";
 import { BESTIARIO, buscarCriatura, criaturaDelCatalogo as delCatalogo, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -186,7 +187,7 @@ const LEYENDA_TARASCA: FichaBestiario = { nombre: "La Tarasca", categoria: "jefe
 export function bestiarioGrupo(p: Partida): { entradas: EntradaCodice[]; ocultos: number } {
   const entradas: EntradaCodice[] = [];
   let ocultos = 0;
-  for (const c of BESTIARIO) { if (c.soloConCalifa && !reglasCalifaNuevas(p)) continue; if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; } // el cuarto regente no existe sin `reglas_califa`
+  for (const c of BESTIARIO) { if ((c.soloConCalifa && !reglasCalifaNuevas(p)) || (c.soloConMimico && !reglasMimico(p))) continue; if (visible(p, c)) entradas.push(entradaDe(p, c)); else ocultos++; } // el cuarto regente no existe sin `reglas_califa`
   // Los seres que no están en el catálogo y han caído (criaturas ad hoc, PNJ de la trama, combatientes sin ficha).
   for (const r of Object.values(p.codice ?? {})) if (r.ficha && !delCatalogo(r.ficha.nombre)) entradas.push(entradaDe(p, r.ficha));
   if (p.tarasca && reglasTarasca(p)) entradas.push(entradaDe(p, LEYENDA_TARASCA));

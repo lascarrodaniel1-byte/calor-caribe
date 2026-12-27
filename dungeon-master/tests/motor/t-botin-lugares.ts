@@ -10,7 +10,7 @@ import { textoTrampas } from "../../src/trampas.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
-const nueva = () => { const p = nuevaPartida(); normalizarPartida(p); return p; };
+const nueva = () => { const p = nuevaPartida(); normalizarPartida(p); p.reglas_criaturas = 1; return p; };
 const E = (p: any, n: string, d: object): any => ejecutar(n, d, p);
 
 // ---- Guaridas: una línea y piezas válidas por cada jefe con guarida

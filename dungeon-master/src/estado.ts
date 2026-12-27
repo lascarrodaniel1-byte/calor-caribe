@@ -340,6 +340,8 @@ export interface Partida {
   trama?: Trama;
   /** PX ganados por derrotar criaturas y enemigos que aún no se han repartido: se reparten solos al cerrar el combate. */
   /** Trampas colocadas por el DM (ver trampas.ts). */
+  /** Día en que un cofre salió mímico por última vez (mimico.ts). */
+  mimico_dia?: number;
   trampas?: Record<string, import("./trampas.js").Trampa>;
   /** Círculo de sal en pie (ver sal.ts). */
   sal?: import("./sal.js").CirculoSal;

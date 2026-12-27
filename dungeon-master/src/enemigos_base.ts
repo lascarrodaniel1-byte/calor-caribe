@@ -7,8 +7,9 @@ export const VERSION_REGLAS_ENEMIGOS = 1;
 export const reglasEnemigos = (p: { reglas_enemigos?: number }): boolean => (p.reglas_enemigos ?? 0) >= 1;
 
 /** Regeneración automática, material del arma por su nombre y la nave saqueadora solo en la costa (regeneracion.ts, encuentros.ts): solo partidas nuevas. */
-export const VERSION_REGLAS_CRIATURAS = 1;
+export const VERSION_REGLAS_CRIATURAS = 2; // 2: cofres que son un mímico (mimico.ts)
 export const reglasCriaturas = (p: { reglas_criaturas?: number }): boolean => (p.reglas_criaturas ?? 0) >= 1;
+export const reglasMimico = (p: { reglas_criaturas?: number }): boolean => (p.reglas_criaturas ?? 0) >= 2;
 
 /** Cuánto pesa cada rango frente a un matón: el profesional y el rival vienen en menor número. Crece con el peligro (desde el nivel 9 un profesional, con dos ataques y más PV, vale por dos): docs/BALANCE.md §57. */
 export function pesoRango(rango: Rango, peligro: number): number {

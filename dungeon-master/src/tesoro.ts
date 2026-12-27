@@ -301,6 +301,7 @@ export const TESORO: EntradaTesoro[] = [
   e("colmillos_oso_blanco", "Colmillos de oso blanco", "trofeo", 10, 2, { criaturas: ["Oso blanco de los fiordos"], regiones: ["Skandia"], cant: [1, 4], sabor: "Curvos y gruesos como un pulgar" }),
   e("brazalete_tumulo", "Brazalete de túmulo", "gema_arte", 40, 3, { criaturas: ["Draugr"], regiones: ["Skandia"], uso: "El clan del muerto pagaría por recuperarlo, o exigirá que se devuelva", sabor: "Plata ennegrecida con nudos entrelazados" }),
   e("plata_tumulo", "Plata partida", "moneda", 5, 3, { criaturas: ["Draugr", "Jötunn"], regiones: ["Skandia"], cant: [3, 10], sabor: "Trozos de plata cortados a hachazo, para pesar" }),
+  e("cola_mimico", "Cola de mímico", "ingrediente", 30, 2, { criaturas: ["Mímico"], uso: "Un frasco: pega dos cosas al instante y para siempre (FUE CD 20 para separarlas); el fuego la deshace", sabor: "Gris, espesa y tibia" }),
   e("corazon_escarcha", "Corazón de escarcha", "ingrediente", 20, 3, { criaturas: ["Trol de escarcha"], regiones: ["Skandia"], uso: "Los boticarios lo compran; conserva el hielo alrededor", sabor: "Azulado y frío incluso junto al fuego" }),
   e("brazalete_jotunn", "Brazalete de jötunn", "gema_arte", 50, 4, { criaturas: ["Jötunn"], regiones: ["Skandia"], uso: "Hierro y plata: un jarl lo paga como trofeo", sabor: "Del tamaño de un yugo, con una runa de clan" }),
   e("ambar_gris", "Ámbar gris", "ingrediente", 250, 5, { criaturas: ["Hafgufa"], regiones: ["Skandia"], uso: "Perfumistas y boticarios lo pagan como oro", sabor: "Una masa gris y cerosa de olor dulce" }),

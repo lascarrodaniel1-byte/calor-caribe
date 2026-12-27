@@ -244,3 +244,12 @@ La tarrasca de Velmora. Todo lo grande de Velmora es alguien con planes; ella no
 **Combate.** Lenta (no puede correr: se puede huir). Caparazón: rayos, líneas y proyectiles mágicos rebotan (d6: con 6 vuelven). Traga a dos como mucho, regenera 10 PV por asalto y derriba lo que dé cobertura. A 0 PV no muere: cae y se levanta a los 3 días. **Solo muere** si le destruyen el corazón (CA 17, 150 PV) desde dentro, con ella caída o a un tercio de sus PV o menos; cualquier arma o conjuro vale. Caída ya no digiere y se entra y se sale sin tirada. Al morir salen todos, hay 50.000 PX, placas del caparazón y dientes (materiales: `crear_objeto` para forjar algo único) y una hazaña de magnitud 5.
 
 **Pistas** (`accion: "pista"`): cicatriz antigua, una anciana testigo, un códice, un esqueleto dentro de su rastro; y aparte la nana. El bestiario del grupo solo enseña la leyenda popular.
+
+## El mímico (solo partidas nuevas, `reglas_criaturas` 2)
+
+- **Ficha:** peligro 2, VD 2 (`src/bestiario.ts`). Se pega a quien lo toca, muerde con ventaja al agarrado, inmune al ácido y a `derribado`; el fuego le hace soltar. Botín: Cola de mímico y monedas de sus víctimas.
+- **Cofres (`src/mimico.ts`):** al colocar una trampa con `contiene`, o al pedir `generar_botin` de un cofre (`hallazgo` con `cofre: true`, o cofre/arcón/baúl en `region`), el motor tira 1d8 en secreto: con un 1 es un mímico. Como mucho uno cada 10 días y nunca con un combate en marcha. Si el DM pone «mímico» en el nombre de la trampa, lo es seguro.
+- **Notarlo:** la trampa usa su CD de detectar; el cofre sin trampa, Percepción pasiva 15. Notado = sin sorpresa; si no, un ataque con ventaja antes de la iniciativa.
+- **Lo que guardaba** no se pierde: sale al matarlo con `trampa {accion: "abrir"}`; vivo, el motor se niega.
+- **Encuentro:** `mimico` (cualquier región, peso 1,5).
+- **Partidas anteriores:** ni cofres, ni encuentro, ni cuenta en el bestiario del grupo.

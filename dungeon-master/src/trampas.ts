@@ -8,6 +8,7 @@ import { resolverPrueba, COMPETENCIAS_CLASE } from "./pruebas.js";
 import { competencia, mod, valor } from "./reglas.js";
 import { generarBotinDe } from "./botin.js";
 import { ganchoEstados } from "./estados.js";
+import { DORMIDO, despertarMimico, esMimico, mimicoVivo, PISTAS_MIMICO, tocaMimico } from "./mimico.js";
 
 export interface Trampa {
   nombre: string;
@@ -20,6 +21,8 @@ export interface Trampa {
   contiene?: { peligro: number; cantidad?: number; categorias?: string[] };
   /** Ya se abrió el cofre (solo se abre una vez). */
   abierto?: boolean;
+  /** Es un mímico: «dormido» hasta que lo tocan; después, su nombre en escena. Lo que contiene sale al matarlo. */
+  mimico?: string;
   /** Vuelve a quedar armada tras saltar (un pozo de estacas no; una ballesta con cuerda, sí). */
   reutilizable?: boolean;
 }
@@ -80,6 +83,10 @@ export function trampa(partida: Partida, d: DatosTrampa): { texto: string; publi
     if (!d.nombre || !d.efecto || !d.cd_detectar) throw new Error("colocar: pasa nombre, cd_detectar (10 fácil, 15 normal, 20 difícil), cd_desarmar y efecto (como la habilidad de una criatura: salvación, cd, daño…).");
     if (Object.values(todas).some((x) => norm(x.nombre) === norm(d.nombre!))) throw new Error(`Ya hay una trampa «${d.nombre}».`);
     todas[d.nombre] = { nombre: d.nombre, lugar: d.lugar, cd_detectar: d.cd_detectar, cd_desarmar: d.cd_desarmar ?? d.cd_detectar, efecto: d.efecto, estado: "oculta", reutilizable: d.reutilizable, contiene: d.contiene };
+    if (d.contiene && tocaMimico(partida, `${d.nombre} ${d.efecto.nombre}`)) {
+      todas[d.nombre]!.mimico = DORMIDO;
+      return { texto: `«${d.nombre}» colocado. SECRETO: no es un cofre con trampa, es un MÍMICO. Descríbelo como un cofre normal, con una pista (${PISTAS_MIMICO}). Detectar CD ${d.cd_detectar}; en cuanto alguien lo toque (desarmar o disparar), se despierta solo.`, publico: null };
+    }
     return { texto: `Trampa «${d.nombre}» colocada${d.lugar ? ` en ${d.lugar}` : ""}${d.contiene ? ` con un cofre (tesoro P${d.contiene.peligro})` : ""} (secreta): detectar CD ${d.cd_detectar}, desarmar CD ${d.cd_desarmar ?? d.cd_detectar}.`, publico: null };
   }
   if (d.accion === "detectar") {
@@ -102,10 +109,17 @@ export function trampa(partida: Partida, d: DatosTrampa): { texto: string; publi
         else lineas.push(`Nadie la nota: la mejor Percepción pasiva es ${mejor?.v ?? 0}${d.rapido ? " (ritmo rápido, −5)" : ""} y la trampa «${t.nombre}» pide ${t.cd_detectar}.`);
       }
     }
-    return { texto: lineas.join("\n"), publico: vistas.length ? `👁 El grupo descubre: ${vistas.join(", ")}.` : null };
+    return { texto: lineas.join("\n"), publico: vistas.length ? `👁 El grupo descubre: ${vistas.map((v) => (esMimico(todas[v]!) ? `algo raro en «${v}»: respira` : v)).join(", ")}.` : null };
   }
   if (!d.nombre) throw new Error(`${d.accion}: di el nombre de la trampa.`);
   const t = hallar(partida, d.nombre);
+  if (t.mimico === DORMIDO) {
+    if (d.accion === "desarmar" && t.estado === "oculta") throw new Error(`Nadie ha notado nada raro en «${t.nombre}» todavía: si alguien lo abre, usa disparar con su nombre.`);
+    const p = personajes(partida, (d.quienes ?? []).slice(0, 1))[0];
+    const r = despertarMimico(partida, t.estado === "descubierta", p?.nombre);
+    t.mimico = r.nombre; t.estado = "disparada"; delete t.reutilizable;
+    return { texto: r.texto, publico: r.publico };
+  }
   if (d.accion === "desarmar") {
     if (t.estado === "oculta") throw new Error(`Nadie ha descubierto «${t.nombre}» todavía: no se puede desarmar lo que no se ve.`);
     if (t.estado === "desarmada") throw new Error(`«${t.nombre}» ya está desarmada.`);
@@ -125,6 +139,7 @@ export function trampa(partida: Partida, d: DatosTrampa): { texto: string; publi
     if (!t.contiene) throw new Error(`«${t.nombre}» no guarda ningún cofre (colócala con contiene).`);
     if (t.abierto) throw new Error(`El cofre de «${t.nombre}» ya está abierto.`);
     if (t.estado === "oculta" || t.estado === "descubierta") throw new Error(`«${t.nombre}» sigue armada: desármala (o que salte) antes de abrir el cofre.`);
+    if (mimicoVivo(partida, t.mimico)) throw new Error(`Dentro de ${t.mimico} hay cosas, pero sigue vivo: hasta que muera no se saca nada.`);
     const c = cofre(partida, t)!;
     return { texto: `El cofre de «${t.nombre}» se abre:\n${c.dm}`, publico: `💰 El cofre guarda:\n${c.jugadores}` };
   }
@@ -152,7 +167,7 @@ function disparar(partida: Partida, t: Trampa, objetivos: Personaje[]): string {
 export function textoTrampas(partida: Partida): string {
   const l = Object.values(partida.trampas ?? {}).filter((t) => t.estado !== "disparada" || (t.contiene && !t.abierto));
   if (!l.length) return "";
-  return `## Trampas (secretas del DM)\n${l.map((t) => `- ${t.nombre}${t.lugar ? ` (${t.lugar})` : ""}: ${t.estado}; detectar CD ${t.cd_detectar}, desarmar CD ${t.cd_desarmar}${t.contiene && !t.abierto ? ` · cofre P${t.contiene.peligro}` : ""}`).join("\n")}`;
+  return `## Trampas (secretas del DM)\n${l.map((t) => `- ${t.nombre}${t.lugar ? ` (${t.lugar})` : ""}: ${t.estado}; detectar CD ${t.cd_detectar}, desarmar CD ${t.cd_desarmar}${t.contiene && !t.abierto ? ` · cofre P${t.contiene.peligro}` : ""}${t.mimico === DORMIDO ? " · ES UN MÍMICO (secreto): se despierta al tocarlo" : t.mimico ? ` · lo lleva dentro ${t.mimico}: al matarlo, trampa abrir` : ""}`).join("\n")}`;
 }
 
 export const REGLAS_TRAMPAS = `## Trampas y Percepción pasiva
