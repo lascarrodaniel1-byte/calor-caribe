@@ -15,10 +15,11 @@ import { registrarHazana } from "./leyenda.js";
 import { anotarSuceso } from "./repaso.js";
 import { tierraDeRegion } from "./mapa.js";
 import {
-  ASTILLA, PATRON_ASTILLA, CUSTODIOS, DIOS_HUESO, EFECTOS_SIN_NOMBRE, HORAS_ENGASTE, HORAS_ENGASTE_HERRERO, MAX_ENGASTES, NIVEL_MINIMO_GUARDIAN, NOMBRE_DIOS, PROB_BESTIA_SUELTA,
+  ASTILLA, astillasDeNueve, TEXTO_DIOS, PATRON_ASTILLA, CUSTODIOS, DIOS_HUESO, EFECTOS_SIN_NOMBRE, HORAS_ENGASTE, HORAS_ENGASTE_HERRERO, MAX_ENGASTES, NIVEL_MINIMO_GUARDIAN, NOMBRE_DIOS, PROB_BESTIA_SUELTA,
   TIERRAS, custodio, engastes, etapaRival, itemPieza, limpiaObjeto, nivelGrupo, oyeVoces, piezaDelRival, rastroActual, reglasHuesos, rival, sortearHuesos, sumarRastro, textoEngaste, tierraDe,
   type Custodio, type Dios, type EstadoHuesos, type TierraHueso,
 } from "./huesos_base.js";
+import { OLVIDADO } from "./dioses_base.js";
 
 export interface ExtraHueso { monta?: string; tipo?: string; deseo?: string; sobre?: string; atributo?: string; confirmar?: boolean; cita?: string }
 export interface DatosHuesos { quien: string; recurso?: string; opcion?: string; objetivo?: string; hueso?: ExtraHueso }
@@ -118,9 +119,12 @@ const AMULETO = /amuleto|medall|colgante|talism|collar|anillo|reliquia/i;
 const ARMADURA = /armadura|cota|coraza|loriga|placas|cuero|pieles|escudo|yelmo|brigantina|peto|tunica|túnica/i;
 const esArtificiero = (p: Personaje) => p.clase === "Artificiero";
 
-function sortearOrigen(sinMalo: boolean): { dios: Dios; efecto?: number } {
-  const d = tirar("1d100").total;
-  const dios: Dios = d <= 35 ? "sol" : d <= 70 ? "luna" : "nombre";
+/** Versión 2: 1d11, a partes iguales los diez dioses y «sin nombre». La 1 sigue con su 1d100. */
+export const DIOSES_ASTILLA: readonly Dios[] = ["sol", "luna", "aesir", "haema", "neter", "sehra", "zhal", "yorr", "durn", "velia", "nombre"];
+function sortearOrigen(partida: Partida, sinMalo: boolean): { dios: Dios; efecto?: number } {
+  let dios: Dios;
+  if (astillasDeNueve(partida)) dios = DIOSES_ASTILLA[tirar("1d11").total - 1]!;
+  else { const d = tirar("1d100").total; dios = d <= 35 ? "sol" : d <= 70 ? "luna" : "nombre"; }
   if (dios !== "nombre") return { dios };
   const filas = EFECTOS_SIN_NOMBRE.map((e, i) => ({ e, n: i + 1 })).filter((x) => !sinMalo || !x.e.malo);
   return { dios, efecto: filas[azar(filas.length)]!.n };
@@ -136,7 +140,7 @@ function examinar(partida: Partida, p: Personaje): Salida {
     prueba = `${r.texto}\n`;
     if (!r.exito) return { texto: `${prueba}No sabe de qué dios es (puede saberlo al engarzarla).`, aviso: `${prueba}${p.nombre} no logra saber de qué dios es la astilla.` };
   }
-  p.hueso_origen = sortearOrigen(esArtificiero(p));
+  p.hueso_origen = sortearOrigen(partida, esArtificiero(p));
   const t = `🦴 ${p.nombre} reconoce la astilla: es ${origenTexto(p.hueso_origen)}.`;
   return { texto: `${prueba}${t}`, aviso: `${prueba}${t}` };
 }
@@ -158,7 +162,7 @@ function engarzar(partida: Partida, p: Personaje, objetivo: string | undefined, 
   if (ya.length >= MAX_ENGASTES) throw new Error(`${p.nombre} ya lleva ${MAX_ENGASTES} astillas engarzadas: no le cabe otra.`);
   if (ya.some((e) => e.objeto === limpiaObjeto(obj))) throw new Error(`«${obj}» ya lleva una astilla.`);
   const sabe = esArtificiero(p) || (!!quien && esArtificiero(quien));
-  let o = p.hueso_origen ?? sortearOrigen(sabe);
+  let o = p.hueso_origen ?? sortearOrigen(partida, sabe);
   if (sabe && o.efecto && EFECTOS_SIN_NOMBRE[o.efecto - 1]!.malo) o = { dios: "nombre", efecto: 1 + azar(4) }; // el Artificiero nunca saca el malo
   delete p.hueso_origen;
   gastarUnidad(p, PATRON_ASTILLA);
@@ -429,10 +433,11 @@ export function guiaHuesos(partida: Partida): string {
 Los huesos guardan poder. Todo va por usar_recurso {quien, recurso, opcion, objetivo, hueso}.
 - recurso "Astilla" (la «${ASTILLA}»): opcion "repetir" (la tirada propia recién fallada), "golpe" (su próximo acierto es mágico, +2d6 radiante), "levantar" (objetivo: un caído a su lado, 1 PV, gasta la acción). Una por persona y combate. "examinar" (de qué dios), "engarzar" (objetivo: arma, armadura o amuleto; hueso: {monta: "Artificiero/Enano del grupo" o "herrero"}), "quitar".
 - Rastro: ahora ${Math.round(rastroActual(partida))}. Usar y llevar huesos atrae a quien los busca (encuentro ya lo pesa); los días lo borran.
-- Las astillas salen del botín y de bestias tocadas; no las regales. Las «de la luna» son esquirlas que la gente atribuye a Kashi: su única reliquia sigue siendo la Falange.
+- Las astillas salen del botín y de bestias tocadas; no las regales. Las «de la luna»${astillasDeNueve(partida) ? " y las «de Neter»" : ""} son esquirlas que la gente les atribuye: la única reliquia de Kashi sigue siendo la Falange.${astillasDeNueve(partida) ? `\n- Engarzada, según de quién sea: ${Object.entries(TEXTO_DIOS).map(([d, t]) => `${NOMBRE_DIOS[d as Dios]}: ${t}`).join(" · ")} · sin nombre: un efecto al azar (puede ser malo).` : ""}
 
 ## El Hueso Mayor (SECRETO del DM: ni lo confirmes ni lo cuentes; que lo descubran jugando)
 Un hueso de ${DIOS_HUESO}, partido en tres, una pieza en cada tierra. Juntas conceden UN deseo, sin precio y sin trampa.
+${OLVIDADO.secreto}
 - recurso "Hueso mayor": "rumor" (soltarlo, sin obligar), "guardian" (objetivo: tierra; saca su criatura a escena), "tomar" (objetivo: tierra; cuando se la ganen, allí), "pista" (una pieza señala la tierra de otra), "deseo" (hueso: {tipo: ${TIPOS_DESEO.join("|")}, deseo, sobre, atributo, confirmar, cita}).
 - No puede: resucitar a un dios, encender el sol, matar a un regente o a un jefe con nombre, decir quién mató a los dioses ni dar más deseos. Si pide demasiado, avisa ANTES.
 ${h.deseo ? `EL DESEO YA SE PIDIÓ (${h.deseo.quien}: ${h.deseo.texto}). No hay más.` : `${piezas}

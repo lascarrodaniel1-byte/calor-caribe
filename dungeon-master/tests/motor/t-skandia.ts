@@ -117,7 +117,8 @@ for (const reg of [SKA, "La Marca Hueca", "Zhal"]) t(!COSTA.some((i) => sondear(
   t(/jarl decide/.test(ska.publico!) && /contratan/.test(ska.rumor!) && /bocas que alimentar/.test(ska.erudito!) && !ska.secreto, "saber: público, rumor y erudito");
   const delatores = TEMAS.flatMap((x) => (x.delata ? [x.delata] : []));
   const publico = [LORE_SKANDIA, ska.publico, ska.rumor, ska.erudito, ...BESTIARIO.filter((c) => /Skandia/.test(c.region)).map((c) => `${c.descripcion} ${c.region} ${c.botin}`)].join(" ");
-  t(!delatores.some((d) => d.test(publico)) && !/Æsir|aesir|al morir en (plena )?furia|comió carne/i.test([LORE_SKANDIA, ska.publico, ska.rumor, ska.erudito].join(" ")), "ningún secreto en el lore público de Skandia", delatores.filter((d) => d.test(publico)).join());
-  t(!TEMAS.some((x) => [x.publico, x.rumor, x.erudito].join(" ").match(/\bæsir\b|\baesir\b/i)), "saber.ts público no nombra a Æsir"); }
+  t(!delatores.some((d) => d.test(publico)) && !/al morir en (plena )?furia|comió carne/i.test([LORE_SKANDIA, ska.publico, ska.rumor, ska.erudito].join(" ")), "ningún secreto en el lore público de Skandia", delatores.filter((d) => d.test(publico)).join());
+  const aes = TEMAS.find((x) => x.id === "aesir")!;
+  t(![aes.publico, aes.rumor, aes.erudito].some((x) => x && aes.delata!.test(x)) && aes.delata!.test(aes.secreto!), "Æsir es público; su vínculo con los Berserkers, no"); }
 t(sistemaWeb().length === 59454, "el prompt fijo sigue en 59.454", String(sistemaWeb().length));
 console.log(`\n${ok} ok, ${mal} fallas`);

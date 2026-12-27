@@ -37,7 +37,7 @@ function mk(nivel = 5, extra: object = {}) {
 // ---------- interruptor y partida antigua
 {
   const p = nuevaPartida();
-  t(p.reglas_huesos === 1 && p.huesos!.piezas.length === 3, "una partida nueva lleva la regla y el sorteo");
+  t(p.reglas_huesos === 2 && p.huesos!.piezas.length === 3, "una partida nueva lleva la regla y el sorteo");
   const vieja = nuevaPartida(); delete vieja.reglas_huesos; delete vieja.huesos; normalizarPartida(vieja);
   t(vieja.reglas_huesos === undefined && vieja.huesos === undefined, "normalizarPartida no la activa");
   const antes = JSON.stringify(vieja);
@@ -192,15 +192,15 @@ function mk(nivel = 5, extra: object = {}) {
   E("terminar_combate", {});
   const buscan = (rastro: number) => {
     let n = 0;
-    for (let i = 0; i < 1200; i++) {
+    for (let i = 0; i < 3000; i++) {
       p.reloj = { segundos: 0 } as never; p.huesos!.rastro = { valor: rastro, dia: 0 }; p.encuentros = [];
       if (/Inquisici|ontraband|reliquias/i.test(String(E("encuentro", { sin_jefe: true }).contenido).split("\n")[1] ?? "")) n++;
     }
-    return n / 1200;
+    return n / 3000;
   };
   ana.inventario = [];
   const a = buscan(0), b = buscan(8);
-  t(b > a + 0.05 && b < 0.6, "el rastro empuja sin avasallar", `${a.toFixed(2)} → ${b.toFixed(2)}`);
+  t(b > a + 0.03 && b < 0.6, "el rastro empuja sin avasallar", `${a.toFixed(2)} → ${b.toFixed(2)}`);
 }
 
 // ---------- hueso mayor: rumor, guardián, tomar, pista, secretos

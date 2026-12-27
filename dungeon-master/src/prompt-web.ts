@@ -57,6 +57,7 @@ import { REGLAS_ACCIONES } from "./acciones.js";
 import { REGLAS_CONDICIONES } from "./condiciones.js";
 import { REGLAS_REGENTES } from "./regentes.js";
 import { REGLAS_PRUEBAS } from "./pruebas.js";
+import { guiaDioses } from "./dioses_base.js";
 import { AMBIENTACION, CLASES, RAZAS, textoRazasYClases } from "./mundo.js";
 import { textoSubespecies } from "./subespecies.js";
 import { REGLAS_VIALES } from "./viales.js";
@@ -291,6 +292,8 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return GUIA_FAMA;
     case "ambientacion":
       return AMBIENTACION;
+    case "dioses":
+      return guiaDioses(nombre);
     case "razas_clases":
       return `${textoRazasYClases()}\n\n${textoSubespecies()}\n\n${REGLAS_VARG}\n\n${REGLAS_TRITON}\n\n${REGLAS_ENANO}\n\n${REGLAS_ELFO_PALIDO}`;
     case "combate":
@@ -353,6 +356,6 @@ export function consultarReglas(tema: string, nombre?: string): string {
     case "tarasca":
       return GUIA_TARASCA;
     default:
-      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, votos, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania, fama.`);
+      throw new Error(`Tema desconocido "${tema}". Temas: ambientacion, dioses, razas_clases, clase, combate, viales, equipo, tesoro, estados, behelits, bestiario, mapa, magia, votos, artes, arcos, saber, clima, buscados, naves, agua, enfermedades, trampas, montura, guarida, descansos, criatura, accion, compania, fama.`);
   }
 }

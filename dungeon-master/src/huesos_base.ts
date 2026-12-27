@@ -2,14 +2,18 @@
 // dependencias del motor: las usan reglas.ts, rasgos.ts, degollador_base.ts, combate.ts, muerte.ts, pruebas.ts y estado.ts. Las acciones, en huesos.ts.
 // SECRETO DEL DM: custodios, sitio de las piezas, guardianes y rival. Nunca en avisos, códice, bestiario, guía ni textos del jugador.
 
-export const VERSION_REGLAS_HUESOS = 1;
+import type { IdDios } from "./dioses_base.js";
+
+/** 1: astillas del sol, de la luna o sin nombre. 2 (nuevas): de cualquiera de los diez dioses o sin nombre. */
+export const VERSION_REGLAS_HUESOS = 2;
 export const reglasHuesos = (x?: { reglas_huesos?: number }): boolean => (x?.reglas_huesos ?? 0) >= 1;
+export const astillasDeNueve = (x?: { reglas_huesos?: number }): boolean => (x?.reglas_huesos ?? 0) >= 2;
 
 /** La única línea que añade el catálogo de acciones (partidas con la regla). */
 export const LINEA_CATALOGO_HUESOS = '- usar_recurso, huesos de dioses: recurso "Astilla" (opcion repetir|golpe|levantar|examinar|engarzar|quitar) o "Hueso mayor". Antes, consultar_reglas {tema: "huesos"}.';
 
-/** De quién es el Hueso Mayor: UN solo dato para todos los textos (el dueño le pondrá nombre cuando escriba su historia; ni Kashi ni Neter). */
-export const DIOS_HUESO = "un dios olvidado, sin nombre";
+/** De quién es el Hueso Mayor, como se dice en público. Quién es (dioses_base.ts, DECIMO) es secreto del DM. */
+export const DIOS_HUESO = "un dios del que nadie recuerda el nombre";
 
 export const ASTILLA = "Astilla de hueso de dios";
 export const PATRON_ASTILLA = /astillas? de hueso de dios/i;
@@ -31,10 +35,31 @@ export const PROB_ASTILLA = 10;
 /** Los guardianes nunca son más flojos que los de este nivel: por debajo, «huid y volved». */
 export const NIVEL_MINIMO_GUARDIAN = 5;
 
-export type Dios = "sol" | "luna" | "nombre";
+/** «sol» es Ka'i, «luna» Kashi y «nombre» el dios sin nombre (ids de la versión 1); los demás, solo desde la 2. */
+export type Dios = "sol" | "luna" | "nombre" | Exclude<IdDios, "kai" | "kashi">;
 export interface Engaste { objeto: string; dios: Dios; /** Solo «sin nombre»: fila de la tabla (1-6). */ efecto?: number }
 
-export const NOMBRE_DIOS: Record<Dios, string> = { sol: "del sol (Ka'i)", luna: "de la luna (atribuida a Kashi)", nombre: "de un dios sin nombre" };
+export const NOMBRE_DIOS: Record<Dios, string> = {
+  sol: "del sol (Ka'i)", luna: "de la luna (atribuida a Kashi)", nombre: "de un dios sin nombre",
+  aesir: "de Æsir", haema: "de Haema", neter: "atribuida a Neter", sehra: "de Sehra", zhal: "de Zhal", yorr: "de Yorr", durn: "de Durn", velia: "de Velia",
+};
+/** Daño que quita Zhal a los golpes de no-muertos y Durn a los golpes físicos; PV de más por dado de golpe (Neter). */
+export const PROTEGE_ZHAL = 2;
+export const DADO_AESIR = "1";
+export const PROTEGE_DURN = 1;
+export const CURA_NETER = 2;
+export const TEXTO_DIOS: Record<Exclude<Dios, "nombre">, string> = {
+  sol: `da luz; +${DADO_SOL} radiante a no-muertos`,
+  luna: "ves en la oscuridad; ventaja contra el miedo",
+  aesir: `+${DADO_AESIR} de daño cuerpo a cuerpo contra quien tiene más PV máximos que tú`,
+  haema: `por debajo de la mitad de tus PV, +${DADO_SOL} necrótico en cada golpe`,
+  neter: `+${CURA_NETER} PV por cada dado de golpe que gastes`,
+  sehra: "ventaja en las salvaciones contra muerte",
+  zhal: `−${PROTEGE_ZHAL} al daño de los golpes de no-muertos`,
+  yorr: "aguantas el frío (clima) y −2 al daño de frío",
+  durn: `por debajo de la mitad de tus PV, −${PROTEGE_DURN} al daño cortante, perforante y contundente`,
+  velia: "ventaja contra hechizos de la mente, sueño y olvido",
+};
 export const EFECTOS_SIN_NOMBRE: { nombre: string; texto: string; malo?: boolean }[] = [
   { nombre: "Brasa dormida", texto: "−2 al daño de fuego que recibes" },
   { nombre: "Escarcha quieta", texto: "−2 al daño de frío que recibes" },
@@ -48,7 +73,7 @@ type ConHuesos = { inventario: readonly string[]; hueso?: Engaste[] };
 export const limpiaObjeto = (t: string): string => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\[o\d+\]/g, "").replace(/\s*\(\d+\)\s*$/, "").trim();
 /** Los engastes que valen ahora (el objeto sigue en el inventario). */
 export const engastes = (p: ConHuesos): Engaste[] => (p.hueso ?? []).filter((e) => p.inventario.some((x) => limpiaObjeto(x).includes(e.objeto)));
-const conDios = (p: ConHuesos, d: Dios) => engastes(p).some((e) => e.dios === d);
+export const conDios = (p: ConHuesos, d: Dios): boolean => engastes(p).some((e) => e.dios === d);
 export const tieneSol = (p: ConHuesos): boolean => conDios(p, "sol");
 export const tieneLuna = (p: ConHuesos): boolean => conDios(p, "luna");
 /** ¿Lleva el efecto n (1-6) de una astilla sin nombre? */
@@ -61,8 +86,7 @@ export const bonoHuesoSalvacion = (p: ConHuesos, atributo: string): number =>
   (atributo === "con" && efectoSinNombre(p, 4) ? 1 : 0) - (atributo === "sab" && efectoSinNombre(p, 6) ? 1 : 0) - (atributo === "sab" && oyeVoces(p) ? PENA_VOCES : 0);
 
 export function textoEngaste(e: Engaste): string {
-  if (e.dios === "sol") return `Astilla ${NOMBRE_DIOS.sol} en ${e.objeto}: da luz; +${DADO_SOL} radiante a no-muertos`;
-  if (e.dios === "luna") return `Astilla ${NOMBRE_DIOS.luna} en ${e.objeto}: ves en la oscuridad; ventaja contra el miedo`;
+  if (e.dios !== "nombre") return `Astilla ${NOMBRE_DIOS[e.dios]} en ${e.objeto}: ${TEXTO_DIOS[e.dios]}`;
   const x = EFECTOS_SIN_NOMBRE[(e.efecto ?? 1) - 1]!;
   return `Astilla ${NOMBRE_DIOS.nombre} en ${e.objeto}: ${x.nombre}, ${x.texto}`;
 }

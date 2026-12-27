@@ -1912,3 +1912,38 @@ Objetivo 55-75 %. Fuera: el Gusano (29 % a nivel 5, 84 % a 13) y el Jötunn (35 
 | 13 | 1,39 | 20 % |
 
 Antes de la regla salían 0 a 0,2 por nivel (solo las plantillas de encuentro con botín propio y el catálogo, que la limita a la Marca Hueca y las Agujas).
+
+### Astillas de los diez dioses (reglas versión 2)
+`npx tsx tests/balance/huesos.ts --dioses`: 400 combates por celda, con la MISMA astilla puesta en los cuatro PJ (exagera: en juego la lleva uno o dos).
+
+| astilla (en los 4), nivel 5 | 7 vivos: gana / caídos | 8 no-muertos (Ghul): gana / caídos | 5 grandes (Ogro): gana / caídos |
+|---|---|---|---|
+| sin astilla | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+| sol | 52 % / 79 % | 92 % / 48 % | 34 % / 87 % |
+| luna | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+| aesir | 52 % / 79 % | 72 % / 64 % | 54 % / 77 % |
+| haema | 59 % / 76 % | 74 % / 62 % | 39 % / 84 % |
+| neter | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+| sehra | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+| zhal | 52 % / 79 % | 93 % / 48 % | 34 % / 87 % |
+| yorr | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+| durn | 61 % / 74 % | 77 % / 61 % | 40 % / 84 % |
+| velia | 52 % / 79 % | 72 % / 64 % | 34 % / 87 % |
+
+| astilla (en los 4), nivel 9 | 4 vivos: gana / caídos | 9 no-muertos (Ghul): gana / caídos | 5 grandes (Ogro): gana / caídos |
+|---|---|---|---|
+| sin astilla | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+| sol | 24 % / 93 % | 98 % / 38 % | 89 % / 57 % |
+| luna | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+| aesir | 47 % / 84 % | 85 % / 56 % | 94 % / 51 % |
+| haema | 31 % / 90 % | 88 % / 53 % | 91 % / 54 % |
+| neter | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+| sehra | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+| zhal | 24 % / 93 % | 95 % / 43 % | 89 % / 57 % |
+| yorr | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+| durn | 28 % / 91 % | 88 % / 54 % | 92 % / 54 % |
+| velia | 24 % / 93 % | 85 % / 56 % | 89 % / 57 % |
+Sobrevive a 0 PV (sin astilla): 59 %
+Sobrevive a 0 PV (sehra): 95 %
+
+Ninguna gana en todo: Sol y Zhal solo contra no-muertos (+10 a +20 puntos), Æsir solo contra rivales con más PV máximos que quien pega (+20 a +23), Durn y Haema solo con la vida baja (+2 a +9 contra cualquiera). Luna, Velia (+25 puntos en la salvación, como Luna contra el miedo), Sehra (sobrevivir a 0 PV: de 59 % a 95 %, lo mismo que «Latido terco»), Neter (+2 PV por dado de golpe: +14 en un descanso corto con 7 dados) y Yorr (frío) no se ven en un combate sin curas. Antes de ajustar, Æsir (+1d2 siempre) llevaba al grupo de 21 a 60 % a nivel 9 y Durn (−1 siempre) de 55 a 74 % a nivel 5; con la condición quedan en lo de arriba.

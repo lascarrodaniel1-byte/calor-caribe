@@ -2,12 +2,13 @@
 //   npx tsx tests/balance/huesos.ts --quemar   [--n 300] [--niveles 1,5,9,13]
 //   npx tsx tests/balance/huesos.ts --guardian [--n 200] [--niveles 5,9,13] [--solo forja,pozo] [--grupos 4]
 //   npx tsx tests/balance/huesos.ts --astillas [--n 4000]
+//   npx tsx tests/balance/huesos.ts --dioses   [--n 400]   (cada astilla puesta en los cuatro PJ, contra vivos y contra no-muertos)
 import { nuevaPartida, normalizarPartida, type Partida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { statsConDureza } from "../../src/dureza_base.ts";
 import { ataquesPorAccion } from "../../src/rasgos.ts";
-import { CUSTODIOS, custodio } from "../../src/huesos_base.ts";
-import { TABLA_GUARDIAN } from "../../src/huesos.ts";
+import { CUSTODIOS, custodio, type Dios } from "../../src/huesos_base.ts";
+import { DIOSES_ASTILLA, TABLA_GUARDIAN } from "../../src/huesos.ts";
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1]! : d; };
 let semilla = 1;
@@ -164,5 +165,50 @@ if (process.argv.includes("--astillas")) {
       total += n; sin += +(n === 0);
     }
     console.log(`| ${nivel} | ${(total / N).toFixed(2)} | ${((100 * sin) / N).toFixed(0)} % |`);
+  }
+}
+
+if (process.argv.includes("--dioses")) {
+  const N = Number(arg("n", "400"));
+  const ponerAstilla = (m: ReturnType<typeof mesa>, dios: Dios | null) => { if (dios) for (const p of Object.values(m.p.personajes)) p.hueso = [{ objeto: p.inventario[0]!.toLowerCase(), dios }]; };
+  const vivos = (nivel: number, cuantos: number, dios: Dios | null) => { const m = mesa(nivel, 4); ponerAstilla(m, dios); 
+    const [a, ca, pv] = HUMANO[PELIGRO[nivel]!]!;
+    const s = statsConDureza(m.p, `ataque +${a}, CA ${ca}, ${pv} PV`, PELIGRO[nivel]! as 1);
+    const num = (re: RegExp) => Number(re.exec(s)![1]);
+    const dano = /(\d+d\d+(?:\s*\+\s*\d+)*)/.exec(s)?.[1]?.replace(/\s/g, "") ?? "1d8+2";
+    m.E("iniciativa", { participantes: Object.keys(m.p.personajes), pnj: Array.from({ length: cuantos }, (_, i) => ({ nombre: `Matón ${i + 1}`, bono_ataque: num(/ataque \+(\d+)/), ca: num(/CA (\d+)/), pv: num(/(\d+) PV/), dano })) });
+    return pelear(m, Object.keys(m.p.combate!.pnj), "nada", (n, obj) => { m.E("atacar", { atacante: n, objetivo: obj, dano, tipo_dano: "cortante" }); }, (n) => m.p.combate!.pnj[n]!.pv ?? 0);
+  };
+  const fichas = (plantilla: string) => (nivel: number, cuantos: number, dios: Dios | null) => { const m = mesa(nivel, 4); ponerAstilla(m, dios);
+    const gs = Array.from({ length: cuantos }, (_, i) => `${plantilla} ${i + 1}`);
+    for (const g of gs) m.E("aparecer_criatura", { nombre: g, plantilla });
+    const ini = m.E("iniciativa", { participantes: [...Object.keys(m.p.personajes), ...gs] });
+    if (ini.error) throw new Error(String(ini.contenido));
+    return pelear(m, gs, "nada", (n, obj) => {
+      const [, ataque, veces, golpe, tipo] = /^(.*?) \(x(\d+)\): \+\d+, (\S+) (\S+)/.exec(m.p.jefes[n]!.definicion.ataques[0]!) ?? ["", "Garras", "1", "2d6+3", "cortante"];
+      for (let k = 0; k < Number(veces); k++) m.E("atacar", { atacante: n, objetivo: obj, arma: ataque, dano: golpe, tipo_dano: tipo });
+    }, (n) => m.p.jefes[n]?.pv ?? 0);
+  };
+  const filas: [string, Dios | null][] = [["sin astilla", null], ...DIOSES_ASTILLA.filter((d) => d !== "nombre").map((d) => [d, d] as [string, Dios])];
+  const rivales = [["vivos", vivos], ["no-muertos (Ghul)", fichas("Ghul")], ["grandes (Ogro)", fichas("Ogro")]] as const;
+  for (const nivel of [5, 9]) {
+    // El número de enemigos que deja al grupo sin astilla más cerca del 60 % de victorias.
+    const cuantos = rivales.map(([r, f]) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ n, g: media(120, `d|${r}|${nivel}|${n}`, () => f(nivel, n, null)).gana })).sort((a, b) => Math.abs(a.g - 60) - Math.abs(b.g - 60))[0]!.n);
+    console.log(`\n| astilla (en los 4), nivel ${nivel} | ${rivales.map(([r], i) => `${cuantos[i]} ${r}: gana / caídos`).join(" | ")} |\n|---|---|---|---|`);
+    for (const [nombre, d] of filas) {
+      console.log(`| ${nombre} | ${rivales.map(([r, f], i) => { const x = media(N, `d|${r}|${nivel}`, () => f(nivel, cuantos[i]!, d)); return `${x.gana.toFixed(0)} % / ${x.caidos.toFixed(0)} %`; }).join(" | ")} |`);
+    }
+  }
+  // Salvaciones contra muerte: de 0 PV a estable, en pie o muerto.
+  for (const d of [null, "sehra"] as const) {
+    let vive = 0;
+    for (let i = 0; i < 4000; i++) {
+      sembrar(`m|${i}`);
+      const m = mesa(5, 1); ponerAstilla(m, d);
+      const p = Object.values(m.p.personajes)[0]!; p.pv = 0;
+      for (let k = 0; k < 8; k++) { const r = m.E("salvacion_muerte", { quien: p.nombre }); if (r.error) break; }
+      vive += +!p.condiciones.includes("muerto");
+    }
+    console.log(`Sobrevive a 0 PV (${d ?? "sin astilla"}): ${(vive / 40).toFixed(0)} %`);
   }
 }

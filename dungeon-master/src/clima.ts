@@ -1,6 +1,7 @@
 // Estaciones y clima por región. Todo el lore (nombres, descripciones, tono) son PROPUESTAS a confirmar por el dueño (ver docs/CLIMA.md).
 // OPCIONAL por partida: sin `partida.calendario` nada de esto actúa (clima neutro, factores 1) y las partidas antiguas siguen igual.
 // Datos y funciones puras: el clima de cada día sale de una semilla (día + región), sin Math.random, así que es el mismo para todos y estable al recargar.
+import { conDios } from "./huesos_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { buscarRegion } from "./mapa.js";
 
@@ -496,7 +497,9 @@ export function adaptacionDe(p: Personaje): AdaptacionPj {
     if (v) fuentes[k] = (c?.[k] === v ? p.clase : p.raza);
     return v as Nivel | undefined;
   };
-  return { frio: eje("frio"), calor: eje("calor"), humedad: eje("humedad") as "bien" | "mal" | undefined, fuentes };
+  let frio = eje("frio");
+  if (conDios(p, "yorr") && frio !== "inmune" && frio !== "bien") { frio = "bien"; fuentes.frio = "Astilla de Yorr"; }
+  return { frio, calor: eje("calor"), humedad: eje("humedad") as "bien" | "mal" | undefined, fuentes };
 }
 /** Aplica un nivel de adaptación al exceso de un factor (inmune: ninguno; bien: la mitad; mal: +25 %). */
 export const aplicarNivel = (factor: number, nivel?: string): number => (!nivel || factor === 1 ? factor : r2(1 + (factor - 1) * (nivel === "inmune" ? 0 : nivel === "bien" ? 0.5 : 1.25)));

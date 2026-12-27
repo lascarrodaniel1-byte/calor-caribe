@@ -3,6 +3,7 @@
 // escribas, cronistas, sacerdotes, hechiceros de escuela), lo restringido (los altos cargos de ESA facción) y lo secreto
 // (solo el DM y los implicados). Los PNJ tienen un RANGO de saber (vulgo, letrado, alto) que sale de su rol.
 import { BESTIARIO } from "./bestiario.js";
+import { DIOSES, FUEGO_DE_AESIR, OLVIDADO, relacionesDe, RITO_DOS_DIOSES, textoCostumbres } from "./dioses_base.js";
 import type { Partida } from "./estado.js";
 import { marcaDeArco, RAZA_ELFO } from "./razas_buffs.js";
 
@@ -78,10 +79,11 @@ export const TEMAS: TemaSaber[] = [
     secreto: "Vaskar, mago negro traicionero de la época de los dioses, quiso robar la esencia de Kashi a través de uno de sus hijos (un lobo que cazó); Kashi lo maldijo dormido y lo volvió lobo para siempre. Hoy vaga por el Velo Rojo; la única reliquia real es la Falange de Kashi, y no rompe su maldición.",
   },
   {
-    id: "aesir", nombre: "Æsir y el fuego viejo", claves: ["aesir", "æsir", "fuego viejo", "berserker"], delata: /\baesir\b|æsir/i,
-    publico: "Los Berserkers de Ceniza son guerreros que entran en una furia que ennegrece su pelo; los eligen de niños. Su tradición viene de Skandia, las islas del norte.",
-    rumor: "Dicen que el fuego de su furia viene de un dios que nadie nombra.",
-    secreto: "Æsir fue el dios más antiguo; su fuego sobrevive como vestigio en los Berserkers de Ceniza, que lo invocan en su furia.",
+    id: "aesir", nombre: "Æsir", claves: ["aesir", "æsir", "dios de la guerra", "fuego viejo", "berserker"],
+    delata: /(æ|ae)sir[^.]{0,80}(berserker|furia|fuego viejo)|(berserker|furia|fuego viejo)[^.]{0,80}(æ|ae)sir|fuego de (æ|ae)sir|vestigio[^.]{0,60}berserker/i,
+    publico: `Æsir: ${DIOSES[0]!.dominio}. ${textoCostumbres(DIOSES[0]!)} Los Berserkers de Ceniza son guerreros que entran en una furia que ennegrece su pelo; los eligen de niños. Su tradición viene de Skandia, las islas del norte.`,
+    rumor: "De dónde sale el fuego de los Berserkers, cada clan cuenta una cosa.",
+    secreto: `Æsir fue el dios más antiguo. ${FUEGO_DE_AESIR}`,
   },
   {
     id: "caidos", nombre: "Hombres lobo y hombres oso (berserkers caídos)", claves: ["ulfhedinn", "hombre lobo", "hombres lobo", "hombre oso", "hombres oso", "berserkers caidos"],
@@ -158,7 +160,28 @@ const cubiertoAMano = (nombre: string): boolean => {
   const n = norm(nombre);
   return TEMAS.some((t) => t.claves.some((k) => { const c = norm(k); return c === n || (c.length >= 5 && new RegExp(`(^|[^a-z0-9])${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(n)); }));
 };
-export const todosLosTemas = (): TemaSaber[] => [...TEMAS, ...(cacheBestiario ??= temasDeBestiario().filter((b) => !cubiertoAMano(b.nombre)))];
+/** El panteón (dioses_base.ts). Van fuera de TEMAS: el botín y el códice siguen sorteando y leyendo lo de siempre. */
+const COMUN_DIOSES = TEMAS.find((x) => x.id === "dioses")!;
+/** El tema «La muerte de los dioses» de siempre, con el panteón detrás (sustituye al de TEMAS al consultar). */
+const PANTEON: TemaSaber = {
+  ...COMUN_DIOSES,
+  claves: [...COMUN_DIOSES.claves, "panteon"],
+  publico: `${COMUN_DIOSES.publico} Los dioses cuyo nombre se recuerda: ${DIOSES.map((d) => `${d.nombre} (${d.dominio})`).join("; ")}.`,
+  erudito: `${COMUN_DIOSES.erudito} ${DIOSES.filter((d) => d.muerte).map((d) => `${d.nombre}: ${d.muerte}`).join(" ")} ${[...new Set(DIOSES.flatMap((d) => relacionesDe(d.id)))].join(" ")} ${RITO_DOS_DIOSES}`,
+  secreto: OLVIDADO.secreto,
+  delata: OLVIDADO.delata,
+};
+export const TEMAS_DIOSES: TemaSaber[] = [
+  PANTEON,
+  ...DIOSES.filter((d) => d.id !== "aesir").map((d): TemaSaber => ({  // Æsir ya tiene su tema en TEMAS
+    id: `dios-${d.id}`, nombre: d.id === "kashi" ? "Kashi, el dios de la luna" : d.nombre, // «Kashi» a secas sigue siendo el tema de la maldición
+    claves: [...d.claves],
+    publico: `${d.nombre}: ${d.dominio}. ${textoCostumbres(d)}`,
+    erudito: [d.muerte, ...relacionesDe(d.id), ...(d.id === "velia" ? [OLVIDADO.pista] : [])].join(" "),
+    ...(d.id === "velia" ? { secreto: OLVIDADO.secreto } : {}),
+  })),
+];
+export const todosLosTemas = (): TemaSaber[] => [...TEMAS.map((x) => (x === COMUN_DIOSES ? PANTEON : x)), ...(cacheBestiario ??= temasDeBestiario().filter((b) => !cubiertoAMano(b.nombre))), ...TEMAS_DIOSES.slice(1)];
 
 export function buscarTema(texto: string): TemaSaber | undefined {
   const n = norm(texto);

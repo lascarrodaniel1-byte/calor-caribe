@@ -6,7 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
-import { DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, sumarRastro, tieneSol } from "./huesos_base.js";
+import { conDios, DADO_AESIR, DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, PROTEGE_ZHAL, sumarRastro, tieneSol } from "./huesos_base.js";
 import { gastarUnidad } from "./sustento.js";
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { reglasCriaturas, reglasEnemigos } from "./enemigos_base.js";
@@ -1529,6 +1529,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       tOb.reaccion = true;
       lineas.push(`🌀 Desviar proyectiles: ${ob.nombre} reduce el daño ${describir(dv)} (${antes} → ${dano}). Gasta su reacción.`);
     }
+    // Huesos, astilla de Zhal: los golpes de no-muertos hacen menos daño.
+    if (dano > 0 && ob.tipo === "pj" && at.tipo === "criatura" && conDios(ob.p, "zhal") && /no-muerto|vampiro|espectro/i.test(`${at.j.definicion.temple ?? ""} ${at.j.definicion.nombre}`)) {
+      const antes = dano;
+      dano = Math.max(0, dano - PROTEGE_ZHAL);
+      lineas.push(`🧂 Astilla de Zhal: la sal protege a ${ob.nombre} del muerto (${antes} → ${dano}).`);
+    }
     // Haemajitsu, Fluir (Practicante): la sangre acude al punto de contacto y endurece la zona (reacción, solo cuerpo a cuerpo).
     if (dano > 0 && combate && !distancia && !tOb.reaccion && ob.tipo === "pj" && ob.p.pv > 0 && !efOb.incapacitado && arteDeCombatiente(ob, "haemajitsu") && maestriaDe(ob) >= 2) {
       const fl = tirar(`${dadoHaemajitsu(ob.p)}${signo(mod(valor(ob.p, "con")))}`);
@@ -1654,15 +1660,16 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     }
     // Huesos: la astilla quemada suma 2d6 radiante; la engarzada del sol, 1d4 contra no-muertos.
     const noMuerto = ob.tipo === "criatura" && /no-muerto|vampiro|espectro/i.test(`${ob.j.definicion.temple ?? ""} ${ob.j.definicion.nombre}`);
-    for (const [dado, que] of [[astilla ? DADO_QUEMA : "", "🦴 Astilla quemada"], [at.tipo === "pj" && noMuerto && tieneSol(at.p) ? DADO_SOL : "", "☀ Astilla del sol"]] as const) {
+    const sangreHaema = at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && conDios(at.p, "haema");
+    for (const [dado, que, tipoH] of [[astilla ? DADO_QUEMA : "", "🦴 Astilla quemada", "radiante"], [at.tipo === "pj" && noMuerto && tieneSol(at.p) ? DADO_SOL : "", "☀ Astilla del sol", "radiante"], [sangreHaema ? DADO_SOL : "", "🩸 Astilla de Haema", "necrótico"], [at.tipo === "pj" && !distancia && conDios(at.p, "aesir") && pvMaxDe(ob) > at.p.pv_max ? DADO_AESIR : "", "🪓 Astilla de Æsir", "fuerza"]] as const) {
       if (!dado) continue;
       const ex = tirarDano(resultado === "critico" ? doblarDados(dado) : dado);
       let h = resultado === "roce" ? Math.floor(ex.total / 2) : ex.total;
-      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: h, tipo: "radiante", fuente: { ...fuente, magico: true } });
+      const rd = aplicarDano({ objetivo: perfilDeCombatiente(partida, ob), cantidad: h, tipo: tipoH, fuente: { ...fuente, magico: true } });
       if (rd.detalle.length) { h = rd.final; lineas.push(`🛡 ${rd.detalle.join("; ")}.`); }
       dano += h; danoVisible += ex.total;
-      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante`;
-      lineas.push(`${que}: +${ex.texto} radiante${resultado === "roce" ? " (la mitad)" : ""} → ${h}.`);
+      danoTirado += ` + ${ex.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} ${tipoH}`;
+      lineas.push(`${que}: +${ex.texto} ${tipoH}${resultado === "roce" ? " (la mitad)" : ""} → ${h}.`);
     }
     // Guadaña hambrienta (Segador, partidas nuevas): +1d6 necrótico contra quien está por debajo de la mitad de sus PV (un solo dado extra por golpe).
     if (at.tipo === "pj" && !distancia && descargaFinal === 0 && runaFinal === 0 && !estigma && !armaBrasa && !dragon && tieneHambrienta(at.p) && /guada[ñn]a de neter/i.test(d.arma ?? at.p.manos?.principal ?? "") && bajoMitad(ob)) {
@@ -1805,6 +1812,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
 const lineaDeFicha = (c: Criatura, arma: string | undefined): string => (arma && c.ataques.find((a) => a.toLowerCase().includes(arma.toLowerCase()))) || c.ataques[0] || "";
 
 /** ¿Está por debajo de la mitad de sus PV? (sin máximo conocido, no). */
+const pvMaxDe = (c: Combatiente): number => (c.tipo === "pj" ? c.p.pv_max : c.tipo === "criatura" ? c.j.pv_max : c.n.pv_max ?? 0);
 function bajoMitad(c: Combatiente): boolean {
   if (c.tipo === "pj") return c.p.pv < c.p.pv_max / 2;
   if (c.tipo === "criatura") return c.j.pv < c.j.pv_max / 2;

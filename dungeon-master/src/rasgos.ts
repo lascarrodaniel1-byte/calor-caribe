@@ -17,7 +17,7 @@ import { esDruida } from "./druida_base.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { costraHaema } from "./runas_haema_base.js";
-import { efectoSinNombre, tieneLuna } from "./huesos_base.js";
+import { conDios, efectoSinNombre, PROTEGE_DURN, tieneLuna } from "./huesos_base.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 
 /** Clases con Ataque adicional (nivel real 4, sin desplazar: ver NIVEL_ATAQUE_ADICIONAL). El Degollador y el Hechicero no lo tienen. */
@@ -61,6 +61,8 @@ export function perfilDePersonaje(p: Personaje): PerfilDano {
   if (p.unguento) { const tg = p.unguento.tipo as TipoDano; if (!reduce.some((r) => r.tipo === tg)) reduce.push({ tipo: tg, motivo: `Ungüento de ${p.unguento.por} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === tg)) ventajaEstado.push({ tipo: tg, motivo: `Ungüento de ${p.unguento.por}` }); }
   for (const x of proteccionesRunas(p)) { if (!reduce.some((r) => r.tipo === x.tipo)) reduce.push({ tipo: x.tipo, motivo: `${x.fuente} (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); if (!ventajaEstado.some((r) => r.tipo === x.tipo)) ventajaEstado.push({ tipo: x.tipo, motivo: x.fuente }); } // Runa de forja del Enano: protección leve, como una prenda de material
   for (const [n, tipo] of [[1, "fuego"], [2, "frío"]] as const) if (efectoSinNombre(p, n) && !reduce.some((r) => r.tipo === tipo)) reduce.push({ tipo, motivo: `Astilla engarzada (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE }); // huesos
+  if (conDios(p, "yorr") && !reduce.some((r) => r.tipo === "frío")) reduce.push({ tipo: "frío", motivo: `Astilla de Yorr (leve, −${PUNTOS_LEVE})`, puntos: PUNTOS_LEVE });
+  if (conDios(p, "durn") && p.pv < p.pv_max / 2) for (const tipo of ["cortante", "perforante", "contundente"] as const) if (!reduce.some((r) => r.tipo === tipo)) reduce.push({ tipo, motivo: `Astilla de Durn (−${PROTEGE_DURN})`, puntos: PROTEGE_DURN });
   const costra = costraHaema(p); // Costra del cauterio (Flagelante): protección leve al fuego; no suma a una resistencia completa ni a otra leve del mismo tipo
   if (costra && !reduce.some((r) => r.tipo === "fuego")) { reduce.push({ tipo: "fuego", motivo: `Costra del cauterio (leve, −${costra})`, puntos: costra }); if (!ventajaEstado.some((r) => r.tipo === "fuego")) ventajaEstado.push({ tipo: "fuego", motivo: "Costra del cauterio" }); }
   const vulnerable: ReglaDano[] = vulnerabilidadesPorArmadura(p); // el metal de mallas, loriga y placas (Caballero, reglas nuevas); una resistencia al mismo tipo la anula
@@ -72,6 +74,8 @@ export const aplicarDanoAPersonaje = (p: Personaje, cantidad: number, tipo?: Tip
 
 const MIEDO = /asust|miedo|terror|pavor|pánico|panico|intimid|aterr/i;
 const HECHIZO = /hechiz|encant|embrujo|domin(a|ar|io)|fascin/i;
+/** Astilla de Velia: lo que entra en la cabeza. */
+const MENTE = /hechiz|encant|embrujo|fascin|\bdomin(a|ar|io|ado)\b|sue[ñn]o|dormi|olvid|memoria|confus|posesi|\bmente\b/i;
 const VOZ = /\b(canto|cantos|voz|voces|lament|aull|grit|sirena|arpia|arpía|banshee)/i;
 const VENENO = /veneno|ponzoñ|ponzon|toxin|envenen/i;
 
@@ -90,6 +94,7 @@ export function ventajaRacial(p: Personaje, contra?: string): string | null {
     if (p.raza === "Humano del Faro") return "Obstinación";
     if (tieneLuna(p)) return "Astilla de la luna";
   }
+  if (conDios(p, "velia") && MENTE.test(contra)) return "Astilla de Velia";
   if (esCantor(p) && VOZ.test(contra)) return "Oído entrenado";
   if (menteAstral(p) && (MIEDO.test(contra) || HECHIZO.test(contra))) return "Mente astral";
   if (ventajaContraDerribo(p, contra)) return "Cola";

@@ -62,7 +62,7 @@ const INTERNO = /⛓|↪|secuela|pierde|Ata a|atar|gancho/i;
   // byte a byte: el mismo estado que una partida a la que nunca se le pasó nada de esto
   const g = mk(["Ayla", "Bruno"], false), h = mk(["Ayla", "Bruno"], false);
   g.abrir({ ata: [at("Bruno", "busca")] }); h.abrir({});
-  h.p.creada = g.p.creada;
+  h.p.creada = g.p.creada; h.p.huesos = structuredClone(g.p.huesos); // el sorteo del hueso es al azar en cada partida
   t(estadoParaDM(g.p) === estadoParaDM(h.p), "partida antigua: estado idéntico byte a byte con o sin los campos en la llamada");
   t(sistemaWeb().length === 59454, "el prompt fijo sigue en 59.454");
 }

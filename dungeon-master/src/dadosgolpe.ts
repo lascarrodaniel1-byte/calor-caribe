@@ -1,6 +1,7 @@
 // Dados de golpe (PHB 2014): uno por nivel, del dado de golpe de la clase. El descanso LARGO devuelve todos los PV y la mitad de los dados
 // (mínimo 1); en un descanso CORTO el personaje gasta los que quiera: cada uno tira su dado + mod. de CON (mínimo 1) sin pasar de pv_max.
 // Solo los personajes jugadores: los PNJ y las criaturas no los usan (los lleva el DM). `dg_gastados` ausente = tiene todos (partidas antiguas).
+import { conDios, CURA_NETER } from "./huesos_base.js";
 import { tirar } from "./dados.js";
 import type { Personaje } from "./estado.js";
 import { clase } from "./mundo.js";
@@ -37,13 +38,13 @@ export function gastarDados(p: Personaje, cantidad: number): string {
   for (let i = 0; i < cantidad; i++) {
     if (p.pv >= p.pv_max) break; // no se gasta un dado que no puede curar
     const t = tirar(`1d${c}`);
-    const cura = Math.max(1, t.total + m);
+    const cura = Math.max(1, t.total + m) + (conDios(p, "neter") ? CURA_NETER : 0);
     p.pv = Math.min(p.pv_max, p.pv + cura);
     partes.push(`${t.total}${m ? (m > 0 ? `+${m}` : `${m}`) : ""}`);
     usados++;
   }
   if (usados) p.dg_gastados = dgGastados(p) + usados;
-  return `${p.nombre} gasta ${usados} dado(s) de golpe (d${c}${m ? ` ${m > 0 ? "+" : ""}${m} CON` : ""}): [${partes.join(", ") || "ninguno: ya está al máximo"}] → +${p.pv - antes} PV (${p.pv}/${p.pv_max}). Dados de golpe: ${dgRestantes(p)}/${p.nivel}.`;
+  return `${p.nombre} gasta ${usados} dado(s) de golpe (d${c}${m ? ` ${m > 0 ? "+" : ""}${m} CON` : ""}): [${partes.join(", ") || "ninguno: ya está al máximo"}] → +${p.pv - antes} PV (${p.pv}/${p.pv_max}).${usados && conDios(p, "neter") ? ` 🌾 Incluye +${CURA_NETER} por dado de la astilla de Neter.` : ""} Dados de golpe: ${dgRestantes(p)}/${p.nivel}.`;
 }
 
 export const textoDadosGolpe = (p: Personaje): string => `  Dados de golpe: ${dgRestantes(p)}/${p.nivel} (d${caraDeGolpe(p)}; descanso corto: los gasta; largo: recupera la mitad)`;
