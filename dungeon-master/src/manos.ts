@@ -105,6 +105,7 @@ export function caEfectiva(p: Personaje): number {
     if (tieneEscudo && !empunado) { ca -= 2; escudoRestado = true; }
   }
   ca = ajusteCaPorArmadura(p, ca, escudoRestado); // reforma de armaduras (solo partidas nuevas): la armadura que no cuenta no da CA; Defensa sin armadura del Berserker y el Flagelante
+  if (p.armadura_mago && !armaduraPuesta(p).piezas.length) ca = Math.max(ca, 13 + mod(valor(p, "des")) + (p.inventario.some((x) => esEscudo(x)) && (!p.manos || esEscudo(p.manos.secundaria)) ? 2 : 0)); // Armadura de mago
   if (fusionActiva(p)) ca = caFusion(p) + (p.inventario.some((x) => esEscudo(x)) && (!p.manos || (esEscudo(p.manos.secundaria) && !p.manos.dosManos)) ? 2 : 0); // Artificiero fusionado con su autómata: su cuerpo hace de armadura (CA 12 + DES máx. 2 + nivel) y no cuenta otra de cuerpo
   ca += bonoCaPulsos(p); // Escudo de pulsos (infusión del Artificiero): +1
   if (p.estilo === "defensa" && llevaArmaduraQueCuenta(p)) ca += 1;

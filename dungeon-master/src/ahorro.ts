@@ -1,5 +1,6 @@
 import { rumboEntre, travesia } from "./mapa.js";
 import { estadoHuesosDM } from "./huesos.js";
+import { LINEA_CATALOGO_HECHIZOS, reglasHechizos } from "./hechizos_base.js";
 import { LINEA_CATALOGO_HUESOS, rastroActual, reglasHuesos } from "./huesos_base.js";
 import { reglasEnemigos } from "./enemigos_base.js";
 import { activa as tarascaActiva } from "./tarasca.js";
@@ -222,6 +223,7 @@ export function catalogoDeEscena(p: Partida, e: Escena): string {
   const lineas = herramientas.filter((h) => con.has(h.name)).map((h) => lineaDeAccion(h, reglasAtaduras(p), reglasEnemigos(p)));
   const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
   if (reglasHuesos(p)) lineas.push(LINEA_CATALOGO_HUESOS);
+  if (reglasHechizos(p) && con.has("lanzar_hechizo")) lineas.push(LINEA_CATALOGO_HECHIZOS);
   return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;
 }
 

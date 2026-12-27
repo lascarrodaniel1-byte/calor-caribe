@@ -1947,3 +1947,18 @@ Sobrevive a 0 PV (sin astilla): 59 %
 Sobrevive a 0 PV (sehra): 95 %
 
 Ninguna gana en todo: Sol y Zhal solo contra no-muertos (+10 a +20 puntos), Æsir solo contra rivales con más PV máximos que quien pega (+20 a +23), Durn y Haema solo con la vida baja (+2 a +9 contra cualquiera). Luna, Velia (+25 puntos en la salvación, como Luna contra el miedo), Sehra (sobrevivir a 0 PV: de 59 % a 95 %, lo mismo que «Latido terco»), Neter (+2 PV por dado de golpe: +14 en un descanso corto con 7 dados) y Yorr (frío) no se ven en un combate sin curas. Antes de ajustar, Æsir (+1d2 siempre) llevaba al grupo de 21 a 60 % a nivel 9 y Durn (−1 siempre) de 55 a 74 % a nivel 5; con la condición quedan en lo de arriba.
+
+## 59. Hechizos nuevos (`reglas_hechizos`)
+
+`npx tsx tests/balance/hechizos.ts`, motor real, 600 repeticiones.
+
+| Medida | Resultado |
+|---|---|
+| Acelerar a un Mercenario nv 9 contra un Ogro, 3 asaltos (+1 perdido al acabar) | −1 % de daño |
+| Acelerar, 5 asaltos (+1) | +9 % |
+| Acelerar, 10 asaltos (+1), el máximo | +16 % |
+| Convertir en bestia sobre Ogro / Ghul / Lobo de Ceniza (Hechicero nv 9) | queda fuera 65 / 57 / 52 % (incluye fallar el lanzamiento, ~19 %) |
+| Silencio sagrado: criaturas del bestiario cuyas habilidades nombran magia | 5 de 54 |
+
+Acelerar solo compensa en combates largos. Convertir en bestia saca a uno sin matarlo y se deshace al herirlo; no vale con jefes ni regentes. Silencio sagrado pesa poco contra el bestiario y bastante contra hechiceros humanos (y calla también al grupo). Sin cambios en las cifras del encargo.
+

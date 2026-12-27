@@ -104,7 +104,7 @@ t(/No hay ningún PNJ "Zzz"/.test(consultaDeEstado(L, "pnj", "Zzz")!), "PNJ inex
   t(e.includes(ultimo.descripcion), "el último lugar, entero");
   t(consultaDeEstado(L, "lugar", primero.nombre)!.includes(primero.descripcion), "consultar_reglas lugar devuelve la descripción entera");
   t(/No hay ningún lugar "Nada"/.test(consultaDeEstado(L, "lugar", "Nada")!), "lugar inexistente: error con la lista");
-  t(consultaDeEstado(L, "ficha", pjs[0].nombre)!.includes(pjs[0].nombre) && consultaDeEstado(L, "magia") === null, "ficha sigue funcionando y los demás temas no se tocan (null)");
+  t(consultaDeEstado(L, "ficha", pjs[0].nombre)!.includes(pjs[0].nombre) && consultaDeEstado(L, "descansos") === null, "ficha sigue funcionando y los demás temas no se tocan (null)");
 }
 
 // ---- sucesos: 12, sin los 📖 (ya están en la trama) y recortados

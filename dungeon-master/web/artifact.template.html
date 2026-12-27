@@ -3875,7 +3875,8 @@
       campo("pj-linaje", "Linaje", select("pj-linaje", DF.linajes.map((e) => [e.id, e.nombre]), "Elige…")),
     );
     const ayM = document.createElement("p"); ayM.className = "ayuda"; ayM.textContent = "Cada escuela de hechicería enseña un solo tipo de magia, de los que tienen licencia de la Inquisición; la magia negra (sombra y necromancia) no la tiene y quien la practica es un hereje. Empiezas dominando ese tipo y, con el nivel, aprenderás más (hasta tres). En las escuelas entran nobles, ricos y quien nace con el don; un humilde necesita que el DM le tire el don arcano mágico antes de crearlo, y entonces domina todos los tipos.";
-    magia.append(fila3, ayM); raiz.append(magia);
+    const ayN = document.createElement("p"); ayN.className = "ayuda"; ayN.id = "pj-magia-nuevos";
+    magia.append(fila3, ayM, ayN); raiz.append(magia);
 
     // Cantor de Pira: instrumento inicial (narrativo) y dos habilidades con Pericia.
     const cantor = document.createElement("div"); cantor.id = "pj-cantor"; cantor.hidden = true;
@@ -3998,7 +3999,11 @@
       $("pj-pericia1-ayuda").textContent = esCantor ? "Doble competencia en esas dos habilidades (a nivel 7 ganas dos más). En las demás pruebas sin competencia sumas la mitad de la competencia." : "";
       const esDru = $("pj-clase").value === DF.druida.clase, clasesNuevas = !!(partida && partida.reglas_clases);
       $("pj-druida").hidden = !(esDru && clasesNuevas);
-      { const h1 = DF.druida.hechizos.find((h) => h.nombre === $("pj-hd1").value), h2 = DF.druida.hechizos.find((h) => h.nombre === $("pj-hd2").value);
+      { const hn = partida && partida.reglas_hechizos ? DF.hechizosNuevos : [];
+        for (const id of ["pj-hd1", "pj-hd2"]) for (const h of hn) if (h.druida && ![...$(id).options].some((o) => o.value === h.nombre)) $(id).add(new Option(`${h.nombre} (${h.circulo === 0 ? "truco" : "círculo " + h.circulo})`, h.nombre));
+        const suyos = hn.filter((h) => h.tipo === $("pj-tipo").value);
+        $("pj-magia-nuevos").textContent = suyos.length ? `También sabrás: ${suyos.map((h) => `${h.nombre} (${h.efecto})`).join("; ")}.` : ""; }
+      { const h1 = [...DF.druida.hechizos, ...DF.hechizosNuevos].find((h) => h.nombre === $("pj-hd1").value), h2 = [...DF.druida.hechizos, ...DF.hechizosNuevos].find((h) => h.nombre === $("pj-hd2").value);
         $("pj-druida-ayuda").textContent = [h1, h2].filter(Boolean).map((h) => `${h.nombre}: ${h.efecto}.`).join(" ") || "Eliges dos hechizos de la lista corta de magia elemental (los trucos no gastan espacios; los de círculo 1 gastan un espacio de conjuro). Con el nivel aprenderás más, y puedes encontrar pergaminos para aprender otros."; }
       $("pj-artificiero").hidden = $("pj-clase").value !== DF.artificiero.clase;
       $("pj-artificiero-ayuda").textContent = ($("pj-clase").value === DF.artificiero.clase ? (clasesNuevas ? `Tus hechizos de apoyo son fijos: ${DF.artificiero.paquete.map((h) => `${h.nombre} (${h.efecto})`).join("; ")}. ` : "El DM te guardará dos hechizos de apoyo de tu lista corta. ") + "Además de Arcanos, Historia, Investigación y Juego de manos, eliges dos competencias de oficio (la tercera llega en el nivel 7)." : "");
@@ -4072,7 +4077,7 @@
       nombre: $("pj-nombre").value, jugador: nombre, genero: $("pj-genero").value === "__otro" ? $("pj-genero-otro").value.trim() : $("pj-genero").value, raza: $("pj-raza").value, clase: $("pj-clase").value, veterania: $("pj-vet").value,
       personalidad: per, base, metodo: form.metodo, tipo: $("pj-tipo").value, linaje: $("pj-linaje").value, subespecie: $("pj-raza").value === DF.subespecies.raza ? $("pj-subespecie").value || undefined : undefined, dote: $("pj-raza").value === "Humano del Faro" ? $("pj-dote").value : undefined, opcion_dote: $("pj-dote-opcion").value || undefined,
       trasfondo: $("pj-trasfondo").value, extra: $("pj-extra").value, estilo: $("pj-estilo").value || undefined,
-      hechizos: $("pj-clase").value === DF.druida.clase && partida && partida.reglas_clases ? [$("pj-hd1").value, $("pj-hd2").value] : undefined, competencias: $("pj-clase").value === DF.artificiero.clase ? [$("pj-ca1").value, $("pj-ca2").value] : undefined,
+      hechizos: $("pj-clase").value === DF.druida.clase && partida && partida.reglas_clases ? [$("pj-hd1").value, $("pj-hd2").value] : undefined, hechizosNuevos: !!(partida && partida.reglas_hechizos), competencias: $("pj-clase").value === DF.artificiero.clase ? [$("pj-ca1").value, $("pj-ca2").value] : undefined,
       instrumento: $("pj-clase").value === DF.cantor.clase ? $("pj-instrumento").value : undefined, pericias: $("pj-clase").value === DF.cantor.clase ? [$("pj-pericia1").value, $("pj-pericia2").value] : undefined,
     };
     const errores = FM.validarFicha(datos);

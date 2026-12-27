@@ -15,6 +15,7 @@ import { avanzarSiHay } from "./espacio.js";
 import { motivoNoActua } from "./condiciones.js";
 import { HECHIZOS, buscarTipo, tipoDe, tiposDeEscuelas, type Hechizo } from "./magia.js";
 import { resolverPrueba } from "./pruebas.js";
+import { HECHIZOS_NUEVOS, reglasHechizos } from "./hechizos_base.js";
 import { CLASE_DRUIDA, ajustarMagiaDruida, circuloMaxDru, hechizoDru, hechizosMaxDru, hechizosSabidosDru } from "./druida_base.js";
 import { tieneDonMagico } from "./reglas_clases_base.js";
 import { cdEstudio, horasEstudio, leerPergamino, reglasPergaminosNuevas, sueltosMax } from "./pergaminos_base.js";
@@ -35,7 +36,7 @@ const PROB_PERGAMINO: Record<Origen, number> = { compra: 0, saqueo: 2, hallazgo:
 const nombrePergamino = (h: Pick<Hechizo, "nombre" | "circulo">): string => `${h.circulo >= 3 ? "Grimorio" : "Pergamino"} de ${h.nombre}`;
 
 /** Hechizos del catálogo que pueden salir en un papel (círculos 0-4). */
-const candidatos = (): Hechizo[] => HECHIZOS.filter((h) => h.circulo <= 4);
+const candidatos = (partida: Partida): Hechizo[] => [...HECHIZOS, ...(reglasHechizos(partida) ? HECHIZOS_NUEVOS : [])].filter((h) => h.circulo <= 4);
 
 /**
  * Un intento de pergamino por cada dos objetos pedidos (mínimo uno). Sin el interruptor, tiradas ni nada: no hace NADA (los generadores existentes quedan idénticos).
@@ -50,7 +51,7 @@ export function extrasPergamino(partida: Partida, b: { origen: Origen; cantidad:
   for (let i = 0; i < Math.max(1, Math.ceil(b.cantidad / 2)); i++) {
     if (tirar("1d1000").total > prob * 10) continue;
     const tope = CIRCULO_POR_PELIGRO[p];
-    const pesos = candidatos().filter((h) => h.circulo <= tope);
+    const pesos = candidatos(partida).filter((h) => h.circulo <= tope);
     let r = (tirar("1d1000").total - 0.5) / 1000 * pesos.reduce((s, h) => s + PESO_CIRCULO[h.circulo], 0);
     let h = pesos[pesos.length - 1];
     for (const x of pesos) { r -= PESO_CIRCULO[x.circulo]; if (r <= 0) { h = x; break; } }
@@ -95,8 +96,8 @@ export function estudiarPergamino(partida: Partida, d: DatosEstudioPergamino): s
   if (!en.length) throw new Error(`${p.nombre} no lleva ningún pergamino o grimorio que se llame «${d.pergamino}» (en su inventario: ${p.inventario.filter((x) => leerPergamino(x)).join(", ") || "ninguno"}).`);
   if (en.length > 1) throw new Error(`«${d.pergamino}» vale para varios papeles de ${p.nombre}: ${en.map((y) => y.x).join(", ")}. Pasa el nombre completo con su [O#].`);
   const { x: linea, i: indice, l } = en[0] as { x: string; i: number; l: { hechizo: string; libro: boolean } };
-  const h = HECHIZOS.find((y) => norm(y.nombre) === norm(l.hechizo));
-  if (!h || h.circulo > 4) throw new Error(`«${linea}» no enseña ningún hechizo que se pueda aprender: la letra es ilegible o el hechizo no existe.`);
+  const h = candidatos(partida).find((y) => norm(y.nombre) === norm(l.hechizo));
+  if (!h) throw new Error(`«${linea}» no enseña ningún hechizo que se pueda aprender: la letra es ilegible o el hechizo no existe.`);
   const gasta = !l.libro;
   const cd = cdEstudio(h.circulo);
   const motivo = `estudiar ${linea.replace(/ \[O\d+\]$/, "")}`;
@@ -106,7 +107,7 @@ export function estudiarPergamino(partida: Partida, d: DatosEstudioPergamino): s
   let nuevoTipo: string | undefined;
   let suelto = false;
   if (druida) {
-    const hd = hechizoDru(h.nombre);
+    const hd = hechizoDru(h.nombre, p);
     if (!hd) throw new Error(`${h.nombre} no es de la lista del Druida: solo aprende hechizos elementales de fuego, rayo, hielo, viento, agua y tierra de su lista cerrada (consultar_reglas {tema: «clase», nombre: «Druida»}).`);
     if (hd.circulo > circuloMaxDru(p.nivel)) throw new Error(`${p.nombre} (nivel ${p.nivel}) aún no llega al círculo ${hd.circulo} de ${hd.nombre}: sus espacios de conjuro alcanzan el círculo ${circuloMaxDru(p.nivel)}. Guarda el papel hasta que crezca.`);
     const sabidos = hechizosSabidosDru(p);

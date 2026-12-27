@@ -3,8 +3,9 @@
 import { ORIGEN_SALIDA } from "./guia_textos.js";
 import { buscarDote, DOTES } from "./dotes.js";
 import { PERSONALIDADES, VETERANIAS } from "./combate.js";
-import { buscarHechizo, buscarTipo, TIPOS_MAGIA } from "./magia.js";
+import { buscarHechizo, buscarTipo, tipoDe, TIPOS_MAGIA } from "./magia.js";
 import { circuloMaxDru, HECHIZOS_DRUIDA, hechizoDru, hechizosMaxDru } from "./druida_base.js";
+import { HECHIZOS_NUEVOS, NUEVOS_DRUIDA } from "./hechizos_base.js";
 import { COMPETENCIAS_ELEGIBLES, hechizoArt, NOMBRE_HABILIDAD_ART } from "./artificiero_base.js";
 import { PAQUETE_ARTIFICIERO } from "./reglas_clases_base.js";
 import { CLASES, RAZAS } from "./mundo.js";
@@ -113,6 +114,8 @@ export const DATOS_FORMULARIO = {
   cantor: { clase: CLASE_CANTOR, instrumentos: [...INSTRUMENTOS], pericias: PERICIAS_POSIBLES.map((id) => ({ id, nombre: NOMBRE_PERICIA[id] })), periciasPorDefecto: ["persuasion", "engano"] },
   /** Solo el Druida: hechizos elementales iniciales a elegir (círculo permitido al empezar; se guardan al crear en partidas nuevas). */
   druida: { clase: "Druida", max: hechizosMaxDru(1), hechizos: HECHIZOS_DRUIDA.filter((h) => h.circulo <= circuloMaxDru(1)).map((h) => ({ nombre: h.nombre, circulo: h.circulo, tema: h.tema, efecto: buscarHechizo(h.nombre)?.efecto ?? "" })) },
+  /** Los treinta hechizos nuevos (solo partidas con `reglas_hechizos`): el formulario los enseña al elegir tipo o hechizos de Druida. */
+  hechizosNuevos: HECHIZOS_NUEVOS.filter((h) => h.circulo <= 1).map((h) => ({ nombre: h.nombre, circulo: h.circulo, tipo: tipoDe(h), efecto: h.efecto, druida: NUEVOS_DRUIDA.includes(h.nombre) && h.circulo <= circuloMaxDru(1) })),
   /** Solo el Artificiero: sus hechizos fijos de protección y mejora (no elige) y las 2 competencias extra a elegir. */
   artificiero: { clase: "Artificiero", paquete: PAQUETE_ARTIFICIERO.map((n) => ({ nombre: n, circulo: hechizoArt(n)?.circulo ?? 1, efecto: buscarHechizo(n)?.efecto ?? "" })), competencias: COMPETENCIAS_ELEGIBLES.map((id) => ({ id, nombre: NOMBRE_HABILIDAD_ART[id] })), competenciasPorDefecto: ["medicina", "percepcion"] },
   tipos: TIPOS_MAGIA.filter((t) => t.licenciado).map((t) => ({ id: t.id, nombre: t.nombre })),
@@ -133,6 +136,8 @@ export const DATOS_FORMULARIO = {
 };
 
 export interface DatosFicha {
+  /** La partida lleva `reglas_hechizos`: valen los hechizos nuevos. */
+  hechizosNuevos?: boolean;
   nombre: string;
   jugador: string;
   /** Masculino, Femenino, No binario o el texto que escriba el jugador (hasta 30 caracteres). */
@@ -210,7 +215,8 @@ export function validarFicha(f: DatosFicha): string[] {
   }
   if (f.clase === "Druida" && f.hechizos) {
     const h = f.hechizos;
-    if (h.length !== hechizosMaxDru(1) || new Set(h).size !== h.length || h.some((x) => !hechizoDru(x) || hechizoDru(x)!.circulo > circuloMaxDru(1))) e.push(`El Druida elige ${hechizosMaxDru(1)} hechizos elementales distintos de su lista (círculo ${circuloMaxDru(1)} como mucho al empezar).`);
+    const n = f.hechizosNuevos ? { reglas_hechizos: 1 } : undefined;
+    if (h.length !== hechizosMaxDru(1) || new Set(h).size !== h.length || h.some((x) => !hechizoDru(x, n) || hechizoDru(x, n)!.circulo > circuloMaxDru(1))) e.push(`El Druida elige ${hechizosMaxDru(1)} hechizos elementales distintos de su lista (círculo ${circuloMaxDru(1)} como mucho al empezar).`);
   }
   if (f.clase === "Artificiero" && f.competencias) {
     const c = f.competencias;

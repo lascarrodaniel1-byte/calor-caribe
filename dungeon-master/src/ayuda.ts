@@ -7,6 +7,7 @@ import { buscarDote, DOTES } from "./dotes.js";
 import { rotuloDote } from "./dotes_base.js";
 import { ARMADURAS_ESPECIALES, BASES } from "./equipo.js";
 import { fichaTexto, type Partida, type Personaje } from "./estado.js";
+import { hechizoNuevo, reglasHechizos } from "./hechizos_base.js";
 import { buscarHechizo } from "./magia.js";
 import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
@@ -200,7 +201,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     }
     case "objeto": return ayudaObjeto(partida, p, nombre);
     case "hechizo": {
-      const h = buscarHechizo(nombre);
+      const h = (reglasHechizos(p) ? hechizoNuevo(nombre) : undefined) ?? buscarHechizo(nombre);
       return h ? { titulo: h.nombre, cuerpo: [`Círculo ${h.circulo} · ${h.escuela}${h.tema ? ` (${h.tema})` : ""}${h.tributo ? ` · paga con ${h.tributo}` : ""}.`, h.efecto] } : { titulo: nombre, cuerpo: ["Hechizo sin descripción."] };
     }
     case "dote": {

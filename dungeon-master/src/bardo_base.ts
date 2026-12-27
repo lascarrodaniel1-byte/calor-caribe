@@ -1,6 +1,7 @@
 // Parte sin dependencias del Cantor de Pira (la usan la ficha, el formulario, el prompt y los recursos).
 // Es la clase base Bardo de la campaña: juglar de las piras del rito de sal y fuego. Apoyo y oficio, no magia: sus cantos
 // no cobran tributo (los hechizos prestados, de la fase de magia, sí). Detalle de cada rasgo en docs/BARDO.md.
+import { nuevoDeLista, NUEVOS_CANTOR } from "./hechizos_base.js";
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
@@ -49,15 +50,16 @@ export const SECRETOS_CANTOR: readonly { nombre: string; circulo: number; escuel
 /** Secretos que puede saber: 2 desde el nivel 7, 4 desde el 11 y 6 desde el 15. */
 export const secretosMax = (nivel: number): number => (nivel >= nvl(13) ? 6 : nivel >= nvl(9) ? 4 : nivel >= nvl(5) ? 2 : 0);
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-export const secretoDe = (nombre: string) => SECRETOS_CANTOR.find((x) => sinTildes(x.nombre) === sinTildes(nombre));
+/** Con `reglas_hechizos` (en el personaje), la lista gana unos pocos de los nuevos. */
+export const secretoDe = (nombre: string, p?: { reglas_hechizos?: number }) => SECRETOS_CANTOR.find((x) => sinTildes(x.nombre) === sinTildes(nombre)) ?? nuevoDeLista(NUEVOS_CANTOR, nombre, p);
 /** Secretos que ya sabe (los hechizos de su ficha que están en la lista). */
-export const secretosSabidos = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!secretoDe(h));
+export const secretosSabidos = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!secretoDe(h, p));
 /** ¿Puede aprender estos hechizos? Devuelve el motivo del rechazo o null. Solo la lista cerrada y hasta los que le da su nivel. */
 export function errorSecretos(p: Personaje, nuevos: string[]): string | null {
-  const fuera = nuevos.filter((n) => !secretoDe(n));
+  const fuera = nuevos.filter((n) => !secretoDe(n, p));
   if (fuera.length) return `${p.nombre} es Cantor de Pira: solo aprende de otras escuelas los Secretos mágicos de su lista (${SECRETOS_CANTOR.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
   const tiene = new Set(secretosSabidos(p).map(sinTildes));
-  const suma = new Set([...tiene, ...nuevos.map((n) => sinTildes(secretoDe(n)!.nombre))]);
+  const suma = new Set([...tiene, ...nuevos.map((n) => sinTildes(secretoDe(n, p)!.nombre))]);
   const max = secretosMax(p.nivel);
   if (suma.size > max) return `${p.nombre} (nivel ${p.nivel}) sabe ${max} Secreto${max === 1 ? "" : "s"} mágico${max === 1 ? "" : "s"} como mucho (2 desde el nivel ${nvl(5)}, 4 desde el ${nvl(9)} y 6 desde el ${nvl(13)}); ya sabe ${tiene.size}.`;
   return null;
@@ -68,7 +70,7 @@ export function ajustarMagiaCantor(p: Personaje): void {
   const m = p.magia;
   if (m.maestria === "profano" || m.maestria === "iniciado") m.maestria = "adepto";
   m.atributo = "car";
-  m.escuelas = [...new Set(secretosSabidos(p).map((h) => secretoDe(h)!.escuela))];
+  m.escuelas = [...new Set(secretosSabidos(p).map((h) => secretoDe(h, p)!.escuela))];
 }
 
 // ---- Capa social (fase 3): actitud de un PNJ en cinco peldaños, arengas y hazañas. Sin herramientas nuevas: Canto (opcion actitud o arenga) tira la prueba con la Pericia del Cantor y deja la actitud escrita en el PNJ.

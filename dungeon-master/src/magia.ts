@@ -11,6 +11,7 @@ import { anotarNota, cortarHemorragia, sangra } from "./heridas.js";
 import { competencia, marcarMuerto, mod, salvacion, signo, valor } from "./reglas.js";
 
 import { nvl } from "./niveles.js";
+import { HECHIZOS_NUEVOS, hechizoNuevo, reglasHechizos, SIEMPRE_CUESTAN } from "./hechizos_base.js";
 import { ajustarMagiaCantor, CLASE_CANTOR, secretoDe } from "./bardo_base.js";
 import { ajustarMagiaArtificiero, CLASE_ARTIFICIERO, hechizoArt } from "./artificiero_base.js";
 import { ajustarMagiaDruida, CLASE_DRUIDA, gastarEspaciosDru, hechizoDru } from "./druida_base.js";
@@ -265,7 +266,9 @@ export function sincronizarGrimorio(p: Personaje): void {
   if (!m || p.clase !== "Hechicero" || m.don) return; // el del don aprende viendo
   const tipos = m.tipos ?? tiposDeEscuelas(m.escuelas);
   const sabidos = new Set(m.hechizos);
-  for (const n of hechizosDeTipos(tipos, MAESTRIA[m.maestria].circulo)) sabidos.add(n);
+  const max = MAESTRIA[m.maestria].circulo;
+  for (const n of hechizosDeTipos(tipos, max)) sabidos.add(n);
+  if (reglasHechizos(p)) for (const h of HECHIZOS_NUEVOS) if (h.circulo <= max && tipos.includes(tipoDe(h))) sabidos.add(h.nombre);
   m.hechizos = [...sabidos];
 }
 
@@ -277,7 +280,7 @@ export function buscarHechizo(nombre: string): Hechizo | undefined {
 /** Un hechizo por nombre: primero los que inventó el propio personaje, luego el catálogo. */
 export function buscarHechizoDe(p: Personaje, nombre: string): Hechizo | undefined {
   const n = nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
-  return p.magia?.inventados?.find((h) => h.nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") === n) ?? buscarHechizo(nombre);
+  return p.magia?.inventados?.find((h) => h.nombre.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") === n) ?? (reglasHechizos(p) ? hechizoNuevo(nombre) : undefined) ?? buscarHechizo(nombre);
 }
 
 /** Tipos de magia que un Hechicero de escuela aún puede estudiar (con hueco libre), o [] si no hay hueco o tiene el don (ya los domina todos). */
@@ -501,6 +504,8 @@ export interface DatosLanzamiento {
   partida?: Partida;
   /** Rasgo de clase (Marea y Diluvio del Druida): el mismo motor, pero sin lista, espacio, tirada de lanzamiento ni precio. */
   rasgo?: boolean;
+  /** Hechizos nuevos: el motor aplica su efecto si el lanzamiento sale bien. */
+  motor?: (cd: number) => string[];
 }
 
 /** Años de vida que se cobra un hechizo: la necromancia siempre; el resto, desde el círculo 4. */
@@ -529,11 +534,11 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     const tipos = m.tipos ?? tiposDeEscuelas(m.escuelas);
     if (!tipos.includes(tipoDe(h))) throw new Error(`${p.nombre} comprende la magia de ${tipoDe(h)} pero no la domina: solo ha estudiado ${tipos.join(", ")}. Para lanzar ${h.nombre} necesita estudiar ese tipo en una escuela (aprender_tipo; puede dominar ${tiposMax(p.nivel, false)} a su nivel).`);
   }
-  if (p.clase === CLASE_CANTOR && !(secretoDe(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+  if (p.clase === CLASE_CANTOR && !(secretoDe(h.nombre, p) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Cantor de Pira solo lanza los Secretos mágicos que ha aprendido (de su lista cerrada, sin daño y de círculo 2 como mucho): ${h.nombre} no es uno de ellos.`);
-  if (p.clase === CLASE_DRUIDA && !d.rasgo && !(hechizoDru(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+  if (p.clase === CLASE_DRUIDA && !d.rasgo && !(hechizoDru(h.nombre, p) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Druida solo lanza los hechizos elementales que ha aprendido (de su lista cerrada; los trucos son gratis y el resto gasta un espacio de conjuro): ${h.nombre} no es uno de ellos.`);
-  if (p.clase === CLASE_ARTIFICIERO && !(hechizoArt(h.nombre) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
+  if (p.clase === CLASE_ARTIFICIERO && !(hechizoArt(h.nombre, p) && m.hechizos.some((x) => x.toLowerCase() === h.nombre.toLowerCase())))
     throw new Error(`Un Artificiero solo lanza los hechizos de apoyo que ha aprendido (de su lista cerrada, sin daño; círculo 2 como mucho, 3 desde el nivel ${nvl(9)}): ${h.nombre} no es uno de ellos.`);
   if (p.clase === "Berserker de Ceniza" && h.escuela === "elemental" && !(h.tema && ["rayo", "hielo"].includes(h.tema) && h.circulo <= 2))
     throw new Error(`Un Berserker de Ceniza solo domina de la magia elemental los rayos y el hielo básicos (hasta círculo 2): ${h.nombre} queda fuera.`);
@@ -583,6 +588,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
       const dados = extra > 0 && /^\d+d\d+/.test(h.dados) ? h.dados.replace(/^(\d+)/, (n) => String(Number(n) + extra * 2)) : h.dados;
       log.push(`Tirada del hechizo: ${describir(tirar(dados))}${h.tipo_dano ? ` de ${h.tipo_dano}` : ""}.`);
     }
+    if (d.motor) log.push(...d.motor(cdObjetivos));
     if (h.estado) log.push(`Quien falle la salvación queda ${h.estado} hasta ${h.duracion ?? 1} asalto(s) como mucho (aplícalo con condicion).`);
     const o = d.objetivo;
     if (o && h.cuerpo === "brasa") { // Cauterio y quemaduras (Barbero-Cirujano): la brasa apaga el fuego del objetivo
@@ -642,7 +648,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
 
     // Hechicero: los hechizos de círculo bajo le cuestan menos cuanto más poder tiene (sin catalizador que se use de verdad):
     // dos círculos por debajo de su máximo, nada; uno por debajo, la mitad.
-    if (p.clase === "Hechicero" && !absorbe && !forzado) {
+    if (p.clase === "Hechicero" && !absorbe && !forzado && !(reglasHechizos(p) && SIEMPRE_CUESTAN.includes(h.nombre))) {
       const bajo = max - circulo;
       if (bajo >= 2) { coste = 0; aniosPagados = 0; log.push(`Dominio: ${h.nombre} le sale ya de memoria (dos círculos por debajo de su máximo): no le cuesta nada.`); }
       else if (bajo === 1) { coste = Math.ceil(coste / 2); aniosPagados = Math.round((aniosPagados / 2) * 10) / 10; log.push(`Dominio: ${h.nombre} está un círculo por debajo de su máximo: cuesta la mitad (redondeando hacia arriba).`); }

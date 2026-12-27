@@ -61,3 +61,20 @@ Se mide con la **media** de los dados (`NdM`, M en d4, d6, d8, d10 o d12), para 
 ## Prompt
 
 La herramienta se anuncia solo en el catálogo compacto y en `consultar_reglas {tema: magia}` (con la tabla de arriba). En el prompt fijo hay una alusión de una línea en las reglas del Hechicero, compensada recortando otras (67.260 caracteres, antes 67.216; tope 67.600).
+
+## Treinta hechizos más (`reglas_hechizos`, solo partidas nuevas)
+
+Datos en `src/hechizos_base.ts`, efectos en `src/hechizos.ts`. No cambian los 99 de siempre; las partidas empezadas no los ven, no los aprenden ni salen en sus pergaminos.
+
+- Mente: Confundir (1), Sueño pesado (2), Borrar el rostro (3), Pesadilla compartida (4).
+- Protección: Umbral cerrado (0), Cadena de guardia (2), Romper el hechizo (3), Silencio sagrado (4).
+- Necromancia: Voz de tumba (0), Manos bajo la tierra (2), Cambio de deuda (3), Ancla de alma (5).
+- Elemental: Mano de mago (0, viento), Reparar (0, tierra), Conjurar agua (1), Caída de pluma (1, viento), Abrir cerraduras (2), Trepar como araña (2), Telaraña (2), Volar (3, viento), Respirar bajo el agua (3), Puerta dimensional (4, viento).
+- Mente: Prestidigitación (0), Disfrazarse (1), Convertir en bestia (4). Protección: Armadura de mago (1). Curación: Conjurar comida (2), Agrandar o reducir (2), Acelerar (3). Adivinación: Hablar lenguas (3).
+
+**Quién los aprende.** El Hechicero, los de su tipo (con el don, viéndolos); el Druida, el Cantor y el Artificiero, los de su lista cerrada (`NUEVOS_DRUIDA`, `NUEVOS_CANTOR`, `NUEVOS_ARTIFICIERO`). El tributo es el de su escuela. Conjurar agua y Conjurar comida cuestan siempre: el dominio del Hechicero no los abarata.
+
+**Reglas del motor.** `objetivo` admite varios nombres con comas. Una concentración por lanzador (se rompe al caer, quedar incapacitado o fallar CON tras un daño); `hechizo: "Soltar"` la acaba sin caídas. Vuelo (`volando`, reutilizable): el cuerpo a cuerpo desde el suelo no llega sin arma de alcance o alas; quien cae pierde 9 m (salvo Caída de pluma).
+
+**Lo que el motor no vigila.** El Silencio sagrado bloquea a los personajes y a los enemigos con oficio; las habilidades mágicas de una criatura del bestiario las decide el DM. Mano de mago y Prestidigitación son narrativos.
+

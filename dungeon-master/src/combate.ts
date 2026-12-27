@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { acelerado, confundido, guardianDe, tamanio, volando } from "./hechizos_base.js";
 import { conDios, DADO_AESIR, DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, PROTEGE_ZHAL, sumarRastro, tieneSol } from "./huesos_base.js";
 import { gastarUnidad } from "./sustento.js";
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
@@ -210,6 +211,8 @@ export interface PnjCombate {
 
 /** Lo que cada combatiente ha hecho este asalto (acciones de combate y reacción). */
 export interface EstadoTurno {
+  /** Puerta dimensional: metros extra para el próximo movimiento. */
+  salto?: number;
   /** Ya atacó este asalto con un arma ligera (habilita el ataque de la mano secundaria). */
   atacoLigero?: boolean;
   /** Qué acción adicional ha usado este asalto (solo una). */
@@ -458,7 +461,9 @@ function tirarIniciativaInterna(partida: Partida, nombres: string[], pnj: PnjCom
       const a = bonoAlerta(r, "deteccion");
       const extra = alerta === "dormidos" ? (r.tipo === "criatura" ? -5 : OFICIO[veteraniaCombatiente(r)].dormido) : ALERTAS[alerta];
       const pasiva = 10 + a.bono + extra;
-      const sorprendido = peor.t.total > pasiva;
+      // Umbral cerrado: donde está la guarda, al grupo no lo sorprenden.
+      const guardado = r.tipo === "pj" && !!partida.conjuros?.some((k) => k.h === "Umbral cerrado" && k.lugar === partida.mapa.posicion);
+      const sorprendido = !guardado && peor.t.total > pasiva;
       if (sorprendido) combate.sorprendidos!.push(r.nombre);
       lineas.push(`${r.nombre}: percepción ${pasiva} [10, ${a.detalle}${extra ? `, ${alerta} ${signo(extra)}` : ""}] → ${sorprendido ? "SORPRENDIDO" : "lo ve venir"}`);
     }
@@ -533,7 +538,7 @@ export function siguienteAsalto(partida: Partida): string {
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
   // Retirarse y correr solo valen en el turno propio: si no, quien mueve antes de actuar seguiría «retirado».
   for (const t of Object.values(c.turnos ?? {})) { delete t.retirada; delete t.corrio; }
-  for (const t of Object.values(c.turnos ?? {})) { delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
+  for (const t of Object.values(c.turnos ?? {})) { delete t.salto; delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -611,10 +616,10 @@ export function legendariasDe(c: Criatura): number {
 }
 
 /** Ataques que puede hacer un combatiente con su acción de Atacar en un asalto. */
-function ataquesPorAsalto(c: Combatiente, t: EstadoTurno): number {
-  if (c.tipo === "pj") return ataquesPorAccion(c.p) * (t.subita ? 2 : 1);
-  if (c.tipo === "criatura") return ataquesDeCriatura(c.j.definicion, c.j.cabezas);
-  return Math.max(1, Math.min(4, c.n.ataques_por_asalto ?? 1));
+function ataquesPorAsalto(c: Combatiente, t: EstadoTurno, extra = 0): number {
+  if (c.tipo === "pj") return ataquesPorAccion(c.p) * (t.subita ? 2 : 1) + extra;
+  if (c.tipo === "criatura") return ataquesDeCriatura(c.j.definicion, c.j.cabezas) + extra;
+  return Math.max(1, Math.min(4, c.n.ataques_por_asalto ?? 1)) + extra;
 }
 
 /** Criaturas y PNJ: una acción de Atacar por asalto (N ataques), una reacción y las legendarias del jefe. Lanza el error SIN tocar nada. */
@@ -634,7 +639,7 @@ function exigirAccionDisponible(partida: Partida, d: DatosAtaque, at: Combatient
     if ((t.reaccionAtaques ?? 0) >= permitidas) throw new Error(`${at.nombre} ya atacó como reacción este asalto (1 de 1: solo tiene una reacción por asalto). ${pie}`);
     return;
   }
-  const max = ataquesPorAsalto(at, t);
+  const max = ataquesPorAsalto(at, t, acelerado(partida, at.nombre));
   if ((t.ataques ?? 0) >= max)
     throw new Error(`${at.nombre} ya ha actuado este asalto (${t.ataques ?? 0} de ${max} ataque${max > 1 ? "s" : ""}). Cada criatura actúa UNA vez por asalto, en su iniciativa: no la hagas atacar de nuevo en el turno de otro. Si es una reacción (ataque de oportunidad, etc.) pasa reaccion: true; ${leg ? `si es una acción legendaria (${leg} por asalto), legendaria: true; ` : ""}${pie}`);
 }
@@ -973,6 +978,8 @@ function ataqueInvocado(partida: Partida, d: DatosAtaque): DatosAtaque | null {
 }
 
 /** Bando a grandes rasgos: los personajes jugadores por un lado; criaturas y PNJ por el otro. */
+/** Armas que llegan a quien vuela bajo. */
+const ARMA_CON_ALCANCE = /lanza|alabarda|\bpica\b|guada[ñn]a|l[aá]tigo|cadena|alcance/i;
 const ladoDe = (c: Combatiente) => (c.tipo === "pj" ? "pj" : "otros");
 const estaVivo = (c: Combatiente) => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : (c.n.pv ?? 1) > 0);
 /** Aliados (mismo bando, vivos) del combatiente `c` que están a 1,5 m (2,2 m en diagonal) de `de`. */
@@ -1023,6 +1030,24 @@ function redirigirAtaque(partida: Partida, d: DatosAtaque, at: Combatiente, ob: 
   const combate = partida.combate;
   if (!combate || d.reaccion) return null;
   const dist = (a: string, b: string) => distanciaPlano(partida, a, b)?.metros;
+  // Confundir: ataca al más cercano, sea quien sea. Cadena de guardia: el golpe va a quien lanzó.
+  if (confundido(partida, at.nombre)) {
+    const otros = combate.orden.flatMap((o) => { if (igual(o.nombre, at.nombre)) return []; let c: Combatiente; try { c = localizar(partida, o.nombre, true); } catch { return []; } return estaVivo(c) ? [{ c, m: dist(at.nombre, c.nombre) ?? 1000 }] : []; });
+    if (otros.length) {
+      const min = Math.min(...otros.map((o) => o.m)), cerca = otros.filter((o) => o.m === min);
+      const elegido = cerca[cerca.length > 1 ? tirar(`1d${cerca.length}`).total - 1 : 0]!.c;
+      if (!igual(elegido.nombre, ob.nombre)) return { objetivo: elegido.nombre, nota: `🌀 Confundir: ${at.nombre} no distingue amigos de enemigos y ataca a quien tiene más cerca, ${elegido.nombre}.` };
+    }
+  }
+  const cadena = guardianDe(partida, ob.nombre);
+  if (cadena && cadena.usado !== combate.ronda && !igual(cadena.de, at.nombre) && !igual(cadena.de, ob.nombre)) {
+    let g: Combatiente | undefined; try { g = localizar(partida, cadena.de, true); } catch { g = undefined; }
+    if (g && estaVivo(g) && !efectos(condsDe(g)).incapacitado && !turnoDe(partida, g.nombre).reaccion) {
+      cadena.usado = combate.ronda;
+      turnoDe(partida, g.nombre).reaccion = true;
+      return { objetivo: g.nombre, nota: `⛓ Cadena de guardia: el golpe contra ${ob.nombre} va a ${g.nombre}.` };
+    }
+  }
   // Arrastre: tiene agarrado a alguien y lo usa de escudo contra los ataques a distancia.
   if (d.a_distancia && arteDeCombatiente(ob, "callejon") && maestriaDe(ob) === 3) {
     for (const o of combate.orden) {
@@ -1063,6 +1088,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   let notaRedir = "";
   if (redir) { ob = localizar(partida, redir.objetivo); d = { ...d, objetivo: redir.objetivo, desventaja: d.desventaja || redir.desventaja }; notaRedir = redir.nota; }
   if (ob.tipo === "pj" && ob.p.condiciones.includes("muerto")) throw new Error(`${ob.nombre} ya está muerto: no se le puede atacar.`);
+  // Vuelo: el cuerpo a cuerpo desde el suelo no llega sin un arma de alcance (o alas propias).
+  if (!d.a_distancia && volando(partida, ob.nombre) && !volando(partida, at.nombre) && !ARMA_CON_ALCANCE.test(d.arma ?? (at.tipo === "pj" ? at.p.manos?.principal ?? "" : "")) && !(at.tipo === "criatura" && /volar/i.test(at.j.definicion.velocidad ?? "")))
+    throw new Error(`${ob.nombre} está volando: ${at.nombre} no llega cuerpo a cuerpo. Usa un ataque a distancia (a_distancia: true) o un arma con alcance.`);
   if (at.tipo === "pj" && ob.tipo === "criatura" && ob.j.definicion.canto && bajoElCanto(at.p)) throw new Error(`${at.nombre} está bajo el canto: no percibe a ${ob.nombre} ni sabe que existe, así que no puede designarla como objetivo. No la menciones al narrarle; que lo rompan sus compañeros o los oídos tapados (condicion quitar «bajo el canto»).`);
   // Tragado: cobertura total frente a lo de fuera, y desde dentro solo se ataca a quien lo tragó (cuerpo a cuerpo, con arma cortante o perforante).
   const tragaOb = tragadoPor(condsDe(ob)), tragaAt = tragadoPor(condsDe(at));
@@ -1209,7 +1237,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const tOb = turnoDe(partida, ob.nombre);
   // Ataque adicional: la acción de Atacar da 1 ataque, o 2 con el rasgo (la Acción súbita da otra acción completa).
   if (at.tipo === "pj" && combate && !d.reaccion && !d.mano_secundaria && !d.sin_contar) {
-    const permitidos = ataquesPorAccion(at.p) * (tAt.subita ? 2 : 1);
+    const permitidos = ataquesPorAccion(at.p) * (tAt.subita ? 2 : 1) + acelerado(partida, at.nombre);
     if ((tAt.ataques ?? 0) >= permitidos) throw new Error(`${at.nombre} ya hizo ${tAt.ataques} ataque(s) este asalto (${ataquesPorAccion(at.p) > 1 ? "su Ataque adicional da 2 por acción" : "sin Ataque adicional solo hace 1 por acción"}${tAt.subita ? ", ya con la Acción súbita" : ""}). Si es un asalto nuevo usa siguiente_asalto; si no, elige otra cosa (Acción súbita, acción adicional, movimiento).`);
   }
   // Empieza su turno: lo que hizo en el anterior (esquivar, retirarse, correr) ya no vale.
@@ -1659,6 +1687,13 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       lineas.push(`🐉 Sangre dracónica: +${ex.texto} de ${dragon.tipo} mágico${resultado === "roce" ? " (la mitad)" : ""} → ${dr}. Un solo dado extra por golpe.`);
     }
     // Huesos: la astilla quemada suma 2d6 radiante; la engarzada del sol, 1d4 contra no-muertos.
+    const talla = tamanio(partida, at.nombre);
+    if (talla && !d.a_distancia) {
+      const ex = tirarDano("1d4"), h = Math.min(ex.total, talla === "reducir" ? Math.max(0, dano - 1) : ex.total);
+      dano += talla === "reducir" ? -h : h; danoVisible += talla === "reducir" ? -h : h;
+      danoTirado += ` ${talla === "reducir" ? "-" : "+"} ${h} (${talla === "reducir" ? "reducido" : "agrandado"})`;
+      lineas.push(`${talla === "reducir" ? "🔽 Reducido: −" : "🔼 Agrandado: +"}${h} de daño.`);
+    }
     const noMuerto = ob.tipo === "criatura" && /no-muerto|vampiro|espectro/i.test(`${ob.j.definicion.temple ?? ""} ${ob.j.definicion.nombre}`);
     const sangreHaema = at.tipo === "pj" && at.p.pv < at.p.pv_max / 2 && conDios(at.p, "haema");
     for (const [dado, que, tipoH] of [[astilla ? DADO_QUEMA : "", "🦴 Astilla quemada", "radiante"], [at.tipo === "pj" && noMuerto && tieneSol(at.p) ? DADO_SOL : "", "☀ Astilla del sol", "radiante"], [sangreHaema ? DADO_SOL : "", "🩸 Astilla de Haema", "necrótico"], [at.tipo === "pj" && !distancia && conDios(at.p, "aesir") && pvMaxDe(ob) > at.p.pv_max ? DADO_AESIR : "", "🪓 Astilla de Æsir", "fuerza"]] as const) {

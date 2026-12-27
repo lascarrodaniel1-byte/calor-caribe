@@ -4,6 +4,7 @@ import { nuevaPartida, normalizarPartida } from "../../src/estado.ts";
 import { ejecutar, herramientas } from "../../src/herramientas.ts";
 import { generarBotinDe } from "../../src/botin.ts";
 import { HECHIZOS, tipoDe } from "../../src/magia.ts";
+import { HECHIZOS_NUEVOS } from "../../src/hechizos_base.ts";
 import { hechizosMaxDru } from "../../src/druida_base.ts";
 import { sistemaWeb, consultarReglas } from "../../src/prompt-web.ts";
 import { iniciarRegistroDados, liberarDados } from "../../src/dados.ts";
@@ -41,7 +42,7 @@ const botines = (P: any, n: number, b: object) => { let con = 0, total = 0; cons
   t(j.con / n > 0.2 && j.con / n < 0.65, "jefe P4: un botín de cada tres o cuatro (2 intentos de ~35 %)", String(j.con / n));
   t(c.total === 0, "las tiendas nunca venden pergaminos");
   const p1 = botines(m.P, n, { origen: "jefe", peligro: 1, cantidad: 3 }), p5 = botines(m.P, n, { origen: "jefe", peligro: 5, cantidad: 3 });
-  const circ = (v: string[]) => v.map((x) => { const nombre = /^- (?:Pergamino|Grimorio) de (?!voto: )(.+?) \[O\d+\]/.exec(x)![1]; return HECHIZOS.find((h) => h.nombre === nombre)!.circulo; });
+  const circ = (v: string[]) => v.map((x) => { const nombre = /^- (?:Pergamino|Grimorio) de (?!voto: )(.+?) \[O\d+\]/.exec(x)![1]; return [...HECHIZOS, ...HECHIZOS_NUEVOS].find((h) => h.nombre === nombre)!.circulo; });
   t(Math.max(...circ(p1.vistos)) <= 1 && Math.max(...circ(h2.vistos)) <= 2 && Math.max(...circ(p5.vistos)) === 4, "el círculo del hechizo sigue al peligro (P1 ≤ 1, P2 ≤ 2, P5 llega a 4)", `${Math.max(...circ(p1.vistos))} ${Math.max(...circ(h2.vistos))} ${Math.max(...circ(p5.vistos))}`);
   const ci = circ(p5.vistos); const raros = ci.filter((x) => x >= 3).length / ci.length;
   t(raros > 0.1 && raros < 0.45, "los círculos altos (3-4) son una minoría de los que salen en un P5", String(raros));

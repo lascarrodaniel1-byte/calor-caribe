@@ -1,6 +1,7 @@
 // Parte sin dependencias del motor del Artificiero (la usan la ficha, el formulario, el prompt, los recursos, la CA, la velocidad y las pruebas).
 // Es el INGENIERO DE RELIQUIAS de Velmora: repara y activa huesos de dioses muertos y ceniza como ingenios en la ruina. No es magia de hechicería (su magia es
 // un cupo corto de apoyo), ni frascos del Barbero-Cirujano, ni la forja del Berserker. Reglas y propuestas a confirmar en docs/ARTIFICIERO.md y BALANCE §43.
+import { nuevoDeLista, NUEVOS_ARTIFICIERO } from "./hechizos_base.js";
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
@@ -210,15 +211,15 @@ export const HECHIZOS_ARTIFICIERO: readonly { nombre: string; circulo: number; e
 /** Conjuros de apoyo que puede saber: 2, 3 desde el nivel 7 y 4 desde el 11. Círculo 2 como mucho; el 3, desde el nivel 11. */
 export const hechizosMax = (nivel: number): number => (nivel >= nvl(9) ? 4 : nivel >= nvl(5) ? 3 : 2);
 export const circuloMaxArt = (nivel: number): number => (nivel >= nvl(9) ? 3 : 2);
-export const hechizoArt = (nombre: string) => HECHIZOS_ARTIFICIERO.find((x) => norm(x.nombre) === norm(nombre));
-export const hechizosSabidosArt = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!hechizoArt(h));
+export const hechizoArt = (nombre: string, p?: { reglas_hechizos?: number }) => HECHIZOS_ARTIFICIERO.find((x) => norm(x.nombre) === norm(nombre)) ?? nuevoDeLista(NUEVOS_ARTIFICIERO, nombre, p);
+export const hechizosSabidosArt = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!hechizoArt(h, p));
 /** ¿Puede aprender estos? Devuelve el motivo del rechazo o null. */
 export function errorHechizosArt(p: Personaje, nuevos: string[]): string | null {
-  const fuera = nuevos.filter((n) => !hechizoArt(n));
+  const fuera = nuevos.filter((n) => !hechizoArt(n, p));
   if (fuera.length) return `${p.nombre} es Artificiero: solo aprende hechizos de apoyo de su lista (${HECHIZOS_ARTIFICIERO.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
-  const alto = nuevos.filter((n) => hechizoArt(n)!.circulo > circuloMaxArt(p.nivel));
+  const alto = nuevos.filter((n) => hechizoArt(n, p)!.circulo > circuloMaxArt(p.nivel));
   if (alto.length) return `${p.nombre} (nivel ${p.nivel}) aún no llega al círculo de ${alto.join(", ")}: el círculo 3 llega en el nivel ${nvl(9)}.`;
-  const suma = new Set([...hechizosSabidosArt(p).map(norm), ...nuevos.map((n) => norm(hechizoArt(n)!.nombre))]);
+  const suma = new Set([...hechizosSabidosArt(p).map(norm), ...nuevos.map((n) => norm(hechizoArt(n, p)!.nombre))]);
   const max = hechizosMax(p.nivel);
   if (suma.size > max) return `${p.nombre} (nivel ${p.nivel}) sabe ${max} hechizos de apoyo como mucho (3 desde el nivel ${nvl(5)} y 4 desde el ${nvl(9)}); ya sabe ${hechizosSabidosArt(p).length}.`;
   return null;
@@ -229,7 +230,7 @@ export function ajustarMagiaArtificiero(p: Personaje): void {
   const m = p.magia;
   m.maestria = p.nivel >= nvl(9) ? "maestro" : "adepto";
   m.atributo = "int";
-  m.escuelas = [...new Set(hechizosSabidosArt(p).map((h) => hechizoArt(h)!.escuela))];
+  m.escuelas = [...new Set(hechizosSabidosArt(p).map((h) => hechizoArt(h, p)!.escuela))];
 }
 
 // ---------------------------------------------------------------- ficha y reglas

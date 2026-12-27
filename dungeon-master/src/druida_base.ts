@@ -2,6 +2,7 @@
 // Es el INVOCADOR de Velmora: llama a los espíritus de los elementos y a las bestias del páramo para que luchen a su lado. Su magia es MEDIA y solo ELEMENTAL
 // (fuego, rayo, hielo, viento, agua y tierra): un cupo corto de hechizos de una lista cerrada que paga con ESPACIOS DE CONJURO por círculo (sin tributo de magia); el núcleo son las invocaciones, que también gastan espacios. No es el Hechicero (único mago de escuelas
 // completas) ni ata restos de dioses (eso lo hace el Artificiero con sus reliquias). Reglas y propuestas a confirmar en docs/DRUIDA.md y BALANCE §44.
+import { nuevoDeLista, NUEVOS_DRUIDA } from "./hechizos_base.js";
 import type { Personaje } from "./estado.js";
 import type { Escuela } from "./magia.js";
 import { nvl } from "./niveles.js";
@@ -151,15 +152,15 @@ export const HECHIZOS_DRUIDA: readonly { nombre: string; circulo: number; tema: 
 /** Hechizos que puede saber: 2, 3 desde el nivel 7 y 4 desde el 11 (los trucos cuentan). Círculo máximo = el de sus espacios: 1, el 2 desde el nivel 4, el 3 desde el 11 y el 4 desde el 15. */
 export const hechizosMaxDru = (nivel: number): number => (nivel >= nvl(9) ? 4 : nivel >= nvl(5) ? 3 : 2);
 export const circuloMaxDru = (nivel: number): number => espaciosDru(nivel).length;
-export const hechizoDru = (nombre: string) => HECHIZOS_DRUIDA.find((x) => norm(x.nombre) === norm(nombre));
-export const hechizosSabidosDru = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!hechizoDru(h));
+export const hechizoDru = (nombre: string, p?: { reglas_hechizos?: number }) => HECHIZOS_DRUIDA.find((x) => norm(x.nombre) === norm(nombre)) ?? nuevoDeLista(NUEVOS_DRUIDA, nombre, p);
+export const hechizosSabidosDru = (p: Personaje): string[] => (p.magia?.hechizos ?? []).filter((h) => !!hechizoDru(h, p));
 /** ¿Puede aprender estos? Devuelve el motivo del rechazo o null. */
 export function errorHechizosDru(p: Personaje, nuevos: string[]): string | null {
-  const fuera = nuevos.filter((n) => !hechizoDru(n));
+  const fuera = nuevos.filter((n) => !hechizoDru(n, p));
   if (fuera.length) return `${p.nombre} es Druida: solo aprende hechizos elementales de su lista (${HECHIZOS_DRUIDA.map((x) => x.nombre).join(", ")}); «${fuera.join(", ")}» no está.`;
-  const alto = nuevos.filter((n) => hechizoDru(n)!.circulo > circuloMaxDru(p.nivel));
+  const alto = nuevos.filter((n) => hechizoDru(n, p)!.circulo > circuloMaxDru(p.nivel));
   if (alto.length) return `${p.nombre} (nivel ${p.nivel}) aún no llega al círculo de ${alto.join(", ")}: el círculo 2 llega en el nivel ${nvl(2)}, el 3 en el ${nvl(9)} y el 4 en el ${nvl(13)}.`;
-  const suma = new Set([...hechizosSabidosDru(p).map(norm), ...nuevos.map((n) => norm(hechizoDru(n)!.nombre))]);
+  const suma = new Set([...hechizosSabidosDru(p).map(norm), ...nuevos.map((n) => norm(hechizoDru(n, p)!.nombre))]);
   const max = hechizosMaxDru(p.nivel);
   if (suma.size > max) return `${p.nombre} (nivel ${p.nivel}) sabe ${max} hechizos elementales como mucho (3 desde el nivel ${nvl(5)} y 4 desde el ${nvl(9)}); ya sabe ${hechizosSabidosDru(p).length}.`;
   return null;
@@ -185,7 +186,7 @@ export function textoDruida(p: Personaje): string {
   if (!esDruida(p)) return "";
   const nv = (n: number) => p.nivel >= n;
   const rasgos = [`${R_ESPIRITU} (${COSTE_ESPIRITU} espacios)`, `${R_BESTIA} (${COSTE_BESTIA})`, "Mando de invocados", R_SAVIA, "Espacios de conjuro", "Magia elemental", nv(nvl(NIVEL_MAREA)) ? R_MAREA : "", nv(nvl(NIVEL_DILUVIO)) ? R_DILUVIO : "", espaciosExtraDru(p) ? "Don arcano (+2 espacios)" : ""].filter(Boolean);
-  const conocidos = hechizosSabidosDru(p).map((h) => `${h} (${hechizoDru(h)!.circulo === 0 ? "truco" : `c${hechizoDru(h)!.circulo}`})`);
+  const conocidos = hechizosSabidosDru(p).map((h) => `${h} (${hechizoDru(h, p)!.circulo === 0 ? "truco" : `c${hechizoDru(h, p)!.circulo}`})`);
   return `  🌿 Druida · SAB · CD ${cdDruida(p)} · invoca hasta ${maxActivos(p.nivel)} a la vez · espacios ${espaciosLibresDru(p).map((l, i) => `c${i + 1} ${l}/${espaciosDru(p.nivel, espaciosExtraDru(p))[i]}`).join(" ")} · hechizos elementales ${hechizosSabidosDru(p).length}/${hechizosMaxDru(p.nivel)}
   🌿 Rasgos: ${rasgos.join(" · ")}
   🌿 Hechizos elementales conocidos: ${conocidos.join(", ") || "ninguno aún (elige hasta " + hechizosMaxDru(p.nivel) + " de su lista)"}`;

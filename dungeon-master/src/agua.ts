@@ -128,6 +128,7 @@ export function gastarAire(partida: Partida, asaltos: number): string[] {
 export function gastarAireDe(_partida: Partida, p: Personaje, asaltos: number): string[] {
   const out: string[] = [];
   {
+    if (p.respira_conjuro) return [];
     const s = p.sumergido;
     if (!s || s.anfibio || p.condiciones.includes("muerto")) return out;
     for (let i = 0; i < asaltos; i++) {

@@ -1,6 +1,7 @@
 // Agarrar, empujar y escapar (reglas básicas de D&D 5e), y cobertura. Agarrar y empujar sustituyen un ataque: es una
 // prueba enfrentada de Atletismo (FUE) del atacante contra Atletismo (FUE) o Acrobacias (DES) del objetivo, lo mejor de los dos.
 // Un empate deja las cosas como estaban. El objetivo no puede ser más de un tamaño mayor que el atacante.
+import { conPluma } from "./hechizos_base.js";
 import { restarPV } from "./segador_base.js";
 import { tiene } from "./dotes_base.js";
 import { describir, tirar } from "./dados.js";
@@ -205,6 +206,7 @@ export function caida(partida: Partida, d: { quien: string; metros: number; blan
   const c = localizar(partida, d.quien);
   if (d.metros < 1) throw new Error("Una caída es de al menos 1 m.");
   const dados = Math.min(20, Math.floor(d.metros / 3)) - (d.blando ? 1 : 0);
+  if (conPluma(partida, c.nombre)) return `${c.nombre} cae ${d.metros} m despacio, como una pluma: sin daño.`;
   if (dados < 1) return `${c.nombre} cae ${d.metros} m${d.blando ? " sobre algo blando" : ""} y se levanta sin daño.`;
   const t = tirar(`${dados}d6`);
   const lineas = [`${c.nombre} cae ${d.metros} m${d.blando ? " (aterriza sobre algo blando: un dado menos)" : ""}: ${dados}d6 → ${t.total} de daño contundente.`];

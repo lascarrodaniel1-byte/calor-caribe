@@ -1,4 +1,5 @@
 // Enemigos y aliados con raza y clase: el motor arma la ficha, aplica lo pasivo en `atacar` y resuelve lo activo con `usar_recurso` (docs/ENEMIGOS.md).
+import { silenciado } from "./hechizos_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import type { PnjCombate } from "./combate.js";
 import { describir, tirar } from "./dados.js";
@@ -250,6 +251,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
   if (c.ronda === 1 && c.sorprendidos?.some((x) => norm(x) === norm(n.nombre))) throw new Error(`${n.nombre} está sorprendido: no actúa en el primer asalto.`);
   if (selloDe(n.sellos, h.nombre)) throw new Error(`${n.nombre} tiene sellada su ${h.nombre}: no puede usarla.`);
   if (f.usos[id] <= 0) throw new Error(`${n.nombre} ya gastó ${h.nombre}.`);
+  if (CONJURO[id] && silenciado(partida, n.nombre)) throw new Error(`${n.nombre} está dentro de un Silencio sagrado: no puede lanzar.`);
   if (CONJURO[id] && n.condiciones?.some((x) => /^sin voz/i.test(x))) throw new Error(`${n.nombre} no tiene voz: no puede lanzar.`);
   if (c.ronda === 1 && !n.aliado && c.gasto && c.gasto !== n.nombre) throw new Error(`En el primer asalto solo uno de los suyos gasta recursos (ya lo hizo ${c.gasto}): ${n.nombre} ataca o se mueve.`);
   const t = ((c.turnos ??= {})[n.nombre] ??= {});

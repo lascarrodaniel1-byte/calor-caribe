@@ -2,6 +2,7 @@
 // los hechizos de círculo bajo le cuestan cada vez menos y su bastón sirve de catalizador. La Recuperación arcana tiene usos reales.
 import { tiene } from "./dotes_base.js";
 import type { Partida, Personaje } from "./estado.js";
+import { hechizoNuevo, reglasHechizos } from "./hechizos_base.js";
 import { buscarHechizo, buscarHechizoDe, buscarTipo, MAESTRIAS, nombreEscuelaHechiceria, sincronizarGrimorio, tipoDe, tiposMax, tiposDeEscuelas, type Hechizo } from "./magia.js";
 import { avanzarSiHay } from "./espacio.js";
 import { normalizarTipo, TIPOS_DANO_CANONICOS } from "./danos.js";
@@ -118,7 +119,7 @@ export function inventarHechizo(partida: Partida, d: DatosInvencion): string {
 
   const nombre = d.nombre.trim().replace(/\s+/g, " ");
   if (nombre.length < 3 || nombre.length > 40 || !/^[\p{L}][\p{L}\s'’-]*$/u.test(nombre)) throw new Error("El nombre del hechizo debe tener 3-40 letras (sin cifras ni símbolos).");
-  const choca = buscarHechizo(nombre);
+  const choca = (reglasHechizos(partida) ? hechizoNuevo(nombre) : undefined) ?? buscarHechizo(nombre);
   if (choca) throw new Error(`«${nombre}» choca con ${choca.nombre}, que ya está en el catálogo: elige otro nombre.`);
   const repetido = Object.values(partida.personajes).flatMap((x) => x.magia?.inventados ?? []).find((h) => sinTildes(h.nombre) === sinTildes(nombre));
   if (repetido) throw new Error(`Ya existe un hechizo inventado llamado ${repetido.nombre}: el nombre debe ser único.`);

@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { ventajaConjuro } from "./hechizos_base.js";
 import { oyeVoces, PENA_VOCES } from "./huesos_base.js";
 import { esRastreo, NOTA_RASTRO_FRESCO, RAZA_VARG, rastreaPorSupervivencia, reglasRazasNuevas } from "./razas_reglas.js";
 import { opcionDe, tiene } from "./dotes_base.js";
@@ -162,7 +163,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const ventajaRacialP = ventajaPruebaRacial(pj, hab, motivoT);
   const ventajaArt = ventajaArtificiero(pj, hab, motivoT) ?? (lenteDeVigia(pj, hab, motivoT) ? "Lente de vigía (infusión)" : null); // oficio de ingeniero de reliquias y lente infundida
   const ventajaDru = ventajaDruida(pj, hab, motivoT); // oficio del páramo: rastrear, hierbas y animales
-  const ventajaDote = ventajaRaza || !!ventajaArt || !!ventajaDru || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
+  const ventajaConj = ventajaConjuro(partida, pj, hab, attr === "fue", motivoT);
+  const ventajaDote = !!ventajaConj || ventajaRaza || !!ventajaArt || !!ventajaDru || !!ventajaRacialP || !!ventajaSub || (hab === "sigilo" && tiene(pj, "pasos_de_gato")) || (!!hab && opcionDe(pj, "lengua_de_plata") === hab);
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);

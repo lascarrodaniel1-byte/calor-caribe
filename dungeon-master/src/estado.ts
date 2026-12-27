@@ -54,6 +54,7 @@ import { resumenHerida, sangra, type Herida } from "./heridas.js";
 import { magiaInicial, textoMagia, type MagiaPersonaje } from "./magia.js";
 import { lugarMansion, pnjsRetirados } from "./retirados.js";
 import { mapaVacio, migrarMapa, type EstadoMapa } from "./mapa.js";
+import { VERSION_REGLAS_HECHIZOS, type ConjuroActivo } from "./hechizos_base.js";
 import { normalizarTrama, tramaVacia, type Pnj, type Trama } from "./narrativa.js";
 import type { Plano, Reloj } from "./espacio.js";
 import type { RegistroEncuentro } from "./encuentros.js";
@@ -65,6 +66,11 @@ import { normalizarBuscados } from "./buscados.js";
 import { nvl } from "./niveles.js";
 import { VERSION_REGLAS_SUBCLASES } from "./subclases_flagelante_base.js";
 export interface Personaje {
+  /** Heredado de su partida: los treinta hechizos nuevos. */
+  reglas_hechizos?: number;
+  /** Armadura de mago y Respirar bajo el agua, mientras duran. */
+  armadura_mago?: boolean;
+  respira_conjuro?: boolean;
   nombre: string;
   jugador?: string;
   /** Género del personaje (Masculino, Femenino, No binario u otro texto): el DM lo usa para los pronombres y los artículos. */
@@ -286,6 +292,12 @@ export interface Partida {
   reglas_enemigos?: number;
   /** Huesos de dioses con función (huesos.ts). Solo lo escribe `nuevaPartida()`; `huesos` guarda el sorteo secreto. */
   reglas_huesos?: number;
+  /** Treinta hechizos más (hechizos_base.ts); solo partidas nuevas. */
+  reglas_hechizos?: number;
+  /** Conjuros que duran (reglas_hechizos). */
+  conjuros?: ConjuroActivo[];
+  /** Segundo del reloj en que murió cada uno (Ancla de alma). */
+  muertes?: Record<string, number>;
   huesos?: import("./huesos_base.js").EstadoHuesos;
   /** Regeneración automática, material del arma por su nombre y nave saqueadora solo en la costa (regeneracion.ts); solo partidas nuevas. */
   reglas_criaturas?: number;
@@ -359,7 +371,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**

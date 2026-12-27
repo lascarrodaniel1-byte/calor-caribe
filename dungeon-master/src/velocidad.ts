@@ -1,3 +1,4 @@
+import { acelerado, volando } from "./hechizos_base.js";
 import { nvl } from "./niveles.js";
 import { bonoBotas } from "./artificiero_base.js";
 // Velocidad de los combatientes: cuánto pueden moverse por asalto en el plano (a la mitad en el agua si no son del agua,
@@ -53,6 +54,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
     if (vuela !== undefined && vuela > v) { v = vuela; motivos.push(`vuela a ${vuela} m`); } // un volador se mueve a su velocidad de vuelo
     else if (vuela === undefined && anda === undefined && nada === undefined) v = BASE;
   }
+  if (volando(partida, c.nombre) && v < 18) { v = 18; motivos.push("vuela a 18 m (Volar)"); }
   const enAgua = estaEnAgua(conds) || estaSumergido(conds);
   if (enAgua) {
     if (esAcuatico(c) || conds.some((x) => /nadador/i.test(x))) { if (nada !== undefined) { v = nada; motivos.push(`nada a ${nada} m`); } }
@@ -66,6 +68,7 @@ export function velocidadDe(partida: Partida, c: Combatiente): { metros: number;
   if (ag >= 2) { v = v / 2; motivos.push("mitad por el agotamiento"); }
   if (ef.velocidadMitad) { v = v / 2; motivos.push("mitad por estar ralentizado"); }
   const t = partida.combate ? turnoDe(partida, c.nombre) : {};
+  if (acelerado(partida, c.nombre)) { v *= 2; motivos.push("Acelerar: el doble"); }
   if (partida.combate && t.corrioRonda === partida.combate.ronda) { v *= 2; motivos.push("corre: el doble"); }
   return { metros: v, motivos };
 }
@@ -90,7 +93,8 @@ export function limitarMovimiento(partida: Partida, nombres: string[], antes: Re
     let c: Combatiente; try { c = localizar(partida, k); } catch { continue; } // una cosa del plano, no un combatiente
     const { metros: vel, motivos } = velocidadDe(partida, c);
     const t = turnoDe(partida, c.nombre);
-    const quedan = Math.max(0, vel - (t.movido ?? 0));
+    const quedan = Math.max(0, vel + (t.salto ?? 0) - (t.movido ?? 0));
+    if (t.salto && metros > vel) delete t.salto;
     let hecho = metros;
     if (metros > quedan + 0.05) {
       hecho = quedan;
