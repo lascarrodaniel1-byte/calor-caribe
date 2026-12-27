@@ -59,6 +59,17 @@ t(/Encendido por Ana/.test(await pg.locator("#nota-ahorro").innerText()), "se ve
 await menu(pg);
 s = await jugar(pg, "Escucho tras la puerta");
 t(s === "decidir,narrar", "encendida: decidir y narrar", s);
+// Un golpe a quien no tiene ficha: la narración pide dos veces una acción; antes el turno acababa sin relato.
+await pg.evaluate(() => { const antes = window.__responder; let n = 0; window.__quita = () => { window.__responder = antes; };
+  window.__responder = (en, o) => { const r = antes(en, o); if (window.__sec.at(-1) !== "narrar") return r;
+    const tx = en.map((m) => m.content).join("\n"); n++;
+    if (n === 1) return { text: '<<motor [{"accion":"atacar","datos":{"atacante":"Nadie","objetivo":"Fulano","dano":"1d8"}}]>>' };
+    window.__ya = /ESCRIBE YA EL RELATO/.test(tx) && /NO SE HIZO/.test(tx); return r; }; });
+s = await jugar(pg, "Le doy un espadazo a Fulano");
+t(s === "decidir,narrar,decidir,narrar" && await pg.evaluate(() => window.__ya === true), "si la narración pide algo que falla, se corrige una vez y luego está obligada a contar", s);
+const cons = await pg.evaluate(() => [...window.__store.entries()].filter(([k]) => k.startsWith("consumo/")).map(([, v]) => v).sort((a, b) => a.ts - b.ts).at(-1));
+t(!cons.sinNarracion && cons.llamadas === 4, "sin turno vacío", JSON.stringify({ s: cons.sinNarracion, l: cons.llamadas }));
+await pg.evaluate(() => window.__quita());
 await pg.evaluate(() => { window.__rompeDecision = true; });
 s = await jugar(pg, "Sigo escuchando");
 t(s === "decidir,herramientas", "si la decisión falla, sigue el turno de siempre", s);
@@ -67,10 +78,10 @@ await menu(pg);
 s = await jugar(pg, "Vuelvo a mi mesa");
 cfg = await pg.evaluate(() => window.__store.get("mesa/config"));
 const guardados = await pg.evaluate(() => [...window.__store.keys()].filter((k) => k.startsWith("turnos/")).length);
-t(s === "herramientas" && !cfg?.ahorro && guardados === 4, "apagarla a mitad de partida no pierde nada", `${s} turnos=${guardados}`);
+t(s === "herramientas" && !cfg?.ahorro && guardados === 5, "apagarla a mitad de partida no pierde nada", `${s} turnos=${guardados}`);
 await menu(pg); await pg.click("#ver-consumo"); await pg.waitForSelector("#consumo-cuerpo table", { timeout: 5000 }).catch(() => {});
 const txt = await pg.evaluate(() => document.getElementById("consumo-cuerpo").innerText);
-t(/Con y sin modo ahorro/i.test(txt) && /Con ahorro\s+2/.test(txt) && /Sin ahorro\s+2/.test(txt), "el consumo separa los turnos con y sin ahorro", txt.match(/Con ahorro[^\n]*/)?.[0]);
+t(/Con y sin modo ahorro/i.test(txt) && /Con ahorro\s+3/.test(txt) && /Sin ahorro\s+2/.test(txt), "el consumo separa los turnos con y sin ahorro", txt.match(/Con ahorro[^\n]*/)?.[0]);
 t(await pg.evaluate(() => { const c = document.getElementById("consumo-cuerpo"); return document.documentElement.scrollWidth <= innerWidth && c.scrollWidth <= c.clientWidth + 1; }), "el panel no desborda a 360 px");
 await pg.close();
 

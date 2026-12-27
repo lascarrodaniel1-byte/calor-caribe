@@ -2179,6 +2179,14 @@
       { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoDecidir(base, copia, esc, r), memoriaAhorro().diario ? "# SITUACIÓN ACTUAL\n" + memoriaAhorro().diario.slice(0, 700) : "", previos ? "# LOS DOS ÚLTIMOS TURNOS\n" + previos : "", ...delTurno(), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n") },
     ];
     msgs[1].content = msgs[1].content.replace("# ACCIONES NUEVAS\n", () => pesa + "\n\n# ACCIONES NUEVAS\n");
+    // La continuación va con menos contexto: el estado de ahora (ya cambiado), las acciones y todo lo resuelto.
+    const continuacion = () => {
+      const { base: ahoraBase } = estadoDe();
+      return [
+        { role: "user", content: A.sistemaContinuar(copia, esc) },
+        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), pesa, "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
+      ];
+    };
     let lote = msgs;
     for (let ronda = 0; ronda < A.MAX_RONDAS_DECIDIR; ronda++) {
       const res = await pedir(lote);
@@ -2190,28 +2198,32 @@
       }
       if (!d.acciones.length) break;
       const hecho = ejecutarPedidas(d.acciones);
+      A.ampliarEscena(esc, d.acciones); // pidió pelea, magia o viaje sin que la escena se detectara: desde ahora lleva sus firmas
       if (!A.otraRonda(d.otra, hecho)) break;
-      // La continuación va con menos contexto: el estado de ahora (ya cambiado), las acciones y todo lo resuelto.
-      const { base: ahoraBase } = estadoDe();
-      lote = [
-        { role: "user", content: A.sistemaContinuar(copia, esc) },
-        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), pesa, "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
-      ];
+      lote = continuacion();
     }
     // 2. NARRAR (con una vuelta más si le falta una tirada o un recuerdo)
-    const sistemaN = A.sistemaNarrar(copia, esc, aventurasPrevias.length > 0 && !(copia.trama?.arcos?.length));
     const fallidos = [];
     for (let vuelta = 0; ; vuelta++) {
+      const sistemaN = A.sistemaNarrar(copia, esc, aventurasPrevias.length > 0 && !(copia.trama?.arcos?.length));
       const { r: rn, base: bn } = estadoDe();
       const mem = A.memoriaRelevante({ ...memoriaAhorro(), aventuras: copia.trama?.arcos?.length ? "" : memoriaAhorro().aventuras }, esc);
       const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
       const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
         frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
-        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones)].filter(Boolean).join("\n\n");
+        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : ""].filter(Boolean).join("\n\n");
       const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
       const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
       const n = A.leerNarracion(res.text);
-      if (n.motor.length && vuelta === 0) { ejecutarPedidas(n.motor); continue; }
+      if (n.motor.length && vuelta === 0) {
+        const hecho = ejecutarPedidas(A.sinOtroAsalto(n.motor, resueltos));
+        A.ampliarEscena(esc, n.motor);
+        if (hecho.some((x) => x.error)) { // quien narra no ve las firmas: una ronda de decisión lo corrige antes de contar nada
+          const d = A.leerDecision((await pedir(continuacion())).text);
+          if (d?.acciones.length) ejecutarPedidas(d.acciones);
+        }
+        continue;
+      }
       if (n.registro.length) {
         soloRegistro(true);
         try { for (const x of ejecutarPedidas(n.registro)) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }

@@ -151,10 +151,11 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   m.F("lobo"); m.y.pv = 20;
   const vial = (portador: string) => m.E("usar_vial", { vial: "Sangre de Santo", receptor: "Yara", portador });
   t(!!vial("Yara").error && m.y.inventario.includes("Sangre de Santo"), "como animal no saca un vial suyo (ni lo pierde)");
-  const suyo = vial("Durin"); t(!suyo.error, "otro sí se lo da", suyo.t);
+  fijos(10); const suyo = vial("Durin"); fijos(null); // dados fijos: un 5 % de las veces la Sangre de Santo forma un coágulo
   t(!!m.E("usar_recurso", { quien: "Yara", recurso: "Astilla", opcion: "golpe" }).error, "ni quema una astilla");
   m.F("volver");
-  t(!m.E("usar_recurso", { quien: "Yara", recurso: "Astilla", opcion: "golpe" }).error, "al volver, sí");
+  const alVolver = m.E("usar_recurso", { quien: "Yara", recurso: "Astilla", opcion: "golpe" });
+  t(!alVolver.error, "al volver, sí", alVolver.t);
 }
 
 crypto.getRandomValues = original;

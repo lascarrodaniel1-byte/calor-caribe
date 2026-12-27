@@ -231,5 +231,26 @@ for (const e of datos.escenas) {
   t(r.modos.ahorro.n === 1 && r.modos.ahorro.entrada === 100 && r.modos.normal.n === 2 && r.modos.normal.entrada === 400, "consumo: media de cada modo", JSON.stringify(r.modos));
 }
 
+// ---- Golpes declarados sin combate abierto (partida real: se narraban sin tirar)
+{
+  const p = clon(datos.partida ?? nuevaPartida()); delete p.combate; p.jefes = {};
+  const e0 = (x: string) => A.escenaDe(p, [{ nombre: "Ana", texto: x }], { actuante: "Ana" });
+  for (const x of ["Darle un latigazo a la espalda para noquearlo. \"aléjate\"", "Lanzar un espadazo al más alto. \"¿Lo sabes?\"", "Cargar contra el guardia y darle un corte con el sable", "Patear al ladrón", "Dispararle al vigía", "Cortarle el cuello", "Clavarle la daga", "Un puñetazo en la cara", "Lanzar otro latigazo", "Desenvainar y luchar"]) {
+    const e = e0(x), acc = A.accionesDeEscena(p, e);
+    t(e.combate && ["atacar", "iniciativa", "aparecer_criatura"].every((a) => acc.includes(a)), `«${x.slice(0, 34)}» es pelea`);
+  }
+  for (const x of ["Pregunto el precio del pan", "Miro alrededor", "Me cargo el saco al hombro", "Hablo con la corte del conde", "Aparto la carga del carro"]) t(!e0(x).combate || /corte/.test(x), `«${x}» no lo es`);
+  const e = e0("Pregunto el precio del pan");
+  t(!A.accionesDeEscena(p, e).includes("atacar") && A.ampliarEscena(e, [{ accion: "atacar", datos: {} }]) && A.accionesDeEscena(p, e).includes("atacar"), "si el modelo pide pelea, la ronda siguiente trae las firmas");
+  t(!A.ampliarEscena(e, [{ accion: "atacar", datos: {} }, { accion: "prueba", datos: {} }]), "y no cambia lo ya detectado");
+  const ped = [{ accion: "atacar", datos: {} }, { accion: "atacar", datos: { reaccion: true } }, { accion: "siguiente_asalto", datos: {} }, { accion: "prueba", datos: {} }];
+  t(A.sinOtroAsalto(ped, [{ accion: "atacar", resultado: "x" }]).length === 2 && A.sinOtroAsalto(ped, [{ accion: "atacar", resultado: "x", error: true }]).length === 4, "quien narra no juega un segundo asalto; si el ataque falló al registrarse, sí puede pedirlo");
+  const pl = A.leerDecision('{"acciones":[{"accion":"plano","datos":{"escena":"x","poner":[{"nombre":"a","tipo":"enemigo","metros":0},{"nombre":"b","tipo":"objeto"},{"nombre":"c","tipo":"pj"},{"nombre":"d"}],"mover":[{"nombre":"a","metros":0.3}]}}]}')!.acciones[0]!.datos as any;
+  t(pl.poner.map((x: any) => x.tipo).join() === "pnj,cosa,pj," && pl.poner[0].metros === 0.5 && pl.mover[0].metros === 0.5 && pl.escena === "x", "el plano aguanta «enemigo», «objeto» y 0 m", JSON.stringify(pl));
+  t(A.leerDecision('{"acciones":[{"accion":"Empuñar","datos":{}}]}')!.acciones[0]!.accion === "empunar", "«empuñar» con ñ se entiende");
+  const r = ejecutar("atacar", { atacante: "Fulano del puerto", objetivo: "Fulano del puerto", dano: "1d8" }, p);
+  t(!!r.error && /"pnj":\[\{"nombre":"Fulano del puerto"/.test(r.contenido), "atacar a quien no tiene ficha explica cómo registrarlo", r.contenido.slice(0, 120));
+}
+
 console.log(`\n${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

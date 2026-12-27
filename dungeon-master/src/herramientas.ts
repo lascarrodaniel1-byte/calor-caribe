@@ -1893,7 +1893,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           return { contenido: r.texto, aviso: r.aviso };
         }
         const def: Criatura | undefined = e.definicion ?? buscarCriatura(e.plantilla ?? e.nombre);
-        if (!def) throw new Error(`"${e.plantilla ?? e.nombre}" no está en el bestiario: pasa una definicion completa para crearla.`);
+        if (!def) throw new Error(`"${e.plantilla ?? e.nombre}" no está en el bestiario. Si es una persona corriente no hace falta ficha: iniciativa {pnj:[{nombre, bono_ataque, ca, pv}]}. Si es una criatura nueva, pasa una definicion completa.`);
         const rep = !e.repetir && def.categoria !== "jefe" ? repetida(partida, def.nombre) : null;
         if (rep)
           throw new Error(`Llevas dos encuentros seguidos con enemigos de la familia «${rep}»: este sería el tercero. Varía: llama a encuentro (tira de verdad según región, hora y nivel y evita lo reciente). Si la trama exige repetir, vuelve a llamar con repetir=true.`);

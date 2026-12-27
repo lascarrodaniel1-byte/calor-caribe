@@ -79,7 +79,8 @@ export interface Escena {
 export const norm = (t: string) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 const RE = {
-  combate: /\b(atac|golpe|disparo|disparar|apunalo|apunal|corto|clavo|embist|remato|lanzo (?:un|mi|el) (?:cuchillo|dardo|hacha|lanza|frasco)|estocada|tajo|flecha|virote|peleo|lucho|me defiendo|esquiv|empujo|agarro|derrib)/,
+  // Amplio a propósito: en la partida real, «cargar», «un corte», «espadazo» o «latigazo» sin combate abierto no se reconocían y el golpe se narraba sin tirar.
+  combate: /\b(atac|atiz|golp|dispar|apunal|cort(?:o|ar|arl[eo]s?|es?)\b|clav|embest|embist|arremet|acomet|abalanz|remat|carg\w* (?:contra|hacia)|lanz\w* (?:un|mi|el|la|una|otr[oa]) (?:cuchillo|dardo|hacha|lanza|frasco|daga|punal)|estocada|tajo|flecha|virote|pele(?:o|ar?)\b|luch|combat|me defiendo|defenderme|esquiv|empuj|agarr|derrib|tumb|noque|degoll|decapit|estrangul|mat(?:o|ar|arl[oae]s?)\b|desenfund|desenvain|pate(?:o|ar|arl[eo])\b|patada|punal|punet|(?:latig|espad|hach|maz|sabl|martill|cuchill|cod|rodill|cabez|navaj|garrot|porr|manot|zarp|machet)azos?\b)/,
   dialogo: /(«|"|—|\bpregunt|\bdigo\b|\ble digo|\brespond|\bhablo|\bhablar|\bconvenz|\bconvencer|\bnegoci|\bsaludo|\bgrito\b|\bpido\b|\binterrog|\bmiento\b|\bamenaz|\bintimid|\bregate|\bofrezco)/,
   exploracion: /\b(miro|mirar|observ|examin|registr|busc|revis|escuch|olfate|rastre|investig|abro|abrir|entro|entrar|subo|trepo|bajo|salto|exploro|leo\b|leer|toco|inspeccion|vigil|me escondo|sigilo|forz)/,
   viaje: /\b(viaj|camino hacia|caminamos|partimos|parto\b|zarp|naveg|cabalg|marcha|ponemos en camino|vamos a|vamos hacia|nos vamos|me dirijo|nos dirigimos|regresamos|volvemos a|ruta)/,
@@ -197,6 +198,18 @@ const POR_PALABRA: [RegExp, string[]][] = [
   [/\b(sal\b|frascos? de sal)/, ["sal"]],
   [/\b(empuno|desenvain|saco (?:mi|la|el)|cambio de arma|escudo)/, ["empunar"]],
 ];
+
+const DE_ESCENA: Partial<Record<"combate" | "magia" | "viaje" | "descanso", string[]>> = {
+  combate: ["atacar", "iniciativa", "danar_criatura", "habilidad_criatura", "siguiente_asalto", "accion_combate", "reaccion", "maniobra"],
+  magia: ["lanzar_hechizo"], viaje: ["viajar"], descanso: ["descanso"],
+};
+/** Si el modelo pide una acción de una escena que no se detectó, la escena lo es: la ronda siguiente lleva ya sus firmas y reglas. */
+export function ampliarEscena(e: Escena, pedidas: AccionPedida[]): boolean {
+  let cambia = false;
+  for (const [k, acc] of Object.entries(DE_ESCENA) as ["combate", string[]][])
+    if (!e[k] && pedidas.some((a) => acc.includes(a.accion))) { e[k] = true; cambia = true; }
+  return cambia;
+}
 
 const activos = (e: Escena) => (["creacion", "combate", "dialogo", "exploracion", "viaje", "descanso", "magia"] as const).filter((k) => e[k]);
 const pendienteDeNivel = (p: Partida, e: Escena) => e.actores.some((n) => (p.personajes[n]?.eleccion_pendiente?.length ?? 0) > 0);
@@ -512,7 +525,7 @@ const FORMATO_NARRAR = `## Registro y peticiones (los jugadores no lo ven)
 Tras el relato, si de él nace algo que deba recordarse (un PNJ nuevo o que cambia, un nombre, una promesa, una deuda, un precio, un objeto que cambia de manos, un sitio al que se llega, un movimiento, un avance de la trama), escríbelo así, antes de la marca de secuencia:
 <<registro [{"accion":"pnj","datos":{…}},{"accion":"anotar_mundo","datos":{"nota":"…"}}]>>
 - Solo registras lo que el relato dice y lo que NO esté ya en «LO QUE YA SE HA RESUELTO». Sin nada nuevo, no escribas el bloque.
-- Si para narrar te falta una tirada, un ataque, una regla o un recuerdo que no tienes, NO lo inventes: responde ÚNICAMENTE con <<motor [{"accion":"prueba","datos":{…}}]>> (vale consultar_reglas) y el programa te devolverá el resultado.`;
+- Si para narrar te falta una tirada, un ataque, una regla o un recuerdo que no tienes, NO lo inventes: responde ÚNICAMENTE con <<motor [{"accion":"prueba","datos":{…}}]>> (vale consultar_reglas) y el programa te devolverá el resultado. Si en lo resuelto ya hay ataques, el asalto de este turno está COMPLETO, aunque el contador marque el siguiente: no pidas más ataques, nárralo.`;
 
 const SECRETOS_Y_COHERENCIA = `## Coherencia y secretos
 - LO QUE YA SE HA RESUELTO es lo que pasó: cuéntalo tal cual (éxitos, fallos, golpes, caídas), sin cambiar un resultado ni añadir heridas, muertes, hallazgos u objetos que no estén ahí. Si no hubo tirada, no des por logrado algo incierto.
@@ -727,10 +740,27 @@ export function leerJson(t: string, desde = 0): { valor: unknown; fin: number } 
   return null;
 }
 
+/** Deslices de formato del `plano` que hacían perder una ronda entera (sin firma de herramienta que los corrija): «enemigo», «objeto», 0 m. */
+function planoLimpio(datos: unknown): unknown {
+  const d = datos as { poner?: unknown; mover?: unknown };
+  const cada = (l: unknown, poner: boolean) => (Array.isArray(l) ? l.map((x) => {
+    if (!x || typeof x !== "object") return x;
+    const y = { ...(x as Record<string, unknown>) };
+    if (typeof y.metros === "number" && y.metros >= 0 && y.metros < 0.5) y.metros = 0.5;
+    if (poner && y.tipo !== undefined && !["pj", "pnj", "cosa"].includes(String(y.tipo))) y.tipo = /^(enemig|criatura|aliad|persona|monstruo|bestia|animal|jefe|npc)/.test(norm(String(y.tipo))) ? "pnj" : "cosa";
+    return y;
+  }) : l);
+  return { ...d, ...(d.poner ? { poner: cada(d.poner, true) } : {}), ...(d.mover ? { mover: cada(d.mover, false) } : {}) };
+}
+
 const comoAcciones = (v: unknown): AccionPedida[] | null => {
   if (!Array.isArray(v)) return null;
   if (!v.every((x) => x && typeof x === "object" && typeof (x as { accion?: unknown }).accion === "string")) return null;
-  return v.map((x) => ({ accion: (x as AccionPedida).accion, datos: (x as AccionPedida).datos && typeof (x as AccionPedida).datos === "object" ? (x as AccionPedida).datos : {} }));
+  return v.map((x) => {
+    const accion = norm((x as AccionPedida).accion).trim();
+    const datos = (x as AccionPedida).datos && typeof (x as AccionPedida).datos === "object" ? (x as AccionPedida).datos : {};
+    return { accion, datos: (accion === "plano" ? planoLimpio(datos) : datos) as AccionPedida["datos"] };
+  });
 };
 
 /** La respuesta de la llamada de decisión. Null = no es un JSON válido (el programa usa entonces el turno normal). */
@@ -792,6 +822,13 @@ export const estadoContinuar = (estado: string): string => secciones(estado).fil
 /** ¿Hace falta otra ronda de decisión? Solo si el modelo lo pide, una acción falló o consultó algo. */
 export const otraRonda = (otra: boolean, r: Resuelto[]) => otra || r.some((x) => x.error || x.accion === "consultar_reglas");
 export const MAX_RONDAS_DECIDIR = 3;
+/** Quien narra puede pedir lo que falte, pero no un asalto más: si en el turno ya se atacó, sus ataques (salvo reacciones) y pases de asalto se descartan. */
+export function sinOtroAsalto(pedidas: AccionPedida[], resueltos: Resuelto[]): AccionPedida[] {
+  if (!resueltos.some((r) => r.accion === "atacar" && !r.error)) return pedidas;
+  return pedidas.filter((a) => a.accion !== "siguiente_asalto" && (a.accion !== "atacar" || (a.datos as { reaccion?: boolean }).reaccion === true));
+}
+/** Para la segunda vuelta de la narración: ya no hay más peticiones (antes podía responder solo con otra y dejar el turno sin relato). */
+export const YA_NARRA = "# ESCRIBE YA EL RELATO\nNo puedes pedir más acciones: no escribas <<motor>>. Lo que figure como «NO SE HIZO», o no tenga tirada, no ha ocurrido: no cuentes si acierta o falla; deja ese gesto a punto de empezar y dilo con naturalidad.";
 
 // ---------------------------------------------------------------- repaso mínimo
 
