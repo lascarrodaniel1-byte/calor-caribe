@@ -144,6 +144,19 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   t(!consultaDeEstado(v.p, "clase", "Druida")?.includes("## Forma salvaje") && !catalogoCompacto(mv.clases, mv.mesa).includes(LINEA_CATALOGO_FORMA) && !/Forma salvaje/.test(fichaTexto(v.y)), "ni en guía, catálogo ni ficha");
 }
 
+{
+  // El equipo se funde con la forma: ni viales propios ni astillas; de otro, sí.
+  const m = mk(5);
+  m.y.inventario.push("Astilla de hueso de dios", "Sangre de Santo"); m.p.personajes["Durin"]!.inventario.push("Sangre de Santo");
+  m.F("lobo"); m.y.pv = 20;
+  const vial = (portador: string) => m.E("usar_vial", { vial: "Sangre de Santo", receptor: "Yara", portador });
+  t(!!vial("Yara").error && m.y.inventario.includes("Sangre de Santo"), "como animal no saca un vial suyo (ni lo pierde)");
+  const suyo = vial("Durin"); t(!suyo.error, "otro sí se lo da", suyo.t);
+  t(!!m.E("usar_recurso", { quien: "Yara", recurso: "Astilla", opcion: "golpe" }).error, "ni quema una astilla");
+  m.F("volver");
+  t(!m.E("usar_recurso", { quien: "Yara", recurso: "Astilla", opcion: "golpe" }).error, "al volver, sí");
+}
+
 crypto.getRandomValues = original;
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

@@ -465,6 +465,7 @@ export function accionHuesos(partida: Partida, d: DatosHuesos, ctx: CtxHuesos): 
   const op = (d.opcion ?? "").trim().toLowerCase();
   const x = d.hueso ?? {};
   const mayor = /mayor/i.test(d.recurso ?? "");
+  if (!mayor && p.forma) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: su equipo, astillas incluidas, está fundido con la forma. Que vuelva antes.`);
   if (mayor) {
     if (op === "rumor") return rumor(partida);
     if (op === "guardian" || op === "guardián") return sacarGuardian(partida, d.objetivo);

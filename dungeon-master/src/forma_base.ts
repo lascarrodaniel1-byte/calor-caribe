@@ -88,5 +88,5 @@ export const GUIA_FORMA = `## Forma salvaje (usar_recurso {quien, recurso: «For
 - Explorar (nivel 3; gratis una vez por descanso, luego 1 espacio): rata, gato, cuervo (vuela), ciervo. No pelean.
 - Combate (1 espacio): lobo y jabalí (nivel 5); oso, serpiente gigante y águila gigante (9, vuela); «tierra» (13): la bestia grande de la región.
 - Transformarse gasta la acción; «volver», la adicional no hace falta: es libre. Tiene PV propios; el daño que sobra pasa al Druida. A 0 PV de la forma vuelve (si volaba, cae).
-- Transformado no habla ni lanza hechizos ni usa otros rasgos; lo que ya sostenía por concentración sigue. No puede tener invocados a la vez. El equipo se funde con la forma. Las condiciones siguen en él. El combate que acaba no lo devuelve; descansar, sí.
+- Transformado no habla ni lanza hechizos ni usa otros rasgos; lo que ya sostenía por concentración sigue. No puede tener invocados a la vez. El equipo se funde con la forma (ni viales propios ni astillas; otro sí puede darle un vial). Las condiciones siguen en él. El combate que acaba no lo devuelve; descansar, sí.
 - Olvido: a las 4 h acumuladas como animal, desventaja en INT; a las 8 h, en INT y CAR. No pierde nunca el control. Lo cura que alguien le diga su nombre: opcion «recordar», objetivo: quién. Cada descanso largo quita 4 h.`;

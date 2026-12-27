@@ -1849,6 +1849,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "usar_vial": {
         const e = validado.data as z.infer<typeof esquemas.usar_vial>;
         const port = e.portador ? buscar(partida, e.portador) : undefined;
+        if (port?.forma) throw new Error(`${port.nombre} es ${port.forma.nombre.toLowerCase()}: su equipo está fundido con la forma. Que vuelva antes, o que otro le dé un vial suyo.`);
         const i = port ? port.inventario.findIndex((x) => x.toLowerCase().includes(e.vial.toLowerCase())) : -1;
         if (port && i < 0) throw new Error(`${port.nombre} no lleva ${e.vial} en el inventario.`);
         const receptor = e.receptor ? buscar(partida, e.receptor) : undefined;
