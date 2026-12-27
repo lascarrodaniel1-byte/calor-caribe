@@ -27,3 +27,5 @@ Cada uno trae dos costumbres vivas (en `dioses_base.ts`): lo que se hace, se jur
 
 ## En juego
 `saber {accion: consultar, tema, quien}` con «dioses», «Æsir» o el nombre de un dios. Para la maldición, «kashi» a secas sigue siendo el tema de los Varg (el dios es «dios de la luna»); «zhal» a secas sigue siendo el Califato (el dios es «Zhal el Paciente»).
+
+Al llegar a un sitio, `ubicacion` añade para el DM (no en el aviso) una costumbre pública de la región: `costumbreDelLugar`, siempre la misma en cada lugar y sin gastar dados. En las pruebas con un DM de verdad, sin este recordatorio no salían solas.

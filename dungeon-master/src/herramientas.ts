@@ -2,6 +2,7 @@
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
 import { accionHuesos, anotarTirada, bestiaSuelta, esAccionDeHuesos, type ExtraHueso } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
+import { costumbreDelLugar } from "./dioses_base.js";
 import { armarPnj, lineaEnemigo, pnjConFicha, presentacion, retirarPuestas, usarHabilidadPnj } from "./enemigos.js";
 import { RANGOS, matonBase, pesoRango, reglasEnemigos } from "./enemigos_base.js";
 import type Anthropic from "@anthropic-ai/sdk";
@@ -2293,10 +2294,13 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "ubicacion": {
         const e = validado.data as z.infer<typeof esquemas.ubicacion>;
+        const desde = partida.mapa.posicion;
         const texto = moverGrupo(partida.mapa, { ...e, nombre: e.lugar }, Object.values(partida.personajes).some((p) => p.nave && partida.naves?.[p.nave] && partida.naves[p.nave].estado !== "hundida"));
         // Los avisos «Aviso: …» son instrucciones para el DM (corrige él solo con otra llamada): los jugadores no los ven.
         const paraJugadores = texto.split("\n").filter((l) => !/^Aviso:/.test(l.trim())).join("\n").replace(/\s*Aviso: .*$/s, "").trim();
-        return { contenido: texto, aviso: paraJugadores || texto };
+        const sitio = partida.mapa.posicion !== desde && partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion] : undefined;
+        const costumbre = sitio ? costumbreDelLugar(sitio.nombre, sitio.region) : ""; // panteón: solo para el DM, al llegar
+        return { contenido: costumbre ? `${texto}\n${costumbre}` : texto, aviso: paraJugadores || texto };
       }
       case "iniciativa": {
         const e = validado.data as z.infer<typeof esquemas.iniciativa>;

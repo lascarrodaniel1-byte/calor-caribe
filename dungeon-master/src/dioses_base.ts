@@ -100,6 +100,25 @@ export const OLVIDADO = {
 /** SECRETO del DM (ya era canon): lo que une a Æsir con los Berserkers. */
 export const FUEGO_DE_AESIR = "Su fuego sobrevive como vestigio en los Berserkers de Ceniza, que lo invocan en su furia.";
 
+/** Qué costumbres se ven en cada región: [dios, cuál]. Clave: un trozo del nombre de la región. */
+const COSTUMBRES_REGION: [RegExp, [IdDios, number][]][] = [
+  [/skandia/i, [["yorr", 0], ["aesir", 1], ["aesir", 0], ["yorr", 1]]],
+  [/califato/i, [["zhal", 0], ["zhal", 1]]],
+  [/aldenmar/i, [["sehra", 0], ["kai", 1], ["neter", 0], ["neter", 1], ["kai", 0]]],
+  [/vahl/i, [["haema", 0], ["haema", 1]]],
+  [/dûm|dum/i, [["durn", 0], ["durn", 1]]],
+  [/velo rojo/i, [["velia", 1], ["kashi", 1]]],
+  [/hollín|hollin/i, [["sehra", 1], ["sehra", 0]]],
+  [/marca hueca/i, [["velia", 0], ["kashi", 1]]],
+];
+/** Al llegar a un sitio, una costumbre pública de la región para el DM (siempre la misma en cada lugar; sin gastar dados). */
+export function costumbreDelLugar(lugar: string, region: string): string {
+  const l = COSTUMBRES_REGION.find(([re]) => re.test(region))?.[1];
+  if (!l) return "";
+  const [id, i] = l[[...lugar].reduce((s, c) => s + c.codePointAt(0)!, 0) % l.length]!;
+  return `Costumbre de aquí, por si viene a cuento: ${DIOSES.find((d) => d.id === id)!.costumbres[i]!}`;
+}
+
 export const textoCostumbres = (d: DiosVelmora): string => d.costumbres.join(" ");
 
 /** consultar_reglas {tema: "dioses"}: todo, para el DM. Con nombre, solo ese dios. */

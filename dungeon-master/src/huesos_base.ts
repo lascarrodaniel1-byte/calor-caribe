@@ -12,7 +12,7 @@ export const astillasDeNueve = (x?: { reglas_huesos?: number }): boolean => (x?.
 /** La única línea que añade el catálogo de acciones (partidas con la regla). */
 export const LINEA_CATALOGO_HUESOS = '- usar_recurso, huesos de dioses: recurso "Astilla" (opcion repetir|golpe|levantar|examinar|engarzar|quitar) o "Hueso mayor". Antes, consultar_reglas {tema: "huesos"}.';
 
-/** De quién es el Hueso Mayor, como se dice en público. Quién es (dioses_base.ts, DECIMO) es secreto del DM. */
+/** De quién es el Hueso Mayor, como se dice en público. Quién es (dioses_base.ts, OLVIDADO) es secreto del DM. */
 export const DIOS_HUESO = "un dios del que nadie recuerda el nombre";
 
 export const ASTILLA = "Astilla de hueso de dios";

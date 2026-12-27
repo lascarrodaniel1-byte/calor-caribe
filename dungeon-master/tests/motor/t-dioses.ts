@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { nuevaPartida, normalizarPartida, fichaTexto, type Partida } from "../../src/estado.ts";
 import { ejecutar } from "../../src/herramientas.ts";
 import { consultarReglas, sistemaWeb } from "../../src/prompt-web.ts";
-import { DIOSES, FUEGO_DE_AESIR, OLVIDADO, guiaDioses } from "../../src/dioses_base.ts";
+import { DIOSES, FUEGO_DE_AESIR, OLVIDADO, costumbreDelLugar, guiaDioses } from "../../src/dioses_base.ts";
 import { fugasDeSaber, saberDe, buscarTema, TEMAS, TEMAS_DIOSES } from "../../src/saber.ts";
 import { DIOS_HUESO, type Dios } from "../../src/huesos_base.ts";
 import { DIOSES_ASTILLA } from "../../src/huesos.ts";
@@ -130,6 +130,17 @@ const salidas = (version: number) => {
   const mente = (dios: Dios, motivo: string) => { const { E, con, txt } = mk(); con(dios); return txt(E("prueba", { quien: "Ana", tipo: "salvacion", atributo: "sab", cd: 12, motivo })); };
   t(/Astilla de Velia/.test(mente("velia", "resistir el hechizo que hechiza")) && /Astilla de Velia/.test(mente("velia", "no caer dormida por el sueño")), "Velia: ventaja contra lo que entra en la cabeza", mente("velia", "no caer dormida por el sueño"));
   t(!/Velia/.test(mente("velia", "saltar el foso")) && !/Velia/.test(mente("nombre", "resistir un hechizo")), "Velia: solo contra la mente y solo con ella");
+}
+
+{
+  // Al llegar a un sitio, una costumbre pública de la región: solo para el DM, y solo al llegar.
+  const p = nuevaPartida(); normalizarPartida(p);
+  const ir = (lugar: string, region: string) => ejecutar("ubicacion", { lugar, region, tipo: "aldea" } as never, p) as { contenido: string; aviso: string | null };
+  const a = ir("La Ballena Tuerta", "Islas del norte (Skandia)");
+  t(/Costumbre de aquí/.test(a.contenido) && !/Costumbre de aquí/.test(a.aviso ?? ""), "al llegar, una costumbre para el DM y no en el aviso", a);
+  t(!/Costumbre de aquí/.test(ir("La Ballena Tuerta", "Islas del norte (Skandia)").contenido), "si el grupo no se mueve, no se repite");
+  const regiones = ["Las Agujas de Vahl", "Karak-Dûm", "El Bosque de Velo Rojo", "Aldenmar", "Las Ciénagas de Hollín", "La Marca Hueca", "Califato zhalsemenida", "Islas del norte (Skandia)"];
+  t(regiones.every((r) => ["a", "b", "c", "d", "e"].every((l) => { const c = costumbreDelLugar(l, r); return c && !OLVIDADO.delata.test(c) && !/berserker/i.test(c); })), "todas las regiones tienen costumbres y ninguna cuenta secretos");
 }
 
 console.log(`\n${ok} ok, ${mal} fallas`);
