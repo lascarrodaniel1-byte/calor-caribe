@@ -7,7 +7,7 @@ import { mod, valor } from "./reglas.js";
 
 const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const PRENDA = "(?:armaduras?|jubon|escamas|cota|coraza|peto|gambeson|brigantina|loriga|acolchad[oa]|placas|mallas|cuero|pieles)";
-const VERBO = "(?:equip\\w*|me pongo|pon(?:er|erme|erse|go|gan|te)|vest\\w*|viste|cambi\\w*|quit\\w*|desnud\\w*|desvest\\w*|despoj\\w*|recuper\\w*|recog\\w*|dej(?:o|ar|arl[ao])|guard(?:o|ar|arl[ao])|devolv\\w*|devuelv\\w*)";
+const VERBO = "(?:ya no (?:teng|tien|llev|us)\\w*|equip\\w*|me pongo|pon(?:er|erme|erse|go|gan|te)|vest\\w*|viste|cambi\\w*|quit\\w*|desnud\\w*|desvest\\w*|despoj\\w*|recuper\\w*|recog\\w*|dej(?:o|ar|arl[ao])|guard(?:o|ar|arl[ao])|devolv\\w*|devuelv\\w*)";
 const CAMBIO = new RegExp(`\\b${VERBO}\\b[^.!?\\n]{0,60}\\b${PRENDA}\\b`);
 /** ¿Habla de ponerse, quitarse o cambiarse la armadura? */
 export const hablaDeVestirse = (texto: string): boolean => CAMBIO.test(norm(texto));

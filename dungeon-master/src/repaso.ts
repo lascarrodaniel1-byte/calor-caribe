@@ -127,6 +127,18 @@ export function claveDeTirada(accion: string, datos: unknown, enCombate: boolean
   return `${accion}|${JSON.stringify(forma(resto))}`;
 }
 
+/** La misma prueba de la misma persona en el turno aunque cambien el motivo, la CD o la ventaja («por la ventana» / «por el postigo»). Null = no se vigila. */
+export function clavePrueba(accion: string, datos: unknown): string | null {
+  if (accion !== "prueba" || !datos || typeof datos !== "object" || Array.isArray(datos)) return null;
+  const d = datos as Record<string, unknown>;
+  if (d.repetir === true || !d.quien || d.tipo === "salvacion") return null; // dos salvaciones en un turno son dos peligros
+  return JSON.stringify(forma([d.quien, d.habilidad ?? d.atributo ?? "", d.objetivo ?? ""]));
+}
+/** Acciones que corrigen lo que cuenta en una prueba: tras ellas, pedir otra vez la misma prueba la RECALCULA con los mismos dados. */
+export const CORRIGEN_PRUEBA = ["modificar_personaje", "empunar", "condicion"];
+export const avisoPruebaHecha = (anterior: string): string =>
+  `YA TIRADA en este turno esa prueba de esa persona: no se vuelve a tirar por cambiar el motivo o la CD. Usa este resultado: ${anterior}\nSolo si es OTRA acción distinta del jugador, repite la llamada con repetir: true. Si la ficha estaba mal, corrígela (modificar_personaje) y vuelve a pedir la prueba: se recalcula con los mismos dados.`;
+
 /** Lo que recibe el DM cuando pide por segunda vez la misma tirada en el turno: el resultado anterior, sin tirar ni avisar en pantalla. */
 export const avisoYaTirado = (anterior: string): string =>
   `YA TIRADO en este turno (misma acción y mismos datos): no se vuelve a tirar. Usa este resultado: ${anterior}\nSi de verdad quieres OTRA tirada idéntica (otro golpe del mismo tipo), repite la llamada con repetir: true.`;

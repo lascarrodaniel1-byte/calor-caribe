@@ -97,10 +97,19 @@ t(valorDe(r4[3]) === valorDe(r4[2]) || /\[\d+\]/.test(String(r4[3].resultado)), 
 await reiniciar({ __textoDM: "El mercader mide la tela.", __vueltasDM: [[AZAR], [AZAR]] });
 const L2 = await turno("Pido la tela");
 t(nAvisos(L2.turno, /Azar del mercader/) === 1 && dadosAzar(L2.turno?.tiradas).length === 1, "4. en dos vueltas de `motor` la misma tirada tampoco se repite", String(nAvisos(L2.turno, /Azar del mercader/)));
-// otro personaje o otra CD: legítimo
-await reiniciar({ __textoDM: "Los dos trepan el muro sin problemas.", __accionesDM: [PRUEBA, { ...PRUEBA, datos: { ...PRUEBA.datos, quien: "Bruna" } }, { ...PRUEBA, datos: { ...PRUEBA.datos, cd: 15 } }] });
+// otro personaje, legítimo; otra CD o motivo para la misma prueba de la misma persona, no (salvo repetir: true)
+await reiniciar({ __textoDM: "Los dos trepan el muro sin problemas.", __accionesDM: [PRUEBA, { ...PRUEBA, datos: { ...PRUEBA.datos, quien: "Bruna" } }, { ...PRUEBA, datos: { ...PRUEBA.datos, cd: 15 } }, { ...PRUEBA, datos: { ...PRUEBA.datos, motivo: "bajar luego al patio", repetir: true } }] });
 const L3 = await turno("Trepamos los dos");
-t(nAvisos(L3.turno, /Atletismo/) === 3, "4. otra persona o otra CD en la misma prueba SÍ tiran (3 pruebas)", String(nAvisos(L3.turno, /Atletismo/)));
+t(nAvisos(L3.turno, /Atletismo/) === 3, "4. otra persona y repetir: true SÍ tiran; cambiar solo la CD, no (3 pruebas)", String(nAvisos(L3.turno, /Atletismo/)));
+t(/YA TIRADA/.test(String(L3.resultados[0][2].resultado)), "4. con otra CD se devuelve la prueba ya hecha");
+// partida real: Sigilo con la desventaja de unas escamas que ya no lleva; el DM corrige la ficha y vuelve a pedir la prueba con otro motivo
+{
+  const SIG = (motivo, desventaja) => ({ accion: "prueba", datos: { quien: "Bruna", habilidad: "sigilo", cd: 13, motivo, desventaja } }), FICHA = (armadura) => ({ accion: "modificar_personaje", datos: { nombre: "Bruna", armadura } });
+  await reiniciar({ __textoDM: "Bruna sale sin ruido.", __accionesDM: [FICHA(["escamas"]), SIG("salir por la ventana", true), FICHA(["gambeson"]), SIG("salir por el postigo"), SIG("salir por el tejado")] });
+  const V4 = await turno("Bruna sale a hurtadillas"), av = (V4.turno?.avisos || []).map((a) => a.texto).filter((x) => /Sigilo de Bruna/.test(x)), d20 = (V4.turno?.tiradas || []).filter((d) => d.caras === 20);
+  t(av.length === 1 && /ficha corregida/.test(av[0]) && !/desventaja/.test(av[0]), "4. corregida la ficha, en pantalla queda una sola prueba y sin desventaja", av.join(" || "));
+  t(d20.length === 2 && av[0]?.includes(`[${d20[0].valor}]`), "4. con el mismo dado que ya había salido, sin tirar otro", JSON.stringify(d20));
+}
 // el tiempo automático y la cola: nada raro
 t((await n("acciones/")) === 0, "4. la cola quedó vacía");
 

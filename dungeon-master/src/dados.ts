@@ -5,6 +5,7 @@ export interface DadoTirado { caras: number; valor: number }
 // Registro de los dados de un turno y, al repetir un turno corregido, los dados que ya habían salido (por caras, en orden).
 let registro: DadoTirado[] = [];
 let fijos: Map<number, number[]> | null = null;
+let reuso: DadoTirado[] | null = null; // dados de una tirada de este turno que se recalcula
 
 /** Empieza a anotar los dados de un turno. Con `fijas`, esos mismos dados vuelven a salir (por caras y en orden) hasta que se liberen. */
 export function iniciarRegistroDados(fijas?: DadoTirado[]): void {
@@ -27,9 +28,19 @@ export const dadosFijados = (): boolean => fijos !== null;
 /** Los dados dejan de repetirse: desde aquí, tiradas nuevas. */
 export function liberarDados(): void { fijos = null; }
 
+/** Recalcula una tirada ya hecha en este turno: `f` recibe los mismos dados (en orden); si le hacen falta más, salen nuevos. */
+export function conLosMismosDados<T>(dados: DadoTirado[], f: () => T): T {
+  reuso = dados.map((d) => ({ ...d }));
+  try { return f(); } finally { reuso = null; }
+}
+
 /** Entero aleatorio en [min, max) con el generador criptográfico (Node 20+ y navegadores). */
 function randomInt(min: number, max: number): number {
   const caras = max - 1;
+  if (min === 1 && reuso) { // ya están en el registro: no se anotan otra vez
+    const i = reuso.findIndex((d) => d.caras === caras);
+    if (i >= 0) return reuso.splice(i, 1)[0]!.valor;
+  }
   const fijo = min === 1 ? fijos?.get(caras)?.shift() : undefined;
   const valor = fijo ?? aleatorio(min, max);
   if (min === 1) registro.push({ caras, valor });

@@ -2096,7 +2096,7 @@
     return V.turnos.bloqueAusentes(partida, presentes, volvieron, controles);
   }
 
-  const textoCorreccionDM = (correccion) => `# CORRECCIÓN DE LOS JUGADORES (hazles caso)\nTu respuesta anterior a esta acción tenía un error y se ha BORRADO con todos sus efectos (heridas, objetos, notas, ubicación): todo está como antes de ella.\nLo que estaba mal: ${correccion.texto || "no lo han dicho: revisa el tablero y la secuencia y evita cualquier contradicción."}\nLo que dijiste y NO debes repetir: «${correccion.malo}»\nRehaz el turno respetando la corrección y el tablero. ${correccion.tiradas?.length ? "LAS TIRADAS NO SE REPITEN: los dados que ya salieron vuelven a salir igual, en el mismo orden (corregir no sirve para intentar otra suerte ni para librarse de lo que ya pasó). Solo si el dato corregido es CLAVE para la acción que se tiró (por ejemplo, se tiró contra el objetivo equivocado o sin una circunstancia que cambiaba la ventaja o la dificultad) llama a reabrir_tiradas con el motivo, y los dados saldrán nuevos. Si el error era de narración, de consecuencia o de resultado, no la uses y respeta el resultado de los dados." : "Las tiradas se vuelven a hacer (esa respuesta no guardó sus dados)."}\n\n`;
+  const textoCorreccionDM = (correccion) => `# CORRECCIÓN DE LOS JUGADORES (hazles caso)\nTu respuesta anterior a esta acción tenía un error y se ha BORRADO con todos sus efectos (heridas, objetos, notas, ubicación): todo está como antes de ella.\nLo que estaba mal: ${correccion.texto || "no lo han dicho: revisa el tablero y la secuencia y evita cualquier contradicción."}\nLo que dijiste y NO debes repetir: «${correccion.malo}»\nRehaz el turno respetando la corrección y el tablero. ${correccion.tiradas?.length ? "LAS TIRADAS NO SE REPITEN: los dados que ya salieron vuelven a salir igual, en el mismo orden (corregir no sirve para intentar otra suerte ni para librarse de lo que ya pasó). Solo si el dato corregido es CLAVE para la acción que se tiró (por ejemplo, se tiró contra el objetivo equivocado o sin una circunstancia que cambiaba la ventaja o la dificultad) llama a reabrir_tiradas con el motivo, y los dados saldrán nuevos. Si lo que estaba mal es un dato de la FICHA (lo que lleva puesto, un objeto, una condición), corrígelo PRIMERO con modificar_personaje y tira DESPUÉS: con los mismos dados sale el resultado bueno, sin reabrir nada. Si el error era de narración, de consecuencia o de resultado, no la uses y respeta el resultado de los dados." : "Las tiradas se vuelven a hacer (esa respuesta no guardó sus dados)."}\n\n`;
   let ultimoAusentes = ""; // el bloque de ausentes de la última entrada armada (lo reutiliza el modo ahorro)
 
   function construirEntrada(acciones, infoTurno, correccion) {
@@ -2110,7 +2110,7 @@
       (aventurasPrevias.length ? `${V.aventuras.textoAventurasPrevias(aventurasPrevias)}\n\n` : "") +
       `# CRÓNICA (tus notas privadas de DM)\n${cronicaDM || "(vacía)"}\n\n`;
     const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa)}\n\n`;
-    const situacionTxt = (() => { try { const b = [V.bloqueSituacion(partida || V.nuevaPartida()), V.avisoVestirse(partida || V.nuevaPartida(), V.accionesDelTurno())].filter(Boolean).join("\n\n"); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
+    const situacionTxt = (() => { try { const b = [V.bloqueSituacion(partida || V.nuevaPartida()), V.avisoVestirse(partida || V.nuevaPartida(), [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
     const final = memoriaTxt + situacionTxt + estadoTxt +
       (() => {
         const f = frasesDichas();
@@ -2146,7 +2146,7 @@
       const r = A.partidaRelevante(copia, esc);
       return { r, base: V.estadoParaDM(r.partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa) };
     };
-    const situacion = () => { try { return [V.bloqueSituacion(copia), V.avisoVestirse(copia, V.accionesDelTurno())].filter(Boolean).join("\n\n"); } catch { return ""; } };
+    const situacion = () => { try { return [V.bloqueSituacion(copia), V.avisoVestirse(copia, [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); } catch { return ""; } };
     const delTurno = () => [infoTurno ? T.bloqueTurnos(infoTurno) : "", ultimoAusentes, correccion ? textoCorreccionDM(correccion).trim() : ""];
     const pedir = async (msgs, extra) => {
       const res = await conCorte(sample(msgs, { modelTier: nivel, signal, ...extra }), signal);
@@ -2854,6 +2854,7 @@
     let enRegistro = false; // modo ahorro: ejecutando los registros que escribió la narración (nada que tire dados)
     const avisos = [];
     let intentoAbierto = true; // false al acabar o descartarse: ni las herramientas de un intento ya cortado ni sus escrituras «en vivo» pisan el siguiente
+    const pruebasHechas = new Map(); // prueba de una persona en este turno → { dados, contenido, aviso, vieja } (ver V.clavePrueba)
     const tiradasHechas = new Map(); // tirada idéntica ya hecha en este turno → su resultado (ver V.claveDeTirada)
     const claveIds = cola.map((a) => a.id).sort().join("|");
     const vivo = { narrando: true, por: infoTurno?.actuante || nombre, ids: cola.map((a) => a.id), acciones, texto: "", avisos: [], latido: Date.now() };
@@ -2928,18 +2929,25 @@
           const noRepaso = enRepaso ? V.rechazoDeRepaso(String(accion), datos) : null;
           if (noRepaso) return { accion, resultado: noRepaso, error: true };
           // La misma tirada idéntica dos veces en un turno (dentro de un lote o en otra vuelta): se devuelve la anterior sin tirar ni avisar.
-          if (accion === "reabrir_tiradas") tiradasHechas.clear();
+          if (accion === "reabrir_tiradas") { tiradasHechas.clear(); pruebasHechas.clear(); }
           const claveT = V.claveDeTirada(String(accion), datos, !!copia.combate);
           if (claveT && tiradasHechas.has(claveT)) return { accion, resultado: V.avisoYaTirado(tiradasHechas.get(claveT)) };
+          // La misma prueba con otro motivo o CD: vale la primera. Si entre medias se corrigió la ficha, se recalcula con los mismos dados.
+          const claveP = V.clavePrueba(String(accion), datos), previaP = claveP ? pruebasHechas.get(claveP) : null;
+          if (previaP && !previaP.vieja) return { accion, resultado: V.avisoPruebaHecha(previaP.contenido) };
           ultimaActividad = Date.now();
           llamadasTurno.push(String(accion));
           if (accion === "guardar_personaje" && datos && !datos.jugador) datos.jugador = infoTurno?.actuante || nombre; // la ficha queda ligada a quien la juega
-          const r = V.ejecutar(String(accion), datos ?? {}, copia);
+          const dadosAntes = V.dados.registroDados().length, tirar = () => V.ejecutar(String(accion), datos ?? {}, copia);
+          const r = previaP ? V.dados.conLosMismosDados(previaP.dados, tirar) : tirar();
           if (claveT && !r.error) tiradasHechas.set(claveT, r.contenido);
+          if (previaP && !r.error) { const i = avisos.indexOf(previaP.aviso); if (i >= 0) avisos.splice(i, 1); if (r.aviso) r.aviso += " (misma tirada, con la ficha corregida)"; } // en pantalla queda solo la buena
+          if (!r.error && V.CORRIGEN_PRUEBA.includes(String(accion))) { for (const x of pruebasHechas.values()) x.vieja = true; for (const k of tiradasHechas.keys()) if (k.startsWith("prueba|")) tiradasHechas.delete(k); }
           if (accion === "ubicacion" || accion === "tiempo" || accion === "clima") pintarMapa(copia);
           if (accion === "trama") pintarObjetivo(copia);
           if (r.aviso) {
             avisos.push({ pos: texto.length, texto: r.aviso });
+            if (claveP && !r.error) pruebasHechas.set(claveP, { dados: [...(previaP?.dados || []), ...V.dados.registroDados().slice(dadosAntes)], contenido: r.contenido, aviso: avisos[avisos.length - 1], vieja: false });
             turnoVivo.avisos = avisos;
             publicarVivo();
             pintar();

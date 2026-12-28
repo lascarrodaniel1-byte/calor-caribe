@@ -57,7 +57,7 @@ const sigilo = (p: Partida) => /Sigilo\)?.*escamas|escamas: desventaja/i.test(ha
   t(n.armadura!.length === 0 && n.ca === 13, "vendida, ya no protege", `${n.armadura} ${n.ca}`);
 }
 // 5. Cuándo se habla de vestirse
-for (const x of ["Me quito la armadura", "Equiparme al jubón y la capa", "Dejo las escamas en el arcón", "Me pongo la cota de malla", "Recuperar mi armadura del sargento"]) t(hablaDeVestirse(x), `«${x}» sí`);
+for (const x of ["No está teniendo en cuenta que ya no tengo la armadura de escamas", "Me quito la armadura", "Equiparme al jubón y la capa", "Dejo las escamas en el arcón", "Me pongo la cota de malla", "Recuperar mi armadura del sargento"]) t(hablaDeVestirse(x), `«${x}» sí`);
 for (const x of ["Entrar sin hacer ruido por el postigo", "Le quito la espada al guardia", "Pregunto por la armadura del capitán", "Clavarle la daga entre las placas", "Dejar pasar a la carreta"]) t(!hablaDeVestirse(x), `«${x}» no`);
 t(avisoVestirse(mesa().p, ["Ana: Entro por el postigo"]) === "" && avisoVestirse(mesa().p, ["Beto: Me quito la armadura"]) === "", "sin aviso si no viene al caso");
 
