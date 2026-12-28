@@ -2158,7 +2158,7 @@
     const pesa = A.pesaAqui(copia, esc, memoriaAhorro(), turnos.slice(-3).map((t) => t.texto || "").join("\n"));
     const resueltos = [];
     let viajeCorregido = false;
-    const ejecutarPedidas = (pedidas) => {
+    const ejecutarPedidas = async (pedidas) => {
       // Un viaje mandado por los jugadores dura lo que dice el mapa; una vez hecho, no se repite ni se deshace en el mismo turno.
       if (viajeCorregido) pedidas = pedidas.filter((a) => a.accion !== "viajar" && a.accion !== "ubicacion");
       const corregidas = A.corregirViaje(copia, esc, pedidas, acciones);
@@ -2166,9 +2166,32 @@
       const lista = corregidas ?? pedidas;
       const sinViajar = A.faltaViajar(copia, lista, resueltos);
       const vale = lista.filter((a) => !(sinViajar && (a.accion === "ubicacion" || a.accion === "tiempo")));
-      const r = (vale.length ? motor.execute({ acciones: vale }) : []).map((x, i) => ({ ...x, datos: vale[i].datos }));
-      if (sinViajar) r.push({ accion: "ubicacion", resultado: sinViajar, error: true, datos: {} });
-      resueltos.push(...r);
+      // Una reacción que es un ataque (de oportunidad, contragolpe…) se tira en su momento: se para el lote, se resuelve y se sigue.
+      const r = [], vueltas = consumo.vueltas;
+      const una = (a) => { const x = { ...motor.execute({ acciones: [a] })[0], datos: a.datos }; resueltos.push(x); return x; };
+      for (let i = 0; i < vale.length; i++) {
+        let a = vale[i];
+        // La reacción que el jugador dejó escrita: cubrirse da desventaja a ese ataque; devolver el golpe es un contraataque.
+        let prep = A.reaccionPreparada(copia, a, infoTurno?.preparadas || {});
+        if (prep) {
+          if (una({ accion: "reaccion", datos: { quien: prep.pj, tipo: "otra", detalle: prep.texto } }).error) prep = null;
+          else if (prep.cubre) a = { ...a, datos: { ...a.datos, desventaja: true } };
+        }
+        const hecho = una(a);
+        r.push(hecho);
+        let abiertas = A.reaccionesAbiertas(copia, hecho);
+        if (prep && !hecho.error && A.contraataca(prep, a, hecho.resultado) && copia.personajes[prep.pj]?.pv > 0) abiertas.push({ quien: prep.pj, contra: prep.atacante, como: prep.texto });
+        for (let n = 0; abiertas.length && n < 2; n++) {
+          const c = continuacion();
+          c[1].content += "\n\n" + A.textoReaccion(abiertas, vale.slice(i + 1));
+          const d = A.leerDecision((await pedir(c)).text);
+          const golpes = d ? A.soloReacciones(d.acciones, abiertas) : [];
+          if (!golpes.length) break;
+          abiertas = golpes.map(una).flatMap((x) => A.reaccionesAbiertas(copia, x));
+        }
+      }
+      if (vale.length) consumo.vueltas = vueltas + 1;
+      if (sinViajar) { const x = { accion: "ubicacion", resultado: sinViajar, error: true, datos: {} }; r.push(x); resueltos.push(x); }
       return r;
     };
     // 1. DECIDIR
@@ -2197,10 +2220,20 @@
         break;
       }
       if (!d.acciones.length) break;
-      const hecho = ejecutarPedidas(d.acciones);
+      const hecho = await ejecutarPedidas(d.acciones);
       A.ampliarEscena(esc, d.acciones); // pidió pelea, magia o viaje sin que la escena se detectara: desde ahora lleva sus firmas
       if (!A.otraRonda(d.otra, hecho)) break;
       lote = continuacion();
+    }
+    // Un golpe declarado por un jugador no se queda sin tirar: hasta dos rondas más solo para eso.
+    const sinTirar = () => A.golpesSinTirar(copia, acciones, resueltos);
+    for (let i = 0, f = sinTirar(); i < 2 && f.length; i++, f = sinTirar()) {
+      const c = continuacion();
+      c[1].content += "\n\n" + A.textoSinTirar(f);
+      const d = A.leerDecision((await pedir(c)).text);
+      const pedidas = d ? A.soloLoQueFalta(d.acciones, f) : [];
+      if (!pedidas.length) break;
+      await ejecutarPedidas(pedidas);
     }
     // 2. NARRAR (con una vuelta más si le falta una tirada o un recuerdo)
     const fallidos = [];
@@ -2211,22 +2244,22 @@
       const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
       const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
         frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
-        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : ""].filter(Boolean).join("\n\n");
+        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : sinTirar().length ? A.textoSinTirar(sinTirar()) + "\nPídelo con <<motor>>." : ""].filter(Boolean).join("\n\n");
       const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
       const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
       const n = A.leerNarracion(res.text);
       if (n.motor.length && vuelta === 0) {
-        const hecho = ejecutarPedidas(A.sinOtroAsalto(n.motor, resueltos));
+        const hecho = await ejecutarPedidas(A.sinOtroAsalto(n.motor, resueltos, sinTirar()));
         A.ampliarEscena(esc, n.motor);
         if (hecho.some((x) => x.error)) { // quien narra no ve las firmas: una ronda de decisión lo corrige antes de contar nada
           const d = A.leerDecision((await pedir(continuacion())).text);
-          if (d?.acciones.length) ejecutarPedidas(d.acciones);
+          if (d?.acciones.length) await ejecutarPedidas(d.acciones);
         }
         continue;
       }
       if (n.registro.length) {
         soloRegistro(true);
-        try { for (const x of ejecutarPedidas(n.registro)) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }
+        try { for (const x of await ejecutarPedidas(n.registro)) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }
         finally { soloRegistro(false); }
       }
       return { res: { text: n.texto, truncated: res.truncated, modelTierApplied: res.modelTierApplied }, fallidos };
@@ -2801,6 +2834,7 @@
           try { const fresco = await db.collection("programadas").get(); progsReac = Object.fromEntries(fresco.docs.map((d) => [d.id, d.data()])); } catch { /* sin red: vale la caché */ }
           const reacciones = T.textoReaccionesPreparadas(partida, Object.fromEntries(Object.values(progsReac).filter((x) => x?.nombre && x.reaccion).map((x) => [x.nombre, x])));
           if (reacciones) infoTurno.reacciones = reacciones;
+          infoTurno.preparadas = Object.fromEntries(Object.values(progsReac).filter((x) => x?.nombre && x.reaccion && T.reaccionVigente(x, { ronda: 0, asalto: partida.combate?.ronda })).map((x) => [x.nombre, x.reaccion])); // modo ahorro: las aplica el programa
           infoTurno.combate = { asalto: cb.asalto, orden: cb.orden.map(({ nombre: n, tipo, tocaAlDM }) => ({ nombre: n, tipo, tocaAlDM })), resolverAntes: cb.resolverAntes.map(({ nombre: n, tipo, motivo, nuevoAsalto }) => ({ nombre: n, tipo, ...(motivo ? { motivo } : {}), ...(nuevoAsalto ? { nuevoAsalto } : {}) })), cierraAsalto: cb.cierraAsalto, entrada: cb.entradaActuante };
         }
       }

@@ -7,6 +7,10 @@ import { LINEA_CATALOGO_FORMA, reglasForma } from "./forma_base.js";
 import { LINEA_CATALOGO_HECHIZOS, reglasHechizos } from "./hechizos_base.js";
 import { LINEA_CATALOGO_HUESOS, rastroActual, reglasHuesos } from "./huesos_base.js";
 import { reglasEnemigos } from "./enemigos_base.js";
+import { efectos } from "./condiciones.js";
+import { esSubespecie } from "./subespecies.js";
+import { estadoReaccion } from "./turnos.js";
+import { esDraconiano } from "./draconiano.js";
 import { activa as tarascaActiva } from "./tarasca.js";
 import { FACTOR, KM_H } from "./sustento.js";
 // Modo «ahorro» (docs/OPTIMIZACION.md §11). En vez de una llamada grande con herramientas (que reenvía todo el contexto en cada ronda),
@@ -825,10 +829,96 @@ export const estadoContinuar = (estado: string): string => secciones(estado).fil
 export const otraRonda = (otra: boolean, r: Resuelto[]) => otra || r.some((x) => x.error || x.accion === "consultar_reglas");
 export const MAX_RONDAS_DECIDIR = 3;
 /** Quien narra puede pedir lo que falte, pero no un asalto más: si en el turno ya se atacó, sus ataques (salvo reacciones) y pases de asalto se descartan. */
-export function sinOtroAsalto(pedidas: AccionPedida[], resueltos: Resuelto[]): AccionPedida[] {
+export function sinOtroAsalto(pedidas: AccionPedida[], resueltos: Resuelto[], faltan: GolpeSinTirar[] = []): AccionPedida[] {
   if (!resueltos.some((r) => r.accion === "atacar" && !r.error)) return pedidas;
-  return pedidas.filter((a) => a.accion !== "siguiente_asalto" && (a.accion !== "atacar" || (a.datos as { reaccion?: boolean }).reaccion === true));
+  return pedidas.filter((a) => (a.accion !== "siguiente_asalto" || faltan.some((f) => f.yaAtaco)) && (a.accion !== "atacar" || (a.datos as { reaccion?: boolean }).reaccion === true || faltan.some((f) => esDe(a.datos, f.pj))));
 }
+
+// ---------------------------------------------------------------- golpes declarados sin tirada
+
+/** Un golpe que el jugador declaró en este turno y que nadie ha tirado. `yaAtaco`: gastó su acción de este asalto, así que antes hay que cerrarlo. */
+export interface GolpeSinTirar { pj: string; que: string[]; yaAtaco: boolean }
+const GOLPE = /\b(atac(?:o|ar|arl[eoa]s?|ando)|atizar?|golpear?l?[eoa]?s?|golpeo|(?:un|otro|mi|el|con) golpe|espadazo|hachazo|latigazo|mazazo|porrazo|garrotazo|cuchillad|punalada|punetazo|patada|patear|tajo|tajar|estocada|estoque|cabezazo|dispar(?:o|ar|arl[eoa]s?)|flecha|virote|dardo|apunal|acuchill|embest|embist|arremet|clav(?:o|ar|arl[eoa]s?)|cort(?:o|ar|arl[eoa]s?)|degoll|decapit|remat(?:o|ar|arl[eoa]s?))/;
+const MORDER = /\b(mord(?:er|erl[eoa]s?|isc|iz|ida|iendo)|muerd)/, COLA = /\b(coletazo|(?:golpe|golpear|azote|latigazo) (?:de|con) (?:la |mi )?cola)/;
+/** Lo que atiende un golpe declarado: no solo atacar, también una maniobra, un conjuro o un recurso de quien lo declaró. */
+const ATIENDE = new Set(["atacar", "maniobra", "lanzar_hechizo", "usar_recurso", "arte_marcial", "accion_combate"]);
+const esDe = (datos: unknown, pj: string) => { const d = (datos ?? {}) as Record<string, unknown>; return [d.atacante, d.quien, d.lanzador, d.nombre].some((x) => typeof x === "string" && !!x.trim() && (norm(x) === norm(pj) || norm(pj).startsWith(norm(x).trim() + " "))); };
+
+/** En combate: lo que cada jugador dijo que golpea y sigue sin tirada. Pasó en partida real: los enemigos ya habían atacado, se dio el asalto por completo y el golpe del jugador se narró «a punto de caer». */
+export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos: Resuelto[]): GolpeSinTirar[] {
+  if (!p.combate) return [];
+  const out: GolpeSinTirar[] = [];
+  for (const x of Object.values(p.personajes ?? {})) {
+    if (x.pv <= 0 || x.condiciones.includes("muerto") || efectos(x.condiciones).incapacitado) continue;
+    const dicho = norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
+    if (!dicho) continue;
+    const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion);
+    const armas = suyas.filter((r) => r.accion === "atacar").map((r) => { const d = r.datos as { arma?: string; ataque?: string }; return norm(`${d.arma ?? ""} ${d.ataque ?? ""}`); });
+    const natural = (a: string) => /mordisco|cola/.test(a);
+    const que: string[] = [];
+    if (GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !armas.some((a) => !natural(a))) que.push("su ataque");
+    if (MORDER.test(dicho) && (x.raza === "Varg" || x.raza === "Nacido Pálido" || esSubespecie(x, "tiburon")) && !armas.some((a) => a.includes("mordisco"))) que.push("su mordisco");
+    if (COLA.test(dicho) && esDraconiano(x) && !armas.some((a) => a.includes("cola"))) que.push("su golpe de cola");
+    if (que.length) out.push({ pj: x.nombre, que, yaAtaco: que.includes("su ataque") && (p.combate.turnos?.[x.nombre]?.ataques ?? 0) > 0 });
+  }
+  return out;
+}
+export const textoSinTirar = (f: GolpeSinTirar[]): string =>
+  `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
+// ---------------------------------------------------------------- reacciones que son un ataque
+
+/** Un ataque que el motor ofrece como reacción (de oportunidad, contragolpe, contraataque) y que hay que tirar en el momento. */
+export interface ReaccionAbierta { quien: string; contra: string; como?: string }
+/** Lee en un resultado las reacciones de ataque que abre. En ahorro nadie volvía a mirar el aviso y se perdían (0 en 38 turnos de combate de una partida real). */
+export function reaccionesAbiertas(p: Partida, r: Resuelto): ReaccionAbierta[] {
+  if (!p.combate || r.error || (r.accion !== "plano" && r.accion !== "atacar")) return [];
+  const t = String(r.resultado);
+  const out = [
+    ...[...t.matchAll(/ataque_oportunidad, objetivo: «([^»]+)»/g)].map((m) => ({ quien: /quien: «([^»]+)»[^«]*$/.exec(t.slice(0, m.index))?.[1] ?? "", contra: m[1]! })),
+    ...[...t.matchAll(/atacar \{atacante: «([^»]+)», objetivo: «([^»]+)», reaccion: true/g)].map((m) => ({ quien: m[1]!, contra: m[2]! })),
+  ];
+  const cayo = (n: string) => ([p.jefes, p.personajes, p.combate?.pnj] as (Record<string, { nombre: string; pv?: number }> | undefined)[]).some((g) => Object.values(g ?? {}).some((x) => norm(x.nombre) === norm(n) && (x.pv ?? 1) <= 0));
+  return out.filter((x) => x.quien && !cayo(x.quien) && !cayo(x.contra));
+}
+export const textoReaccion = (f: ReaccionAbierta[], despues: AccionPedida[]): string =>
+  `# REACCIÓN AHORA (antes de seguir)\n${f.map((x) => `- ${x.quien} puede atacar a ${x.contra} como reacción.${x.como ? ` Su jugador lo dejó escrito: «${x.como}».` : ""}`).join("\n")}\nResponde solo con esos ataques: atacar con atacante, objetivo, arma, dano y reaccion: true (un único ataque cada uno, con el arma que empuña). Un personaje jugador la aprovecha siempre, salvo que su jugador haya dejado escrita otra reacción o haya dicho que no quiere atacar; un enemigo o PNJ, si le conviene. Si nadie la usa: {"acciones":[]}.${despues.length ? `\nLo que ya está pedido y se hará justo después (no lo repitas): ${corta(JSON.stringify(despues), 1200)}` : ""}`;
+/** De la respuesta solo valen los ataques de quien tiene la reacción, contra quien la provocó. */
+export const soloReacciones = (pedidas: AccionPedida[], f: ReaccionAbierta[]): AccionPedida[] =>
+  f.flatMap((x) => {
+    const a = pedidas.find((y) => (y.accion === "atacar" || y.accion === "reaccion") && esDe(y.datos, x.quien));
+    if (!a) return [];
+    const { arma, dano, tipo_dano, atributo } = a.datos as Record<string, unknown>;
+    const datos = Object.fromEntries(Object.entries({ atacante: x.quien, objetivo: x.contra, arma, dano, tipo_dano, atributo, reaccion: true }).filter(([, v]) => v !== undefined));
+    return [{ accion: "atacar", datos }];
+  });
+
+/** Una reacción que el jugador dejó escrita («Si el ogro me ataca, me cubro con el escudo») ante el ataque que le llega. */
+export interface ReaccionPreparada { pj: string; atacante: string; texto: string; cubre: boolean; devuelve: boolean }
+const CUBRE = /\b(par(?:o|ar|arlo|arla)|bloque\w*|desvi\w*|cubr\w*|escudo|esquiv\w*|apart\w*|agach\w*|defend\w*|defiend\w*|proteg\w*|interpon\w*)\b/;
+const DEVUELVE = /\b(contraa\w*|contragolpe\w*|devolv\w*|devuelv\w*|respond\w*|ripost\w*|estocada|atac(?:o|ar|arl[eoa])|golpe(?:o|ar|arl[eoa])|muerd\w*|mord\w*|(?:un|otro) (?:tajo|corte|golpe|mordisco)|apunal\w*)\b/;
+/** Disparadores que no son «me atacan»: los juzga el DM. */
+const OTRO_DISPARADOR = /\b(huy\w*|huir|escap\w*|alej\w*|se (?:va|mueve|acerca|marcha|retira)|aliad[oa]|companer[oa]|a mi amig[oa])\b/;
+/** Solo ataques de un enemigo a un PJ cuyo jugador tiene la reacción escrita, vigente y sin gastar. En partida real el DM recibía el texto y no lo aplicaba. */
+export function reaccionPreparada(p: Partida, a: AccionPedida, escritas: Record<string, string>): ReaccionPreparada | null {
+  if (!p.combate || a.accion !== "atacar" || (a.datos as { reaccion?: boolean }).reaccion) return null;
+  const de = (n: unknown) => Object.values(p.personajes ?? {}).find((x) => esDe({ nombre: n }, x.nombre));
+  const x = de(a.datos.objetivo), atacante = String(a.datos.atacante ?? "");
+  if (!x?.jugador || !atacante || de(atacante)) return null;
+  const texto = Object.entries(escritas).find(([j]) => norm(j) === norm(x.jugador!))?.[1];
+  if (!texto || estadoReaccion(p, x.jugador) !== "libre" || x.pv <= 0) return null;
+  const t = norm(texto);
+  if (OTRO_DISPARADOR.test(t)) return null;
+  const si = t.replace(/^\s*si [^,:]*(?:[,:]|$)/, " "); // «si me ataca el ogro, …»: lo que cuenta es lo de después
+  const cubre = CUBRE.test(si), devuelve = DEVUELVE.test(si);
+  return cubre || devuelve ? { pj: x.nombre, atacante, texto, cubre, devuelve } : null;
+}
+/** Tras el golpe: ¿hay contraataque? Si también se cubría, solo cuando el golpe no entra de lleno (fallo o roce); a distancia no llega. */
+export const contraataca = (r: ReaccionPreparada, a: AccionPedida, resultado: string): boolean =>
+  r.devuelve && !a.datos.a_distancia && (!r.cubre || /→ (FALLO|TORPEZA|ROCE)/i.test(resultado));
+
+/** De lo pedido para saldar esos golpes, se quita lo que jugaría de más: otro asalto o ataques de otros cuando ya le toca. */
+export const soloLoQueFalta = (pedidas: AccionPedida[], f: GolpeSinTirar[]): AccionPedida[] =>
+  f.some((x) => x.yaAtaco) ? pedidas : pedidas.filter((a) => a.accion !== "siguiente_asalto" && (a.accion !== "atacar" || (a.datos as { reaccion?: boolean }).reaccion === true || f.some((x) => esDe(a.datos, x.pj))));
 /** Para la segunda vuelta de la narración: ya no hay más peticiones (antes podía responder solo con otra y dejar el turno sin relato). */
 export const YA_NARRA = "# ESCRIBE YA EL RELATO\nNo puedes pedir más acciones: no escribas <<motor>>. Lo que figure como «NO SE HIZO», o no tenga tirada, no ha ocurrido: no cuentes si acierta o falla; deja ese gesto a punto de empezar y dilo con naturalidad.";
 

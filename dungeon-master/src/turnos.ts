@@ -150,7 +150,7 @@ export function bloqueTurnos(t: InfoTurno): string {
 
 /** Una acción programada es una intención de antes: el DM la juzga con la situación de ahora. */
 export const REGLA_PREPARADA = "Una acción preparada es una intención de antes: si la situación ha cambiado y ya no es posible o no tiene sentido, no la ejecutes; cuéntale qué cambió y deja que elija otra.";
-const REGLA_REACCIONES = "Cuando resuelvas turnos de enemigos que encajen con una reacción preparada de un jugador cuya reacción no se haya gastado, aplícala con las herramientas (reaccion, o atacar con reaccion: true…) y cuéntalo.";
+const REGLA_REACCIONES = "Cuando resuelvas turnos de enemigos que encajen con una reacción preparada de un jugador cuya reacción no se haya gastado, aplícala con las herramientas y cuéntalo: si es cubrirse, parar o esquivar, ese ataque va con desventaja: true (y gasta su reaccion); si es devolver el golpe, atacar con reaccion: true; si son las dos, el contraataque solo sale si el golpe enemigo falla o roza.";
 
 const ETIQUETA: Record<TipoEntrada, string> = { pj: "PJ", enemigo: "criatura", pnj: "PNJ" };
 
