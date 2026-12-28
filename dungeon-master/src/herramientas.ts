@@ -38,7 +38,7 @@ import {
   type EstadoJefe,
 } from "./bestiario.js";
 import { aceptar, CIRCUNSTANCIAS, crearCarmesi, despertar, RAZONES, rechazar, type Circunstancia } from "./behelit.js";
-import { CALIDADES_OBJETO, crearObjeto, ORIGENES } from "./equipo.js";
+import { CALIDADES_OBJETO, conSuEtiqueta, crearObjeto, etiquetarLlevado, ORIGENES } from "./equipo.js";
 import { CATEGORIAS_BOTIN, generarBotinDe } from "./botin.js";
 import { cofreFalso } from "./mimico.js";
 import { ACCIONES_BUSCADOS, buscados, cartelPorId } from "./buscados.js";
@@ -111,7 +111,7 @@ import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { juicioDeArmadura } from "./armadura_clase_base.js";
-import { actualizarTrama, registrarPnj } from "./narrativa.js";
+import { actualizarTrama, dejarAtras, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
 import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
@@ -836,7 +836,7 @@ const esquemas = {
     cerrar_hilo: z.string().optional().describe("(Antiguo) igual que cerrar_arco"),
     resolucion: z.string().optional().describe("(Antiguo) igual que desenlace"),
     amenaza: z.string().optional().describe("Fija la amenaza (quién, qué quiere y su plan en marcha aunque nadie intervenga); reinicia su reloj. No puede estar vacía con arcos abiertos"),
-    avanzar_amenaza: z.number().int().min(1).max(6).optional().describe("Pasos que avanza el reloj de la amenaza (a 6 golpea)"),
+    avanzar_amenaza: z.preprocess((v) => (v === true ? 1 : v === false || v === 0 ? undefined : v), z.number().int().min(1).max(6).optional()).describe("Pasos que avanza el reloj de la amenaza (a 6 golpea)"),
     vincula: z.array(z.object({ pj: z.string(), gancho: z.string().describe("id (g1…) o un trozo de su texto") })).max(6).optional().describe("abrir_arco, solo partidas con trasfondo y ganchos: ganchos de personajes que toca el arco (cuenta su uso)"),
     ganchos: z.object({
       accion: z.enum(["añadir", "anadir", "usar", "ver", "trasfondo"]).describe("añadir un gancho (quien, texto, tipo), usar uno a mano (quien, gancho, nota), ver los de uno o todos o fijar el trasfondo (quien, texto)"),
@@ -1738,7 +1738,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           if (e.oro_cambio > 0) lineasEstadoMod.push(...ecoVoto(p, { tipo: "oro" })); // voto de Pobreza: el eco avisa si se pasa del tope
           if (e.oro_cambio > 0 && partida.botinPendiente) partida.botinPendiente.oro = Math.max(0, partida.botinPendiente.oro - e.oro_cambio); // lo sugerido ya está aplicado: sin doble conteo
         }
-        for (const o of e.agregar_objetos ?? []) {
+        for (const dicho of e.agregar_objetos ?? []) {
+          const o = conSuEtiqueta(partida, dicho);
           if (partida.botinPendiente) partida.botinPendiente.objetos = partida.botinPendiente.objetos.filter((x) => x.toLowerCase() !== o.toLowerCase());
           p.inventario.push(o);
           cambios.push(`+ ${o}`);
@@ -1894,8 +1895,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "crear_objeto": {
         const e = validado.data as z.infer<typeof esquemas.crear_objeto>;
-        const o = crearObjeto(partida, e);
-        return { contenido: `Registrado ${o.nombre}: ${o.verdad}`, aviso: `✨ ${o.nombre}: ${o.apariencia}` };
+        const o = crearObjeto(partida, e), ya = etiquetarLlevado(partida, e.nombre, o);
+        return { contenido: `Registrado ${o.nombre}: ${o.verdad}.${ya}`, aviso: `✨ ${o.nombre}: ${o.apariencia}` };
       }
       case "examinar_objeto": {
         const e = validado.data as z.infer<typeof esquemas.examinar_objeto>;
@@ -2278,7 +2279,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const alarma = e.tipo === "largo" && reglasManoMundo(partida) ? descansoInseguro(partida) : null; // pueblo tomado
         const tipo = alarma ? "corto" : e.tipo;
         const texto = [...furias, ...(alarma ? [alarma] : []), descanso(partida, { ...e, tipo })].join("\n");
-        return { contenido: texto, aviso: `${alarma ? `${alarma}\n` : ""}🛏 Descanso ${tipo}: ${tipo === "largo" ? "se recuperan PV, fuerzas y rasgos" : "se recuperan rasgos y se gastan dados de golpe"}.` };
+        return { contenido: texto, aviso: `${alarma ? `${alarma}\n` : ""}🛏 Descanso ${tipo}: ${tipo === "largo" ? "se recuperan PV, fuerzas y rasgos" : e.dados?.length ? "se recuperan rasgos y se gastan dados de golpe" : "se recuperan rasgos (nadie gasta dados de golpe)"}.` };
       }
       case "caida": {
         const e = validado.data as z.infer<typeof esquemas.caida>;
@@ -2330,7 +2331,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const cortos = partida.combate && e.mover?.length ? limitarMovimiento(partida, e.mover.map((m) => m.nombre), antes) : [];
         const avisos = e.mover?.length ? provocados(partida, antes) : [];
         const texto = [base, ...cortos, ...avisos].join("\n");
-        return { contenido: texto, aviso: `🗺️ ${texto.split("\n").filter((l) => !l.startsWith("-") && !l.startsWith("##")).join("\n")}` };
+        const visto = texto.split("\n").filter((l) => l && !l.startsWith("-") && !l.startsWith("##") && !/ avanza hacia .* 0 m\.$/.test(l)).join("\n"); // quien ya está al lado no «avanza 0 m»
+        return { contenido: texto, aviso: visto ? `🗺️ ${visto}` : null };
       }
       case "tiempo": {
         const e = validado.data as z.infer<typeof esquemas.tiempo>;
@@ -2356,8 +2358,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Los avisos «Aviso: …» son instrucciones para el DM (corrige él solo con otra llamada): los jugadores no los ven.
         const paraJugadores = texto.split("\n").filter((l) => !/^Aviso:/.test(l.trim())).join("\n").replace(/\s*Aviso: .*$/s, "").trim();
         const sitio = partida.mapa.posicion !== desde && partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion] : undefined;
+        const atras = sitio && desde ? dejarAtras(partida) : [];
         const costumbre = sitio ? costumbreDelLugar(sitio.nombre, sitio.region) : ""; // panteón: solo para el DM, al llegar
-        return { contenido: costumbre ? `${texto}\n${costumbre}` : texto, aviso: paraJugadores || texto };
+        return { contenido: [texto, atras.length ? `Se quedan atrás (fuera de escena; si alguno va con ellos, pnj {en_escena: true}): ${atras.join(", ")}.` : "", costumbre].filter(Boolean).join("\n"), aviso: paraJugadores || texto };
       }
       case "iniciativa": {
         const e = validado.data as z.infer<typeof esquemas.iniciativa>;

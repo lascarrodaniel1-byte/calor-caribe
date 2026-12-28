@@ -6,6 +6,7 @@ import { APARIENCIA } from "./behelit.js";
 import { CATALIZADORES } from "./magia.js";
 import { VIALES, type NombreVial } from "./viales.js";
 import { precioEquipo } from "./tesoro.js";
+import { CLASES } from "./mundo.js";
 import { ENCANTAMIENTOS_RESISTENTES, MATERIALES_RESISTENTES, PUNTOS_LEVE } from "./resistencia_objeto.js";
 import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 
@@ -332,6 +333,27 @@ export function generarBotin(partida: Partida, b: PeticionBotin): { dm: string; 
     dm: `Botín (${b.origen}). Añade al inventario con modificar_personaje solo lo que se queden, usando el nombre exacto con su [id].\n${dm.join("\n")}`,
     jugadores: jug.join("\n"),
   };
+}
+
+const sinEtiqueta = (x: string) => x.replace(/\s*\[O\d+\]\s*$/i, "").trim().toLowerCase();
+/** El nombre con que se guarda un objeto: si hay uno registrado con ese nombre y nadie lo lleva, con su [O#] (sin él, el motor no sabría cuál es). */
+export function conSuEtiqueta(partida: Partida, nombre: string): string {
+  if (/\[O\d+\]/i.test(nombre)) return nombre;
+  const llevados = new Set(Object.values(partida.personajes).flatMap((p) => p.inventario.map((x) => x.toLowerCase())));
+  const libres = Object.values(partida.objetos).filter((o) => sinEtiqueta(o.nombre) === nombre.trim().toLowerCase() && !llevados.has(o.nombre.toLowerCase()));
+  return libres.length === 1 ? libres[0]!.nombre : nombre;
+}
+
+/** El DM añadió un objeto y lo registró después: es el mismo, así que quien lo lleva toma su [O#]. Lo que cualquiera compra o trae de su clase no (sería otro ejemplar). */
+export function etiquetarLlevado(partida: Partida, nombre: string, o: Objeto): string {
+  const n = nombre.trim().toLowerCase();
+  if (CLASES.some((c) => c.equipo.toLowerCase().includes(n)) || !n.includes(" ")) return "";
+  const duenos = Object.values(partida.personajes).filter((p) => p.inventario.some((x) => x.toLowerCase() === n));
+  if (duenos.length !== 1) return "";
+  const p = duenos[0]!;
+  p.inventario[p.inventario.findIndex((x) => x.toLowerCase() === n)] = o.nombre;
+  for (const k of ["principal", "secundaria"] as const) if (p.manos?.[k]?.toLowerCase() === n) p.manos[k] = o.nombre;
+  return ` Ya lo llevaba ${p.nombre}: en su inventario queda como ${o.nombre}; no lo añadas otra vez.`;
 }
 
 export function crearObjeto(

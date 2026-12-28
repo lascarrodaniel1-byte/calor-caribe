@@ -37,7 +37,11 @@ export function sucesoDeHerramienta(partida: Partida, nombre: string, entrada: u
     case "trama":
       for (const l of contenido.split("\n")) if (/^(Arco (abierto|cerrado)|Pista revelada)/.test(l)) anotarSuceso(partida, `📖 ${l.slice(0, 160)}`);
       break;
-    case "experiencia": case "subir_nivel": case "eleccion_nivel": case "modificar_personaje": case "detener_hemorragia": case "anotar_herida":
+    case "modificar_personaje":
+      if (!aviso) break; // sin cambios a la vista no hay suceso (quedaban líneas «✎ actualizada:»)
+      anotarSuceso(partida, `✎ ${primera}`);
+      break;
+    case "experiencia": case "subir_nivel": case "eleccion_nivel": case "detener_hemorragia": case "anotar_herida":
       anotarSuceso(partida, `✎ ${primera}`);
       break;
     case "buscados":
@@ -87,6 +91,7 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
   if (nuevos.size && !usa("pnj")) pistas.push(`Aparecen personajes con nombre que no están en la lista de PNJ: ${[...nuevos].join(", ")} (pnj {nombre, rol, actitud, quiere}).`);
   if (/\b([Ll]legan?|[Ee]ntran? en|[Ee]ntras en|[Aa]lcanzan?|[Cc]ruzan?|[Ss]alen? de|[Pp]arten? hacia|[Ss]e dirigen a)\s+(?:a |al |en |hacia )?(?:la |el |las |los )?[A-ZÁÉÍÓÚÑ]/.test(t) && !usa("ubicacion"))
     pistas.push("El grupo parece cambiar de lugar y no registraste la ubicación: ubicacion {lugar}.");
+  else if (!usa("ubicacion", "viajar")) { const s = sitioNuevo(partida, t); if (s) pistas.push(s); }
   if (/\b(sangra|herid[oa]|se rompe|se fractura|cojea|queda inconsciente|cae inconsciente|envenenad[oa]|quemadur)/i.test(t) && !usa("anotar_herida", "condicion", "modificar_personaje", "atacar", "detener_hemorragia", "danar_criatura"))
     pistas.push("Alguien sale herido, envenenado o inconsciente y no registraste heridas, hemorragia ni condiciones (anotar_herida / condicion «hemorragia»).");
   if (/\b(promete|prometen|jura|juran|acuerdan|se compromete|queda en|te debe|le debe|deuda|trato hecho)\b/i.test(t) && !usa("anotar_mundo", "pnj", "trama"))
@@ -94,6 +99,15 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
   pistas.push(...pistasDeAtraso(partida, t, d.llamadas));
   for (const x of fugasDeSaber(partida, t)) pistas.push(`La narración parece soltar un secreto de «${x.nombre}» que el mundo aún no sabe: si ya es público (lo contó un testigo, lo publicaron los jugadores) regístralo con saber {accion: revelar, tema: «${x.nombre}»}; si fue un desliz, que ningún PNJ lo repita.`);
   return pistas;
+}
+
+const SITIOS = "celdas|calabozos?|mazmorras?|cuartel|armeria|muelles?|embarcadero|barcaza|puerto|lonja|salazon|taberna|posada|mercado|plaza|templo|capilla|cripta|catacumbas|cementerio|alcantarillas?|canal|almacen|bodega|torre|castillo|mansion|biblioteca|herreria|forja|enfermeria|hospital|puente|mina|cueva|bosque|aldea|granja|molino|prision|palacio";
+const LLEGAR = new RegExp(`\\b(?:llega[ns]?|llegais|entra[ns]?|entrais|baja[ns]?|bajais|sube[ns]?|alcanza[ns]?|cruza[ns]? la puerta|irrumpe[ns]?|desemboca[ns]?|se adentra[ns]?)\\s+(?:juntos\\s+)?(?:a|al|en|hasta|hacia|con [^.,;]{1,40}? (?:a|al|en|hasta))\\s*(?:el|la|las|los)?\\s*(?:pasillo de las |patio del |zona de )?(${SITIOS})\\b`);
+/** Llegan a un sitio con nombre común («entran en las celdas», «llegan al embarcadero») que no es el del mapa (partida real: media tarde jugada en un canal que el mapa nunca supo). */
+function sitioNuevo(partida: Partida, texto: string): string {
+  const m = LLEGAR.exec(norm(texto)), aqui = partida.mapa?.lugares[partida.mapa.posicion ?? ""];
+  if (!m || !aqui || partida.combate || norm(aqui.nombre).includes(m[1]!.replace(/s$/, ""))) return "";
+  return `El mapa dice que el grupo está en «${aqui.nombre}» y la narración los lleva a otro sitio (${m[1]}): si ha llegado EL GRUPO (no solo un PNJ), ubicacion {lugar: nombre corto y propio del sitio, cerca_de: «${aqui.nombre}», direccion, tipo, descripcion, dentro}; reutiliza el nombre si ya está en el mapa. Si no, nada.`;
 }
 
 const PALABRA_VACIA = /^(casa|calle|camino|puerta|torre|gran|vieja|viejo|nueva|nuevo|sobre|entre|desde|hacia)$/;

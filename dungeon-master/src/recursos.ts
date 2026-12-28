@@ -8,7 +8,7 @@ import type { Partida, Personaje } from "./estado.js";
 import { descansar as descansarMagia } from "./magia.js";
 import { efectos } from "./condiciones.js";
 import { recuperarAgotamiento } from "./sustento.js";
-import { dadosDelLargo, gastarDados, recuperarDados } from "./dadosgolpe.js";
+import { caraDeGolpe, dadosDelLargo, dgRestantes, gastarDados, recuperarDados } from "./dadosgolpe.js";
 import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
@@ -232,6 +232,11 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
   for (const g of gasto) {
     if (sangra(g.p)) { lineas.push(`${g.p.nombre}: sangra; no gasta dados de golpe hasta detener la hemorragia.`); continue; }
     lineas.push(`🎲 ${gastarDados(g.p, g.n)}`); // se gastan tras la Canción de descanso; ambos respetan pv_max
+  }
+  // Partida real: descansaron una hora heridos, el DM no pasó dados y nadie recuperó nada, aunque el aviso decía que se gastaban.
+  if (d.tipo === "corto" && !gasto.length) {
+    const pueden = pjs.filter((p) => p.pv > 0 && p.pv < p.pv_max && dgRestantes(p) > 0 && !sangra(p));
+    if (pueden.length) lineas.push(`Nadie ha gastado dados de golpe, así que nadie recupera PV. Pueden hacerlo: ${pueden.map((p) => `${p.nombre} (${p.pv}/${p.pv_max} PV, ${dgRestantes(p)} d${caraDeGolpe(p)})`).join(", ")}. No narres curación: diles que pueden gastarlos si lo piden.`);
   }
   return `Descanso ${d.tipo} (${horas} h${partida.reloj ? ", el reloj avanza" : ""}). ${d.tipo === "largo" ? "Devuelve todos los PV y la mitad de los dados de golpe" : "Se gastan dados de golpe (dados) para curar; la Canción de descanso del Cantor se suma"}; no detiene hemorragias.\n${lineas.join("\n")}`;
 }

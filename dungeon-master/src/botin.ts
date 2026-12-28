@@ -114,6 +114,8 @@ function extraAstilla(partida: Partida, origen: Origen, peligro: number, dm: str
 
 /** Botín con peligro, región, criatura y categorías (retrocompatible: sin ellos, el antiguo). */
 export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: string; jugadores: string } {
+  // Lo de un botín anterior que ya se avisó dos veces y nadie recogió se queda atrás: si no, el siguiente botín lo volvía a reclamar.
+  if (b.origen !== "compra" && (partida.botinPendiente?.avisos ?? 0) >= 2) delete partida.botinPendiente;
   if (!esBotinNuevo(b)) {
     // Petición antigua: el mismo equipo y viales de siempre, pero con oro (peligro 2)
     const r = generarBotin(partida, b);

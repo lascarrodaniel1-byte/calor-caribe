@@ -6,7 +6,7 @@ import { danarConTipo, conPerfilPnj, perfilDePnj } from "./bestiario.js";
 import { aplicarDano } from "./danos.js";
 import { aplicarCondicion, localizar, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
 import { describir, tirar } from "./dados.js";
-import { armaduraBloqueaFurtivo, textoBloqueoFurtivo, CD_ACCESO_SEGURO, dardosDe, DARDOS_POR_VIAL, esDegollador, furtivoDados, MAX_DARDOS, SUSTANCIAS, totalDardos } from "./degollador_base.js";
+import { armaduraBloqueaFurtivo, textoBloqueoFurtivo, CD_ACCESO_SEGURO, dardosDe, DARDOS_POR_VIAL, esDegollador, furtivoDados, MAX_DARDOS, rotularDardos, SUSTANCIAS, totalDardos } from "./degollador_base.js";
 import { resolverPrueba } from "./pruebas.js";
 import { ALDESCANSAR, RECURSOS_CLASE, usarRecurso } from "./recursos.js";
 import { mod, signo } from "./reglas.js";
@@ -100,6 +100,7 @@ export function dardos(partida: Partida, d: { quien: string; accion: "ver" | "im
     const n = Math.max(1, d.cantidad ?? 10);
     if (totalDardos(D) + n > MAX_DARDOS) throw new Error(`No le caben tantos dardos: lleva ${totalDardos(D)} y el máximo es ${MAX_DARDOS}.`);
     D.sanos += n;
+    rotularDardos(p);
     return `${p.nombre} repone ${n} dardo(s). ${resumen()}`;
   }
   if (!d.sustancia) throw new Error(`Di con qué sustancia: ${SUSTANCIAS.join(" o ")}.`);
@@ -171,10 +172,11 @@ function efectoSustancia(partida: Partida, objetivo: string, sustancia: string):
 export function resolverSoplo(partida: Partida, e: DatosAtaque, r: ResultadoAtaque, previo: { dardo: "sano" | "impregnado"; sustancia?: string }): { texto: string; muerto?: string } {
   const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante))!;
   const D = dardosDe(p);
-  if (previo.dardo === "sano") { D.sanos--; return { texto: "" }; }
+  if (previo.dardo === "sano") { D.sanos--; rotularDardos(p); return { texto: "" }; }
   const x = D.impregnados.find((s) => s.sustancia === previo.sustancia)!;
   x.n--;
   D.impregnados = D.impregnados.filter((s) => s.n > 0);
+  rotularDardos(p);
   if ((r.resultado === "impacto" || r.resultado === "critico") && (r.dano ?? 0) > 0) {
     const ef = efectoSustancia(partida, e.objetivo, previo.sustancia!);
     return { texto: `🧪 ${ef.texto}`, muerto: ef.muerto };

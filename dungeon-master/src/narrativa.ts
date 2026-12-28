@@ -25,6 +25,8 @@ export interface Pnj {
   agenda?: string;
   /** Arco de la historia en el que incide. */
   arco?: string;
+  /** Lo sacó de escena el programa al cambiar de lugar el grupo (`dejarAtras`), no el DM. */
+  atras?: boolean;
   /** Turnos seguidos fuera de escena sin moverse (lo lleva la página). */
   fuera_turnos?: number;
   /** Último turno (`secuencia.total`) en que el DM lo tocó con `pnj`: sirve para compactarlo en el estado si lleva tiempo sin aparecer. */
@@ -166,6 +168,8 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   if (d.actitud !== undefined) p.actitud = d.actitud;
   if (d.estado !== undefined) p.estado = d.estado;
   if (d.en_escena !== undefined) p.en_escena = d.en_escena;
+  else if (d.dijo && p.atras) p.en_escena = true; // el programa lo dejó atrás y habla: ha vuelto
+  if (p.en_escena) delete p.atras;
   if (d.agenda !== undefined) p.agenda = d.agenda;
   if (d.saber !== undefined) p.saber = d.saber;
   if (d.arco !== undefined) {
@@ -514,6 +518,13 @@ export function pnjActivo(partida: Partida, p: Pnj): boolean {
   return (partida.secuencia?.pasos ?? []).slice(-3).some((x) => { const t = plano(`${x.accion} ${x.resultado}`); return claves.some((c) => t.includes(c)); });
 }
 
+/** El grupo ha cambiado de lugar: los PNJ marcados en escena que llevan turnos sin aparecer se quedaron atrás (en ahorro nadie los sacaba nunca). */
+export function dejarAtras(partida: Partida): string[] {
+  const fuera = Object.values(partida.pnjs ?? {}).filter((x) => x.en_escena && !pnjActivo(partida, x));
+  for (const x of fuera) { x.en_escena = false; x.atras = true; }
+  return fuera.map((x) => x.nombre);
+}
+
 /** Bloque «PNJ» del estado del DM: el detalle (voz, lo que quiere, lo ya dicho) solo de los que están activos; el resto, en una línea. */
 export function textoBloquePnj(partida: Partida): string {
   const pnjs = Object.values(partida.pnjs ?? {});
@@ -523,7 +534,7 @@ export function textoBloquePnj(partida: Partida): string {
   const quietos = pnjs.filter((x) => x.en_escena && !activos.includes(x));
   const otros = pnjs.filter((x) => !x.en_escena);
   // Los que llevan mucho fuera y no tienen agenda no piden nada: una sola línea con su rol.
-  const olvidados = otros.filter((x) => vivo(x) && !x.agenda && (x.fuera_turnos ?? 0) >= 12);
+  const olvidados = otros.filter((x) => vivo(x) && !x.agenda && (x.atras || (x.fuera_turnos ?? 0) >= 12));
   const fuera = otros.filter((x) => !olvidados.includes(x));
   const corto = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t);
   const resumen = (x: Pnj) => `${x.nombre} (${corto(x.rol || "?", 60)}${x.estado ? `, ${corto(x.estado, 40)}` : ""})`;

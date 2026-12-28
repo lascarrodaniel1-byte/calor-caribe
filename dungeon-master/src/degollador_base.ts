@@ -38,6 +38,11 @@ export interface Dardos {
 
 export const dardosDe = (p: Personaje): Dardos => (p.dardos ??= { sanos: DARDOS_INICIALES, impregnados: [] });
 export const totalDardos = (d: Dardos) => d.sanos + d.impregnados.reduce((s, x) => s + x.n, 0);
+/** El inventario dice los dardos que quedan de verdad (partida real: 18 en la bolsa y «Dardos (20)» en la ficha). */
+export function rotularDardos(p: Personaje): void {
+  const i = p.inventario.findIndex((x) => /^dardos( de cerbatana)?( \(x?\d+\))?$/i.test(x.trim()));
+  if (i >= 0 && p.dardos) p.inventario[i] = p.inventario[i]!.trim().replace(/( \(x?\d+\))?$/, ` (${totalDardos(p.dardos)})`);
+}
 /** Dados de ataque furtivo por nivel. */
 export const furtivoDados = (nivel: number) => (nivel >= nvl(5) ? 3 : nivel >= nvl(3) ? 2 : 1);
 /** Nivel 10: Ojos en la espalda. */
