@@ -44,6 +44,8 @@ import { REGLAS_DOTES } from "./dotes.js";
 import { GUIA_FAMA, REGLAS_LEYENDA } from "./leyenda.js";
 import { REGLAS_REGENTES } from "./regentes.js";
 import { REGLAS_NARRATIVA_BASE } from "./narrativa.js";
+import { juicioDeArmadura } from "./armadura_clase_base.js";
+import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 import { hechosParaAtar, reglasAtaduras, tocaAbrir } from "./ataduras.js";
 import { REGLAS_SECUENCIA } from "./secuencia.js";
 
@@ -457,7 +459,7 @@ export function pesaAqui(p: Partida, e: Escena, m: Memoria, yaNarrado = ""): str
   const dentro = t.search(BAJO_TECHO), raso = t.search(AL_RASO);
   const techo = raso >= 0 && (dentro < 0 || raso < dentro) ? "al aire libre" : dentro >= 0 ? "bajo techo (lo de fuera no se ve ni se alcanza desde aquí)" : "";
   const presentes = Object.entries(p.plano?.puntos ?? {}).filter(([, x]) => (x as { tipo?: string }).tipo === "pj" || (x as { tipo?: string }).tipo === "pnj").map(([n]) => n);
-  const ruta = rutaDe(p, e);
+  const ruta = rutaDe(p, e), piezas = juicioDePiezas(p, e.dicho);
   // Lo que la narración reciente ya recordó se marca y va al final: el mismo aviso no se dice dos veces.
   const lazos = lazosDeLaEscena(p, e, m).map((x) => (!x.startsWith("secreto") && yaRecordado(x, yaNarrado) ? `${x} (ya recordado: no lo repitas)` : x)).sort((a, b) => Number(a.endsWith("repitas)")) - Number(b.endsWith("repitas)")));
   return [
@@ -466,6 +468,7 @@ export function pesaAqui(p: Partida, e: Escena, m: Memoria, yaNarrado = ""): str
     SE_MUEVE.test(e.dicho) ? "" : "Nadie ha dicho que se mueva de aquí: no cambies a nadie de sala ni de lugar.",
     ruta ? `\n## Ruta pedida\nDe ${ruta.desde.nombre} a ${ruta.hasta.nombre}: ≈ ${ruta.km} km (${rumboEntre(ruta.desde, ruta.hasta).texto}), ≈ ${horasDeMapa(ruta.km)} h a pie.${ruta.pasa.length ? ` Por el camino: ${ruta.pasa.map((l) => l.nombre).join(" → ")}.` : ""}${horasDeMapa(ruta.km) > JORNADA_H && !SIN_PARAR.test(e.dicho) ? ` Es más de una jornada: en este turno caminan ${JORNADA_H} h y quedan de camino (viajar horas=${JORNADA_H}; ubicacion con viajando_hacia ${ruta.hasta.nombre}, progreso ${Math.round((JORNADA_H / horasDeMapa(ruta.km)) * 100) / 100}); seguir sin parar es marcha forzada y solo si lo piden.` : ` viajar lleva horas=${horasDeMapa(ruta.km)}.`}` : "",
     lazos.length ? `\n## Lo que pesa aquí (compromisos, juramentos, peligros y secretos ligados al sitio, al camino o a los presentes)\n${lazos.map((x) => `- ${x}`).join("\n")}\nNada de esto anula una orden clara: se cumple en este turno; lo que choque, en una frase o gesto y con sus consecuencias. Un recordatorio como mucho, el que más importe. Un plazo o un peligro del camino no detiene el viaje: aparece donde toca. Los secretos, sin revelarlos.` : "",
+    piezas && `\n## ${piezas}`,
   ].filter(Boolean).join("\n");
 }
 
@@ -812,10 +815,54 @@ export function ocultarBloques(texto: string): string {
 
 export interface Resuelto { accion: string; datos?: unknown; resultado: string; error?: boolean }
 
-/** Lo que ya se ejecutó, para el siguiente paso (sin las reglas consultadas, que solo sirven para decidir). */
-export function textoResuelto(r: Resuelto[], conReglas = false): string {
-  const l = r.filter((x) => conReglas || x.accion !== "consultar_reglas" || (x.datos as { tema?: string })?.tema === "memoria").map((x) => `- ${x.accion}${x.datos ? ` ${corta(JSON.stringify(x.datos), 220)}` : ""} → ${x.error ? "NO SE HIZO: " : ""}${corta(String(x.resultado), x.accion === "consultar_reglas" ? 3000 : 600)}`);
+/** Una regla larga recortada por lo que viene al caso: primero las líneas que nombran lo que se pregunta y luego el resto, en su orden. (Cortar por el final dejaba fuera justo lo pedido.) */
+export function recorteRegla(texto: string, max: number, sobre: string): string {
+  if (texto.length <= max) return texto;
+  const claves = [...new Set(norm(sobre).match(/[a-zñ]{4,}/g) ?? [])].filter((x) => !PALABRA_COMUN.test(x));
+  const lineas = texto.split("\n").map((t, i) => { const n = norm(t); return { t, i, v: claves.filter((c) => n.includes(c)).length }; });
+  const elegidas: typeof lineas = [];
+  let queda = max;
+  for (const l of [...lineas].sort((x, y) => y.v - x.v || x.i - y.i)) {
+    if (queda < 80) break;
+    const t = corta(l.t, queda);
+    elegidas.push({ ...l, t });
+    queda -= t.length + 1;
+  }
+  return `${elegidas.sort((x, y) => x.i - y.i).map((x) => x.t).join("\n")}\n(Regla recortada a lo que viene al caso.)`;
+}
+const PALABRA_COMUN = /^(para|como|este|esta|esto|esos|esas|cual|cuando|donde|desde|hasta|sobre|entre|tiene|puede|puedo|podemos|fuera|ahora|dime|todo|todos|pero|porque|quiero|preguntar\w*|decir\w*)$/;
+
+/** Lo que ya se ejecutó, para el siguiente paso, con las reglas consultadas: quien narra también las necesita para contestar a los jugadores. */
+export function textoResuelto(r: Resuelto[], sobre = ""): string {
+  const l = r.map((x) => {
+    const regla = x.accion === "consultar_reglas", res = String(x.resultado);
+    const d = (x.datos ?? {}) as { tema?: string; nombre?: string };
+    return `- ${x.accion}${x.datos ? ` ${corta(JSON.stringify(x.datos), 220)}` : ""} → ${x.error ? "NO SE HIZO: " : ""}${regla && d.tema !== "memoria" ? recorteRegla(res, 4000, `${sobre} ${d.nombre ?? ""}`) : corta(res, regla ? 3000 : 600)}`;
+  });
   return `# LO QUE YA SE HA RESUELTO (resultados del motor; ya está hecho, no lo repitas)\n${l.join("\n") || "(sin tiradas ni cambios: nada incierto se ha resuelto)"}`;
+}
+
+const GENERICA_DE_PIEZA = /^(armadura|buena|factura|estado|caza|corta|larga|para|calidad)$/;
+/** Las piezas de armadura que nombran los jugadores (en sus objetos, los hallados o el catálogo) y qué le da cada una a cada personaje: el motor lo sabe y el DM no tiene que adivinarlo. */
+export function juicioDePiezas(p: Partida, dicho: string): string {
+  const d = ` ${norm(dicho).replace(/[^a-zñ0-9]+/g, " ")} `;
+  const pjs = Object.values(p.personajes ?? {}).filter((x) => !x.condiciones.includes("muerto"));
+  const nombrada = (n: string, entera: boolean) => {
+    const w = norm(n).replace(/\[.*?\]|\(.*?\)/g, " ").match(/[a-zñ]{4,}/g) ?? [];
+    return entera ? d.includes(` ${w.join(" ")} `) || d.includes(` ${norm(n)} `) : w.some((x) => !GENERICA_DE_PIEZA.test(x) && d.includes(` ${x} `));
+  };
+  const suyos = [...Object.values(p.objetos ?? {}).map((o) => o.nombre), ...pjs.flatMap((x) => x.inventario)].filter((n) => nombrada(n, false));
+  const venta = ARMADURAS_CATALOGO.map((x) => x.nombre).filter((n) => nombrada(n, true));
+  const vistos = new Set<string>(), out: string[] = [];
+  for (const n of [...suyos, ...venta]) {
+    const limpio = n.replace(/\s*\[O\d+\]/i, ""), k = norm(limpio);
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const l = pjs.map((x) => juicioDeArmadura(x, limpio)).filter(Boolean);
+    if (l.length) out.push(`- ${limpio} → ${l.join(" · ")}`);
+    if (out.length >= 4) break;
+  }
+  return out.length ? `¿A quién le sirve lo que nombran? (calculado por el motor: manda; si preguntan, contesta con estas cifras y no inventes otros costes ni ventajas; un PNJ que sepa del oficio lo dice en sus palabras)\n${out.join("\n")}` : "";
 }
 
 /** Para la ronda de continuación basta lo justo: qué eres, el formato, el catálogo y el estado de quien actúa y de lo que está en juego (las reglas ya se aplicaron y el motor valida cada acción). */

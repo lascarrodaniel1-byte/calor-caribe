@@ -1,0 +1,33 @@
+// Partida real: preguntaron si podían usar una capucha de trofeo y el DM, tras dos consultas, dijo «no tengo la regla».
+import { juicioDeArmadura } from "../../src/armadura_clase_base.js";
+import { juicioDePiezas, recorteRegla, textoResuelto } from "../../src/ahorro.js";
+import { nuevaPartida } from "../../src/estado.js";
+import { consultaDeEstado, ejecutar } from "../../src/navegador.js";
+let ok = 0, mal = 0;
+const t = (c: unknown, n: string, x?: unknown) => { if (c) ok++; else { mal++; console.log("FALLA", n, x ?? ""); } };
+const p = nuevaPartida();
+const at = { fue: 14, des: 14, con: 12, int: 10, sab: 10, car: 10 };
+const pj = (nombre: string, clase: string, inventario: string[], armadura?: string[]) => { p.personajes[nombre] = { nombre, clase, raza: "Humano", nivel: 2, atributos: at, inventario, armadura, condiciones: [], pv: 10, pv_max: 10, reglas_armadura: 1 } as never; return p.personajes[nombre]!; };
+const aldo = pj("Aldo", "Mercenario del Cuervo", ["Coraza de escamas", "Escudo"], ["escamas"]);
+const sil = pj("Sil", "Degollador", ["Armadura de cuero", "Daga"], ["cuero"]);
+const brun = pj("Brun", "Berserker de Ceniza", ["Hacha"]);
+const cap = "Capucha de trofeo de caza";
+t(/NO le cuenta, ni CA ni protección \(es ropa propia del Berserker/.test(juicioDeArmadura(aldo, cap)), "al Mercenario no le cuenta", juicioDeArmadura(aldo, cap));
+t(/le sirve; no cambia la CA; protección cabeza 0\/0\/0 → 3\/3\/2, cuello 0\/0\/0 → 3\/3\/2$/.test(juicioDeArmadura(brun, cap)), "al Berserker sí, con sus cifras", juicioDeArmadura(brun, cap));
+t(/CA de la armadura 13 → 14 .*torso 1\/1\/1 → 2\/2\/1/.test(juicioDeArmadura(sil, "Cuero tachonado")), "cuero tachonado frente a cuero", juicioDeArmadura(sil, "Cuero tachonado"));
+t(/pesada solo la lleva el Caballero/.test(juicioDeArmadura(aldo, "Cota de mallas")), "la pesada, no");
+t(/cabeza 0\/0\/0 → 8\/6\/2/.test(juicioDeArmadura(aldo, "Yelmo")) && /ya la lleva/.test(juicioDeArmadura(sil, "Armadura de cuero")) && juicioDeArmadura(sil, "Daga") === "", "yelmo, repetida y lo que no es armadura", juicioDeArmadura(aldo, "Yelmo"));
+t(/ya lleva escudo/.test(juicioDeArmadura(aldo, "Escudo")) && /\+2 a la CA/.test(juicioDeArmadura(sil, "Rodela")), "escudos");
+ejecutar("crear_objeto", { nombre: cap, apariencia: "cráneo y piel", verdad: "cráneo y piel (cabeza y cuello 3/3/2)", calidad: "normal", precio: 70 }, p);
+const j = juicioDePiezas(p, "Probarme la capucha y preguntarle al armero. Fuera de rol, ahora si dime.");
+t(/^- Capucha de trofeo de caza → Aldo .*NO le cuenta.* · Sil .*NO le cuenta.* · Brun .*le sirve/m.test(j), "nombrar la capucha basta", j);
+t(juicioDePiezas(p, "Abro la puerta y miro") === "" && /Cuero tachonado/.test(juicioDePiezas(p, "¿cuánto cuesta el cuero tachonado?")), "sin nombrar nada, nada; y vale el catálogo");
+const id = Object.keys(p.objetos)[0]!;
+t(/¿A quién le sirve\? Aldo/.test(ejecutar("examinar_objeto", { id }, p).contenido), "examinar_objeto también lo dice");
+// La consulta de equipo ya no pierde lo que se pregunta, y quien narra la recibe
+const eq = consultaDeEstado(p, "equipo")!;
+const res = textoResuelto([{ accion: "consultar_reglas", datos: { tema: "equipo" }, resultado: eq }], "probarme la capucha y preguntarle al armero");
+t(eq.length > 4000 && /Capucha de trofeo de caza \(cabeza y cuello 3\/3\/2\)/.test(res) && res.length < 4400, "la regla llega entera donde importa", res.length);
+t(recorteRegla("corta", 100, "x") === "corta" && recorteRegla("a".repeat(50) + "\n" + "b".repeat(50) + "\nel veneno mata", 100, "veneno").includes("el veneno mata"), "recorte por lo que se pregunta");
+console.log(`${ok} ok, ${mal} fallas`);
+if (mal) process.exit(1);

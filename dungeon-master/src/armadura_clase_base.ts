@@ -8,7 +8,7 @@
 //  · INTERRUPTOR POR PARTIDA: todo esto depende de `reglas_armadura` (Partida y Personaje). Una partida empezada antes NO lo trae y sigue con las reglas antiguas: sin él,
 //    armaduraPuesta devuelve lo mismo que armaduraDe y ninguna función de aquí cambia nada. `normalizarPartida` nunca lo activa; solo `nuevaPartida` lo pone.
 import { mermaFue } from "./fuerza_base.js";
-import { PIEZAS, armaduraDe, deducirPiezas } from "./armadura.js";
+import { PIEZAS, armaduraDe, deducirPiezas, proteccion } from "./armadura.js";
 import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
 import type { Personaje } from "./estado.js";
 import { nvl } from "./niveles.js";
@@ -244,3 +244,27 @@ export const REGLAS_ARMADURA_CLASE = `## Armadura por clase (reforma de armadura
 - Mercenario del Cuervo: armadura media y escudo (su kit: Armadura de escamas y escudo); la pesada no cuenta. Degollador: sigue sin furtivo con media o pesada, y la pesada no cuenta. Berserker: solo pieles y cuero (y sus pieles especiales); media y pesada no cuentan; conserva Defensa sin armadura (CA 10 + DES + CON, con escudo) y no pierde la furia por llevarlas. Flagelante: ninguna armadura ni escudo del catálogo; CA 10 + DES + SAB + 1 (sin tirada) y Cicatrices de la penitencia (protección física natural en todo el cuerpo: 2 hasta el nivel 8, 3 del 9 al 12, 4 desde el 13; no protegen de fuego, rayo ni magia; un golpe «al hueco» no las anula); +3 m de velocidad desde el nivel 4.
 - ARMADURAS ESPECIALES (solo cuentan en su clase; para las demás son ropa sin efecto; sin desventaja de Sigilo; no anulan la Defensa sin armadura y no suman CA, solo protección por región): Berserker: Pieles de ceniza (torso, abdomen y brazos 3/2/3), Capucha de trofeo de caza (cabeza y cuello 3/3/2), Calzas de cuero ceniciento (piernas 3/2/3). Flagelante: Hábito de penitente (cuerpo salvo cabeza 2/2/2), Vendajes de sangre (torso, abdomen y brazos 3/3/3), Cilicio de Haema (torso y abdomen 5/4/2). Cifras: corte/punta/contundente; se suman a las cicatrices (la mejor capa más la mitad de la segunda).
 - COSTES DE LA PESADA (Caballero): Cota de mallas y loriga: desventaja en Sigilo (salvo «silenciosa») y en Acrobacias y Juego de manos, +25 % de sed, vulnerable al daño eléctrico. Armadura de placas: desventaja en Sigilo y en TODAS las pruebas de DES y en las salvaciones de DES, +50 % de sed (con sed a las 8 h sin beber en vez de 12), vulnerable a eléctrico y trueno. FUE mínima 13 (mallas, loriga) o 15 (placas): con menos FUE, −3 m de velocidad. Armadura de escamas: desventaja en Sigilo (catálogo). Una resistencia en el mismo tipo (pararrayos, campanario, Anguila) anula la vulnerabilidad: daño normal. Se libera quitándose la armadura (quitar_objetos o armadura: []).`;
+
+
+// ---------------------------------------------------------------- «¿me sirve esta pieza?»
+const REGIONES = ["cabeza", "cuello", "torso", "abdomen", "brazos", "piernas"] as const;
+const cifras = (piezas: string[], r: (typeof REGIONES)[number]) => (["corte", "punta", "contundente"] as const).map((t) => proteccion(piezas, r, t).valor).join("/");
+/** Qué le pasa a este personaje si se pone esa pieza de armadura, calculado con las mismas funciones que usa el motor. "" si el objeto no es armadura ni escudo. */
+export function juicioDeArmadura(p: ParaArmadura & Pick<Personaje, "nombre">, item: string): string {
+  const quien = `${p.nombre} (${p.clase})`;
+  if (esEscudo(item)) return reglasArmaduraNuevas(p) && !puedeLlevarEscudo(p.clase) ? `${quien}: NO le cuenta (su clase no lleva escudo)` : p.inventario.some(esEscudo) ? `${quien}: ya lleva escudo; no se suman dos` : `${quien}: le sirve, +2 a la CA con el escudo en la mano`;
+  const nuevas = reglasArmaduraNuevas(p), piezas = deducirPiezas(item, nuevas);
+  if (!piezas.length) return "";
+  const no = nuevas ? piezas.map((k) => puedeLlevar(p.clase, k)).find((x) => !x.cuenta) : undefined;
+  if (no) return `${quien}: NO le cuenta, ni CA ni protección (${no.motivo})`;
+  const lleva = armaduraDe(p as Personaje).piezas;
+  if (piezas.every((k) => lleva.includes(k))) return `${quien}: ya la lleva o tiene una igual; no se suma dos veces`;
+  // Una armadura de cuerpo sustituye a la que lleva; el resto (yelmo, capucha, calzas, gambesón…) se pone además.
+  const base = (ks: string[]) => Math.max(0, ...ks.map((k) => { const b = baseDePieza(k, nuevas); return b ? caDeBase(b, mod(valor(p as Personaje, "des"))) : 0; }));
+  const deCuerpo = piezas.some((k) => baseDePieza(k, nuevas));
+  const luego = [...new Set([...(deCuerpo ? lleva.filter((k) => !baseDePieza(k, nuevas)) : lleva), ...piezas])];
+  const antes = armaduraPuesta(p).piezas, despues = armaduraPuesta({ ...p, armadura: luego }).piezas;
+  const cambia = REGIONES.filter((r) => cifras(antes, r) !== cifras(despues, r)).map((r) => `${r} ${cifras(antes, r)} → ${cifras(despues, r)}`);
+  const ca = deCuerpo ? `CA de la armadura ${base(antes) || "ninguna"} → ${base(despues)} (sin contar escudo ni mejoras del objeto; sustituye a la que lleva)` : "no cambia la CA";
+  return `${quien}: le sirve; ${ca}; protección ${cambia.join(", ") || "igual"}`;
+}

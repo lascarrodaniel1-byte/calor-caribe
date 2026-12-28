@@ -110,6 +110,7 @@ import { tragadoPor } from "./condiciones.js";
 import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
+import { juicioDeArmadura } from "./armadura_clase_base.js";
 import { actualizarTrama, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
@@ -1902,7 +1903,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         if (!o) throw new Error(`No hay ningún objeto ${e.id}.`);
         if (e.revelar) o.identificado = true;
         return {
-          contenido: `${o.nombre} (${o.calidad}, ${o.precio} po). Verdad: ${o.verdad}. ${o.identificado ? "Los jugadores lo conocen." : "Los jugadores solo conocen: " + o.apariencia}`,
+          contenido: `${o.nombre} (${o.calidad}, ${o.precio} po). Verdad: ${o.verdad}. ${o.identificado ? "Los jugadores lo conocen." : "Los jugadores solo conocen: " + o.apariencia}${((l) => (l.length ? `\n¿A quién le sirve? ${l.join(" · ")}` : ""))(Object.values(partida.personajes).map((x) => juicioDeArmadura(x, o.nombre)).filter(Boolean))}`,
           aviso: e.revelar ? `🔍 ${o.nombre}: ${o.verdad}` : null,
         };
       }

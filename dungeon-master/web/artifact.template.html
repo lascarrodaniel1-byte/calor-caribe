@@ -2209,7 +2209,7 @@
       const { base: ahoraBase } = estadoDe();
       return [
         { role: "user", content: A.sistemaContinuar(copia, esc) },
-        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), pesa, "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, true), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
+        { role: "user", content: [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoContinuar(ahoraBase), ...delTurno(), pesa, "# ACCIONES NUEVAS\n" + textoAcciones(acciones), A.textoResuelto(resueltos, esc.dicho), "Si falta alguna acción para terminar de resolver el turno, responde con otro JSON solo con lo que falte (sin repetir lo hecho); si no falta nada, {\"acciones\":[]}."].filter(Boolean).join("\n\n") },
       ];
     };
     let lote = msgs;
@@ -2246,7 +2246,7 @@
       const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
       const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
         frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
-        ...delTurno(), pesa, A.textoResuelto(resueltos), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : sinTirar().length ? A.textoSinTirar(sinTirar()) + "\nPídelo con <<motor>>." : ""].filter(Boolean).join("\n\n");
+        ...delTurno(), pesa, A.textoResuelto(resueltos, esc.dicho), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : sinTirar().length ? A.textoSinTirar(sinTirar()) + "\nPídelo con <<motor>>." : ""].filter(Boolean).join("\n\n");
       const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
       const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
       const n = A.leerNarracion(res.text);

@@ -6,7 +6,9 @@ import { faltaViajar } from "../../src/ahorro.ts";
 let ok = 0, mal = 0; const t = (c: boolean, m: string, x: unknown = "") => { console.log(c ? "ok   " : "FALLA", m, x); c ? ok++ : mal++; };
 const orilla = (p: { x: number; y: number }) => !esAgua(p.x, p.y) && [-8, 0, 8].some((a) => [-8, 0, 8].some((b) => esAgua(p.x + a, p.y + b)));
 /** Dentro del dibujo de Aldenmar. */
-const enAldenmar = (p: { x: number; y: number }) => ((p.x - 1155) / 142) ** 2 + ((p.y - 425) / 106) ** 2 <= 1.001;
+const elipse = (p: { x: number; y: number }) => ((p.x - 1155) / 142) ** 2 + ((p.y - 425) / 106) ** 2;
+// Margen de redondeo solo para lo que debe estar dentro: a un píxel por fuera del borde ya es «fuera».
+const enAldenmar = (p: { x: number; y: number }) => elipse(p) <= 1.001, fueraDeAldenmar = (p: { x: number; y: number }) => elipse(p) > 1;
 const aqui = (m: EstadoMapa) => m.lugares[m.posicion!];
 const VECES = 25;
 
@@ -28,7 +30,7 @@ for (let i = 0; i < VECES; i++) {
   const secos = Object.values(m.lugares).filter((l) => /Lonja|Salazón|Muelle/.test(l.nombre) && !orilla(l));
   const fuera = ["Afueras de Aldenmar", "Granja al norte de Aldenmar", "Camino del sur", "Molino quemado", "Bosque de los Ahorcados", "Vado Hueco"];
   const quietos: string[] = [];
-  for (const nombre of fuera) { moverGrupo(m, { nombre, region: "Aldenmar", tipo: nombre === "Vado Hueco" ? "aldea" : undefined, ...(i % 2 ? { direccion: "S", distancia: "pegado" } : {}) }); if (aqui(m).nombre !== nombre || aqui(m).ciudad || enAldenmar(aqui(m)) || esAgua(aqui(m).x, aqui(m).y)) quietos.push(nombre); }
+  for (const nombre of fuera) { moverGrupo(m, { nombre, region: "Aldenmar", tipo: nombre === "Vado Hueco" ? "aldea" : undefined, ...(i % 2 ? { direccion: "S", distancia: "pegado" } : {}) }); if (aqui(m).nombre !== nombre || aqui(m).ciudad || !fueraDeAldenmar(aqui(m)) || esAgua(aqui(m).x, aqui(m).y)) quietos.push(nombre); }
   if (i === 0 || malos.length || secos.length || quietos.length) t(!malos.length && !secos.length && !quietos.length, "lo de la ciudad, dentro; muelles, lonja y salazón en la orilla; lo de fuera, fuera", [malos, secos, quietos].map((x) => JSON.stringify(x)).join(" "));
 }
 {
