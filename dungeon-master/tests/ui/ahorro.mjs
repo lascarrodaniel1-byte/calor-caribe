@@ -99,8 +99,8 @@ t(!r.sec.some((x) => x.tipo === "repaso"), "sin pistas, sin repaso", r.sec.map((
 // Un viaje mandado: las horas las pone el mapa y el motor lo acepta con la frase del jugador (sin ella, un salto de 6 h o más se rechaza)
 const conMapa = JSON.parse(JSON.stringify(partida));
 conMapa.reloj ??= { segundos: 115200 };
-const sitio = (id, nombre, y) => ({ id, nombre, region: "Aldenmar", tipo: "aldea", x: 500, y });
-conMapa.mapa = { ...(conMapa.mapa || {}), rastro: ["L1"], posicion: "L1", ruta: undefined, lugares: { L1: sitio("L1", "Molino de Harnsel", 400), L2: sitio("L2", "Vado Hueco", 434) } };
+const sitio = (id, nombre, y) => ({ id, nombre, region: "Aldenmar", tipo: "aldea", x: 1060, y });
+conMapa.mapa = { ...(conMapa.mapa || {}), rastro: ["L1"], posicion: "L1", ruta: undefined, lugares: { L1: sitio("L1", "Molino de Harnsel", 560), L2: sitio("L2", "Vado Hueco", 594) } };
 r = await turno({ base: conMapa, accion: "Salimos ahora mismo hacia el Vado.", decisiones: ['{"acciones":[{"accion":"viajar","datos":{"horas":0.5,"ritmo":"normal","terreno":"camino"}},{"accion":"ubicacion","datos":{"lugar":"Vado Hueco"}}]}'] });
 const horas = (r.estado.partida.reloj.segundos - conMapa.reloj.segundos) / 3600;
 t(horas >= 7 && horas < 8 && r.estado.partida.mapa.posicion === "L2", "el viaje dura lo que dice el mapa y el grupo llega", `${horas.toFixed(2)} h ${r.estado.partida.mapa.posicion}`);
