@@ -369,6 +369,37 @@ const enLaIniciativa = (orden: EntradaCombate[], jugador: string) => orden.some(
 /** ¿Queda algún rival (criatura o PNJ hostil en pie)? Un combate sin rivales no ata a la mesa: rige la rotación normal. */
 const hayRivales = (orden: EntradaCombate[]) => orden.some((e) => e.tipo === "enemigo" || (e.tipo === "pnj" && !e.aliado));
 
+/** El combate sigue abierto pero ya no queda nadie contra quien pelear: había rivales y todos cayeron. Con un personaje a 0 PV sigue abierto (le faltan sus salvaciones). */
+export function combateResuelto(partida: Partida): boolean {
+  const c = partida.combate;
+  if (!c || Object.values(partida.personajes).some((p) => p.pv <= 0 && !p.condiciones.includes("muerto") && c.orden.some((o) => igual(o.nombre, p.nombre)))) return false;
+  let caidos = partida.px_pendiente?.bajas.length ?? 0; // la criatura que cae sale de la iniciativa: queda anotada su experiencia por repartir
+  for (const o of c.orden) {
+    let x: Combatiente;
+    try { x = localizar(partida, o.nombre, true); } catch { continue; }
+    if (x.tipo === "pj" || (x.tipo === "pnj" && x.n.aliado)) continue;
+    if ((x.tipo === "criatura" ? x.j.pv : x.n.pv ?? 1) > 0) return false;
+    caidos++;
+  }
+  return caidos > 0;
+}
+
+/**
+ * El combate acaba de empezar en este turno: abre el primer jugador de la iniciativa, no el siguiente de la rueda.
+ * (Pasó en una partida real: el DM anunció «abres tú» a quien ganó la iniciativa y la página dio la palabra a otro.)
+ * Si quien actuaba ya gastó su ataque al empezarlo, se sigue desde él. Null = no hay a quién dársela (rige la rotación normal).
+ */
+export function abrirCombate(js: Jugador[], actual: Jugador, ahora: number, conProgramada: ReadonlySet<string> | undefined, partida: Partida, presentes: string[], controles: Controles = {}): PasoMesa | null {
+  const c = partida.combate;
+  const A = c ? ordenDeCombate(partida, presentes, controles, c.ronda) : [];
+  if (!c || !hayRivales(A)) return null;
+  const suyo = A.find((e) => !!e.jugador && sinTildes(e.jugador) === sinTildes(actual.nombre));
+  if (suyo && (c.turnos?.[suyo.nombre]?.ataques ?? 0) > 0) return pasarPalabra(js, actual, ahora, conProgramada, partida, presentes, controles, suyo.nombre);
+  const primero = A.find((e) => !!e.jugador && !e.tocaAlDM);
+  const jugador = primero && js.find((j) => sinTildes(j.nombre) === sinTildes(primero.jugador!));
+  return jugador ? { jugador, entrada: primero.nombre, nuevaRonda: false, combate: null } : null;
+}
+
 export interface PasoMesa {
   jugador: Jugador;
   /** Con qué entrada de la iniciativa actúa (solo si le da la palabra la iniciativa). */

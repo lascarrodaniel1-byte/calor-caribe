@@ -291,8 +291,8 @@ export function ajustarAtaque(partida: Partida, d: { atacante: string; arma?: st
       const mAttr = mod(valor(p, attr));
       if (mAttr > 0) {
         const flat = sueltos(d.dano);
-        res.dano = conSueltos(d.dano, flat - mAttr);
-        notas.push(`Segunda arma: no suma su modificador (${mAttr > 0 ? "+" : ""}${mAttr}) al daño (daño ${res.dano}).`);
+        if (flat >= mAttr) res.dano = conSueltos(d.dano, flat - mAttr); // si el DM ya mandó «1d4» sin el modificador, no se resta otra vez
+        notas.push(`Segunda arma: no suma su modificador (${mAttr > 0 ? "+" : ""}${mAttr}) al daño (daño ${res.dano ?? d.dano}).`);
       } else notas.push("Segunda arma: su modificador es negativo, así que sí se resta.");
     } else notas.push("Segunda arma: con el estilo de lucha con dos armas, sí suma su modificador al daño.");
   } else if (enCombate && !d.reaccion && !d.a_distancia && props?.ligera && t) {

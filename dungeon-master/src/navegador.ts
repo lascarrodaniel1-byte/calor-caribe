@@ -17,7 +17,7 @@ import { sustentoVisible, textoSustento } from "./sustento.js";
 import { textoTrampas } from "./trampas.js";
 import { textoSal } from "./sal.js";
 import { textoGuaridas } from "./guarida.js";
-import { CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, claveDeTirada, clavePrueba, pistasDeRepaso, promptNarrar, promptRepaso, rechazoDeRepaso, textoSucesos } from "./repaso.js";
+import { CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, claveDeTirada, clavePrueba, pistasDeRepaso, promptNarrar, promptRepaso, rechazoDeRepaso, relojYaMovido, textoSucesos } from "./repaso.js";
 import { textoIdiomas } from "./idiomas.js";
 import { textoEnfermedades } from "./enfermedades.js";
 import { textoAgua } from "./agua.js";
@@ -307,7 +307,7 @@ export function estadoParaRepaso(p: Partida, foco?: string, sinFicha?: string[],
 export { ahorro, clima, linea };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
-export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, claveDeTirada, clavePrueba, CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };
+export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, relojYaMovido, claveDeTirada, clavePrueba, CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };
 /** ¿Hay artes marciales en juego? Algún personaje con estilo (o Flagelante) o una criatura en escena que los domina. */
 export function hayArtes(p: Partida): boolean {
   return Object.values(p.personajes ?? {}).some((x) => artesDe(x).length > 0) ||

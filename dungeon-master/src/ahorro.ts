@@ -924,8 +924,8 @@ export const YA_NARRA = "# ESCRIBE YA EL RELATO\nNo puedes pedir más acciones: 
 
 // ---------------------------------------------------------------- repaso mínimo
 
-/** Solo las pistas que casi nunca son falsa alarma: reloj, botín sin aplicar, dinero con cifra, heridas y PNJ con nombre sin registrar. */
-export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre)/.test(x));
+/** Solo las pistas que casi nunca son falsa alarma: viaje sin cerrar, trama parada, hemorragia atendida, reloj, botín sin aplicar, dinero con cifra, heridas y PNJ con nombre sin registrar. */
+export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre|El viaje a «|La trama lleva |.+ sigue con hemorragia)/.test(x));
 
 export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: string; llamadas: string[]; pistas: string[] }): string {
   const fichas = Object.values(p.personajes ?? {}).map((x) => `- ${x.nombre} (${x.jugador ?? "?"}): PV ${x.pv}/${x.pv_max}, ${x.oro} po, condiciones: ${x.condiciones.join(", ") || "ninguna"}; inventario: ${x.inventario.join(", ")}`).join("\n");

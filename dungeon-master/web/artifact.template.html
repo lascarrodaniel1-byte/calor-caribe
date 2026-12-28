@@ -1046,6 +1046,7 @@
   let estadoListo = false;  // ya se leyó la partida una vez (hasta entonces no se da nada por caducado)
   // Mis usos de Claude se agotaron (hasta cuándo, en mi reloj): mientras tanto narran los demás.
   let sinUsos = 0;
+  let avisadoUsos = false; // ya dije que se acabaron: los reintentos no repiten el aviso
   const agotado = () => sinUsos > Date.now();
   // «Narrar con mis usos»: cada cual se ofrece solo a sí mismo, y dura lo que dure esta pestaña (una recarga lo conserva; cerrar, no).
   let voluntarioDesde = 0;
@@ -2314,9 +2315,11 @@
   async function compactarDiario() {
     try {
       const m = await db.doc("mesa/memoria").get();
+      // Sin documento, la partida es nueva: lo que esta pestaña recuerde es de la aventura anterior y no debe colarse en ella.
       if (m.exists) aplicarMemoria(m.data());
+      else { const e = await db.doc("mesa/estado").get(); aplicarMemoria(e.exists && hayMemoria(e.data()) ? e.data() : {}); }
       const snap = await db.collection("turnos").where("ts", ">", compactadoHasta).orderBy("ts").get();
-      const pendientes = snap.docs.map((d) => d.data());
+      const pendientes = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
       if (pendientes.length <= TURNOS_SIN_COMPACTAR) return;
       const lote = pendientes.slice(0, pendientes.length - TURNOS_QUE_QUEDAN);
       const prompt =
@@ -2346,7 +2349,8 @@
       await fundirDetalles();
       compactadoHasta = lote[lote.length - 1].ts;
       // Si mientras tanto se reinició la partida, esta memoria es de la aventura anterior: no se guarda.
-      if (!(await db.doc("mesa/estado").get().then((x) => x.exists, () => true))) { aplicarMemoria({}); pintarDiario(); return; }
+      // (Con el estado no basta: la partida nueva puede tener ya el suyo; el turno resumido, en cambio, se borró con la vieja.)
+      if (!(await db.doc("turnos/" + lote[lote.length - 1]._id).get().then((x) => x.exists, () => true))) { aplicarMemoria({}); pintarDiario(); return; }
       await db.doc("mesa/memoria").set({ diario, anales, detalles, compactado_hasta: compactadoHasta }).catch(() => {});
       pintarDiario();
     } catch {
@@ -2743,6 +2747,7 @@
         if (!cola.length) break;
         const ok = await narrar(ref, cola);
         if (ok === false || ok === "vacio") break;
+        avisadoUsos = false;
         if (sinUsos) { sinUsos = 0; registrarme(); } // narré bien: mis usos vuelven a estar disponibles
       }
     } finally {
@@ -2924,6 +2929,8 @@
             cronicaNueva = String(datos?.texto ?? "").slice(0, 3200); // las instrucciones piden < 2500
             return { accion, resultado: "Crónica actualizada." };
           }
+          const yaPaso = enRegistro || enRepaso ? V.relojYaMovido(copia, String(accion), relojAntes) : null;
+          if (yaPaso) return { accion, resultado: yaPaso };
           if (repasoCerrado) return { accion, resultado: "El repaso ya terminó: no se registra nada más.", error: true };
           // El repaso solo registra: ni tiradas, ni ataques, ni daño (volvería a tirar lo que el DM ya tiró).
           const noRepaso = enRepaso ? V.rechazoDeRepaso(String(accion), datos) : null;
@@ -2943,6 +2950,11 @@
           if (claveT && !r.error) tiradasHechas.set(claveT, r.contenido);
           if (previaP && !r.error) { const i = avisos.indexOf(previaP.aviso); if (i >= 0) avisos.splice(i, 1); if (r.aviso) r.aviso += " (misma tirada, con la ficha corregida)"; } // en pantalla queda solo la buena
           if (!r.error && V.CORRIGEN_PRUEBA.includes(String(accion))) { for (const x of pruebasHechas.values()) x.vieja = true; for (const k of tiradasHechas.keys()) if (k.startsWith("prueba|")) tiradasHechas.delete(k); }
+          // El combate empieza en este turno: se le dice al DM a quién le pasa la palabra la página (quien abre por iniciativa).
+          if (accion === "iniciativa" && !r.error && !combateAntes && actuanteJ && siguienteJ) {
+            const abre = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles);
+            if (abre) r.contenido += `\nLa palabra pasa a ${abre.jugador.nombre} (${abre.entrada}), que abre por iniciativa: termina el relato dándosela.`;
+          }
           if (accion === "ubicacion" || accion === "tiempo" || accion === "clima") pintarMapa(copia);
           if (accion === "trama") pintarObjetivo(copia);
           if (r.aviso) {
@@ -3071,6 +3083,11 @@
       for (const t of V.tiempoDeTurno(copia, relojAntes, { enCombate: !!(combateAntes || copia.combate), creando: creandoAntes })) avisos.push({ pos: texto.length, texto: t });
       V.regentes.contarTurno(copia);
       V.narrativa.contarTurno(copia); // los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse
+      // Cayó el último rival y el DM no cerró el combate: lo cierra el programa (experiencia y estados que caducan), sin que nadie tenga que pedirlo.
+      if (T.combateResuelto(copia)) {
+        const fin = V.ejecutar("terminar_combate", {}, copia);
+        if (!fin.error) avisos.push({ pos: texto.length, texto: `⚔ Fin del combate: no queda ningún rival en pie.${fin.aviso ? "\n" + fin.aviso : ""}` });
+      }
       // Cierre de la ronda de iniciativa: el programa avanza el asalto (una vez; si el DM ya lo hizo, o el combate acabó o es otro, no se toca).
       if (infoTurno?.combate?.cierraAsalto && combateAntes && copia.combate === combateAntes) {
         const cierre = V.cerrarAsalto(copia, asaltoAntes);
@@ -3081,6 +3098,11 @@
       if (combateAntes && !copia.combate && actuanteJ && siguienteJ) {
         const p2 = T.pasarPalabra(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles);
         if (p2) siguienteJ = { jugador: p2.jugador, nuevaRonda: p2.nuevaRonda, entrada: "" };
+      }
+      // El combate empezó en este turno: abre quien ganó la iniciativa, no el siguiente de la rueda.
+      if (!combateAntes && copia.combate && actuanteJ && siguienteJ) {
+        const p3 = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles);
+        if (p3) siguienteJ = { jugador: p3.jugador, nuevaRonda: false, entrada: p3.entrada || "" };
       }
       const { historial, ...sinHistorial } = copia;
       // Mientras el personaje de quien actúa no esté completo (guardado), el turno no pasa: sigue creándolo.
@@ -3145,17 +3167,22 @@
         return "reintentar";
       }
       if (e?.code === "lease_perdido") {
+        registrarError("dm", "otra página tomó el turno de narrador: este intento se descarta", e);
         privados.push("Otro jugador tomó el turno de narrador mientras el DM respondía: este turno se descarta para no mezclar versiones. Tus acciones siguen en cola.");
         pintar();
         return false;
       }
       if (ERRORES_DE_USOS[e?.code]) {
+        const primera = !avisadoUsos;
+        avisadoUsos = true;
         sinUsos = Date.now() + ERRORES_DE_USOS[e.code];
+        reintentoPendiente = true; // al pasar la espera se reintenta sola: antes la acción se quedaba en cola hasta pulsar el botón
+        registrarError("dm", "sin usos de Claude: la acción espera en cola", e);
         registrarme(); // los demás lo ven y se reparten el trabajo
         const otros = jugadores.filter((j) => j.id !== miId && T.activo(j, ahora()) && !j.sinUsos);
-        privados.push(otros.length
+        if (primera || otros.length) privados.push(otros.length
           ? `A tu cuenta se le acabaron los usos de Claude: ${otros.map((j) => j.nombre).join(", ")} narrará${otros.length > 1 ? "n" : ""} tus acciones. Tus acciones siguen en cola.`
-          : (MENSAJES_ERROR[e.code] + " Ahora mismo no hay otro jugador conectado que pueda narrar."));
+          : (MENSAJES_ERROR[e.code] + " Ahora mismo no hay otro jugador conectado que pueda narrar. Tu acción sigue en cola: con la página abierta se reintenta sola, o pulsa «Que el DM responda»."));
         return false;
       }
       if (cortadoPor === "sin_respuesta") { registrarError("dm", "el DM no respondió en 3 minutos (turno cortado)", e); privados.push("El DM no respondió en 3 minutos y se cortó. Las acciones siguen en cola: pulsa «Que el DM responda» para reintentar."); return false; }

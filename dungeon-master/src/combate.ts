@@ -27,7 +27,7 @@ import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js"
 import { bonoVoto, ecoVoto } from "./votos_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
-import { esDegollador, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
+import { armaduraBloqueaFurtivo, esDegollador, furtivoDados, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "./flagelante_base.js";
 import { dolorTambaleo, golpeDragon, menteAstral } from "./subclases_flagelante_base.js";
@@ -211,6 +211,10 @@ export interface PnjCombate {
 
 /** Lo que cada combatiente ha hecho este asalto (acciones de combate y reacción). */
 export interface EstadoTurno {
+  /** Ya sumó su ataque furtivo este asalto (una vez por asalto). */
+  furtivo?: boolean;
+  /** A quién golpeó cuerpo a cuerpo por última vez: sin plano, dice quién está trabado con quién. No caduca con el asalto. */
+  frente?: string;
   /** Puerta dimensional: metros extra para el próximo movimiento. */
   salto?: number;
   /** Ya atacó este asalto con un arma ligera (habilita el ataque de la mano secundaria). */
@@ -538,7 +542,7 @@ export function siguienteAsalto(partida: Partida): string {
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
   // Retirarse y correr solo valen en el turno propio: si no, quien mueve antes de actuar seguiría «retirado».
   for (const t of Object.values(c.turnos ?? {})) { delete t.retirada; delete t.corrio; }
-  for (const t of Object.values(c.turnos ?? {})) { delete t.salto; delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
+  for (const t of Object.values(c.turnos ?? {})) { delete t.furtivo; delete t.salto; delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -824,6 +828,8 @@ export interface DatosAtaque {
   en_cubierta?: boolean;
   /** Golpe demoledor (dote): con arma pesada, −5 al ataque y +10 al daño. */
   golpe_demoledor?: boolean;
+  /** El daño ya trae los dados del ataque furtivo (la presa estudiada los pone antes). */
+  con_furtivo?: boolean;
   /** No es la acción de Atacar (un rayo de la Descarga sobrenatural): no cuenta para el Ataque adicional. */
   sin_contar?: boolean;
   /** Berserker: false = no ataca con temeridad (por defecto lo hace solo, con ventaja pero dándola a los enemigos). */
@@ -1003,6 +1009,32 @@ function aliadosJuntoA(partida: Partida, c: Combatiente, de: Combatiente): Comba
   }
   return out;
 }
+
+/** Ataque furtivo del Degollador fuera de la presa estudiada: arma sutil o a distancia, con ventaja, o con un aliado pegado al objetivo y sin desventaja.
+ *  Devuelve los dados que suma y por qué, o null. Si el DM ya los puso en el daño (más de un dado), no se suman otra vez. */
+function furtivoDe(partida: Partida, d: DatosAtaque, at: Combatiente, ob: Combatiente, modo: Modo, distancia: boolean): { dados: string; por: string } | null {
+  if (at.tipo !== "pj" || !esDegollador(at.p) || modo === "desventaja" || selloDe(at.p.sellos, "Ataque furtivo") || armaduraBloqueaFurtivo(at.p)) return null;
+  const arma = d.arma ?? at.p.manos?.principal ?? "";
+  if (/cerbatana/i.test(arma) || (!distancia && !propiedades(arma)?.sutil)) return null;
+  if (partida.combate && turnoDe(partida, at.nombre).furtivo) return null;
+  const aliado = modo === "ventaja" ? undefined : trabadoCon(partida, at, ob);
+  if (modo !== "ventaja" && !aliado) return null;
+  return { dados: `${furtivoDados(at.p.nivel)}d6`, por: aliado ? `${aliado} lo tiene ocupado` : "ataca con ventaja" };
+}
+/** Un aliado pegado al objetivo: por el plano y, si falta alguno en él, por quién golpeó a quién. */
+function trabadoCon(partida: Partida, at: Combatiente, ob: Combatiente): string | undefined {
+  const cerca = aliadosJuntoA(partida, at, ob).find((x) => !efectos(condsDe(x)).incapacitado);
+  if (cerca) return cerca.nombre;
+  const frente = (n: string) => partida.combate?.turnos?.[n]?.frente ?? "";
+  for (const o of partida.combate?.orden ?? []) {
+    if (igual(o.nombre, at.nombre) || igual(o.nombre, ob.nombre)) continue;
+    let x: Combatiente; try { x = localizar(partida, o.nombre, true); } catch { continue; }
+    if (ladoDe(x) !== ladoDe(at) || !estaVivo(x) || efectos(condsDe(x)).incapacitado || distanciaPlano(partida, x.nombre, ob.nombre)) continue;
+    if (igual(frente(x.nombre), ob.nombre) || igual(frente(ob.nombre), x.nombre)) return x.nombre;
+  }
+  return undefined;
+}
+const dadosEn = (dano: string) => [...dano.matchAll(/(\d*)d\d+/gi)].reduce((s, m) => s + Number(m[1] || 1), 0);
 
 const LUZ = /antorcha|linterna|farol|l[aá]mpara|\bvela\b/i;
 const activoPJ = (p: Personaje) => p.pv > 0 && !p.condiciones.includes("muerto") && !p.condiciones.includes("inconsciente");
@@ -1371,6 +1403,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     else if (d.reaccion) { tAt.reaccionAtaques = (tAt.reaccionAtaques ?? 0) + 1; tAt.reaccion = true; }
     else tAt.ataques = (tAt.ataques ?? 0) + 1;
   }
+  if (combate && !distancia) tAt.frente = ob.nombre;
   if (d.adicional_racial && combate) tAt.adicional = d.adicional_racial; // el Golpe de cola gasta la acción adicional del asalto (acierte o no)
   // Embestida (Pez espada): el PRIMER ataque cuerpo a cuerpo del asalto (acierte o no) gasta la oportunidad; si hubo carrera recta de 6 m, +1d6 al daño.
   let embestida = "", embestidaNota = "";
@@ -1453,6 +1486,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   let dano = 0;
   let muerto: string | undefined;
   let danoVisible = 0; // lo que enseña la tirada de daño antes de armadura y resistencias (para marcar «→ N» si cambia)
+  let furtivoAviso = ""; // «🗡 Ataque furtivo: +1d6 (…)», también en la pantalla de los jugadores
   let avisoEstado = ""; // el estado que deja un golpe elemental (🔥 quemado…)
   let danoTirado = ""; // la tirada de daño tal como la ve la mesa en el aviso («1d8[6]+3 = 9 perforante»)
   if (d.dano && (resultado === "impacto" || resultado === "critico" || resultado === "roce")) {
@@ -1487,6 +1521,15 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       presaStr += x.dano; lineas.push(...x.lineas);
       if (x.unaVez) tAt.presa = true;
       if (d.castigo) { castigoStr = "+2d8"; (at as { n: PnjCombate }).n.ficha!.usos.castigo -= 1; lineas.push("☀ Castigo: +2d8 de daño radiante."); }
+    }
+    // Ataque furtivo (Degollador): lo suma el programa, una vez por asalto y solo si el golpe entra.
+    if (d.con_furtivo) { if (combate) tAt.furtivo = true; }
+    else {
+      const f = furtivoDe(partida, d, at, ob, modo, distancia);
+      if (f) {
+        if (combate) tAt.furtivo = true;
+        if (dadosEn(d.dano) < 2) { presaStr += `+${f.dados}`; furtivoAviso = `🗡 Ataque furtivo: +${f.dados} (${f.por}).`; lineas.push(furtivoAviso); }
+      }
     }
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
@@ -1824,7 +1867,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const etiquetaRes = resultado === "critico" ? `¡crítico! (${natural} natural)` : resultado === "torpeza" ? `torpeza (${natural} natural)` : resultado;
   const tiradaAviso = `🎲 ${d20}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`} → ${etiquetaRes}`;
   const danoAviso = dano ? ` · daño ${danoTirado}${dano !== danoVisible ? ` → ${dano} efectivos` : ""}` : d.dano && (resultado === "impacto" || resultado === "critico") ? ` · daño ${danoTirado}, la armadura aguanta` : "";
-  let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}`;
+  let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}${furtivoAviso ? `\n${furtivoAviso}` : ""}`;
   // La furia deja marcas de Ceniza —permanentes— en todo el que hiere (una por individuo y furia); si el herido es otro
   // personaje, el propio Berserker carga también con una.
   if (at.tipo === "pj" && at.p.furia?.activa && dano > 0 && ob.nombre !== at.nombre) {

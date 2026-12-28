@@ -82,7 +82,7 @@ export function aplicarPresa(partida: Partida, e: DatosAtaque): { e: DatosAtaque
   const presa = p.presa;
   presa.usada = true;
   return {
-    e: { ...e, ventaja: true, dano: e.dano && !selloDe(p.sellos, "Ataque furtivo") ? `${e.dano}+${dados}d6` : e.dano },
+    e: { ...e, ventaja: true, con_furtivo: true, dano: e.dano && !selloDe(p.sellos, "Ataque furtivo") ? `${e.dano}+${dados}d6` : e.dano },
     nota: `🎯 Presa estudiada: ${p.nombre} golpea a ${presa.objetivo} sabiendo por dónde entrarle — ventaja${e.dano && !selloDe(p.sellos, "Ataque furtivo") ? ` y ataque furtivo (+${dados}d6)` : ""}.`,
     confirmar: () => {},
     deshacer: () => { presa.usada = false; },

@@ -89,9 +89,36 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
     pistas.push("Alguien sale herido, envenenado o inconsciente y no registraste heridas, hemorragia ni condiciones (anotar_herida / condicion «hemorragia»).");
   if (/\b(promete|prometen|jura|juran|acuerdan|se compromete|queda en|te debe|le debe|deuda|trato hecho)\b/i.test(t) && !usa("anotar_mundo", "pnj", "trama"))
     pistas.push("Hay una promesa, una deuda o un trato en la escena que no está anotado: anotar_mundo o la trama (para que no se olvide).");
+  pistas.push(...pistasDeAtraso(partida, t, d.llamadas));
   for (const x of fugasDeSaber(partida, t)) pistas.push(`La narración parece soltar un secreto de «${x.nombre}» que el mundo aún no sabe: si ya es público (lo contó un testigo, lo publicaron los jugadores) regístralo con saber {accion: revelar, tema: «${x.nombre}»}; si fue un desliz, que ningún PNJ lo repita.`);
   return pistas;
 }
+
+const PALABRA_VACIA = /^(casa|calle|camino|puerta|torre|gran|vieja|viejo|nueva|nuevo|sobre|entre|desde|hacia)$/;
+/** Cada cuántos turnos sin avance se pide poner al día la trama. */
+const TURNOS_TRAMA = 5;
+/** Lo que se queda viejo en silencio: un viaje sin cerrar al llegar, la trama parada y una hemorragia que ya atienden. */
+function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): string[] {
+  const usa = (n: string) => llamadas.includes(n), out: string[] = [], t = norm(texto);
+  const destino = partida.mapa?.ruta && partida.mapa.lugares[partida.mapa.ruta.hasta];
+  if (destino && !usa("ubicacion") && !usa("viajar")) {
+    const claves = norm(destino.nombre).split(/[^a-zñ]+/).filter((x) => x.length > 4 && !PALABRA_VACIA.test(x));
+    if (claves.some((x) => t.includes(x)) && /\b(llega\w*|entra\w*|cruza\w*|alcanza\w*|dentro|patio|verja|porton|umbral|ante (la|el))\b/.test(t))
+      out.push(`El viaje a «${destino.nombre}» sigue abierto en el mapa: si el grupo ya ha llegado, ubicacion {lugar: «${destino.nombre}»} sin viajando_hacia; si aún va de camino, nada.`);
+  }
+  const tr = partida.trama;
+  const parados = (tr?.sin_avance ?? 0) + 1;
+  if (tr && (tr.objetivo || tr.situacion) && parados >= TURNOS_TRAMA && parados % TURNOS_TRAMA === 0 && !usa("trama"))
+    out.push(`La trama lleva ${parados} turnos sin tocarse. Dice: objetivo «${tr.objetivo}»${tr.paso ? `; próximo paso «${tr.paso}»` : ""}${tr.situacion ? `; situación «${tr.situacion}»` : ""}. Si ya no es cierto, trama {objetivo?, proximo_paso?, situacion?} con lo de ahora; si sigue igual, nada.`);
+  if (!usa("detener_hemorragia") && /\b(cirujan|sanador|curander|medic[oa]|venda|sutur|cose|tapona|torniquete|cauteriz)/.test(t))
+    for (const p of Object.values(partida.personajes)) if (p.condiciones.some((c) => /^hemorragia/i.test(c)))
+      out.push(`${p.nombre} sigue con hemorragia y la narración cuenta que lo atienden: si ya le han cortado la sangre, detener_hemorragia {paciente: «${p.nombre}», sanador: quien lo atiende, metodo: «medicina», bono_medicina: 5 si es cirujano}; si solo empiezan, nada.`);
+  return out;
+}
+
+/** El reloj avanza una sola vez por turno en los registros de después de narrar (el DM lo sumaba al decidir y otra vez al contarlo). */
+export const relojYaMovido = (partida: Partida, accion: string, antes?: number): string | null =>
+  accion === "tiempo" && antes !== undefined && partida.reloj && partida.reloj.segundos !== antes ? `El reloj ya avanzó en este turno (${textoReloj(partida.reloj)}): no se suma otra vez.` : null;
 
 // ---- Defensas contra la «doble tirada» (una acción de un jugador que enseña dos tiradas 🎲/⚔ en pantalla)
 
