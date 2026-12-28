@@ -3063,7 +3063,7 @@
           const antesRepaso = llamadasTurno.length;
           enRepaso = true;
           if (conAhorro) {
-            const pedido = V.ahorro.promptRepasoMinimo(copia, { acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas });
+            const pedido = V.ahorro.promptRepasoMinimo(copia, { acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, diario: memoriaAhorro().diario });
             const rr = await conCorte(sample(pedido, { modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
             consumo.llamadas++; consumo.entrada += pedido.length;
             const d = V.ahorro.leerDecision(rr.text);

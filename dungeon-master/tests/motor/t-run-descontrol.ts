@@ -108,5 +108,22 @@ const golpe = (hacer: () => Partida, d: object, previo?: (p: Partida) => void) =
   p.personajes["Sil"]!.condiciones.push("hemorragia");
   t(/Sil sigue con hemorragia/.test(pis("El cirujano le venda el muslo a Sil.")) && !/hemorragia/.test(pis("Sil mira el mar.")), "la atienden y sigue sangrando: avisa", pis("El cirujano le venda el muslo a Sil."));
 }
+// 6. Una historia en marcha sin ningún arco (89 turnos en partida real)
+{
+  const p = mesa(); haz(p, "terminar_combate", {});
+  const pis = (texto = "Hablan.") => pistasFuertes(pistasDeRepaso(p, { texto, llamadas: [] })).filter((x) => /ningún arco/.test(x)).join("\n");
+  p.trama = { ...p.trama!, arcos: [], hilos: [], objetivo: "Recuperar los toneles", situacion: "El carro sale de la salazón con la carga", amenaza: "" };
+  p.secuencia = { ...(p.secuencia ?? {}), pasos: [], pendientes: [], total: 89 } as never; t(pis() === "", "no se pide en cada turno");
+  p.secuencia!.total = 90; t(/ábrelo ahora/.test(pis()) && /, amenaza\}/.test(pis()), "se pide el arco, y la amenaza si falta", pis());
+  p.reglas_ataduras = 1 as never; t(/ata: \[\{pj, tipo: suyo/.test(pis()) && /Aldo/.test(pis()), "con ataduras, dice a quién atar", pis());
+  haz(p, "trama", { abrir_arco: "El carro sin enseña", premisa: "Se llevan cautivos en toneles", quien: "El comprador de la salazón", quiere: "sacar la carga antes de la noche", porque: "dinero: cobra por cabeza", si_nadie_lo_frena: "los cautivos se venden y nadie vuelve a verlos", amenaza: "El comprador carga el carro y lo saca de la ciudad esta noche", ata: [{ pj: "Aldo", tipo: "deuda", pierde: "su palabra dada a su hermano Ivo de volver por él" }] });
+  t(p.trama.arcos!.length === 1 && pis() === "", "abierto el arco, deja de pedirse");
+  const fuertes = (llamadas: string[] = []) => pistasFuertes(pistasDeRepaso(p, { texto: "Hablan.", llamadas })).filter((x) => /^El arco «/.test(x)).join("\n");
+  const a = p.trama.arcos![0]; t(fuertes() === "", "arco recién abierto: sin prisa");
+  a.turnos_fase = 3; t(/fase: nudo/.test(fuertes()) && fuertes(["trama"]) === "", "tres turnos en el inicio: ¿ya hay nudo?", fuertes());
+  a.turnos_fase = 4; t(fuertes() === "", "y no en cada turno");
+  a.fase = "desenlace"; a.turnos_fase = 6; t(/cerrar_arco, conseguido, costo/.test(fuertes()), "en el desenlace: ¿se cierra?");
+  p.trama.arcos = []; p.combate = { orden: [] } as never; t(pis() === "", "en combate, no");
+}
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

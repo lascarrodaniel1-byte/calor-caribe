@@ -925,14 +925,16 @@ export const YA_NARRA = "# ESCRIBE YA EL RELATO\nNo puedes pedir más acciones: 
 // ---------------------------------------------------------------- repaso mínimo
 
 /** Solo las pistas que casi nunca son falsa alarma: viaje sin cerrar, trama parada, hemorragia atendida, reloj, botín sin aplicar, dinero con cifra, heridas y PNJ con nombre sin registrar. */
-export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre|El viaje a «|La trama lleva |.+ sigue con hemorragia)/.test(x));
+export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre|El viaje a «|La trama lleva |No hay ningún arco abierto|El arco «|.+ sigue con hemorragia)/.test(x));
 
-export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: string; llamadas: string[]; pistas: string[] }): string {
+export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: string; llamadas: string[]; pistas: string[]; diario?: string }): string {
   const fichas = Object.values(p.personajes ?? {}).map((x) => `- ${x.nombre} (${x.jugador ?? "?"}): PV ${x.pv}/${x.pv_max}, ${x.oro} po, condiciones: ${x.condiciones.join(", ") || "ninguna"}; inventario: ${x.inventario.join(", ")}`).join("\n");
   return [
     "# REPASO DE REGISTRO (no narres: solo registra)",
     'Compara lo narrado con el estado y responde SOLO con un JSON {"acciones":[{"accion":…,"datos":{…}}]} con lo que falte registrar, sin tiradas ni ataques ni inventar nada. Si no falta nada: {"acciones":[]}.',
     `\n## Posibles omisiones\n${d.pistas.map((x) => `- ${x}`).join("\n")}`,
+    // Para abrir o mover un arco hace falta saber cómo están las cosas (quién sigue libre, qué se prometió): solo entonces viaja la situación.
+    d.diario && d.pistas.some((x) => /arco/.test(x)) ? `\n## Situación actual (manda sobre la amenaza y la situación de la trama si son más viejas)\n${corta(d.diario, 3500)}` : "",
     `\n## Acción de los jugadores\n${d.acciones}`,
     `\n## Lo narrado\n${corta(d.texto.split("<<")[0], 4000)}`,
     `\n## Ya registrado en el turno\n${d.llamadas.join(", ") || "(nada)"}`,

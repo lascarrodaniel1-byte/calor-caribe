@@ -3,7 +3,9 @@
 // 2) un REPASO tras cada turno: pistas deterministas de lo que la narración cuenta y el DM no registró, y el texto para que una segunda pasada,
 //    corta y centrada en el registro, lo ponga al día con las mismas herramientas.
 import type { Partida } from "./estado.js";
+import { conQueAtar } from "./ataduras.js";
 import { textoReloj } from "./espacio.js";
+import { RITMO } from "./narrativa.js";
 
 import { fugasDeSaber } from "./saber.js";
 const MAX_SUCESOS = 40; // el libro viaja en cada guardado de la partida: corto
@@ -97,6 +99,24 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
 const PALABRA_VACIA = /^(casa|calle|camino|puerta|torre|gran|vieja|viejo|nueva|nuevo|sobre|entre|desde|hacia)$/;
 /** Cada cuántos turnos sin avance se pide poner al día la trama. */
 const TURNOS_TRAMA = 5;
+/** Cada cuántos turnos sin ningún arco abierto se pide abrirlo (con la historia ya en marcha y fuera de combate). */
+const TURNOS_SIN_ARCO = 3;
+/** Una historia en marcha sin arco: sin él no hay inicio, nudo ni desenlace, ni experiencia al cerrarlo (pasó en partida real: 89 turnos en modo ahorro sin abrir ninguno). */
+function avisoSinArco(partida: Partida): string {
+  const tr = partida.trama, n = partida.secuencia?.total ?? 0;
+  if (!tr || tr.arcos?.length || partida.combate || n < TURNOS_SIN_ARCO || n % TURNOS_SIN_ARCO || !(tr.objetivo || tr.situacion)) return "";
+  const ata = conQueAtar(partida);
+  return `No hay ningún arco abierto y la historia ya está en marcha: ábrelo ahora con lo que YA ha pasado, sin inventar personajes ni hechos: UNA acción trama {abrir_arco: nombre corto, premisa, quien, quiere, porque, si_nadie_lo_frena${ata ? ", ata" : ""}${(tr.amenaza ?? "").trim().length < 20 ? ", amenaza" : ", amenaza (nueva: la de ahora puede estar vieja), objetivo"}}, cada campo una frase concreta de más de 12 letras; quien = el rival que la mueve y sigue libre (nunca un personaje jugador ni alguien ya preso o muerto; si no tiene nombre, su papel), y quiere y porque son los SUYOS: un motivo humano (dinero, poder, miedo, venganza, familia).${ata ? ` ${ata}` : ""} Lo que hay: objetivo «${tr.objetivo}»${tr.situacion ? `; situación «${tr.situacion}»` : ""}${tr.amenaza ? `; amenaza «${tr.amenaza}»` : ""}. Es obligatorio en este repaso.`;
+}
+/** Un arco abierto que pasa de su ritmo sin moverse: ¿ya cambió de fase o se resolvió? (cada TURNOS_SIN_ARCO turnos). */
+function avisoArcoParado(partida: Partida): string {
+  if (partida.combate) return "";
+  const a = partida.trama?.arcos?.find((x) => x.turnos_fase >= RITMO[x.fase] && (x.turnos_fase - RITMO[x.fase]) % TURNOS_SIN_ARCO === 0);
+  if (!a) return "";
+  const mover = a.fase === "inicio" ? "si ya hubo giro, coste o decisión difícil, trama {avanzar_arco, fase: nudo, hito: qué pasó}" : a.fase === "nudo" ? "si ya se encamina a su final, trama {avanzar_arco, fase: desenlace, hito: qué pasó}" : "si ya se resolvió, trama {cerrar_arco, conseguido, costo} con el nuevo objetivo y proximo_paso";
+  return `El arco «${a.nombre}» lleva ${a.turnos_fase} turnos en su ${a.fase} (${a.premisa}${a.hito ? `; último hito: ${a.hito}` : ""}): ${mover}; solo con lo ya narrado. Si no ha pasado, nada.`;
+}
+
 /** Lo que se queda viejo en silencio: un viaje sin cerrar al llegar, la trama parada y una hemorragia que ya atienden. */
 function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): string[] {
   const usa = (n: string) => llamadas.includes(n), out: string[] = [], t = norm(texto);
@@ -110,6 +130,10 @@ function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): st
   const parados = (tr?.sin_avance ?? 0) + 1;
   if (tr && (tr.objetivo || tr.situacion) && parados >= TURNOS_TRAMA && parados % TURNOS_TRAMA === 0 && !usa("trama"))
     out.push(`La trama lleva ${parados} turnos sin tocarse. Dice: objetivo «${tr.objetivo}»${tr.paso ? `; próximo paso «${tr.paso}»` : ""}${tr.situacion ? `; situación «${tr.situacion}»` : ""}. Si ya no es cierto, trama {objetivo?, proximo_paso?, situacion?} con lo de ahora; si sigue igual, nada.`);
+  const sinArco = avisoSinArco(partida);
+  if (sinArco) out.push(sinArco);
+  const parado = usa("trama") ? "" : avisoArcoParado(partida);
+  if (parado) out.push(parado);
   if (!usa("detener_hemorragia") && /\b(cirujan|sanador|curander|medic[oa]|venda|sutur|cose|tapona|torniquete|cauteriz)/.test(t))
     for (const p of Object.values(partida.personajes)) if (p.condiciones.some((c) => /^hemorragia/i.test(c)))
       out.push(`${p.nombre} sigue con hemorragia y la narración cuenta que lo atienden: si ya le han cortado la sangre, detener_hemorragia {paciente: «${p.nombre}», sanador: quien lo atiende, metodo: «medicina», bono_medicina: 5 si es cirujano}; si solo empiezan, nada.`);

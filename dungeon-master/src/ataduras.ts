@@ -326,6 +326,15 @@ export function lineasAtaduras(partida: Partida): string {
   return s.length ? `${linea}\n↪ Secuelas pendientes: ${s.map((x) => `${x.id} ${x.pj} «${recorta(x.texto, 42)}»`).join("; ")}` : linea;
 }
 
+/** A quién atar el próximo arco y con qué (ganchos de su trasfondo o, si no trae, lo jugado), en una línea para el repaso. "" sin interruptor o sin personajes. */
+export function conQueAtar(partida: Partida): string {
+  if (!reglasAtaduras(partida)) return "";
+  const toca = aQuienToca(partida);
+  if (!toca.length) return "";
+  const suyos = toca.filter((p) => p.ganchos?.length).map((p) => `${p.nombre}: ${p.ganchos!.slice(0, 3).map((g) => `${g.id} (${g.tipo}) «${recorta(g.texto, 90)}»`).join("; ")}`);
+  return `ata: [{pj, tipo: ${TIPOS_ATADURA.join("|")}, pierde: qué SUYO y concreto pierde si se va, gancho?: id}] a ${lista(toca.map((p) => p.nombre))}. ${[...suyos, hechosParaAtar(partida)].filter(Boolean).join(" | ")}`.trim();
+}
+
 /** Hechos jugados de quien no trae trasfondo (solo para la llamada de decidir del modo ahorro, que no lleva todas las notas). */
 export function hechosParaAtar(partida: Partida): string {
   const sin = activos(partida).filter((p) => !p.trasfondo && !p.ganchos?.length).map((p) => plano(p.nombre));
