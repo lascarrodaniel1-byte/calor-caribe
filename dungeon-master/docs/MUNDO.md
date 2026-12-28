@@ -35,13 +35,13 @@ Nombres sobrios y coordenadas leídas de la ilustración (si el DM los nombra co
 
 | Lugar | Región | Tipo | x, y |
 |---|---|---|---|
-| Puerto de Aldenmar | Aldenmar | puerto | 975, 410 |
-| Embarcadero de Hollín | Las Ciénagas de Hollín | puerto | 832, 735 |
+| Puerto de Aldenmar | Aldenmar | puerto | 1036, 424 |
+| Embarcadero de Hollín | Las Ciénagas de Hollín | puerto | 798, 738 |
 | Ciudad amurallada del Califato | Califato zhalsemenida | ciudad | 508, 870 |
 | Dunas de huesos | Califato zhalsemenida | otro | 600, 752 |
 | El oasis del Califato | Califato zhalsemenida | otro | 548, 950 |
 | Las Salinas del Califato | Califato zhalsemenida | otro | 690, 590 |
-| Puerto de las Salinas | Califato zhalsemenida | puerto | 770, 640 |
+| Puerto de las Salinas | Califato zhalsemenida | puerto | 792, 640 |
 | **Mercado negro del Califato** (bandidos y mercados de Zhal; propuesta a confirmar) | Califato zhalsemenida | otro | 655, 835 |
 | Puerto de Skandia | Islas del norte (Skandia) | puerto | 583, 225 |
 | Fortaleza de la isla oeste | Islas del norte (Skandia) | fortaleza | 397, 141 |
@@ -63,9 +63,9 @@ El Califato y Skandia son **masas de tierra aparte**: solo se llega y se vuelve 
 
 | Travesía (línea recta) | Distancia | En carraca (11 km/h) |
 |---|---|---|
-| Puerto de Aldenmar ↔ Puerto de las Salinas (Califato) | 310 km | ≈ 28 h |
-| Embarcadero de Hollín ↔ Puerto de las Salinas | 110 km | ≈ 10 h |
-| Puerto de Aldenmar ↔ Puerto de Skandia | 430 km | ≈ 39 h |
+| Puerto de Aldenmar ↔ Puerto de las Salinas (Califato) | 330 km | ≈ 30 h |
+| Embarcadero de Hollín ↔ Puerto de las Salinas | 100 km | ≈ 9 h |
+| Puerto de Aldenmar ↔ Puerto de Skandia | 490 km | ≈ 45 h |
 
 (La carraca es la de `TIPOS_NAVE`: una prueba vigila que la velocidad coincida. El viento y la tripulación cambian las horas como siempre.)
 

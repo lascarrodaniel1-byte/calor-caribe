@@ -28,7 +28,7 @@ import * as secuencia from "./secuencia.js";
 import { limpiarNarracion } from "./secuencia.js";
 import * as dados from "./dados.js";
 import { accionesDelTurno, cerrarAsalto, ejecutar, fijarAccionesDelTurno, herramientas, tiempoDeTurno } from "./herramientas.js";
-import { ALTO, ANCHO, REGIONES, sedeDe, TERRITORIOS, territorioEn, textoMapa } from "./mapa.js";
+import { ALTO, ANCHO, dondeQueda, puntoDelGrupo, REGIONES, sedeDe, TERRITORIOS, territorioEn, textoMapa, trazoRuta } from "./mapa.js";
 import { textoZona } from "./zonas.js";
 import { comando } from "./mesa.js";
 import * as narrativa from "./narrativa.js";
@@ -413,4 +413,4 @@ export function resumenConsumo(docs: DocConsumo[]): {
 
 export { avisoVestirse } from "./vestir.js";
 export { accionesActivas, bloqueSituacion, OPTIMIZACION_USO, situacionesDeMesa };
-export { ALTO, ANCHO, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };
+export { ALTO, ANCHO, dondeQueda, puntoDelGrupo, trazoRuta, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };

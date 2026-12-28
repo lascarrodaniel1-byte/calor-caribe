@@ -11,7 +11,7 @@ import { tirar } from "./dados.js";
 import { avanzarSiHay, textoReloj } from "./espacio.js";
 import type { Partida, Personaje } from "./estado.js";
 import { registrarHazana } from "./leyenda.js";
-import { buscarLugar, buscarRegion, LUGARES_FIJOS, REGIONES, sedeDe, tierraDeRegion, type Tierra } from "./mapa.js";
+import { buscarLugar, buscarRegion, LUGARES_FIJOS, puntoDelGrupo, REGIONES, sedeDe, tierraDeRegion, type Tierra } from "./mapa.js";
 import { registrarBaja } from "./progresion.js";
 import { resolverPrueba } from "./pruebas.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
@@ -185,8 +185,8 @@ function punto(p: Partida, nombre: string): Punto {
 function grupo(p: Partida): { x: number; y: number; nombre: string; viajando: boolean } | null {
   const m = p.mapa;
   if (m.ruta && m.lugares[m.ruta.desde] && m.lugares[m.ruta.hasta]) {
-    const a = m.lugares[m.ruta.desde], b = m.lugares[m.ruta.hasta];
-    return { x: a.x + (b.x - a.x) * m.ruta.progreso, y: a.y + (b.y - a.y) * m.ruta.progreso, nombre: "el camino", viajando: true };
+    const a = m.lugares[m.ruta.desde];
+    return { ...(puntoDelGrupo(m) ?? a), nombre: "el camino", viajando: true };
   }
   const l = m.posicion ? m.lugares[m.posicion] : undefined;
   return l ? { x: l.x, y: l.y, nombre: l.nombre, viajando: false } : null;

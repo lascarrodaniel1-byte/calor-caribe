@@ -709,6 +709,7 @@ const esquemas = {
     distancia: z.enum(Object.keys(DISTANCIAS) as [keyof typeof DISTANCIAS, ...(keyof typeof DISTANCIAS)[]]).optional().describe("pegado, cerca, lejos o muy_lejos (por defecto cerca)"),
     tipo: z.enum(TIPOS_LUGAR).optional(),
     descripcion: z.string().optional().describe("Una línea para el mapa"),
+    dentro: z.boolean().optional().describe("true si está dentro de la ciudad (barrio, casa, muelle); false si queda fuera. Si no se dice, lo deduce el programa"),
     viajando_hacia: z.string().optional().describe("Destino, si están de viaje; omítelo al llegar"),
     destino_region: z.enum(NOMBRES_REGIONES).optional(),
     destino_cerca_de: z.string().optional(),

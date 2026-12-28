@@ -1,4 +1,4 @@
-import { rumboEntre, travesia } from "./mapa.js";
+import { kmEntre, rumboEntre, travesia } from "./mapa.js";
 import { estadoHuesosDM } from "./huesos.js";
 import { estadoManoDM } from "./mano.js";
 import { LINEA_CATALOGO_MANO, reglasMano } from "./mano_base.js";
@@ -305,7 +305,7 @@ const DECIDIR = `Eres el árbitro del Dungeon Master de una campaña de dark fan
 
 // ---------------------------------------------------------------- lo que pesa aquí (determinista: sitio, ruta, compromisos, peligros y secretos)
 
-type Sitio = { nombre: string; region: string; x: number; y: number; descripcion?: string; tipo?: string };
+type Sitio = { nombre: string; region: string; x: number; y: number; descripcion?: string; tipo?: string; ciudad?: string };
 /** Palabras de un nombre de sitio que lo señalan («molino», «orma»…), sin artículos ni preposiciones. */
 const palabrasDe = (nombre: string) => norm(nombre).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
 const tiene = (texto: string, palabra: string) => new RegExp(`\\b${palabra}\\b`).test(texto);
@@ -333,8 +333,8 @@ export function rutaDe(p: Partida, e: Escena): Ruta | null {
   const lejos = (l: Sitio) => Math.hypot(l.x - desde.x, l.y - desde.y);
   const hasta = nombrados.sort((a, b) => lejos(b) - lejos(a))[0] ?? (e.viaje ? enMarcha : undefined);
   if (!hasta) return null;
-  const km = Math.round(lejos(hasta));
-  const margen = Math.max(25, km * 0.2);
+  const km = kmEntre(desde, hasta);
+  const margen = desde.ciudad && desde.ciudad === hasta.ciudad ? 15 : Math.max(25, km * 0.2);
   const texto = norm(`${desde.descripcion ?? ""} ${hasta.descripcion ?? ""}`);
   const pasa = sitios.filter((l) => l.nombre !== desde.nombre && l.nombre !== hasta.nombre && (alTramo(l, desde, hasta) <= margen || texto.includes(norm(l.nombre)) || nombrados.includes(l))).sort((a, b) => lejos(a) - lejos(b)).slice(0, 6);
   return { desde, hasta, pasa, km };
@@ -430,7 +430,7 @@ export function corregirViaje(p: Partida, e: Escena, pedidas: AccionPedida[], ac
   if (!hasta || travesia(desde, hasta)) return null;
   const ritmo = (viaje.datos?.ritmo as keyof typeof KM_H) in KM_H ? (viaje.datos.ritmo as keyof typeof KM_H) : "normal";
   const terreno = (viaje.datos?.terreno as keyof typeof FACTOR) in FACTOR ? (viaje.datos.terreno as keyof typeof FACTOR) : "camino";
-  const lejos = (l: Sitio) => Math.hypot(l.x - desde.x, l.y - desde.y);
+  const lejos = (l: Sitio) => kmEntre(desde, l);
   // Un alto a mitad solo vale si es un sitio del camino (el que dice ubicacion o el que nombra el motivo); un «progreso» suelto no: sale de las horas inventadas.
   const motivo = norm(String(viaje.datos?.motivo ?? ""));
   const enRuta = (ruta?.hasta.nombre === hasta.nombre ? ruta.pasa : []).find((l) => /llega[n]? (al|a la|hasta)/.test(motivo) && motivo.includes(norm(l.nombre)));
@@ -477,7 +477,7 @@ export function faltaViajar(p: Partida, pedidas: AccionPedida[], yaHechas: Accio
   for (const a of pedidas) {
     if (a.accion !== "ubicacion") continue;
     const hasta = Object.values(p.mapa.lugares).find((l) => norm(l.nombre) === norm(String(a.datos?.lugar ?? "")));
-    if (hasta && Math.hypot(hasta.x - desde.x, hasta.y - desde.y) > 10) return `No se ha movido al grupo: para ir de ${desde.nombre} a ${hasta.nombre} usa viajar (≈ ${Math.max(1, Math.round(Math.hypot(hasta.x - desde.x, hasta.y - desde.y) / 4.8))} h), mira si toca encuentro y después ubicacion.`;
+    if (hasta && kmEntre(desde, hasta) > 10) return `No se ha movido al grupo: para ir de ${desde.nombre} a ${hasta.nombre} usa viajar (≈ ${Math.max(1, Math.round(kmEntre(desde, hasta) / 4.8))} h), mira si toca encuentro y después ubicacion.`;
   }
   return null;
 }
@@ -485,7 +485,7 @@ export function faltaViajar(p: Partida, pedidas: AccionPedida[], yaHechas: Accio
 /** Lo que en la comparación a ciegas falló al decidir por separado (mover al grupo sin que lo dijera, viajar sin las reglas de viaje). */
 const ANTES_DE_RESOLVER = `## Antes de resolver
 - Cada acción ocurre donde está su personaje. Si el objetivo no está a la vista o al alcance (otra sala, otro lugar), no la resuelvas ni muevas a nadie: quien narra lo explicará. Nunca cambies de sitio a un personaje que no lo haya dicho.
-- Ir de un lugar a otro se resuelve con viajar (horas según la distancia real del mapa, ritmo y terreno) y ubicacion con viajando_hacia, nunca con tiempo suelto. Si el camino pasa por un puente, un paso u otro sitio conocido, el grupo pasa por ahí. En camino, mira si toca encuentro.
+- Dentro de la misma ciudad se va con ubicacion y tiempo (10-60 min), sin viajar; al salir de ella, ubicacion con un lugar de fuera. Ir de un lugar a otro se resuelve con viajar (horas según la distancia real del mapa, ritmo y terreno) y ubicacion con viajando_hacia, nunca con tiempo suelto. Si el camino pasa por un puente, un paso u otro sitio conocido, el grupo pasa por ahí. En camino, mira si toca encuentro.
 - Lo que un jugador dice que hace se resuelve ENTERO en este turno, aunque rompa un juramento, un plazo o un peligro conocido. Solo si la orden arrastra a algo NO dicho que quizá no ven (la ruta cruza el puente que juraron no cruzar de noche), avanza hasta ese punto y que elijan allí.`;
 
 const FORMATO_DECIDIR = `## Cómo responder (obligatorio)
@@ -546,7 +546,7 @@ export const FIRMAS_REGISTRO = `## Firmas del registro (? = opcional)
 - anotar_mundo(nota, reemplaza?, olvidar?)
 - trama(objetivo?, proximo_paso?, revelar_pista?, abrir_arco?, premisa?, quien?, quiere?, porque?, si_nadie_lo_frena?, situacion?, avanzar_arco?, fase?: nudo|desenlace, hito?, cerrar_arco?, conseguido?, costo?, amenaza?, avanzar_amenaza?)
 - plano(escena?, poner?: [{nombre, tipo?, ref?, direccion?: N|NE|E|SE|S|SO|O|NO, metros?, nota?}], mover?: [{nombre, direccion?, metros?, hacia?, de?}], quitar?: [texto])
-- ubicacion(lugar, region?, tipo?, descripcion?, cerca_de?, direccion?: N|NE|E|SE|S|SO|O|NO, distancia?: pegado|cerca|lejos|muy_lejos, viajando_hacia?, progreso?: 0-1)
+- ubicacion(lugar, region?, tipo?, descripcion?, dentro?: true|false (de la ciudad), cerca_de?, direccion?: N|NE|E|SE|S|SO|O|NO, distancia?: pegado|cerca|lejos|muy_lejos, viajando_hacia?, progreso?: 0-1)
 - modificar_personaje(nombre, armadura?: [piezas que lleva puestas], oro_cambio?, agregar_objetos?, quitar_objetos?, agregar_condiciones?, quitar_condiciones?, pv_cambio?, notas?)
 - anotar_herida(nombre, texto?, quitar?, cita?) · tiempo(avanzar?: {minutos?, horas?, dias?}, fijar?: {dia, hora, minuto}, motivo?, cita?) · crear_objeto(nombre, calidad: defectuoso|normal|de calidad|encantado|maldito|reliquia|legendario, apariencia, verdad?, precio?) · actualizar_cronica(texto)`;
 

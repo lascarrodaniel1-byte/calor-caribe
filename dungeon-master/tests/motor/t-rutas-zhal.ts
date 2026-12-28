@@ -138,7 +138,7 @@ const fijo = (n: string) => LUGARES_FIJOS.find((l) => l.nombre === n)!;
   const km = Math.round(Math.hypot(fijo("Puerto de las Salinas").x - fijo(DESEMBOCADURA).x, fijo("Puerto de las Salinas").y - fijo(DESEMBOCADURA).y) / 10) * 10;
   t(m.lugares[m.ruta!.hasta].nombre === DESEMBOCADURA && new RegExp(`🌊 Travesía por mar de Califato a Velmora: unos ${km} km`).test(c) && !/Aviso:/.test(c), `Zhal (Puerto de las Salinas) → desembocadura por mar: ${km} km`);
   const d = moverGrupo(m, { nombre: "Puerto de Aldenmar", viajando_hacia: DESEMBOCADURA }, true);
-  t(/🌊 Navegación costera de Puerto de Aldenmar a Desembocadura del río de Karak: unos 150 km \(≈ 14 h/.test(d) && !/Aviso:/.test(d) && m.lugares[m.ruta!.hasta].nombre === DESEMBOCADURA, "Aldenmar → desembocadura: navegación costera de 150 km (≈ 14 h)");
+  t(/🌊 Navegación costera de Puerto de Aldenmar a Desembocadura del río de Karak: unos 170 km \(≈ 15 h/.test(d) && !/Aviso:/.test(d) && m.lugares[m.ruta!.hasta].nombre === DESEMBOCADURA, "Aldenmar → desembocadura: navegación costera de 170 km (≈ 15 h)");
   const tc = travesiaCostera(fijo("Embarcadero de Hollín"), fijo(DESEMBOCADURA));
   t(!!tc && tc.km > 0 && travesiaCostera(fijo("Puerto de Aldenmar"), fijo("Embarcadero de Hollín")) === null && travesia(fijo("Puerto de Aldenmar"), fijo("Embarcadero de Hollín")) === null, "costera solo entre un puerto y la desembocadura; entre dos puertos de Velmora sigue sin haber travesía");
   // sin nave: aviso de nave y de nada más

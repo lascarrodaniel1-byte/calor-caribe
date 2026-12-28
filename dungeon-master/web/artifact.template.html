@@ -1803,10 +1803,11 @@
     // Viaje en curso
     let marca = pos ? { x: pos.x, y: pos.y } : null;
     if (ruta) {
-      const a = L[ruta.desde], b = L[ruta.hasta];
-      partes.push(`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#fff3d2" stroke-opacity=".7" ${trz(7)} stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8a2a1e" ${trz(4, [12, 8])} stroke-linecap="round"/>`);
+      const b = L[ruta.hasta];
+      const trazo = V.trazoRuta(m).map((q) => `${q.x},${q.y}`).join(" "); // por el agua si navegan; por tierra, desde las últimas casas de la ciudad
+      partes.push(`<polyline points="${trazo}" fill="none" stroke-linejoin="round" stroke="#fff3d2" stroke-opacity=".7" ${trz(7)} stroke-linecap="round"/><polyline points="${trazo}" fill="none" stroke-linejoin="round" stroke="#8a2a1e" ${trz(4, [12, 8])} stroke-linecap="round"/>`);
       partes.push(contra(b.x, b.y, `<circle cx="${b.x}" cy="${b.y}" r="${12 * S}" fill="none" stroke="#8a2a1e" stroke-width="${4 * S}"/>`));
-      marca = { x: a.x + (b.x - a.x) * ruta.progreso, y: a.y + (b.y - a.y) * ruta.progreso };
+      marca = V.puntoDelGrupo(m) || marca;
     }
     // El sello de lacre: dónde estáis
     if (marca) {
@@ -1852,7 +1853,7 @@
       detalle = `Desde ${L[ruta.desde].nombre} · ${Math.round(ruta.progreso * 100)} % del viaje`;
     } else if (pos) {
       titulo = pos.nombre;
-      detalle = pos.region + (pos.descripcion ? ` · ${pos.descripcion}` : "");
+      detalle = V.dondeQueda(pos) + (pos.descripcion ? ` · ${pos.descripcion}` : "");
     } else {
       titulo = "Aún no sabemos dónde estáis.";
       detalle = "El DM os situará al empezar.";
