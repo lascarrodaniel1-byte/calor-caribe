@@ -547,7 +547,7 @@ export const FIRMAS_REGISTRO = `## Firmas del registro (? = opcional)
 - trama(objetivo?, proximo_paso?, revelar_pista?, abrir_arco?, premisa?, quien?, quiere?, porque?, si_nadie_lo_frena?, situacion?, avanzar_arco?, fase?: nudo|desenlace, hito?, cerrar_arco?, conseguido?, costo?, amenaza?, avanzar_amenaza?)
 - plano(escena?, poner?: [{nombre, tipo?, ref?, direccion?: N|NE|E|SE|S|SO|O|NO, metros?, nota?}], mover?: [{nombre, direccion?, metros?, hacia?, de?}], quitar?: [texto])
 - ubicacion(lugar, region?, tipo?, descripcion?, cerca_de?, direccion?: N|NE|E|SE|S|SO|O|NO, distancia?: pegado|cerca|lejos|muy_lejos, viajando_hacia?, progreso?: 0-1)
-- modificar_personaje(nombre, oro_cambio?, agregar_objetos?, quitar_objetos?, agregar_condiciones?, quitar_condiciones?, pv_cambio?, notas?)
+- modificar_personaje(nombre, armadura?: [piezas que lleva puestas], oro_cambio?, agregar_objetos?, quitar_objetos?, agregar_condiciones?, quitar_condiciones?, pv_cambio?, notas?)
 - anotar_herida(nombre, texto?, quitar?, cita?) · tiempo(avanzar?: {minutos?, horas?, dias?}, fijar?: {dia, hora, minuto}, motivo?, cita?) · crear_objeto(nombre, calidad: defectuoso|normal|de calidad|encantado|maldito|reliquia|legendario, apariencia, verdad?, precio?) · actualizar_cronica(texto)`;
 
 /** Las firmas del registro, con los campos de ataduras solo en las partidas que las usan. */

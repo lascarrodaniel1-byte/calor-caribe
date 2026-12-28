@@ -101,6 +101,7 @@ import { regenerarCriaturas } from "./regeneracion.js";
 import { accionTarasca, activa as activaTarasca, avisoDeFase, corazonDe, despertar as despertarTarasca, esNombreTarasca, esProyectil, exigirAlCorazon, procesarTarasca, rebotado, rebote, reglasTarasca, regenerar, type DatosTarasca } from "./tarasca.js";
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
+import { dichoPor, loPuesto, vestir } from "./vestir.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { cortarCabeza } from "./cabezas.js";
 import { avisarFases } from "./trato.js";
@@ -1712,10 +1713,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           if (nm) cambios.push(`maestría ${nm}`);
         }
         if (e.subclase !== undefined) cambios.push(p.clase === "Segador" ? elegirSubSegador(p, e.subclase) : elegirSubclase(p, e.subclase, e.elemento)); // subclase del Flagelante (reglas_subclases) o del Segador (reglas_segador 2)
-        if (e.armadura !== undefined) {
-          p.armadura = e.armadura;
-          cambios.push(`armadura: ${e.armadura.join(", ") || "ninguna"}`);
-        }
+        const vestia = loPuesto(p); // antes de tocar el inventario
         if (e.veterania !== undefined) {
           p.veterania = e.veterania;
           cambios.push(`veteranía: ${p.veterania}`);
@@ -1750,6 +1748,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
             cambios.push(`- ${o}`);
           }
         }
+        { const v = vestir(p, e, vestia, dichoPor(p, contextoTurno)); if (v) cambios.push(v); } // lo puesto y su CA siguen al cambio
         for (const c of e.agregar_condiciones ?? []) {
           if (agregarCondicion(p.condiciones, c) && reconocer(c)?.id === "quemado") registrarEstado(partida, { nombre: p.nombre, id: "quemado", texto: c, tipo: "fuego", asaltos: 3 }); // el quemado puesto a mano también arde y caduca
         }

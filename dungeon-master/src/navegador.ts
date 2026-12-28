@@ -411,5 +411,6 @@ export function resumenConsumo(docs: DocConsumo[]): {
   };
 }
 
+export { avisoVestirse } from "./vestir.js";
 export { accionesActivas, bloqueSituacion, OPTIMIZACION_USO, situacionesDeMesa };
 export { ALTO, ANCHO, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };

@@ -2110,7 +2110,7 @@
       (aventurasPrevias.length ? `${V.aventuras.textoAventurasPrevias(aventurasPrevias)}\n\n` : "") +
       `# CRÓNICA (tus notas privadas de DM)\n${cronicaDM || "(vacía)"}\n\n`;
     const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa)}\n\n`;
-    const situacionTxt = (() => { try { const b = V.bloqueSituacion(partida || V.nuevaPartida()); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
+    const situacionTxt = (() => { try { const b = [V.bloqueSituacion(partida || V.nuevaPartida()), V.avisoVestirse(partida || V.nuevaPartida(), V.accionesDelTurno())].filter(Boolean).join("\n\n"); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
     const final = memoriaTxt + situacionTxt + estadoTxt +
       (() => {
         const f = frasesDichas();
@@ -2146,7 +2146,7 @@
       const r = A.partidaRelevante(copia, esc);
       return { r, base: V.estadoParaDM(r.partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa) };
     };
-    const situacion = () => { try { return V.bloqueSituacion(copia); } catch { return ""; } };
+    const situacion = () => { try { return [V.bloqueSituacion(copia), V.avisoVestirse(copia, V.accionesDelTurno())].filter(Boolean).join("\n\n"); } catch { return ""; } };
     const delTurno = () => [infoTurno ? T.bloqueTurnos(infoTurno) : "", ultimoAusentes, correccion ? textoCorreccionDM(correccion).trim() : ""];
     const pedir = async (msgs, extra) => {
       const res = await conCorte(sample(msgs, { modelTier: nivel, signal, ...extra }), signal);
