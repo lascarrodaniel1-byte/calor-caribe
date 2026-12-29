@@ -1,6 +1,7 @@
 // Rasgos de clase con usos limitados (Segundo aliento, Acción súbita…): el programa lleva cuántos usos quedan y
 // los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. El LARGO devuelve todos los PV y la mitad de los dados de golpe;
 // en el CORTO se gastan dados de golpe (dadosgolpe.ts). Ninguno detiene una hemorragia ni cura heridas de lectura; el reposo por días es pasar_tiempo.
+import { errorNegado } from "./negador_base.js";
 import { INDOMITO, usarIndomito, usosIndomito, usosSubita } from "./indomito_base.js";
 import { resolverPrueba } from "./pruebas.js";
 import { R_FORMA } from "./forma_base.js";
@@ -148,6 +149,8 @@ export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastad
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.grupo ?? def.nombre] ?? 0) }));
 }
 
+const esDeRaza = (p: Personaje, d: DefRecurso): boolean => [...RECURSOS_VARG_NUEVO, ...(RECURSOS_RAZA[p.raza] ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? [])].includes(d);
+
 export function textoRecursos(p: Personaje): string {
   const r = recursosDe(p);
   if (!r.length) return "";
@@ -179,6 +182,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   if (p.condiciones.includes("muerto") || p.pv <= 0) throw new Error(`${p.nombre} está a 0 PV o muerto: no puede usar ${r.def.nombre}.`);
   const sello = selloDe(p.sellos, r.def.nombre);
   if (sello) throw new Error(`${p.nombre} tiene sellada su ${r.def.nombre} (su alma está en manos de ${sello.por}): no puede usarla hasta que la liberen.`);
+  if (p.negado && !esDeRaza(p, r.def) && r.def !== ALIENTO_LEYENDA) throw errorNegado(p, `${r.def.nombre} no responde`);
   if (r.def === RECURSO_INDOMITO) { // no es una acción: vale también aturdido o paralizado
     if (r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${INDOMITO} (0/${r.max}); lo recupera con un descanso largo.`);
     return usarIndomito(partida, p, (datos) => resolverPrueba(partida, datos));

@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { errorNegado } from "./negador_base.js";
 import { acelerado, confundido, guardianDe, tamanio, volando } from "./hechizos_base.js";
 import { conDios, DADO_AESIR, DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, PROTEGE_ZHAL, sumarRastro, tieneSol } from "./huesos_base.js";
 import { gastarUnidad } from "./sustento.js";
@@ -553,7 +554,7 @@ export function siguienteAsalto(partida: Partida): string {
 }
 
 /** ¿Actúa el atacante antes que el objetivo en este combate? */
-function actuaAntes(partida: Partida, a: string, b: string): boolean {
+export function actuaAntes(partida: Partida, a: string, b: string): boolean {
   const orden = partida.combate?.orden ?? [];
   const ia = orden.findIndex((o) => igual(o.nombre, a));
   const ib = orden.findIndex((o) => igual(o.nombre, b));
@@ -600,6 +601,7 @@ export function retirarCaido(partida: Partida, j: EstadoJefe): string[] {
   registrarBaja(partida, j.nombre, pxCriatura(j.definicion)); // su experiencia se reparte al cerrar el combate
   for (const pj of Object.values(partida.personajes)) if (segadorNuevo(pj)) for (const a of pj.almas ?? []) if (igual(a.nombre, j.nombre)) a.muerto = true; // Segador: su alma pasa a ser «segada»
   for (const pj of Object.values(partida.personajes)) if (pj.marca && igual(pj.marca.nombre, j.nombre)) pj.marca.muerta = true; // Acreedor: su marca ha muerto (paga al cerrar la acción)
+  if (j.definicion.negador && partida.mano && !partida.mano.caidos?.includes("cirujano")) (partida.mano.caidos ??= []).push("cirujano"); // uno de los Cinco menos
   delete partida.jefes[j.nombre];
   if (partida.combate) partida.combate.orden = partida.combate.orden.filter((o) => !igual(o.nombre, j.nombre));
   return devueltos;
@@ -1251,6 +1253,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const primerAsalto = combate?.ronda === 1;
   const sorprendido = (n: string) => primerAsalto && !!combate?.sorprendidos?.some((x) => igual(x, n));
   // Primero las validaciones: si el ataque no puede hacerse, no se gasta nada (ni la ayuda ni la esquiva).
+  if (at.tipo === "pj" && at.p.negado && (distancia || d.castigo)) throw errorNegado(at.p, distancia ? "no puede atacar a distancia" : "su castigo no prende");
+  if (at.tipo === "pnj" && at.n.invocado) { const amo = Object.values(partida.personajes).find((x) => igual(x.nombre, (at as { n: PnjCombate }).n.invocado!.dueno)); if (amo?.negado) throw errorNegado(amo, `${at.nombre} no obedece`); }
   if (d.castigo && at.tipo === "pj" && (at.p.en_sala || at.p.condiciones.includes("apagado"))) throw new Error(`Aquí el castigo divino de ${at.nombre} no prende (${at.p.en_sala ? "Sala Sin Cielo" : "apagado por la Primera Mano"}): ataca sin castigo.`);
   if (d.castigo && suFicha) {
     if (!tieneHab(at.tipo === "pnj" ? at.n : undefined, "castigo") || !suFicha.usos.castigo) throw new Error(`${at.nombre} no tiene castigo (o ya lo gastó).`);

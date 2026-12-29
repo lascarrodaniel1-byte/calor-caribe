@@ -13,10 +13,11 @@ import { restarPV } from "./segador_base.js";
 import { terminarFuria } from "./furia.js";
 import { anotarSuceso } from "./repaso.js";
 import {
-  CELULAS, DIA_CENTENARIO, LOS_CINCO, PLAZO_APAGON, RECUERDOS, RESPUESTAS, RUMOR, SALAS, SIGNO, etapaPlazo, reglasMano, sortearMano, tramoDeNivel,
+  CELULAS, DIA_CENTENARIO, LOS_CINCO, PLAZO_APAGON, RECUERDOS, RESPUESTAS, RUMOR, SALAS, SIGNO, etapaPlazo, reglasCinco, reglasMano, sortearMano, tramoDeNivel,
   type Celula, type EstadoMano, type TierraMano,
 } from "./mano_base.js";
 import { PV_POR_FUERZA, reglasManoGrande, reglasManoMundo } from "./mano_mundo_base.js";
+import { cirujano, GUIA_CIRUJANO, NIVEL_CIRUJANO, NOMBRE_CIRUJANO } from "./negador.js";
 import { indicioGrande, organizarGrande } from "./mano_grande.js";
 import { frenarGolpe, guiaMundo, lineasGolpe, mundoDe, textoGolpe } from "./mano_mundo.js";
 
@@ -40,7 +41,7 @@ const nivelGrupo = (p: Partida) => { const l = Object.values(p.personajes); retu
 const celula = (id: string): Celula => CELULAS.find((c) => c.id === id)!;
 const respuesta = (h: EstadoMano) => RESPUESTAS.find((r) => r.id === h.respuesta)!;
 const sala = (h: EstadoMano) => SALAS.find((s) => s.id === h.sala)!;
-const jefa = (p: Partida) => Object.entries(p.jefes).find(([, j]) => j.definicion.mano_vacia);
+const jefa = (p: Partida) => Object.entries(p.jefes).find(([, j]) => j.definicion.nombre === NOMBRE_JEFA);
 function pj(partida: Partida, nombre: string): Personaje {
   const p = Object.values(partida.personajes).find((x) => igual(x.nombre, nombre) || (!!x.jugador && igual(x.jugador, nombre)));
   if (!p) throw new Error(`No hay ningún personaje llamado «${nombre}».`);
@@ -134,12 +135,25 @@ function pista(h: EstadoMano): Salida {
   h.pistas = i + 1;
   return { texto: `Pista ${i + 1}/3 sobre quién mató a los dioses (preséntala como un hallazgo, sin explicarla): ${r.pistas[i]}`, aviso: null };
 }
+/** De los Cinco, los que ya no la sostienen: convencidos o muertos. */
+const perdidos = (h: EstadoMano): number => new Set([...(h.convencidos ?? []), ...(h.caidos ?? [])]).size;
+/** Saca a combatir a uno de los Cinco (de momento, El Cirujano). */
+function sacarCinco(partida: Partida, h: EstadoMano, objetivo: string | undefined, grupo: number | undefined): Salida {
+  const c = LOS_CINCO.find((x) => igual(x.id, objetivo ?? "") || igual(x.nombre, objetivo ?? ""));
+  if (c?.id !== "cirujano") throw new Error("De los Cinco, el que tiene ficha de combate es El Cirujano (objetivo: cirujano). Los demás se hablan, se convencen o huyen.");
+  if (h.caidos?.includes(c.id)) throw new Error(`${c.nombre} ya murió.`);
+  if (h.convencidos?.includes(c.id)) throw new Error(`${c.nombre} ya no la sostiene: no pelea contra el grupo.`);
+  if (partida.jefes[NOMBRE_CIRUJANO]) throw new Error(`${c.nombre} ya está en escena.`);
+  if (nivelGrupo(partida) < NIVEL_CIRUJANO) throw new Error(`Con el grupo por debajo del nivel ${NIVEL_CIRUJANO}, El Cirujano no se deja encontrar.`);
+  const t = aparecer(partida, cirujano(grupo ?? Object.keys(partida.personajes).length, nivelGrupo(partida)), NOMBRE_CIRUJANO);
+  return { texto: `${t}\nHabla poco y con respeto; no disfruta. Cede ante ${c.dobla}. Que el agua esté a la vista en la escena (cubos, un pozo, lluvia): es su debilidad y tienen que poder descubrirla.`, aviso: "Un hombre con delantal de cuero limpia una hoja corta, sin prisa, y os mira las manos." };
+}
 function convencer(h: EstadoMano, objetivo: string | undefined, como: string | undefined): Salida {
   const c = LOS_CINCO.find((x) => igual(x.id, objetivo ?? "") || igual(x.nombre, objetivo ?? ""));
   if (!c) throw new Error(`Di a quién de los Cinco (objetivo: ${LOS_CINCO.map((x) => x.id).join(", ")}).`);
   if (!como || como.trim().length < 12) throw new Error("Di con qué lo han convencido (mano: {como: …}); antes pide la prueba que toque.");
   if (!(h.convencidos ??= []).includes(c.id)) h.convencidos.push(c.id);
-  const n = h.convencidos.length;
+  const n = perdidos(h);
   return { texto: `${c.nombre} (${c.quien}) deja de sostenerla. ${n >= 3 ? "Tres de los Cinco: la cúpula se parte. En la Sala ella está sola, sin escolta." : `Van ${n} de los 3 que parten la cúpula.`}`, aviso: null };
 }
 
@@ -188,8 +202,8 @@ function sacarJefa(partida: Partida, h: EstadoMano, grupo: number | undefined): 
   const f = reglasManoMundo(partida) ? h.mundo?.fuerza ?? 0 : 0;
   if (f) def.pv = String(Math.round(Number(def.pv) * (1 + f * PV_POR_FUERZA)));
   const t = aparecer(partida, def, NOMBRE_JEFA);
-  const solos = (h.convencidos?.length ?? 0) >= 3;
-  return { texto: `${t}\n${solos ? "Los Cinco la han dejado: no hay escolta." : "La escolta que quede son dos o tres Palmas (PNJ): gente conocida, que puede soltar el arma."}\nHabla antes de pelear y escucha. Su mentira: ${respuesta(h).mentira}`, aviso: "Una anciana menuda os mira desde el fondo de la Sala, con las manos desnudas." };
+  const solos = perdidos(h) >= 3;
+  return { texto: `${t}\n${solos ? "Los Cinco la han dejado o han caído: no hay escolta." : "La escolta que quede son dos o tres Palmas (PNJ): gente conocida, que puede soltar el arma."}\nHabla antes de pelear y escucha. Su mentira: ${respuesta(h).mentira}`, aviso: "Una anciana menuda os mira desde el fondo de la Sala, con las manos desnudas." };
 }
 const OLVIDOS = ["no recuerda el nombre de su madre", "no recuerda cómo se llama el muchacho al que crio", "pregunta qué día es, y de qué año", "no sabe por qué odia a los sacerdotes", "ya no recuerda quién mató a los dioses: lo que protegía se ha perdido"];
 const divino = (p: Personaje) => !!(p.juramento || p.clase === "Segador" || p.clase === "Caballero Juramentado" || (p.ceniza ?? 0) > 0 || (p.deuda ?? 0) > 0 || p.hueso?.length || p.inventario.some((x) => /astilla|reliquia|hueso/i.test(x)));
@@ -329,8 +343,8 @@ ${sala(h).donde}, dentro del cadáver de Æsir. Sin magia divina ni para hallarl
 De niña tocó a un dios que moría y se le quedó dentro su muerte: lo divino que toca se apaga. No lo ha hecho todo ella porque fuera de la Sala la alcanzan sus 99 años (muere en una hora), porque solo apaga lo que toca, y porque cada vez olvida algo: si gasta demasiado olvida lo que protege (recuerdos: ${h.recuerdos ?? RECUERDOS}/${RECUERDOS}). Por eso necesita manos ajenas y el cuerpo de Æsir. Se gana peleando, sacándola, haciéndole gastar recuerdos, con la duda o volviendo a los Cinco contra ella.
 Berserkers: la Mano los teme y los caza (son restos de un dios que andan). Pista temprana: Berserkers desaparecidos en Skandia.
 
-## Los Cinco${h.convencidos?.length ? ` (convencidos: ${h.convencidos.join(", ")})` : ""}
-${LOS_CINCO.map((c) => `- ${c.nombre} [${c.id}]: ${c.quien}. Quiere ${c.quiere}. Cede ante ${c.dobla}.`).join("\n")}
+## Los Cinco${h.convencidos?.length ? ` (convencidos: ${h.convencidos.join(", ")})` : ""}${h.caidos?.length ? ` (muertos: ${h.caidos.join(", ")})` : ""}
+${LOS_CINCO.map((c) => `- ${c.nombre} [${c.id}]: ${c.quien}. Quiere ${c.quiere}. Cede ante ${c.dobla}.`).join("\n")}${reglasCinco(partida) ? `\n${GUIA_CIRUJANO}` : ""}
 
 ## Células de esta partida
 ${h.celulas.map((id) => fichaCelula(h, celula(id))).join("\n")}${g.length ? `\n\n## A quién puede tocar (ataduras y ganchos de los PJ)\n- ${g.join("\n- ")}` : ""}${mundo}`;
@@ -389,6 +403,7 @@ export function accionMano(partida: Partida, d: DatosMano, ctx: CtxMano): Salida
     case "romper": return romper(partida, h, d.objetivo, x.como);
     case "pista": return pista(h);
     case "convencer": return convencer(h, d.objetivo, x.como);
+    case "cinco": if (!reglasCinco(partida)) break; return sacarCinco(partida, h, d.objetivo, x.grupo);
     case "sala": return entrar(partida, h);
     case "salir": return salir(partida);
     case "jefa": return sacarJefa(partida, h, x.grupo);

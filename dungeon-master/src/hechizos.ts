@@ -1,4 +1,5 @@
 // Efectos de los treinta hechizos nuevos (hechizos_base.ts): se validan antes de pagar, se aplican si sale bien y caducan solos.
+import { lavado } from "./negador.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import type { Hechizo } from "./magia.js";
@@ -90,6 +91,8 @@ function soltarObjetivo(partida: Partida, k: ConjuroActivo, n: string, suave: bo
   }
 }
 
+/** Acaba todo lo que sostenía por concentración (la negación de El Cirujano); quien volaba se posa. */
+export const soltarTodo = (partida: Partida, p: Personaje): string[] => (partida.conjuros ?? []).filter((k) => k.conc && igual(k.de, p.nombre)).flatMap((k) => terminar(partida, k, "se deshace", true));
 /** La concentración de quien lanza, a voluntad: nadie cae. */
 export function soltar(partida: Partida, p: Personaje): string {
   const mios = (partida.conjuros ?? []).filter((k) => k.conc && igual(k.de, p.nombre));
@@ -353,7 +356,7 @@ export function prepararHechizo(partida: Partida, p: Personaje, h: Hechizo, obje
           if (partida.estadosDano) partida.estadosDano = partida.estadosDano.filter((e) => !(igual(e.nombre, c.nombre) && e.id === "quemado" && e.inmuneHasta === undefined));
           out.push(`El agua cae sobre ${c.nombre}: el fuego se apaga.`);
         }
-        for (const c of mojados) out.push(`${c.nombre} queda empapado (sin daño).`);
+        for (const c of mojados) { out.push(`${c.nombre} queda empapado (sin daño).`); if (c.tipo === "criatura") out.push(...lavado(partida, c.j)); }
         for (const n of cosas) out.push(/fuego|hoguera|incendi|llama|brasa|antorcha|ardiendo|fogata/i.test(n) ? `El agua cae sobre ${n}: se apaga.` : `El agua va a ${n}: llena, lava, empapa o corre por donde haga falta; nárralo según lo que quería el jugador.`);
         if (!beben) return out;
         for (const q of grupo(partida)) {

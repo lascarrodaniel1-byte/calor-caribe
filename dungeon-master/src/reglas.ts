@@ -1,4 +1,5 @@
 // Utilidades de reglas compartidas: modificadores y tiradas de salvación de los personajes.
+import { claseReal, SIN_CLASE, sinPoderes } from "./negador_base.js";
 import { marcaEnSalvacion, temple } from "./marca_caza_base.js";
 import { gastarSiPreparado } from "./indomito_base.js";
 import { bonoHuesoSalvacion, efectoSinNombre } from "./huesos_base.js";
@@ -39,7 +40,7 @@ export const competencia = (p: Personaje) => 2 + Math.floor((p.nivel - 1) / 4) +
 
 /** ¿Tiene competencia en esa salvación según su clase? */
 export function salvacionCompetente(p: Personaje, a: Atributo): boolean {
-  const s = clase(p.clase)?.salvaciones.toLowerCase() ?? "";
+  const s = clase(claseReal(p))?.salvaciones.toLowerCase() ?? "";
   return s.includes(a);
 }
 
@@ -59,6 +60,7 @@ export function salvacion(
   cd: number,
   opciones: { extra?: number; ventaja?: boolean; desventaja?: boolean; /** Quién la provoca, si se sabe (Marca del cazador). */ de?: string; /** Contra qué es (texto libre): activa las ventajas raciales (miedo, hechizo, veneno). */ contra?: string } = {},
 ): Salvacion {
+  if (p.negado && p.clase !== SIN_CLASE) return sinPoderes([p], () => salvacion(p, a, cd, opciones)); // negado (El Cirujano): sin las ventajas de su clase
   const ef = efectos(p.condiciones);
   if (ef.falla.has(a))
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };

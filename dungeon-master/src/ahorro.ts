@@ -230,7 +230,7 @@ export function accionesDeEscena(p: Partida, e: Escena): string[] {
   for (const [re, acc] of POR_PALABRA) if (re.test(e.dicho)) for (const a of acc) s.add(a);
   if (tarascaActiva(p)) s.add("encuentro"); // la Tarasca despierta se maneja con encuentro
   if (reglasForma(p) && Object.values(p.personajes ?? {}).some((x) => x.forma || x.forma_seg)) s.add("usar_recurso"); // Forma salvaje en curso
-  if (estadoManoDM(p)) s.add("usar_recurso"); // Mano Vacía
+  if (estadoManoDM(p) || Object.values(p.jefes ?? {}).some((j) => j.definicion.negador)) s.add("usar_recurso"); // Mano Vacía
   if (reglasManoMundo(p) && /\b(palma|cartel)/.test(e.dicho)) { s.add("usar_recurso"); s.add("buscados"); }
   if (reglasHuesos(p) && (rastroActual(p) > 0 || estadoHuesosDM(p))) s.add("usar_recurso"); // huesos
   if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);

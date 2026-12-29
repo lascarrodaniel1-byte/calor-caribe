@@ -1,5 +1,6 @@
 // Cambiarse de armadura. Lo que protege, pesa en Sigilo y da CA es `p.armadura` (lo puesto), no el inventario: si solo se tocaba el
 // inventario («+ Jubón acolchado (prestado)»), el personaje seguía con las escamas puestas para los dados (partida real). Vale en los dos modos.
+import { claseReal } from "./negador_base.js";
 import { armaduraDe, deducirPiezas, textoArmadura } from "./armadura.js";
 import { baseDePieza, caDeBase, caSinArmadura, puedeLlevar, puedeLlevarEscudo } from "./armadura_clase_base.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -21,8 +22,8 @@ const bono = (objetos: string[]) => objetos.reduce((n, x) => n + Number(/\+(\d)/
 export function caDeLoPuesto(p: Personaje, piezas: string[]): number {
   const base = { ...p, subespecie: undefined }; // el +1 DES del Tiburón ya lo suma caEfectiva
   const des = mod(valor(base, "des"));
-  const cas = piezas.filter((k) => !p.reglas_armadura || puedeLlevar(p.clase, k).cuenta).map((k) => { const b = baseDePieza(k, true); return b ? caDeBase(b, des) : k === "gambeson" || k === "pieles" ? 11 + des : 0; });
-  const escudos = !p.reglas_armadura || puedeLlevarEscudo(p.clase) ? p.inventario.filter((x) => /escudo|rodela|adarga/i.test(x)) : [];
+  const cas = piezas.filter((k) => !p.reglas_armadura || puedeLlevar(claseReal(p), k).cuenta).map((k) => { const b = baseDePieza(k, true); return b ? caDeBase(b, des) : k === "gambeson" || k === "pieles" ? 11 + des : 0; });
+  const escudos = !p.reglas_armadura || puedeLlevarEscudo(claseReal(p)) ? p.inventario.filter((x) => /escudo|rodela|adarga/i.test(x)) : [];
   const puestos = p.inventario.filter((x) => piezasDe(p, [x]).some((k) => esDeCuerpo(k) && piezas.includes(k)));
   return Math.max(caSinArmadura(base), ...cas) + (escudos.length ? 2 + bono(escudos.slice(0, 1)) : 0) + bono(puestos.slice(0, 1));
 }

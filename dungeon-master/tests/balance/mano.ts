@@ -5,6 +5,7 @@ import { nuevaPartida, normalizarPartida, type Partida } from "../../src/estado.
 import { ejecutar } from "../../src/herramientas.ts";
 import { ataquesPorAccion } from "../../src/rasgos.ts";
 import { AJUSTE_JEFA, FUERZA_DE_AESIR, NOMBRE_JEFA } from "../../src/mano.ts";
+import { AJUSTE_CIRUJANO, FROTAR, NOMBRE_CIRUJANO } from "../../src/negador.ts";
 
 const arg = (n: string, d: string) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1]! : d; };
 let semilla = 1;
@@ -114,4 +115,43 @@ if (process.argv.includes("--berserker")) {
   const filas: [string, Nombre[], Opciones][] = [["nadie (3 PJ)", G[3]!, {}], ["otro Mercenario", [...G[3]!, "Veterano"], {}], ["Berserker con furia", G[4]!, { furia: true }], ["Berserker sin furia (devolvió el fuego)", G[4]!, { sinFuria: true }], ["Berserker que no usa la furia ni la devolvió", G[4]!, {}]];
   for (const jefe of ["El Juez Sin Ojos", "Ysolde, la Reina Pálida"]) for (const [nombre, q, o] of filas)
     console.log(`| ${jefe}: ${nombre} | ${[15, 17].map((n) => media(N, `b|${jefe}|${n}`, () => pelea(n, q, jefe, o))).join(" | ")} |`);
+}
+// --cirujano: El Cirujano (reglas_mano 4) frente a grupos de 3 y 4, niveles 9 a 17; roba la sangre, se la frota y nadie lava / uno lava cuando hay un negado.
+// --ajuste-cir "base,porNivel,trio,grupo" para calibrar sin editar.
+if (process.argv.includes("--cirujano")) {
+  if (arg("ajuste-cir", "")) { const [a, b, t, g] = arg("ajuste-cir", "").split(",").map(Number); Object.assign(AJUSTE_CIRUJANO, { base: a, porNivel: b, trio: t, grupo: g }); }
+  const G4: Record<number, Nombre[]> = { 3: G[3]!, 4: G[4]! };
+  let negados = 0, turnos = 0;
+  const pelea = (nivel: number, quienes: Nombre[], modo: "sin negar" | "nadie lava" | "lavan") => {
+    const { p, E } = mesa(nivel, quienes);
+    const r = E("usar_recurso", { quien: quienes[0], recurso: "Mano Vacía", opcion: "cinco", objetivo: "cirujano" }); if (r.error) throw new Error(String(r.contenido));
+    const J = NOMBRE_CIRUJANO, def = p.jefes[J]!.definicion; E("iniciativa", { participantes: [...quienes, J] });
+    const veces = Number(/\(x(\d)/.exec(def.ataques[0]!)![1]), dano = /(\dd6\+\d+)/.exec(def.ataques[0]!)![1]!;
+    const vivos = () => quienes.map((q) => p.personajes[q]!).filter((x) => x.pv > 0), pv = () => p.jefes[J]?.pv ?? 0;
+    let a = 0;
+    for (; a < 30 && pv() > 0 && vivos().length; a++) {
+      if (a) E("siguiente_asalto", {});
+      let lavado = false;
+      for (const { nombre } of [...p.combate!.orden]) {
+        if (pv() <= 0 || !vivos().length) break;
+        const pj = p.personajes[nombre];
+        if (pj) {
+          if (pj.pv <= 0) continue;
+          turnos++; if (pj.negado) negados++;
+          if (modo === "lavan" && !lavado && vivos().some((x) => x.negado) && !E("usar_recurso", { quien: nombre, recurso: "Lavar la sangre" }).error) lavado = true;
+          if (nombre === "Berserker" && !pj.furia) E("usar_recurso", { quien: nombre, recurso: "Furia" });
+          const t = PJS[nombre as Nombre], md = Math.floor((pj.atributos[t.attr] - 10) / 2);
+          for (let k = 0; k < ataquesPorAccion(pj) && pv() > 0; k++) { const d: Record<string, unknown> = { atacante: nombre, objetivo: J, arma: t.arma, dano: `${t.dado}+${md}` }; if (E("atacar", { ...d, ...(nombre === "Caballero" && k === 0 ? { castigo: true } : {}) }).error) E("atacar", d); }
+          continue;
+        }
+        const elegir = () => { const l = vivos(); return l[Math.floor(azar() * l.length)]!; };
+        for (const h of ["Estacas de sutura", "Ceniza a los ojos"]) if (!E("habilidad_criatura", { criatura: J, habilidad: h, objetivos: vivos().slice(0, 2).map((x) => x.nombre) }).error) break;
+        for (let k = 0; k < veces && vivos().length; k++) E("atacar", { atacante: J, objetivo: elegir().nombre, arma: "Cuchilla de amputar", dano, tipo_dano: "cortante" });
+        if (modo !== "sin negar") for (const x of vivos()) if (!x.negado && p.jefes[J]?.sangre?.includes(x.nombre) && !E("habilidad_criatura", { criatura: J, habilidad: FROTAR, objetivos: [x.nombre] }).error) break;
+      }
+    }
+    return { gana: pv() <= 0 && vivos().length > 0, caidos: (quienes.length - vivos().length) / quienes.length, asaltos: a };
+  };
+  console.log("| El Cirujano | 3 PJ nv 9 | nv 13 | nv 17 | 4 PJ nv 9 | nv 13 | nv 17 |\n|---|---|---|---|---|---|---|");
+  for (const modo of ["sin negar", "nadie lava", "lavan"] as const) { negados = turnos = 0; const fila = arg("grupos", "3,4").split(",").map(Number).flatMap((g) => [9, 13, 17].map((n) => media(N, `c|${g}|${n}`, () => pelea(n, G4[g]!, modo)))); console.log(`| ${modo} (turnos negados ${((100 * negados) / turnos).toFixed(0)} %) | ${fila.join(" | ")} |`); }
 }

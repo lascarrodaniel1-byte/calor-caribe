@@ -267,6 +267,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
             `${fichaCriatura(j.definicion, describirEnEscena(p, j), false, false, ligaEstado(p))}\nESTADO: ${j.pv}/${j.pv_max} PV (${estadoTexto(j)})` +
             (j.presagios.length ? ` · presagios [${j.presagios.join(", ")}]` : "") +
             (j.gastadas.length ? ` · habilidades gastadas: ${j.gastadas.join(", ")}` : "") +
+            (j.sangre?.length ? ` · guarda sangre de: ${j.sangre.join(", ")}` : "") +
             (j.condiciones?.length ? ` · condiciones: ${j.condiciones.join(", ")}` : "") +
             (j.ceniza ? ` · Ceniza: ${j.ceniza} marca(s) permanente(s)` : "") +
             (mitigacion(p, j) ? ` · RUNAS: ${mitigacion(p, j)!.texto}` : "") +

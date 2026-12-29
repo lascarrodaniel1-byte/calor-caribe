@@ -4,7 +4,8 @@
 import { nvl } from "./niveles.js";
 import type { EstadoMundo } from "./mano_mundo_base.js";
 
-export const VERSION_REGLAS_MANO = 3; // 2: la Mano en el mundo (src/mano_mundo_base.ts); 3: el gran golpe (src/mano_grande.ts)
+export const VERSION_REGLAS_MANO = 4; // 4: El Cirujano se puede combatir (src/negador.ts); 2: la Mano en el mundo (src/mano_mundo_base.ts); 3: el gran golpe (src/mano_grande.ts)
+export const reglasCinco = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 4;
 export const reglasMano = (x?: { reglas_mano?: number }): boolean => (x?.reglas_mano ?? 0) >= 1;
 
 /** Lo único público. */
@@ -127,6 +128,8 @@ export interface EstadoMano {
   pistas?: number;
   /** Miembros de los Cinco convencidos. */
   convencidos?: string[];
+  /** Miembros de los Cinco muertos en combate (`reglas_mano` 4). */
+  caidos?: string[];
   recuerdos?: number;
   /** La jefa está fuera de la Sala (asaltos que lleva). */
   fuera?: number;

@@ -153,6 +153,8 @@ export interface Criatura {
   categoria: "bestia" | "monstruo" | "jefe";
   /** Jefa de la Mano Vacía (mano.ts): no entra en el bestiario del grupo. */
   mano_vacia?: boolean;
+  /** Toma sangre al herir y niega los poderes de su dueño (negador.ts). */
+  negador?: boolean;
   /** 1 (peligro común) a 5 (mata a un grupo entero si se descuida). */
   peligro: 1 | 2 | 3 | 4 | 5;
   /** Valor de desafío (VD) orientativo, derivado del peligro. Es informativo: las reglas siguen usando el peligro. */
@@ -225,6 +227,10 @@ export interface EstadoJefe {
   nombre: string;
   /** Almas selladas por un Segador: poderes o rasgos que no puede usar. */
   sellos?: import("./segador_base.js").Sello[];
+  /** El Cirujano: de quién guarda sangre (una muestra por personaje). */
+  sangre?: string[];
+  /** El Cirujano: asalto en que lo empaparon. */
+  mojado?: number;
   /** Ya pagó la Deuda de un Segador (partidas nuevas): una muerte paga una sola vez. */
   segado?: boolean;
   pv: number;

@@ -22,6 +22,15 @@ Creen que los dioses eran amos y que su muerte fue una liberación; reliquias, h
 ## La Primera Mano
 De niña tocó a un dios que moría. Tres límites explican que no lo haya hecho todo ella: fuera de la Sala la alcanzan sus años (pierde 4 % de PV por asalto; muere en una hora, y eso lo lleva el DM), solo apaga lo que toca, y cada apagón le borra un recuerdo (cinco; con el último olvida quién mató a los dioses). `apagar`: CON CD 18 (20 desde el nivel 17), 10d8 a quien lleva algo divino o 5d8 a los demás, mitad si la supera; si falla y llevaba algo, se le apaga hasta un descanso largo (y pierde Deuda y Ceniza). Se gana peleando, sacándola, gastando sus recuerdos, con la duda (`dudar`, dos pistas delante) o volviendo a tres de los Cinco contra ella.
 
+## El Cirujano (`reglas_mano` ≥ 4; `src/negador.ts` y `src/negador_base.ts`)
+Maese Aubin, uno de los Cinco: el primero con ficha de combate. Desde el nivel 9, con `usar_recurso {recurso: "Mano Vacía", opcion: "cinco", objetivo: "cirujano"}`. Si ya lo convencieron no pelea; si muere, cuenta como uno de los Cinco que la Primera Mano pierde.
+
+- **Sangre:** el ataque que hiere deja una muestra. «Frotarse la sangre» (acción adicional) la gasta: CON o **negado** hasta 1 minuto. Uno a la vez; dos por debajo de la mitad de sus PV. La salvación se repite al acabar cada asalto.
+- **Negado:** `sinPoderes` retira los rasgos de clase mientras se resuelve cada golpe o salvación y los devuelve después; `exigirSinNegar` y `usarRecurso` cierran las acciones de clase. Furia, Forma salvaje y concentración acaban en el acto. Quedan el cuerpo a cuerpo (con Ataque adicional), armadura, competencias, oficio, raza y dotes.
+- **Agua:** `usar_recurso {quien, recurso: "Lavar la sangre"}` a 3 m, en lugar de un ataque; también Conjurar agua o que caiga al agua. Corta toda negación, le quita las muestras y no puede frotarse otra hasta que pase el asalto siguiente.
+- **Otras artes:** Ceniza a los ojos, Estacas de sutura y Sin rastro (una vez por combate, junto a alguien de quien tenga sangre).
+- Pruebas: `t-cirujano`. Medida: BALANCE §63.
+
 ## Devolver el fuego
 Un Berserker en la Sala, con ella en pie. El programa avisa primero y solo actúa con `confirmar` y la cita de sus palabras. Pierde la furia para siempre; Æsir golpea (20 % de sus PV máximos, nunca la mata) y le queda FUE +2, +2 al daño cuerpo a cuerpo y resistencia al daño físico. Sin Berserker en el grupo, un PNJ puede hacerlo (`objetivo`: su nombre).
 

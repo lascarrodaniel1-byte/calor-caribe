@@ -60,7 +60,7 @@ t(sistemaWeb().length === 59454, "el prompt fijo no cambia", sistemaWeb().length
   const antes = JSON.stringify(m.p.mano);
   normalizarPartida(m.p);
   t(JSON.stringify(m.p.mano) === antes && m.p.reglas_mano === 1, "normalizar no la sube de versión");
-  t(nuevaPartida().reglas_mano === 3, "las partidas nuevas nacen en la versión 3");
+  t(nuevaPartida().reglas_mano === 4, "las partidas nuevas nacen en la versión 4");
 }
 
 // ---------- ritmo: no el día 1, uno solo, y un salto grande no encadena

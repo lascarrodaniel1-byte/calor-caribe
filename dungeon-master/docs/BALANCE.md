@@ -2017,3 +2017,20 @@ Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él 
 | 13 | 7,1 % · 58,7 | 6,9 % · 58,8 | 4,4 % · 62,9 | 6,9 % / 4,6 % |
 
 **Lectura.** La Marca y los filos solos lo dejan a la par del Mercenario (en el nivel 1 y desde el 9 la mejora cabe en el ruido). Lo que pesa son las runas: con ellas aguanta más que el Mercenario en los niveles 1 y 5. El coste que las frena es preparar la sala y gastar hojas (4 en un sitio cerrado, 6 o más al aire libre, 10 al empezar, 1 po cada una); el simulador las pone gratis en cada pelea, así que esa columna es el techo. No se simula la Táctica de supervivencia. Tras esta medida el dueño quitó a las runas nuevas su efecto contra brujas, hechiceros y no-muertos: repetida la medida, las cifras son las mismas (±0,2 en PV y daño), porque lo que pesa es la ventaja y la desventaja sobre el marcado. Si en la mesa resultan demasiado, el ajuste natural es que la desventaja del marcado valga solo contra el Cazador.
+
+## 63. El Cirujano (`reglas_mano` 4)
+
+`npx tsx tests/balance/mano.ts --cirujano --n 200 [--grupos 3|4]`: motor real, nadie cura ni huye. Grupos sin magos (Mercenario, Caballero, Degollador; el cuarto, Berserker). Victorias / caídos:
+
+| Grupo | nv 9 | nv 13 | nv 17 |
+|---|---|---|---|
+| 3 PJ, no niega | 71 / 43 % | 83 / 34 % | 76 / 43 % |
+| 3 PJ, niega y nadie lava | 61 / 51 % | 67 / 49 % | 65 / 49 % |
+| 3 PJ, niega y lavan en cuanto pueden | 58 / 56 % | 72 / 42 % | 63 / 51 % |
+| 4 PJ, no niega | 88 / 44 % | 88 / 48 % | 79 / 53 % |
+| 4 PJ, niega y nadie lava | 81 / 46 % | 77 / 52 % | 63 / 67 % |
+| 4 PJ, niega y lavan en cuanto pueden | 73 / 52 % | 75 / 56 % | 65 / 63 % |
+
+- Negar le vale 7-16 puntos contra guerreros. La primera ficha (dos golpes, 2d6, menos PV) perdía siempre.
+- Lavar costaba la acción entera y salía peor que aguantar negado: ahora cuesta un ataque, le quita las muestras y lo deja un asalto sin poder frotarse otra. Entre guerreros sigue quedando a la par; lavar por sistema (también cuando el negado es quien menos pierde) no compensa.
+- **No medido:** grupos con Hechicero, Druida, Artificiero o Barbero, que negados pierden casi todo y a quienes el agua debería valer mucho más; grupos de 5-6; Sin rastro.

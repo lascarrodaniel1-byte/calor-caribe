@@ -1,7 +1,9 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
+import { arteDelNegador, esLavar, lavarSangre, revisarNegados, tomarSangre } from "./negador.js";
 import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
-import { reglasMano } from "./mano_base.js";
+import { reglasCinco, reglasMano } from "./mano_base.js";
 import { reglasManoMundo } from "./mano_mundo_base.js";
 import { alEntregar, avanzarMundo, descansoInseguro, publicarSiFalta } from "./mano_mundo.js";
 import { accionHuesos, anotarTirada, bestiaSuelta, esAccionDeHuesos, type ExtraHueso } from "./huesos.js";
@@ -1374,6 +1376,8 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaqu
     const fase = ob ? avisarFases(ob) : []; // jefe parlante: al cruzar el umbral de una fase por PV, se avisa una sola vez (trato.ts)
     if (fase.length) { r.texto += `\n${fase.join("\n")}`; r.aviso += `\n${fase.join("\n")}`; }
   }
+  const sangre = tomarSangre(partida, e.atacante, e.objetivo, r.dano ?? 0); // El Cirujano guarda la sangre de quien hiere
+  if (sangre) { r.texto += `\n${sangre}`; r.aviso += `\n${sangre}`; }
   const nervio = golpeNervio(partida, e, r);
   if (nervio) { r.texto += `\n${nervio}`; r.aviso += `\n${nervio}`; }
   // Segador: anota a quién hirió (sangre fresca) y siega el alma de quien cae (paga Deuda).
@@ -1512,6 +1516,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     const formas = revisarFormas(partida, segundos, descansa);
     if (formas.length) { r.contenido += `\n${formas.join("\n")}`; r.aviso = [r.aviso, ...formas.map((x) => x.split("\n")[0])].filter(Boolean).join("\n"); }
   }
+  if (reglasCinco(partida)) { const neg = revisarNegados(partida, nombre === "siguiente_asalto"); if (neg.length) { r.contenido += `\n${neg.join("\n")}`; r.aviso = [r.aviso, ...neg].filter(Boolean).join("\n"); } }
   const marcas = revisarMarcas(partida); // Marca del cazador: pasa al siguiente enemigo o caduca
   if (marcas.length) { r.contenido += `\n${marcas.join("\n")}`; r.aviso = [r.aviso, ...marcas].filter(Boolean).join("\n"); }
   const monturas = revisarMonturas(partida); // si cae la montura, el jinete cae con ella
@@ -1566,6 +1571,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
 
   try {
     if (reglasMano(partida)) exigirDivino(partida, nombre, entrada);
+    const pjs = Object.values(partida.personajes);
+    if (pjs.some((x) => x.negado && x.clase !== SIN_CLASE)) { // El Cirujano: sin acciones de clase, y golpes y salvaciones sin sus rasgos
+      const d = entrada as { quien?: string; lanzador?: string; accion?: string };
+      exigirSinNegar(pjs.find((x) => [x.nombre, x.jugador].some((n) => n && n.toLowerCase() === String(d.quien ?? d.lanzador ?? "").toLowerCase())), nombre, d.accion);
+      if (["atacar", "reaccion", "habilidad_criatura"].includes(nombre)) return sinPoderes(pjs, () => ejecutarInterno(nombre, entrada, partida));
+    }
     switch (nombre as Nombre) {
       case "tirar_dados": {
         const e = validado.data as z.infer<typeof esquemas.tirar_dados>;
@@ -1980,6 +1991,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const hay = j?.definicion.habilidades.map((x) => x.nombre).join(", ") || "ninguna registrada";
           throw new Error(`No encuentro esa habilidad. Habilidades de ${e.criatura}: ${hay}. Usa habilidad_nueva para improvisar.`);
         }
+        if (j?.definicion.negador) { const arte = arteDelNegador(partida, j, h.nombre, e.objetivos[0] ? buscar(partida, e.objetivos[0]) : undefined); if (arte) return { contenido: arte, aviso: arte }; }
         const canta = !!(j && j.definicion.canto && esDelCanto(h.nombre)) || !!(j && j.definicion.canto && h.nombre === "Presencia aterradora");
         const devora = !!(j && j.definicion.canto && h.nombre === "Devorar");
         const victimasPnj: string[] = []; // Devorar también vale con un PNJ que no es ficha de jugador
@@ -2249,6 +2261,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "usar_recurso": {
         const e = validado.data as z.infer<typeof esquemas.usar_recurso>;
+        if (reglasCinco(partida) && esLavar(e.recurso)) { const l = lavarSangre(partida, e.quien); return { contenido: l, aviso: l }; }
         if (reglasMano(partida) && esAccionDeMano(e.recurso)) { // la Mano Vacía (guía: consultar_reglas mano)
           const r = accionMano(partida, { ...e, mano: (entrada as { mano?: ExtraMano }).mano }, { exigirCita: exigirCitaDeHueso });
           return { contenido: r.texto, aviso: r.aviso };

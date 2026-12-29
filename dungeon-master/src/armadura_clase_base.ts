@@ -7,6 +7,7 @@
 //    El Flagelante solo cuenta con SU armadura especial (hábito, vendajes, cilicio) y sus cicatrices; el Berserker, con sus pieles especiales además de cuero y pieles.
 //  · INTERRUPTOR POR PARTIDA: todo esto depende de `reglas_armadura` (Partida y Personaje). Una partida empezada antes NO lo trae y sigue con las reglas antiguas: sin él,
 //    armaduraPuesta devuelve lo mismo que armaduraDe y ninguna función de aquí cambia nada. `normalizarPartida` nunca lo activa; solo `nuevaPartida` lo pone.
+import { claseReal } from "./negador_base.js";
 import { mermaFue } from "./fuerza_base.js";
 import { PIEZAS, armaduraDe, deducirPiezas, proteccion } from "./armadura.js";
 import { ARMADURAS_CATALOGO } from "./armaduras_catalogo.js";
@@ -89,12 +90,12 @@ export function armaduraPuesta(p: ParaArmadura): ArmaduraPuesta {
   const piezas: string[] = [], descartadas: DescartePieza[] = [];
   for (const k of a.piezas) {
     if (esCicatriz(k)) continue; // las pone el motor, por nivel
-    const r = puedeLlevar(p.clase, k);
+    const r = puedeLlevar(claseReal(p), k);
     if (r.cuenta) piezas.push(k);
     else descartadas.push({ pieza: k, nombre: PIEZAS[k]?.nombre ?? k, motivo: r.motivo ?? "" });
   }
-  if (p.clase === CLASE_FLAGELANTE) piezas.push(cicatricesDe(p.nivel ?? 1));
-  return { piezas, descartadas, escudoDescartado: !puedeLlevarEscudo(p.clase) && p.inventario.some(esEscudo), deducida: a.deducida };
+  if (claseReal(p) === CLASE_FLAGELANTE) piezas.push(cicatricesDe(p.nivel ?? 1));
+  return { piezas, descartadas, escudoDescartado: !puedeLlevarEscudo(claseReal(p)) && p.inventario.some(esEscudo), deducida: a.deducida };
 }
 
 /** ¿Lleva una armadura de verdad que cuente (ligera, media, pesada o complemento; no las especiales ni las cicatrices)? Para el estilo Defensa. */
@@ -105,8 +106,8 @@ export function llevaArmaduraQueCuenta(p: ParaArmadura): boolean {
 
 /** Objetos del inventario cuya armadura o escudo no cuenta (para no darles resistencia de encantamiento). */
 function objetoDescartado(p: ParaArmadura, item: string): boolean {
-  if (esEscudo(item)) return !puedeLlevarEscudo(p.clase);
-  return deducirPiezas(item, true).some((k) => !puedeLlevar(p.clase, k).cuenta);
+  if (esEscudo(item)) return !puedeLlevarEscudo(claseReal(p));
+  return deducirPiezas(item, true).some((k) => !puedeLlevar(claseReal(p), k).cuenta);
 }
 /** El inventario sin las armaduras y escudos que no cuentan para su clase (con las reglas antiguas, entero). */
 export function inventarioQueCuenta(p: ParaArmadura): string[] {
@@ -129,7 +130,7 @@ export function caDeBase(base: string, modDes: number): number {
 /** La CA «sin armadura» de la clase: 10 + DES (+ CON del Berserker; + SAB + 1 del Flagelante). */
 export function caSinArmadura(p: Pick<Personaje, "clase" | "atributos" | "robado" | "don" | "subespecie" | "raza" | "nivel">): number {
   const d = mod(valor(p as Personaje, "des"));
-  return 10 + d + (p.clase === CLASE_BERSERKER ? mod(valor(p as Personaje, "con")) : p.clase === CLASE_FLAGELANTE ? mod(valor(p as Personaje, "sab")) + 1 : 0);
+  return 10 + d + (claseReal(p) === CLASE_BERSERKER ? mod(valor(p as Personaje, "con")) : claseReal(p) === CLASE_FLAGELANTE ? mod(valor(p as Personaje, "sab")) + 1 : 0);
 }
 const tieneDefensaSinArmadura = (clase: string) => clase === CLASE_BERSERKER || clase === CLASE_FLAGELANTE;
 
@@ -145,14 +146,14 @@ export function ajusteCaPorArmadura(p: Personaje, ca: number, escudoYaRestado: b
   const ap = armaduraPuesta(p);
   const d = mod(valor(p, "des"));
   const sinArm = caSinArmadura(p);
-  const escudoEnUso = p.inventario.some(esEscudo) && puedeLlevarEscudo(p.clase) && (!p.manos || (!p.manos.dosManos && esEscudo(p.manos.secundaria ?? "")));
+  const escudoEnUso = p.inventario.some(esEscudo) && puedeLlevarEscudo(claseReal(p)) && (!p.manos || (!p.manos.dosManos && esEscudo(p.manos.secundaria ?? "")));
   let r = ca;
   if (ap.escudoDescartado && !escudoYaRestado) r -= 2;
   const cuerpo = (ks: string[]) => Math.max(0, ...ks.map((k) => { const b = baseDePieza(k, true); return b ? caDeBase(b, d) : 0; }));
   const permitida = Math.max(cuerpo(ap.piezas), sinArm);
   const descartada = cuerpo(ap.descartadas.map((x) => x.pieza));
   if (descartada > 0) r -= Math.max(0, descartada - permitida);
-  if (tieneDefensaSinArmadura(p.clase) && cuerpo(ap.piezas) === 0) r = Math.max(r, sinArm + (escudoEnUso ? 2 : 0));
+  if (tieneDefensaSinArmadura(claseReal(p)) && cuerpo(ap.piezas) === 0) r = Math.max(r, sinArm + (escudoEnUso ? 2 : 0));
   return r;
 }
 
@@ -252,10 +253,10 @@ const cifras = (piezas: string[], r: (typeof REGIONES)[number]) => (["corte", "p
 /** Qué le pasa a este personaje si se pone esa pieza de armadura, calculado con las mismas funciones que usa el motor. "" si el objeto no es armadura ni escudo. */
 export function juicioDeArmadura(p: ParaArmadura & Pick<Personaje, "nombre">, item: string): string {
   const quien = `${p.nombre} (${p.clase})`;
-  if (esEscudo(item)) return reglasArmaduraNuevas(p) && !puedeLlevarEscudo(p.clase) ? `${quien}: NO le cuenta (su clase no lleva escudo)` : p.inventario.some(esEscudo) ? `${quien}: ya lleva escudo; no se suman dos` : `${quien}: le sirve, +2 a la CA con el escudo en la mano`;
+  if (esEscudo(item)) return reglasArmaduraNuevas(p) && !puedeLlevarEscudo(claseReal(p)) ? `${quien}: NO le cuenta (su clase no lleva escudo)` : p.inventario.some(esEscudo) ? `${quien}: ya lleva escudo; no se suman dos` : `${quien}: le sirve, +2 a la CA con el escudo en la mano`;
   const nuevas = reglasArmaduraNuevas(p), piezas = deducirPiezas(item, nuevas);
   if (!piezas.length) return "";
-  const no = nuevas ? piezas.map((k) => puedeLlevar(p.clase, k)).find((x) => !x.cuenta) : undefined;
+  const no = nuevas ? piezas.map((k) => puedeLlevar(claseReal(p), k)).find((x) => !x.cuenta) : undefined;
   if (no) return `${quien}: NO le cuenta, ni CA ni protección (${no.motivo})`;
   const lleva = armaduraDe(p as Personaje).piezas;
   if (piezas.every((k) => lleva.includes(k))) return `${quien}: ya la lleva o tiene una igual; no se suma dos veces`;

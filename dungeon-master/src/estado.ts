@@ -253,6 +253,8 @@ export interface Personaje {
   /** Cazador de Brujas (`reglas_clases` 4): a quién tiene marcado (vacío: espera al siguiente enemigo) y desde cuándo, y su táctica del nivel 7. */
   marca_caza?: { objetivo: string; ronda?: number; reloj?: number };
   tactica?: import("./marca_caza_base.js").Tactica;
+  /** Negado por El Cirujano (`reglas_mano` 4): quién lleva su sangre, desde qué asalto y su clase de verdad. */
+  negado?: import("./negador_base.js").Negacion;
   salv_fallida?: { datos: never; ronda: number; reloj: number };
   /** Almas selladas por un Segador: habilidades que no puede usar. */
   sellos?: Sello[];

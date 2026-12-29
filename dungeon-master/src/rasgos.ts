@@ -14,6 +14,7 @@ import { modoMiedoDe } from "./personalidades.js";
 import { esCantor } from "./bardo_base.js";
 import { esArtificiero, resistenciasResonancia } from "./artificiero_base.js";
 import { esDruida } from "./druida_base.js";
+import { claseReal } from "./negador_base.js";
 import { dadosLlama } from "./razas_buffs.js";
 import { proteccionesRunas, MATERIAL_RUNA, runasMax, NIVEL_RUNA_1, NIVEL_RUNA_2 } from "./runas_forja_base.js";
 import { costraHaema } from "./runas_haema_base.js";
@@ -24,7 +25,7 @@ import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from
 export const CON_ATAQUE_ADICIONAL = new Set(["Mercenario del Cuervo", "Berserker de Ceniza", "Caballero Juramentado", "Cazador de Brujas", "Flagelante", "Segador", "Barbero-Cirujano", "Artificiero"]);
 
 /** Ataques de la acción de Atacar: 2 con Ataque adicional (la Acción súbita los repite en un segundo turno de acción). */
-export const ataquesPorAccion = (p: Personaje): number => (CON_ATAQUE_ADICIONAL.has(p.clase) && p.nivel >= NIVEL_ATAQUE_ADICIONAL ? 2 : 1);
+export const ataquesPorAccion = (p: Personaje): number => (CON_ATAQUE_ADICIONAL.has(claseReal(p)) && p.nivel >= NIVEL_ATAQUE_ADICIONAL ? 2 : 1);
 /** Veterano de compañía (Mercenario, nivel real 3 sin desplazar: NIVEL_VETERANO): crítico con 19-20 en el d20. */
 export const criticoVeterano = (p: Personaje): boolean => p.clase === "Mercenario del Cuervo" && p.nivel >= NIVEL_VETERANO;
 /** Ataque temerario (Berserker, base nivel 2): ventaja en sus ataques cuerpo a cuerpo de FUE; los ataques contra él también la tienen. */
