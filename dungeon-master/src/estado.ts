@@ -9,6 +9,7 @@ import type { Leyenda } from "./leyenda.js";
 import { textoLeyenda } from "./leyenda.js";
 import type { Runas, RegistroMagia } from "./cazador_base.js";
 import { textoCazador } from "./cazador_base.js";
+import { textoMarca } from "./marca_caza_base.js";
 import { textoDegollador, type Dardos } from "./degollador_base.js";
 import { textoFlagelante } from "./flagelante_base.js";
 import { textoArtes } from "./estilos.js";
@@ -249,6 +250,9 @@ export interface Personaje {
   quema_salv?: string;
   /** Indómito (Mercenario, `reglas_clases` 3): preparado para la próxima salvación que falle, y la última fallada que aún puede repetir. */
   indomito_listo?: boolean;
+  /** Cazador de Brujas (`reglas_clases` 4): a quién tiene marcado (vacío: espera al siguiente enemigo) y desde cuándo, y su táctica del nivel 7. */
+  marca_caza?: { objetivo: string; ronda?: number; reloj?: number };
+  tactica?: import("./marca_caza_base.js").Tactica;
   salv_fallida?: { datos: never; ronda: number; reloj: number };
   /** Almas selladas por un Segador: habilidades que no puede usar. */
   sellos?: Sello[];
@@ -519,6 +523,7 @@ export function fichaTexto(p: Personaje): string {
     textoJuramento(p),
     textoVotos(p),
     textoCazador(p),
+    textoMarca(p),
     textoDegollador(p),
     textoFlagelante(p),
     textoRunasHaema(p),

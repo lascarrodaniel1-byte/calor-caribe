@@ -2004,3 +2004,16 @@ Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él 
 
 
 **Fuerza de la Mano** (`reglas_mano` 2): ±1,25 % de PV por punto, de −4 a +4 (±5 %). Con ±10 % las victorias se movían unos 20 puntos; con ±5 %, unos 10 (docs/MANO.md). `--mundo N` lo mide.
+
+## 60. Cazador de Brujas nuevo (`reglas_clases` 4; diseño del dueño)
+
+`simular.ts --flagelante --variantes base --n 120 --niveles 1,5,9,13`, semilla 1, mismos dados; `--clases-v 3` es el Cazador de antes, `--marca` usa la Marca y `--papeles` dispone los papeles en sala cerrada antes de cada pelea. Caídos del Cazador y daño por combate:
+
+| Nivel | Antes | Marca y filos | Con runas puestas | Mercenario (sin / con runas en el grupo) |
+|---|---|---|---|---|
+| 1 | 64,9 % · 10,7 | 65,5 % · 11,2 | 55,2 % · 18,2 | 66,1 % / 60,5 % |
+| 5 | 38,1 % · 40,3 | 35,3 % · 41,7 | 24,4 % · 53,3 | 35,7 % / 29,8 % |
+| 9 | 20,0 % · 51,9 | 19,6 % · 53,5 | 15,9 % · 61,1 | 17,7 % / 14,7 % |
+| 13 | 7,1 % · 58,7 | 6,9 % · 58,8 | 4,4 % · 62,9 | 6,9 % / 4,6 % |
+
+**Lectura.** La Marca y los filos solos lo dejan a la par del Mercenario (en el nivel 1 y desde el 9 la mejora cabe en el ruido). Lo que pesa son las runas: con ellas aguanta más que el Mercenario en los niveles 1 y 5. El coste que las frena es preparar la sala y gastar hojas (4 en un sitio cerrado, 6 o más al aire libre, 10 al empezar, 1 po cada una); el simulador las pone gratis en cada pelea, así que esa columna es el techo. No se simula la Táctica de supervivencia. Si en la mesa resultan demasiado, el ajuste natural es que la desventaja del marcado valga solo contra el Cazador.

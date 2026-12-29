@@ -8,6 +8,7 @@ import { circuloMaxDru, HECHIZOS_DRUIDA, hechizoDru, hechizosMaxDru } from "./dr
 import { HECHIZOS_NUEVOS, NUEVOS_DRUIDA } from "./hechizos_base.js";
 import { COMPETENCIAS_ELEGIBLES, hechizoArt, NOMBRE_HABILIDAD_ART } from "./artificiero_base.js";
 import { PAQUETE_ARTIFICIERO } from "./reglas_clases_base.js";
+import { VERSION_CAZADOR } from "./marca_caza_base.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza } from "./razas_reglas.js";
 import { ESTILOS } from "./estilos.js";
@@ -240,8 +241,12 @@ export function validarFicha(f: DatosFicha): string[] {
 /** Aviso corto del formulario: el equipo inicial de la clase más el extra, ¿bloquean la furia de un Berserker (armadura de CA > 14)? "" si no. */
 export const avisoFuriaFormulario = (clase: string, extra: string): string => avisoFormularioFuria(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
-/** Equipo inicial de la clase: el de las partidas nuevas (reforma de armaduras) o el de siempre. */
-export const equipoInicialDe = (clase: string, nuevas = false): string => { const c = CLASES.find((x) => x.nombre === clase); return (nuevas ? c?.equipoNuevo : undefined) ?? c?.equipo ?? ""; };
+/** Equipo inicial de la clase: el de las partidas nuevas (reforma de armaduras) o el de siempre. El del Cazador (sin sal) depende de la versión de `reglas_clases`. */
+export const equipoInicialDe = (clase: string, nuevas = false, clases: boolean | number = true): string => {
+  const c = CLASES.find((x) => x.nombre === clase);
+  const nuevo = clase === "Cazador de Brujas" ? clases === true || Number(clases ?? 0) >= VERSION_CAZADOR : true;
+  return (nuevas && nuevo ? c?.equipoNuevo : undefined) ?? c?.equipo ?? "";
+};
 
 /** Aviso de armadura del formulario. Reglas antiguas: furia (Berserker, CA > 14) o ataque furtivo (Degollador, solo ligera). Partidas nuevas (`nuevas`): la armadura que su clase no puede llevar no cuenta, o el furtivo del Degollador con armadura media. "" si no hay. */
 export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = false): string =>
@@ -250,7 +255,7 @@ export const avisoArmaduraFormulario = (clase: string, extra: string, nuevas = f
     : avisoFuriaFormulario(clase, extra) || avisoFormularioFurtivo(clase, CLASES.find((c) => c.nombre === clase)?.equipo ?? "", extra);
 
 /** El mensaje que recibe el DM: todo lo necesario para guardar la ficha sin preguntar nada más. */
-export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean | number = false, trasfondoNuevo = false, clasesNuevas = false): string {
+export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean | number = false, trasfondoNuevo = false, clasesNuevas: boolean | number = false): string {
   const c = CLASES.find((x) => x.nombre === f.clase);
   const fin = finales(f, razasNuevas);
   const r = RAZAS.find((x) => x.nombre === f.raza);
@@ -268,7 +273,7 @@ export function textoFicha(f: DatosFicha, nuevas = false, razasNuevas: boolean |
     f.clase === "Artificiero" ? `Artificiero: ${clasesNuevas ? `sus 2 hechizos de apoyo son fijos (${PAQUETE_ARTIFICIERO.join(" y ")}): guardar_personaje se los da solo, no los guardes tú` : "tras guardar la ficha, guarda sus 2 hechizos de apoyo (modificar_personaje {agregar_hechizos}; lista y tope en consultar_reglas {tema: clase, nombre: Artificiero})"}; ${f.competencias?.length === 2 ? `competencias extra elegidas por el jugador: ${f.competencias.map((x) => NOMBRE_HABILIDAD_ART[x] ?? x).join(" y ")} (guárdalas con artificiero {accion: competencias, competencias: [${f.competencias.map((x) => `«${x}»`).join(", ")}]})` : "elige 2 competencias extra con artificiero {accion: competencias} (mira su trasfondo)"}, sus planos con artificiero {accion: planos} y crea su autómata con artificiero {accion: automata_crear}.` : null,
     f.clase === CLASE_CANTOR ? `Instrumento: ${f.instrumento} (añádelo a inventario al guardar la ficha; es narrativo y cuenta como parte del equipo inicial). Pericias: ${(f.pericias ?? []).map((x) => NOMBRE_PERICIA[x] ?? x).join(" y ")} (pásalas a guardar_personaje como pericias: [${(f.pericias ?? []).map((x) => `«${x}»`).join(", ")}]). Su +1 CAR de clase ya está sumado.` : "",
     f.clase === "Hechicero" ? `Magia: tipo inicial «${f.tipo}» (guárdalo con tipos_magia: [«${f.tipo}»]), linaje «${f.linaje}» (pásalo como linaje). El don arcano ya lo tiró el DM antes de crear el personaje (guardar_personaje lo aplica solo); si es humilde y no tiene el don mágico, la escuela no lo admite: dile al jugador que cambie de linaje o de clase.` : "",
-    `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
+    `Equipo: el inicial de la clase (${equipoInicialDe(f.clase, nuevas, clasesNuevas)})${f.extra.trim() ? `; además: ${f.extra.trim()}` : ""}; más «Raciones de viaje (5)» y «Odre de agua (2)» en el inventario`,
     `Trasfondo: ${f.trasfondo.trim()}`,
     trasfondoNuevo ? `Trasfondo y ganchos (interno tuyo: no se lo muestres al jugador): guarda el trasfondo con guardar_personaje {trasfondo} y extrae 2-3 ganchos concretos de su historia (persona, deuda, enemigo, secreto, meta o lugar) con ganchos: [{tipo, texto}] en esa misma llamada; úsalos luego para tramas, PNJ y escenas.` : "",
     f.raza === RAZA_DRACONIANO ? `Draconiano de Hollín: no recibe el don arcano MÁGICO (si su tirada fue 20, queda sin don; el físico sí vale) y tiene desventaja en las salvaciones contra magia. guardar_personaje lo aplica solo.` : "",

@@ -16,7 +16,7 @@ const mesa = (nivel = 9, version = 3) => {
 const salv = (cd: number, atributo = "sab") => ({ quien: "Aldo", tipo: "salvacion", atributo, cd, motivo: "un grito helado" });
 const IND = { quien: "Aldo", recurso: "Indómito" };
 
-t(nuevaPartida().reglas_clases === 3, "las partidas nuevas lo traen");
+t(nuevaPartida().reglas_clases === 4, "las partidas nuevas lo traen");
 t([8, 9, 12, 13, 16, 17, 20].map((n) => usosIndomito({ clase: C, nivel: n, reglas_clases: 3 })).join() === "0,1,1,2,2,3,3", "usos por nivel");
 t(usosIndomito({ clase: C, nivel: 20, reglas_clases: 2 }) === 0 && usosIndomito({ clase: C, nivel: 20 }) === 0 && usosIndomito({ clase: "Berserker de Ceniza", nivel: 20, reglas_clases: 3 }) === 0, "ni partidas empezadas ni otras clases");
 t(/^Indómito/.test(rasgosNivelDe({ clase: C, reglas_clases: 3 })[9]?.[0] ?? "") && !rasgosNivelDe({ clase: C })[9] && !!rasgosNivelDe({ clase: C, reglas_clases: 3 })[4], "tabla de niveles");

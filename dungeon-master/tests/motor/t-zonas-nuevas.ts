@@ -220,7 +220,7 @@ const CAL = "Califato zhalsemenida", SKA = "Islas del norte (Skandia)";
   E("guardar_personaje", { don_arcano: false, nombre: "Aldo", jugador: "Ana", raza: "Humano del Faro", clase: "Cazador de Brujas", nivel: 3, pv_max: 30, ca: 12, atributos: { fue: 12, des: 14, con: 12, int: 10, sab: 14, car: 10 }, inventario: ["Frascos de sal del Califato (3)", "Daga"], dote: "Terco" });
   let msg = ""; try { const r = E("sal", { accion: "circulo", quien: "Aldo" }); msg = typeof r === "string" ? r : (r.contenido ?? ""); } catch (e) { msg = (e as Error).message; }
   t(/círculo de sal/.test(msg) && !/no tiene/.test(msg), "un Cazador traza un círculo de sal con «Frascos de sal del Califato»", msg.slice(0, 120));
-  t(Object.values(p.personajes)[0].inventario.some((x) => /sal del Califato \(2\)/.test(x)), "y se gasta un frasco", Object.values(p.personajes)[0].inventario.join(" | "));
+  t(Object.values(p.personajes)[0].inventario.some((x) => /sal del Califato \(1\)/.test(x)), "y se gastan dos frascos, como cualquiera (partida nueva)", Object.values(p.personajes)[0].inventario.join(" | "));
 }
 
 // ---- 7. lore de las clases (sin cambiar mecánicas)

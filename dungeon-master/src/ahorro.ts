@@ -4,6 +4,7 @@ import { estadoManoDM } from "./mano.js";
 import { LINEA_CATALOGO_MANO, reglasMano } from "./mano_base.js";
 import { reglasManoMundo } from "./mano_mundo_base.js";
 import { LINEA_CATALOGO_FORMA, reglasForma } from "./forma_base.js";
+import { cazadorNuevo, REGLAS_MARCA } from "./marca_caza_base.js";
 import { LINEA_CATALOGO_HECHIZOS, reglasHechizos } from "./hechizos_base.js";
 import { LINEA_CATALOGO_HUESOS, rastroActual, reglasHuesos } from "./huesos_base.js";
 import { reglasEnemigos } from "./enemigos_base.js";
@@ -171,7 +172,7 @@ const POR_ESCENA: Record<string, string[]> = {
 const DE_CLASE_GENERAL: Record<string, string[]> = {
   "Mercenario del Cuervo": ["usar_recurso", "estilo_combate"],
   "Caballero Juramentado": ["usar_recurso", "estilo_combate", "lanzar_hechizo"],
-  "Cazador de Brujas": ["estilo_combate", "sal"],
+  "Cazador de Brujas": ["usar_recurso", "estilo_combate", "sal"],
   "Berserker de Ceniza": ["usar_recurso"],
   Flagelante: ["arte_marcial", "grabar_runa", "usar_recurso"],
   "Cantor de Pira": ["usar_recurso", "lanzar_hechizo"],
@@ -512,6 +513,7 @@ export function sistemaDecidir(p: Partida, e: Escena): string {
   if (e.creacion) partes.push(lineasDe(BASE, "- Inicio, en orden") + "\n" + lineasDe(INTERPRETACION, "- FORMULARIO DE PERSONAJE", "- GÉNERO", "- Al crear un personaje"), razasYClasesCortas());
   for (const t of temas) partes.push(TEMAS[t]!());
   if (!e.creacion) for (const c of e.clases) if (REGLAS_DE_CLASE[c]) partes.push(REGLAS_DE_CLASE[c]);
+  if (!e.creacion && Object.values(p.personajes ?? {}).some((x) => e.clases.includes(x.clase) && cazadorNuevo(x))) partes.push(REGLAS_MARCA);
   if (e.magia || e.clases.includes("Hechicero")) partes.push(REGLAS_HECHICERO);
   if (artesEnJuego(p, e)) partes.push(REGLAS_ARTES);
   const resto = [

@@ -6,6 +6,7 @@ import { reglasHuesos } from "./huesos_base.js";
 import { estadoManoDM, guiaMano } from "./mano.js";
 import { reglasMano } from "./mano_base.js";
 import { GUIA_FORMA, reglasForma } from "./forma_base.js";
+import { cazadorNuevo, REGLAS_MARCA } from "./marca_caza_base.js";
 import { guiaHechizos, reglasHechizos, textoConjuros } from "./hechizos_base.js";
 import { lineaEnemigo } from "./enemigos.js";
 import { REGLAS_ENEMIGOS, reglasEnemigos } from "./enemigos_base.js";
@@ -208,6 +209,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   // Lo que el motor aplica solo: así el DM no lo repite ni lo da por olvidado.
   const auto = (conFoco ? pjs.filter(esFoco) : pjs).map((x) => { const r = rasgosAutomaticos(x); return r.length ? `- ${x.nombre}: ${r.join("; ")}` : ""; }).filter(Boolean);
   if (auto.length) partes.push(`## Rasgos que el MOTOR aplica solo (no los apliques a mano ni los repitas: ya cuentan en las tiradas)\n${auto.join("\n")}`);
+  if (pjs.some(cazadorNuevo)) partes.push(`## Cazador de Brujas\n${REGLAS_MARCA}`);
   const aNarrar = (conFoco ? pjs.filter(esFoco) : pjs).flatMap((x) => subespecieParaElDM(x).map((r) => `- ${x.nombre}: ${r}`));
   if (aNarrar.length) partes.push(`## Rasgos de subespecie que decides y narras tú (el motor no los aplica)\n${aNarrar.join("\n")}`);
   const deRaza = (conFoco ? pjs.filter(esFoco) : pjs).flatMap((x) => [...avisoVisionOscuridad(x), ...razaParaElDM(x)].map((r) => `- ${x.nombre}: ${r}`));

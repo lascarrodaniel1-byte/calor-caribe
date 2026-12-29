@@ -1,4 +1,5 @@
 // Utilidades de reglas compartidas: modificadores y tiradas de salvación de los personajes.
+import { marcaEnSalvacion, temple } from "./marca_caza_base.js";
 import { gastarSiPreparado } from "./indomito_base.js";
 import { bonoHuesoSalvacion, efectoSinNombre } from "./huesos_base.js";
 import { desventajaSab, quemarEnSalvacion } from "./segador_base.js";
@@ -56,18 +57,18 @@ export function salvacion(
   p: Personaje,
   a: Atributo,
   cd: number,
-  opciones: { extra?: number; ventaja?: boolean; desventaja?: boolean; /** Contra qué es (texto libre): activa las ventajas raciales (miedo, hechizo, veneno). */ contra?: string } = {},
+  opciones: { extra?: number; ventaja?: boolean; desventaja?: boolean; /** Quién la provoca, si se sabe (Marca del cazador). */ de?: string; /** Contra qué es (texto libre): activa las ventajas raciales (miedo, hechizo, veneno). */ contra?: string } = {},
 ): Salvacion {
   const ef = efectos(p.condiciones);
   if (ef.falla.has(a))
     return { exito: false, total: 0, natural: 0, margen: -99, texto: `salvación de ${a.toUpperCase()}: fallo automático (${ef.motivos.join(", ")})` };
-  const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0) + bonoVoto(p, "salv") + bonoHuesoSalvacion(p, a); // el voto vigente suma a las salvaciones
+  const bono = mod(valor(p, a)) + (salvacionCompetente(p, a) ? competencia(p) : 0) + (opciones.extra ?? 0) + bonoVoto(p, "salv") + bonoHuesoSalvacion(p, a) + (marcaEnSalvacion(p, opciones.de ?? opciones.contra)); // el voto vigente suma a las salvaciones
   const miedo = modoMiedoPersonaje(p, opciones.contra); // el carácter ante el miedo: sereno, fanático, valiente, sin terror (ventaja) o cobarde (desventaja)
   const debil = desventajaRacial(p, opciones.contra) ?? miedo.desventaja ?? (a === "des" ? desventajaSalvacionDes(p) : null) ?? undefined; // la armadura de placas (Caballero, reglas nuevas)
   const miedoAjeno = efectoSinNombre(p, 5) && /asust|miedo|terror|pavor|pánico|panico|intimid|aterr/i.test(opciones.contra ?? ""); // huesos
   const desv = !!opciones.desventaja || miedoAjeno || !!debil || ef.salvDesv || (a === "des" && ef.salvDesDesv) || (a === "sab" && desventajaSab(p)); // la voz de Neter (Segador, Deuda 10+)
   // La fortaleza del Berserker (CON) y la esquiva del Degollador (DES): ventaja en esas salvaciones.
-  const racial = ventajaRacial(p, opciones.contra) ?? miedo.ventaja;
+  const racial = ventajaRacial(p, opciones.contra) ?? miedo.ventaja ?? temple(p, opciones.contra);
   const vent = !!opciones.ventaja || (a === "con" && p.clase === "Berserker de Ceniza") || (a === "des" && (p.clase === "Degollador" || sentidoDelPeligro(p) || tieneArte(p, "danza"))) || !!racial;
   const modo = vent && !desv ? "ventaja" : desv && !vent ? "desventaja" : "normal";
   const t = tirar(`1d20${signo(bono)}`, modo);

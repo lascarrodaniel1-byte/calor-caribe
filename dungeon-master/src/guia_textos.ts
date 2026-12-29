@@ -72,7 +72,7 @@ export const GUIA_CLASES: Record<string, TextoGuia> = {
     destaca: ["Defensa", "Curación", "Contra no-muertos"],
   },
   "Cazador de Brujas": {
-    linea: "Rastreador de no-muertos y magia negra: shotels de plata, sal y runas en papel",
+    linea: "Rastreador de no-muertos y magia negra: shotels de plata y runas en papel",
     lore: "El oficio nació en el desierto de Zhal y se transmite de maestro a aprendiz. Primero se rastrea y luego se juzga.",
     destaca: ["Rastreo", "Contra la magia", "No-muertos"],
   },

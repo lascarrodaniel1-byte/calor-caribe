@@ -28,6 +28,7 @@
 //     --druida       solo la tabla del DRUIDA (BALANCE §44): el grupo con Druida (sustituye al último PJ) con dos políticas (solo, completo: invoca, ordena y lanza) frente al grupo sin él, mismos dados y encuentros (--n-dru N · --niveles-dru 1,5,9,13 · --politicas solo,completo · --ajuste-dru pvMult=0.8,bonoDano=-1)
 //     --subclase     solo la tabla de las SUBCLASES DEL FLAGELANTE (BALANCE §47): el grupo con un Flagelante (último puesto) sin subclase y con cada una (usa sus rasgos al empezar su turno) frente a otras clases en ese puesto, mismos dados y encuentros (--n-sub N · --niveles-sub 5,9,13 · --subclases merced,astral,dragon,borracho · --refs "Degollador,Berserker de Ceniza")
 //     --votos        solo la tabla de los VOTOS VINCULANTES (BALANCE §48): los cuatro PJ con el mismo voto activo (beneficio aplicado por el motor; la carga y el tributo de Sangre no se simulan) frente a sin voto, mismos dados y encuentros (--n-votos N · --niveles-votos 5,9,13 · --lista-votos hierro,sangre,…)
+//     --marca / --papeles   el Cazador usa su Marca (y dispone sus papeles antes del combate); --clases-v 3 = el Cazador de antes (BALANCE §60); vale con cualquier tabla
 //     --json ruta    vuelca los resultados en JSON
 //     --dureza       solo la tabla de DUREZA (BALANCE §46): encuentros del sorteo real con las reglas de dureza de las partidas nuevas (nuevaPartida escribe `reglas_dureza`);
 //                    por nivel, tres columnas: «bestiario» (plantillas con criatura; + secuaces), «humanos» (plantillas con `stats`, criatura sintética con la línea del texto del encuentro) y «entero» (el sorteo de combate tal cual)
@@ -54,6 +55,7 @@
 //  - Sin objetos mágicos ni mejoras de equipo por nivel: la CA de los PJ es fija por clase (tabla CA_CLASE).
 import { NOMBRE_CORAZON, NOMBRE_TARASCA, TARASCA } from "../../src/tarasca.ts";
 import { mermaFue, SIN_FUERZAS } from "../../src/fuerza_base.ts";
+import { MARCA, usosMarca } from "../../src/marca_caza_base.js";
 import { nuevaPartida, normalizarPartida, type Partida, type Personaje } from "../../src/estado.ts";
 import { ejecutar, type Resultado } from "../../src/herramientas.ts";
 import { BESTIARIO, buscarCriatura, type Criatura } from "../../src/bestiario.ts";
@@ -176,7 +178,7 @@ const HECHIZOS_SIM_DRU = (nv: number) => nv >= 11 ? ["Chorro a presión", "Ola",
 /** Ataque de hechizo que se simula por círculo (el motor no resuelve el daño de los hechizos contra criaturas): el mejor que le cuadre de los que sabe. */
 const ATAQUES_SIM_DRU: { hechizo: string; circulo: number; dano: string; tipo: string }[] = [{ hechizo: "Ola", circulo: 3, dano: "8d6", tipo: "contundente" }, { hechizo: "Chorro a presión", circulo: 2, dano: "4d8", tipo: "contundente" }, { hechizo: "Látigo de agua", circulo: 1, dano: "2d6", tipo: "contundente" }];
 function montarGrupo(o: OpcionesGrupo): Escena {
-  const p = nuevaPartida(); normalizarPartida(p);
+  const p = nuevaPartida(); if (opt("clases-v", "")) p.reglas_clases = Number(opt("clases-v", "")); normalizarPartida(p);
   if (o.segadorViejo) delete p.reglas_segador;
   if (!o.fuerza) delete p.reglas_fuerza; // Fuerza mermada: solo se mide con --fuerza; las demás tablas quedan como estaban
   const E = (n: string, d: object): Resultado => { try { const r = ejecutar(n, d, p);
@@ -278,6 +280,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     if (r.error) anotar(`aparecer_criatura rechazado (${d.def.nombre}): ${r.contenido.slice(0, 80)}`);
     ataques[d.nombre] = parsearAtaque(d.def);
   }
+  if (flag("papeles")) for (const n of pjs) if (p.personajes[n].clase === "Cazador de Brujas" && !p.runas) E("papeles", { quien: n, accion: "colocar", escenario: "cerrado" });
   opciones.alIniciar?.(sc);
   if (opciones.artificiero && opciones.artificiero !== "solo") for (const n of pjs) if (p.personajes[n].clase === "Artificiero") {
     const q = (d: object) => { const r = E("artificiero", { quien: n, ...d }); if (r.error) anotar(`artificiero rechazado: ${r.contenido.replace(/\s+/g, " ").slice(0, 90)}`); return r; };
@@ -530,6 +533,7 @@ function simularCombate(sc: Escena, defs: { nombre: string; def: Criatura }[], o
     const pj = p.personajes[n], t = sc.plantillas[n];
     if (!vivoPJ(pj)) return;
     empiezaTurno(n);
+    if (flag("marca") && usosMarca(pj) && !pj.marca_caza) { const o = vivosEnem().sort((a, b) => dist(n, a) - dist(n, b))[0]; if (o) E("usar_recurso", { quien: n, recurso: MARCA, objetivo: o }); }
     if (opciones.cestos && pj.clase === "Flagelante" && !pj.cestos) E("usar_recurso", { quien: n, recurso: "Cestos de sangre" }); // si ya no quedan usos o ya usó la acción adicional, el motor lo rechaza y no pasa nada
     if (opciones.subclase && pj.clase === "Flagelante" && pj.subclase) { // rasgos de subclase al empezar el turno; el motor rechaza lo que no toca (sin usos, sin rango, fuera de alcance) y no pasa nada
       const U = (d: object) => E("usar_recurso", { quien: n, ...d });

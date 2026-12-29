@@ -4,6 +4,7 @@ import { aplicarCondicion, localizar, type Combatiente } from "./combate.js";
 import { tirar } from "./dados.js";
 import type { Partida, Personaje } from "./estado.js";
 import { competencia, mod, valor } from "./reglas.js";
+import { cazadorNuevo } from "./marca_caza_base.js";
 import { gastarUnidad } from "./sustento.js";
 
 const ES_SAL = /\bsal\b/i;
@@ -70,7 +71,7 @@ type AtacarFn = (d: { atacante: string; objetivo: string; arma: string; dano: st
 export function sal(partida: Partida, d: DatosSal, atacar: AtacarFn): { texto: string; publico: string | null } {
   const p = pj(partida, d.quien);
   if (p.pv <= 0 || p.condiciones.includes("muerto")) throw new Error(`${p.nombre} no puede usar la sal ahora.`);
-  const cazador = p.clase === "Cazador de Brujas";
+  const cazador = p.clase === "Cazador de Brujas" && !cazadorNuevo(p); // en las partidas nuevas no tiene ventaja con la sal
   if (d.accion === "romper") { delete partida.sal; return { texto: "El círculo de sal se rompe.", publico: "🧂 Se rompe el círculo de sal." }; }
   if (d.accion === "circulo") {
     gastar(p, cazador ? 1 : 2);

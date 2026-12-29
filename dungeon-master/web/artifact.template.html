@@ -4185,7 +4185,7 @@
     if (errores.length) { caja.textContent = errores.join(" "); caja.hidden = false; return; }
     caja.hidden = true;
     $("velo-personaje").hidden = true;
-    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura), (partida && partida.reglas_razas) || 0, !!(partida && partida.reglas_trasfondo), !!(partida && partida.reglas_clases)));
+    enviar(FM.textoFicha(datos, !!(partida && partida.reglas_armadura), (partida && partida.reglas_razas) || 0, !!(partida && partida.reglas_trasfondo), (partida && partida.reglas_clases) || 0));
   };
 
   // ------------------------------------------------------------ arranque

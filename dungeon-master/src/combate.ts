@@ -12,6 +12,7 @@ import { gastarUnidad } from "./sustento.js";
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { reglasCriaturas, reglasEnemigos } from "./enemigos_base.js";
 import { materialDelArma } from "./regeneracion.js";
+import { BONO_GUARDIA, BONO_MARCA, cazadorNuevo, DANO_FILOS, esFilo, filosValen, marcaA } from "./marca_caza_base.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
 import { adaptarse, buscarCriatura, conPerfilPnj, danar, danarConTipo, devolverRobos, estadoTexto, inmunidadesCondicionDe, nivelAterrador, perfilDeJefe, perfilDePnj, type Criatura, type EstadoJefe } from "./bestiario.js";
@@ -271,6 +272,9 @@ export interface EstadoTurno {
   temerario?: number;
   /** Cazador de Brujas: ya usó la Presa marcada este asalto. */
   presa?: boolean;
+  /** Cazador de Brujas (partidas nuevas): ya sumó el daño de sus filos este asalto, y quién lo ha golpeado en él (Guardia cerrada). */
+  filos?: boolean;
+  golpeado_por?: string[];
   /** Acción preparada: qué hará cuando ocurra el disparador (gasta su reacción). */
   preparada?: { disparador: string; accion: string };
 }
@@ -996,6 +1000,10 @@ function ataqueEnForma(partida: Partida, d: DatosAtaque): DatosAtaque | null {
 /** Armas que llegan a quien vuela bajo. */
 const ARMA_CON_ALCANCE = /lanza|alabarda|\bpica\b|guada[ñn]a|l[aá]tigo|cadena|alcance/i;
 const ladoDe = (c: Combatiente) => (c.tipo === "pj" ? "pj" : "otros");
+/** Hay papeles de runas dispuestos en la escena, o uno clavado en este combatiente. */
+const conRunas = (partida: Partida, c: Combatiente): boolean => !!partida.runas || condsDe(c).some((x) => /marcado por runas/i.test(x));
+/** Algún Cazador en pie lo tiene marcado y las runas lo alcanzan: ataca con desventaja. */
+export const marcadoConRunas = (partida: Partida, c: Combatiente): boolean => conRunas(partida, c) && Object.values(partida.personajes).some((p) => marcaA(p, c.nombre));
 const estaVivo = (c: Combatiente) => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : (c.n.pv ?? 1) > 0);
 /** Aliados (mismo bando, vivos) del combatiente `c` que están a 1,5 m (2,2 m en diagonal) de `de`. */
 function aliadosJuntoA(partida: Partida, c: Combatiente, de: Combatiente): Combatiente[] {
@@ -1221,7 +1229,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const cobBono = d.cobertura === "media" ? 2 : d.cobertura === "tres_cuartos" ? 5 : 0;
   // Piedra de Karak, Postura de muro: +1 a la CA contra cuerpo a cuerpo si no ha corrido ni se ha retirado este asalto.
   const posturaMuro = !distancia && ob.tipo === "pj" && arteDeCombatiente(ob, "piedra") && !(partida.combate && (turnoDe(partida, ob.nombre).corrio || turnoDe(partida, ob.nombre).retirada)) ? 1 : 0;
-  const ca = cobBono + posturaMuro - efectos(condsDe(ob)).caMenos + (d.ca ?? (ob.tipo === "pj" ? caEfectiva(ob.p) : ob.tipo === "criatura" ? ob.j.definicion.ca : ob.n.ca)); // corroído: −1
+  // Cazador de Brujas (partidas nuevas): la CA contra el enemigo que tiene marcado y, con Guardia cerrada, contra quien ya lo golpeó este asalto.
+  const marcaCa = ob.tipo === "pj" && marcaA(ob.p, at.nombre) ? BONO_MARCA : 0;
+  const guardiaCa = ob.tipo === "pj" && ob.p.tactica === "guardia" && partida.combate && turnoDe(partida, ob.nombre).golpeado_por?.some((x) => igual(x, at.nombre)) ? BONO_GUARDIA : 0;
+  const ca = marcaCa + guardiaCa + cobBono + posturaMuro - efectos(condsDe(ob)).caMenos + (d.ca ?? (ob.tipo === "pj" ? caEfectiva(ob.p) : ob.tipo === "criatura" ? ob.j.definicion.ca : ob.n.ca)); // corroído: −1
 
   // Filo del Cuervo: +1 al ataque por cada aliado adyacente al objetivo (máx. +2) y, desde Practicante (Cuña), ventaja si hay uno.
   let aliadosCuervo = 0;
@@ -1345,6 +1356,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (naval) { ventaja = true; motivos.push(naval); }
   const mar = ajusteMar(partida, at.nombre, distancia);
   if (mar) { desventaja = true; motivos.push(mar); }
+  // Marca del cazador con runas (dispuestas en la escena o clavadas en el marcado): él lo ataca con ventaja y el marcado ataca con desventaja.
+  if (marcaCa) motivos.push(`Marca del cazador: +${marcaCa} a la CA de ${ob.nombre}`);
+  if (guardiaCa) motivos.push(`Guardia cerrada: +${guardiaCa} a la CA de ${ob.nombre}`);
+  if (at.tipo === "pj" && marcaA(at.p, ob.nombre) && conRunas(partida, ob)) { ventaja = true; motivos.push("ventaja: las runas pesan sobre el marcado"); }
+  if (at.tipo !== "pj" && marcadoConRunas(partida, at)) { desventaja = true; motivos.push("desventaja: marcado entre las runas del Cazador"); }
+  if (d.reaccion && !distancia && ob.tipo === "pj" && ob.p.tactica === "horda") { desventaja = true; motivos.push("desventaja: Contra la horda"); }
   const modo: Modo = ventaja && !desventaja ? "ventaja" : desventaja && !ventaja ? "desventaja" : "normal";
 
   // Apuntar: a una región concreta o a los huecos de la armadura (cuanto más oficio, menos cuesta).
@@ -1483,6 +1500,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   lineas.push(`→ ${etiquetas[resultado]}`);
   if (notaElusivo) lineas.push(notaElusivo);
 
+  if (ob.tipo === "pj" && ob.p.tactica === "guardia" && combate && ["impacto", "critico", "roce"].includes(resultado)) (tOb.golpeado_por ??= []).push(at.nombre); // Guardia cerrada
   let dano = 0;
   let muerto: string | undefined;
   let danoVisible = 0; // lo que enseña la tirada de daño antes de armadura y resistencias (para marcar «→ N» si cambia)
@@ -1512,7 +1530,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     let presaStr = "";
     if (at.tipo === "pj" && presaMarcada(at.p) && !tAt.presa) {
       const herido = ob.tipo === "criatura" ? ob.j.pv < ob.j.pv_max : ob.tipo === "pnj" ? ob.n.pv !== undefined && ob.n.pv_max !== undefined && ob.n.pv < ob.n.pv_max : ob.p.pv < ob.p.pv_max;
-      if (herido) { presaStr = "+1d8"; tAt.presa = true; lineas.push("🎯 Presa marcada: +1d8 contra una criatura ya herida."); }
+      const marcado = marcaA(at.p, ob.nombre);
+      if (herido || marcado) { presaStr = "+1d8"; tAt.presa = true; lineas.push(`🎯 Presa marcada: +1d8 contra ${marcado ? "el marcado" : "una criatura ya herida"}.`); }
     }
     if (suFicha) {
       const otros = ob.tipo === "pj" ? Object.values(partida.personajes).filter((p) => p !== ob.p && p.pv > 0) : [];
@@ -1531,10 +1550,16 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
         if (dadosEn(d.dano) < 2) { presaStr += `+${f.dados}`; furtivoAviso = `🗡 Ataque furtivo: +${f.dados} (${f.por}).`; lineas.push(furtivoAviso); }
       }
     }
+    // Filos de cazador (Cazador de Brujas): contra criaturas, nunca contra personas.
+    const armaFilo = at.tipo === "pj" ? d.arma ?? at.p.manos?.principal ?? at.p.inventario.find((x) => reconocerArma(x)) : undefined;
+    const fichaOb = ob.tipo === "criatura" ? ob.j.definicion : ob.tipo === "pnj" && ob.n.criatura && !ob.n.ficha ? { nombre: ob.n.criatura, temple: ob.n.temple } : undefined;
+    const filos = at.tipo === "pj" && !!fichaOb && filosValen(at.p, armaFilo, fichaOb);
+    const filosMas = filos && at.tipo === "pj" && cazadorNuevo(at.p) && !tAt.filos ? DANO_FILOS : 0;
+    if (filosMas) { tAt.filos = true; lineas.push(`⚔ Filos de cazador: +${filosMas} de daño a una criatura.`); }
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
     else if (embestidaNota) lineas.push(`🔱 ${embestidaNota}`);
-    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr + salaStr) : d.dano + presaStr + embStr + salaStr) + (furiaMas + votoMas + fuerzaAesir ? `+${furiaMas + votoMas + fuerzaAesir}` : ""), !!d.repetir_bajos);
+    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr + salaStr) : d.dano + presaStr + embStr + salaStr) + (furiaMas + votoMas + fuerzaAesir + filosMas ? `+${furiaMas + votoMas + fuerzaAesir + filosMas}` : ""), !!d.repetir_bajos);
     if (votoMas) lineas.push(`⛓ Voto: +${votoMas} al daño.`);
     // El radiante del Castigo NO es físico: se tira aparte y se suma al final, sin pasar por la armadura ni la resistencia de la Furia.
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;
@@ -1583,6 +1608,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const astilla = at.tipo === "pj" && at.p.hueso_golpe; // huesos (quemar): este golpe cuenta como mágico
     if (astilla) { fuente.magico = true; delete at.p.hueso_golpe; gastarUnidad(at.p, PATRON_ASTILLA); sumarRastro(partida, 2); } // se gasta al acertar
     if (fuente.material === "plata" && ob.tipo === "criatura" && reglasCriaturas(partida) && ob.j.definicion.rasgos.some((x) => /regenera.*plata/i.test(x))) lineas.push(`⚪ El arma es de plata: ${ob.nombre} no se regenera en su próximo turno.`);
+    if (at.tipo === "pj" && !fuente.material && cazadorNuevo(at.p) && esFilo(armaFilo)) fuente.material = "plata"; // sus filos van ribeteados de plata
     danoVisible = (resultado === "roce" ? bruto : r.total) + (rad ? rad.total : 0);
     danoTirado = `${r.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")}${tipoCanon ? ` ${tipoCanon}` : ""}${resultado === "roce" ? ` (mitad: ${bruto})` : ""}${rad ? ` + ${rad.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante` : ""}`;
     if (ob.tipo === "pj" && dano > 0) { // resistencias del PJ (Furia, raciales, voto de Luz) en una sola mitad, tras la armadura; sin tipo se supone físico
@@ -1595,13 +1621,15 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
       const perfil = perfilDeJefe(ob.j, combate?.ronda ?? 0);
       const fisica = (r: { tipo: TipoDano; soloNoMagico?: boolean }) => esFisico(r.tipo);
       if (reduccion > 0) perfil.resiste = perfil.resiste?.filter((r) => !fisica(r));
+      if (filos && perfil.resiste?.some(fisica)) { perfil.resiste = perfil.resiste.filter((r) => !fisica(r)); lineas.push(`⚔ Los filos del Cazador ignoran la resistencia de ${ob.nombre}.`); }
       if (reduccion < 0) perfil.vulnerable = perfil.vulnerable?.filter((r) => !fisica(r));
       const res = aplicarDano({ objetivo: perfil, cantidad: dano, tipo: tipoCanon, fuente });
       if (res.detalle.length) { dano = res.final; lineas.push(`🛡 ${res.detalle.join("; ")}.`); }
       if (tipoCanon) adaptarse(ob.j, tipoCanon, dano, combate?.ronda ?? 0); // Kuru: el tipo nuevo le da resistencia desde su siguiente turno
     }
     if (ob.tipo === "pnj" && dano > 0 && conPerfilPnj(ob.n)) { // PNJ con ficha de criatura: mismas defensas por tipo que una criatura
-      const res = aplicarDano({ objetivo: perfilDePnj(ob.n), cantidad: dano, tipo: tipoCanon, fuente });
+      const pf = perfilDePnj(ob.n);
+      const res = aplicarDano({ objetivo: filos ? { ...pf, resiste: pf.resiste?.filter((r) => !esFisico(r.tipo)) } : pf, cantidad: dano, tipo: tipoCanon, fuente });
       if (res.detalle.length) { dano = res.final; lineas.push(`🛡 ${res.detalle.join("; ")}.`); }
     }
     if (ob.tipo === "pnj" && ob.n.ficha && dano > 0) {

@@ -1,7 +1,8 @@
 // Vista previa de raza y clase en el formulario de personaje. Arma, con lo que ya dicen mundo.ts, progresion.ts, razas_reglas.ts, formulario.ts y las
 // subclases, lo que de verdad tendrá el personaje EN ESTA PARTIDA (sus interruptores `reglas_*`). Solo lee; las reglas no se copian aquí.
 import { ADAPTACION_CLASE, ADAPTACION_RAZA } from "./clima.js";
-import { armaduraDeClase, notaDeClase } from "./formulario.js";
+import { armaduraDeClase, equipoInicialDe, notaDeClase } from "./formulario.js";
+import { rasgosDeCazador } from "./marca_caza_base.js";
 import { GUIA_CLASES, GUIA_RAZAS, GUIA_SUBCLASES_FLAGELANTE } from "./guia_textos.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { NIVELES_AUMENTO, rasgosNivelDe } from "./progresion.js";
@@ -138,9 +139,9 @@ export function vistaClase(nombre: string, i: Interruptores = {}): Vista | undef
   const g = GUIA_CLASES[nombre];
   if (!c || !g) return undefined;
   const antiguas = !i.reglas_armadura;
-  const pj = { clase: nombre, reglas_segador: i.reglas_segador };
+  const pj = { clase: nombre, reglas_segador: i.reglas_segador, reglas_clases: i.reglas_clases };
   const nuevoSegador = segadorNuevo(pj);
-  const rasgos = c.rasgos
+  const rasgos = rasgosDeCazador(c.rasgos, pj)
     .filter((r) => !(antiguas && r.startsWith("Armadura pesada (reforma de armaduras)")))
     .map((r) => (nuevoSegador && r.startsWith("Deuda de Neter") ? "Deuda de Neter: todo poder suma Deuda, que pesa el doble desde el nivel 7, y se paga con almas" : r))
     .map((r) => paraJugadores(rasgoSegunArmadura(r, antiguas), antiguas));
@@ -157,7 +158,7 @@ export function vistaClase(nombre: string, i: Interruptores = {}): Vista | undef
   const esOficio = (r: string) => /^(Origen|Carácter del oficio|Devoto de Haema)\b/.test(r);
   return {
     nombre, linea: g.linea, lore: g.lore, destaca: g.destaca,
-    datos: [`Dado de golpe d${c.dadoGolpe} · atributo principal ${c.principal} · salvaciones ${c.salvaciones}.`, `Equipo inicial: ${(antiguas ? undefined : c.equipoNuevo) ?? c.equipo}.`],
+    datos: [`Dado de golpe d${c.dadoGolpe} · atributo principal ${c.principal} · salvaciones ${c.salvaciones}.`, `Equipo inicial: ${equipoInicialDe(nombre, !antiguas, i.reglas_clases)}.`],
     notas: [armaduraDeClase(nombre, !antiguas), notaDeClase(nombre, i)].filter(Boolean),
     habilidades: rasgos.filter((r) => !esOficio(r)).map(habilidad),
     niveles: niveles.filter((x) => x.texto),

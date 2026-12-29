@@ -1,7 +1,8 @@
 // Enemigos y aliados con raza y clase: el motor arma la ficha, aplica lo pasivo en `atacar` y resuelve lo activo con `usar_recurso` (docs/ENEMIGOS.md).
 import { silenciado } from "./hechizos_base.js";
 import type { Partida, Personaje } from "./estado.js";
-import type { PnjCombate } from "./combate.js";
+import { marcadoConRunas, type PnjCombate } from "./combate.js";
+import { BONO_MARCA, marcaA } from "./marca_caza_base.js";
 import { describir, tirar } from "./dados.js";
 import { salvacion, mod, signo } from "./reglas.js";
 import { agregarCondicion, efectos } from "./condiciones.js";
@@ -285,7 +286,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
     lineas.push(`${x.nombre}: ${describir(r)}${mas ? ` ${signo(mas)}` : ""} → ${antes} → ${x.pv}/${x.pv_max} PV.${antes <= 0 ? " Vuelve a estar en pie en su turno de siempre." : ""}`);
   };
   const ponerCondicion = (p: Personaje, condicion: string) => {
-    const s = salvacion(p, "sab", cd);
+    const s = salvacion(p, "sab", cd, { de: n.nombre, contra: condicion });
     lineas.push(`${p.nombre}: ${s.texto}.`);
     if (!s.exito && agregarCondicion(p.condiciones, condicion)) {
       (f.puestas ??= []).push({ a: p.nombre, condicion, hasta: c.ronda + 1 });
@@ -310,7 +311,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
     }
     case "saeta": case "latigo": {
       const p = pj(d.objetivo), atq = competencia(f.nivel) + mod(f.atr[OFICIOS[f.clase!].principal]) + 1;
-      const r = tirar(`1d20${signo(atq)}`), ca = caEfectiva(p);
+      const r = tirar(`1d20${signo(atq)}`, marcadoConRunas(partida, { tipo: "pnj", nombre: n.nombre, n }) ? "desventaja" : "normal"), ca = caEfectiva(p) + (marcaA(p, n.nombre) ? BONO_MARCA : 0);
       lineas.push(`Ataque de conjuro: ${describir(r)} contra CA ${ca}.`);
       if (r.total >= ca) lineas.push(herir(p, tirar(dadosDe(CONJURO[id], f.nivel)).total, buscarHechizo(CONJURO[id])!.tipo_dano));
       else lineas.push("Falla.");
@@ -323,7 +324,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
       const r = tirar(id === "bomba" ? `${dadosGranada(f.nivel)}d6` : dadosDe(CONJURO[id], f.nivel));
       lineas.push(`Daño: ${describir(r)}. Salvación de ${SALVA[id].toUpperCase()} CD ${cd}.`);
       for (const p of blancos) {
-        const s = salvacion(p, SALVA[id], cd, { ventaja: SALVA[id] === "des" && Object.entries(c.turnos ?? {}).some(([k, x]) => x.esquiva && norm(k) === norm(p.nombre)) });
+        const s = salvacion(p, SALVA[id], cd, { de: n.nombre, ventaja: SALVA[id] === "des" && Object.entries(c.turnos ?? {}).some(([k, x]) => x.esquiva && norm(k) === norm(p.nombre)) });
         lineas.push(`${p.nombre}: ${s.texto}. ${herir(p, s.exito ? Math.floor(r.total / 2) : r.total, id === "bomba" ? "fuego" : buscarHechizo(CONJURO[id])!.tipo_dano)}`);
       }
       visto += ` sobre ${blancos.map((p) => p.nombre).join(" y ")}`;

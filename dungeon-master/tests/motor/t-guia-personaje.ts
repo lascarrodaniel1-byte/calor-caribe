@@ -1,5 +1,6 @@
 // Vista previa del formulario de personaje (src/guia_textos.ts y src/vista_previa.ts): todas las razas y clases tienen línea corta, lore y «Destaca en» dentro del
 // largo; lo que se enseña es para jugadores (sin herramientas, secretos ni notas de trabajo), no pierde rasgos y respeta los interruptores de la partida.
+import { rasgosDeCazador } from "../../src/marca_caza_base.js";
 import { nuevaPartida } from "../../src/estado.ts";
 import { CLASES, RAZAS } from "../../src/mundo.ts";
 import { GUIA_CLASES, GUIA_RAZAS, GUIA_SUBCLASES_FLAGELANTE, type TextoGuia } from "../../src/guia_textos.ts";
@@ -35,7 +36,7 @@ for (const [etiqueta, i] of [["nueva", nueva], ["antigua", antigua]] as const) {
   t(!sucios.length, `partida ${etiqueta}: nada de herramientas, secretos ni notas de trabajo`, sucios.join(" | ").slice(0, 300));
 }
 // Nada se pierde: cada rasgo de mundo.ts sale (su nombre) en la partida nueva
-const perdidos = CLASES.flatMap((c) => { const v = textos(vistaClase(c.nombre, nueva)!); return c.rasgos.filter((r) => !v.includes(r.split(/[:(,]/)[0].trim().replace("Elegido de Æsir", "Elegido desde niño"))).map((r) => `${c.nombre}: ${r.slice(0, 40)}`); });
+const perdidos = CLASES.flatMap((c) => { const v = textos(vistaClase(c.nombre, nueva)!); return rasgosDeCazador(c.rasgos, { clase: c.nombre, reglas_clases: nueva.reglas_clases }).filter((r) => !v.includes(r.split(/[:(,]/)[0].trim().replace("Elegido de Æsir", "Elegido desde niño"))).map((r) => `${c.nombre}: ${r.slice(0, 40)}`); });
 t(!perdidos.length, "ningún rasgo de clase se queda sin mostrar", perdidos.join(" | "));
 
 const raza = (n: string, i: object) => textos(vistaRaza(n, i)!);

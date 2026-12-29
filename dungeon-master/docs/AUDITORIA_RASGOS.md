@@ -60,6 +60,9 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 | | Luz contra la Podre | 7 | **AUTO** (al tratar herida con magia divina) |
 | Cazador de Brujas | Estilo de combate | 4 | HERRAMIENTA |
 | | Presa marcada (+1d8 a una criatura herida, una vez por turno) | 3 (excepción al desplazamiento) | **AUTO** |
+| | Marca del cazador (partidas nuevas; con runas, ventaja y desventaja) | 1, 2 usos en el 9 | HERRAMIENTA (`usar_recurso`) y **AUTO** al atacar, salvarse y pasar de presa |
+| | Filos de cazador (partidas nuevas); filos contra no-muertos (todas) | 1 | **AUTO** |
+| | Táctica de supervivencia (partidas nuevas) | 7 | HERRAMIENTA para elegirla; **AUTO** después |
 | | Conciencia primigenia (sentir no-muertos a 9 m) | 5 | DM |
 | | Runas, rastro y curación de las runas | 5–14 | HERRAMIENTA / **AUTO** según el caso |
 | | Ataque adicional (excepción al desplazamiento) | 4 | **AUTO** |

@@ -36,6 +36,7 @@ import { CLASE_ARTIFICIERO, REGLAS_ARTIFICIERO, REGLAS_ARTIFICIERO_DETALLE, REGL
 import { REGLAS_BARBERO, REGLAS_BARBERO_RONDA } from "./barbero_base.js";
 import { REGLAS_CESTOS, REGLAS_RUNAS_HAEMA } from "./runas_haema_base.js";
 import { REGLAS_CAZADOR } from "./cazador.js";
+import { REGLAS_MARCA } from "./marca_caza_base.js";
 import { REGLAS_JURAMENTO } from "./juramento.js";
 import { REGLAS_VOTOS } from "./votos.js";
 import { REGLAS_FURIA } from "./furia.js";
@@ -349,7 +350,7 @@ export function consultarReglas(tema: string, nombre?: string): string {
       return REGLAS_NARRATIVA;
     case "clase": {
       const c = Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase() === String(nombre ?? "").toLowerCase().trim()) ?? (nombre ? Object.keys(REGLAS_DE_CLASE).find((x) => x.toLowerCase().includes(String(nombre).toLowerCase().trim())) : undefined);
-      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") + (c === "Flagelante" ? `\n${REGLAS_RUNAS_HAEMA}\n${REGLAS_CESTOS}\n${REGLAS_SUBCLASES_FLAGELANTE}` : "") + (c === CLASE_ARTIFICIERO ? `\n${REGLAS_ARTIFICIERO_DETALLE}` : "") + (c === CLASE_DRUIDA ? `\n${REGLAS_DRUIDA_DETALLE}` : "") + (c === "Degollador" ? `\n${REGLAS_FURTIVO_ARMADURA}` : "") + (c === "Segador" ? `\n${REGLAS_SEGADOR_NUEVAS}\n${REGLAS_SUBCLASES_SEGADOR}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
+      return c ? REGLAS_DE_CLASE[c] + (c === "Barbero-Cirujano" ? `\n${REGLAS_BARBERO_RONDA}` : "") + (c === "Berserker de Ceniza" ? `\n${REGLAS_FURIA_ARMADURA}` : "") + (c === "Flagelante" ? `\n${REGLAS_RUNAS_HAEMA}\n${REGLAS_CESTOS}\n${REGLAS_SUBCLASES_FLAGELANTE}` : "") + (c === CLASE_ARTIFICIERO ? `\n${REGLAS_ARTIFICIERO_DETALLE}` : "") + (c === CLASE_DRUIDA ? `\n${REGLAS_DRUIDA_DETALLE}` : "") + (c === "Cazador de Brujas" ? `\n${REGLAS_MARCA}` : "") + (c === "Degollador" ? `\n${REGLAS_FURTIVO_ARMADURA}` : "") + (c === "Segador" ? `\n${REGLAS_SEGADOR_NUEVAS}\n${REGLAS_SUBCLASES_SEGADOR}` : "") : `Indica la clase en nombre: ${[...Object.keys(REGLAS_DE_CLASE), "Hechicero"].join(", ")}. (Hechicero: consultar_reglas {tema: "magia"}; el Mercenario no tiene reglas propias.)`;
     }
     case "criatura": {
       const c = nombre ? buscarCriatura(nombre) : undefined;

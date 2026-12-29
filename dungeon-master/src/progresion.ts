@@ -1,6 +1,7 @@
 // Experiencia y subida de nivel (reglas básicas de D&D 5e): tabla de PX, PV por nivel, aumentos de característica y
 // los rasgos de clase hasta el nivel 7 (se desbloquean dos niveles después de la tabla base; ver niveles.ts). Más allá del 7 el programa sigue dando PV, competencia y aumentos, y el DM
 // diseña los rasgos de clase nuevos.
+import { CAZADOR_SEGUNDA_MARCA, CAZADOR_TACTICA, cazadorNuevo, MARCA, RASGO_TACTICA } from "./marca_caza_base.js";
 import { INDOMITO, NIVEL_SEGUNDA_SUBITA, NIVELES_INDOMITO, usosIndomito } from "./indomito_base.js";
 import { segadorNuevo } from "./segador_base.js";
 import { NIVEL_SUBCLASE } from "./subclases_flagelante_base.js";
@@ -43,15 +44,12 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
   },
   "Cazador de Brujas": {
     2: ["Estilo de combate"],
-    3: ["Conciencia primigenia: siente a no-muertos, brujos y hechiceros a 9 m", "Runas de potencia 2 (dominan a seres de peligro 2); rastro: ahora sabe el rumbo del casteador"],
+    3: ["Conciencia primigenia: siente a no-muertos, brujos y hechiceros a 9 m", "Rastro: ahora sabe el rumbo del casteador"],
     4: [],
-    5: ["Urumi: como veterano del oficio, recibe un urumi (espada-látigo de láminas de acero, 1d8 cortante, alcance 3 m) que sustituye a su látigo de metal", "Rastro: ahora sabe la región del casteador"],
-    6: ["Runas de potencia 3 (dominan a seres de peligro 3)"],
+    5: ["Rastro: ahora sabe la región del casteador"],
     7: ["Rastro: ahora sabe el lugar exacto del casteador"],
     8: ["Runas que curan: dentro de las runas, cada asalto se cierra una herida leve y cada tres asaltos una moderada baja un nivel"],
-    9: ["Runas de potencia 4 (dominan a seres de peligro 4)"],
     10: ["Rastro: reconoce al casteador por su nombre y puede seguirlo en tiempo real"],
-    12: ["Runas de potencia 5 (dominan hasta a los jefes de peligro 5)"],
   },
   Degollador: {
     2: ["Acción astuta: acción adicional para Correr, Retirarse, Esconderse o forzar un acceso (Entrar y salir)"],
@@ -112,7 +110,13 @@ const RASGOS_BASE: Record<string, Record<number, string[]>> = {
 /** Rasgos de combate que llegan en un nivel REAL fijo, sin desplazar (excepciones deliberadas de niveles.ts). */
 const ANTICIPADOS: Record<string, { nivel: number; rasgo: string }[]> = {
   "Mercenario del Cuervo": [{ nivel: NIVEL_VETERANO, rasgo: "Veterano de compañía: los críticos con 19-20 en el d20" }],
-  "Cazador de Brujas": [{ nivel: NIVEL_PRESA_MARCADA, rasgo: "Presa marcada: una vez por turno, +1d8 de daño a una criatura que ya esté herida" }],
+  "Cazador de Brujas": [{ nivel: NIVEL_PRESA_MARCADA, rasgo: "Presa marcada: una vez por turno, +1d8 de daño a una criatura que ya esté herida" },
+    // niveles REALES en que el motor sube la potencia (potenciaDe) y entrega el urumi
+    { nivel: 3, rasgo: "Runas de potencia 2 (dominan a seres de peligro 2)" },
+    { nivel: 5, rasgo: "Urumi: como veterano del oficio, recibe un urumi (espada-látigo de láminas de acero, 1d8 cortante, alcance 3 m) que sustituye a su látigo de metal" },
+    { nivel: 6, rasgo: "Runas de potencia 3 (dominan a seres de peligro 3)" },
+    { nivel: 9, rasgo: "Runas de potencia 4 (dominan a seres de peligro 4)" },
+    { nivel: 12, rasgo: "Runas de potencia 5 (dominan hasta a los jefes de peligro 5)" }],
   // Artificiero: Pericia (doble competencia) en los niveles REALES 5 y 9 (como la fusión: +1 CA en cada uno), sin desplazar.
   Artificiero: [
     { nivel: 5, rasgo: "Fusión con el autómata como armadura (artificiero {accion: fusionar}): CA 12 + DES (máx. 2) + 1 · Pericia: competencia doble en una de sus competencias fijas (por defecto Arcanos; elige con artificiero {accion: competencias, pericias}) · Fusión: +1 a la CA" },
@@ -157,8 +161,16 @@ function rasgosMercenarioNuevo(): Record<number, string[]> {
   t[NIVEL_SEGUNDA_SUBITA] = [...(t[NIVEL_SEGUNDA_SUBITA] ?? []), "Acción súbita: 2 usos por descanso corto (una por turno)"];
   return t;
 }
+/** Cazador de Brujas de una partida nueva (`reglas_clases` 4): la de siempre más la Táctica de supervivencia y la segunda Marca. */
+function rasgosCazadorNuevo(): Record<number, string[]> {
+  const t: Record<number, string[]> = { ...RASGOS_NIVEL["Cazador de Brujas"] };
+  t[NIVEL_PRESA_MARCADA] = (t[NIVEL_PRESA_MARCADA] ?? []).map((r) => (r.startsWith("Presa marcada") ? `${r}, o a la que tenga marcada` : r));
+  t[CAZADOR_TACTICA] = [RASGO_TACTICA, ...(t[CAZADOR_TACTICA] ?? [])];
+  t[CAZADOR_SEGUNDA_MARCA] = [`${MARCA}: 2 usos por descanso corto`, ...(t[CAZADOR_SEGUNDA_MARCA] ?? [])];
+  return t;
+}
 /** La tabla de rasgos por nivel de ESTE personaje (la de su clase; el Segador de una partida nueva, la suya). */
-export const rasgosNivelDe = (p: { clase: string; reglas_segador?: number; reglas_clases?: number }): Record<number, string[]> => (usosIndomito({ ...p, nivel: NIVEL_MAX }) ? rasgosMercenarioNuevo() : segadorNuevo(p) ? rasgosSegadorNuevo((p.reglas_segador ?? 0) >= 2) : RASGOS_NIVEL[p.clase] ?? {});
+export const rasgosNivelDe = (p: { clase: string; reglas_segador?: number; reglas_clases?: number }): Record<number, string[]> => (usosIndomito({ ...p, nivel: NIVEL_MAX }) ? rasgosMercenarioNuevo() : cazadorNuevo(p) ? rasgosCazadorNuevo() : segadorNuevo(p) ? rasgosSegadorNuevo((p.reglas_segador ?? 0) >= 2) : RASGOS_NIVEL[p.clase] ?? {});
 
 /** Los rangos de la Compañía del Cuervo Negro: el Mercenario asciende al subir de nivel. */
 export const RANGOS_COMPANIA: { desde: number; rango: string; grado: string; ventaja: string }[] = [

@@ -13,6 +13,7 @@ import { propiedades } from "./manos.js";
 import { sustentoVisible } from "./sustento.js";
 import { causasMerma, FUE_DESMAYO, ligaEstado, NOMBRE_CAUSA, rotuloFuerza, SIN_FUERZAS } from "./fuerza_base.js";
 import { valor } from "./reglas.js";
+import { AYUDA_CAZADOR, AYUDA_MARCA, cazadorNuevo, MARCA, RASGO_TACTICA, rasgosDeCazador, TACTICA } from "./marca_caza_base.js";
 import { CLASES, RAZAS } from "./mundo.js";
 import { atributosDeRaza, rasgosDeRaza, versionRazas } from "./razas_reglas.js";
 import { textoRunasHaema } from "./runas_haema_base.js";
@@ -82,12 +83,12 @@ export function fichaClicable(p: Personaje): Segmento[][] {
 }
 
 /** Textos breves de los rasgos propios de la clase de este personaje. */
-const ayudaPropia = (p: Personaje): Record<string, string> => (esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : segadorNuevo(p) ? ayudaSegador(p) : {});
+const ayudaPropia = (p: Personaje): Record<string, string> => (esDruida(p) ? AYUDA_DRUIDA : esArtificiero(p) ? AYUDA_ARTIFICIERO : segadorNuevo(p) ? ayudaSegador(p) : cazadorNuevo(p) ? AYUDA_CAZADOR : {});
 
 const COMUNES: [RegExp, string][] = [
   [/raci[oó]n|raciones|provisi/i, "Comida para un día. Sin comer 3 + mod. de CON días, el hambre pasa factura (con hambre, famélico y luego agotamiento). Se come con la herramienta de sustento."],
   [/odre|cantimplora|agua/i, "Agua para un día. Sin beber más de un día entero, la sed da desventajas y agotamiento. Un odre vacío se rellena en un río o un pozo."],
-  [/\bsal\b/i, "Los muertos sin rito de sal y fuego se levantan. Un frasco frena a los no-muertos (círculo), se lanza contra ellos, o da el rito al cadáver. El Cazador de Brujas lo usa mejor."],
+  [/\bsal\b/i, "Los muertos sin rito de sal y fuego se levantan. Un frasco frena a los no-muertos (círculo), se lanza contra ellos, o da el rito al cadáver. "],
   [/hierbas/i, "Sirven para cuidar a un enfermo: +2 a sus salvaciones contra la enfermedad (junto a los cuidados)."],
   [/kit de sanador/i, "Vendas, hilo y ungüentos: con él se venda una hemorragia (detener_hemorragia con metodo vendaje) sin tirar."],
   [/herramientas de cirujano/i, "Instrumental de cirujano: bisturíes, agujas e hilo."],
@@ -134,7 +135,7 @@ function textoAdaptacion(a?: Adaptacion): string {
 function ayudaClase(p: Personaje): Ayuda {
   const c = CLASES.find((x) => x.nombre === p.clase);
   if (!c) return { titulo: p.clase, cuerpo: ["Clase sin descripción."] };
-  const rasgos = segadorNuevo(p) ? c.rasgos.map((r) => (r.startsWith("Deuda de Neter") ? "Deuda de Neter: todo poder suma Deuda (×2 desde el nivel 7) y se paga con almas" : r)) : c.rasgos;
+  const rasgos = segadorNuevo(p) ? c.rasgos.map((r) => (r.startsWith("Deuda de Neter") ? "Deuda de Neter: todo poder suma Deuda (×2 desde el nivel 7) y se paga con almas" : r)) : rasgosDeCazador(c.rasgos, p);
   const cuerpo = [`Dado de golpe d${c.dadoGolpe} · atributo principal ${c.principal} · salvaciones ${c.salvaciones}.`, ...rasgos.map((r) => `· ${r}`), textoAdaptacion(ADAPTACION_CLASE[c.nombre])].filter(Boolean);
   const porNivel = rasgosNivelDe(p);
   const tuyos = Object.entries(porNivel).filter(([n]) => Number(n) <= p.nivel).sort((a, b) => Number(a[0]) - Number(b[0]));
@@ -212,7 +213,7 @@ export function ayuda(partida: Partida, pj: string, tipo: TipoAyuda, nombre: str
     case "recurso": {
       if (nombre === R_FORMA || nombre === R_FORMA_GRATIS) return { titulo: nombre, cuerpo: [AYUDA_FORMA, p.gastados?.[R_FORMA_GRATIS] ? "La forma de explorar gratis ya está gastada hasta que descanses." : "Tienes una forma de explorar gratis."] };
       const r = recursosDe(p).find((x) => x.def.nombre === nombre);
-      return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && ayudaSegador(p)[nombre] ? [ayudaSegador(p)[nombre]] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
+      return r ? { titulo: r.def.nombre, cuerpo: [...(segadorNuevo(p) && ayudaSegador(p)[nombre] ? [ayudaSegador(p)[nombre]] : []), ...(nombre === MARCA ? [AYUDA_MARCA] : nombre === TACTICA ? [`${RASGO_TACTICA}.`] : []), `Te quedan ${r.max - r.gastados} de ${r.max} usos; se recuperan con un descanso ${r.def.recarga}.`, `${r.def.adicional ? "Es una acción adicional. " : ""}Pídele al DM que lo use por ti con el recurso «${r.def.nombre}».`] } : { titulo: nombre, cuerpo: ["Rasgo con usos limitados."] };
     }
     case "condicion": {
       const m = /^agotamiento\s*(\d)/i.exec(nombre);
