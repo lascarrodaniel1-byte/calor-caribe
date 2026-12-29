@@ -55,6 +55,13 @@ t(r.porDefecto === false, "el modo ahorro viene apagado");
 t(r.sec.length === 1 && r.sec[0].herramientas && !r.consumo.modo, "apagado: una llamada con herramientas, como siempre", r.sec.map((x) => x.tipo).join(","));
 const enteroActual = r.sec[0].car;
 
+// 1b. «Fuera de rol» solo si lo piden (docs: el DM se copiaba a sí mismo)
+r = await turno({ narraciones: ["El tabernero asiente.\n\n**Fuera de rol:** te quedan 7 po."] });
+t(relato(r).includes("El tabernero asiente.") && !/fuera de rol|7 po/i.test(relato(r)) && !/te quedan 7 po/.test(r.pantalla), "sin pedirlo, la nota «Fuera de rol» no sale", relato(r));
+t(r.sec.some((x) => x.tipo === "narrar" && x.texto.includes("Nadie ha hablado fuera de rol")), "y se le recuerda al narrador");
+r = await turno({ accion: "Fuera de rol: ¿cuánto oro tengo?", narraciones: ["El tabernero asiente.\n\n**Fuera de rol:** te quedan 7 po."] });
+t(relato(r).includes("te quedan 7 po"), "si lo piden, contesta", relato(r));
+
 // 2. Encendido: decidir, ejecutar, narrar, registrar
 r = await turno({
   decisiones: ['{"acciones":[{"accion":"tirar_dados","datos":{"expresion":"1d20","motivo":"vigilar"}}]}'],

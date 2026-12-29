@@ -298,6 +298,39 @@ export function limpiarNarracion(texto: string, parcial = false): string {
   return t.trim() ? t : parcial ? "" : texto;
 }
 
+const APARTE = "(?:fuera\\s+del?\\s+(?:rol|personaje|juego)|off[\\s-]?rol|ooc)";
+const ROTULO_APARTE = new RegExp(`^[\\s>*_#(\\[-]*${APARTE}(?![a-záéíóúñ])[\\s:.*_)\\]—-]*`, "i");
+/** ¿Alguno de los jugadores ha hablado fuera de rol en este turno? «No respondas con "Fuera de rol"» no es pedirlo. */
+export function pideAparte(acciones: readonly unknown[] | undefined): boolean {
+  const queja = new RegExp(`(?:\\bno\\b[^.!?\\n]{0,40}\\b(?:respond|contest|pong|escrib|dig|us[ea]|hag|necesari)|\\b(?:deja(?:d)? de|para(?:d)? de|quita(?:le|d)?|evita|sin)\\b)[^.!?(\\n]{0,50}${APARTE}`, "gi");
+  return (acciones ?? []).some((a) => {
+    const t = String((a as { texto?: unknown })?.texto ?? "").replace(queja, "");
+    return t.includes("((") || new RegExp(`\\b${APARTE}\\b`, "i").test(t);
+  });
+}
+/**
+ * El DM se copiaba a sí mismo: contestaba una vez «Fuera de rol: …» y desde ahí cerraba así cada turno. Si nadie lo ha pedido, esos párrafos (y la lista que cuelgue de ellos)
+ * no pasan al relato ni al historial. Si no hay más que eso, se queda el texto sin el rótulo: un turno nunca sale vacío. `parcial`: el texto llega a trozos.
+ */
+export function sinAparte(texto: string, acciones: readonly unknown[] | undefined, parcial = false): string {
+  if (!texto || pideAparte(acciones)) return texto;
+  let dentro = false, quitados = 0;
+  const quedan = texto.split(/\n[ \t]*\n/).filter((p, i, todos) => {
+    if (ROTULO_APARTE.test(p)) { dentro = true; quitados++; return false; }
+    if (dentro && /^\s*(?:[-*•]\s|\d+[.)]\s)/.test(p)) { quitados++; return false; }
+    dentro = false;
+    const cola = p.replace(/^[\s>*_#(\[-]+/, "").toLowerCase();
+    if (parcial && i === todos.length - 1 && cola.length >= (/^\s*[*_(]/.test(p) ? 1 : 4) && ["fuera de rol", "fuera de personaje", "fuera del personaje", "fuera del juego"].some((r) => r.startsWith(cola))) { quitados++; return false; }
+    return true;
+  });
+  if (!quitados) return texto;
+  const t = quedan.join("\n\n").trimEnd();
+  return t.trim() || parcial ? t : texto.replace(ROTULO_APARTE, "");
+}
+/** Se añade tras las acciones nuevas cuando nadie ha hablado fuera de rol. */
+export const avisoAparte = (acciones: readonly unknown[] | undefined): string =>
+  pideAparte(acciones) ? "" : "(Nadie ha hablado fuera de rol: responde solo con el relato, sin notas «Fuera de rol» ni resúmenes de reglas o de opciones al final.)";
+
 export const AVISO_PROGRAMA = "[Información del programa, no es parte del relato y NO debes copiarla ni escribirla: resultados del motor del turno anterior]";
 
 export interface TurnoHistorial {
@@ -342,7 +375,7 @@ export function armarHistorial(turnos: TurnoHistorial[], o: OpcionesHistorial): 
     const reciente = i >= recientes.length - 4;
     const medio = i >= recientes.length - 12;
     const res = (t.avisos || []).map((a) => recorta(a.texto, medio ? LIMITE_AVISO_RECIENTE : 100)).join("\n"); // el mismo recorte en los 4 últimos y en los 8 siguientes: lo que ya viajó no cambia al envejecer (caché)
-    const narr = t.texto ? quitarBloquesMotor(t.texto, false) : "";
+    const narr = t.texto ? sinAparte(quitarBloquesMotor(t.texto, false), t.acciones) : "";
     if (t.acciones?.length) poner("user", o.textoAcciones(t.acciones));
     if (narr.trim()) {
       poner("assistant", reciente ? narr : recorta(narr, medio ? 1200 : 280));

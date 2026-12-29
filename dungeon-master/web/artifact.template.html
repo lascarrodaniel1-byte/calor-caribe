@@ -2123,7 +2123,7 @@
       (correccion
         ? textoCorreccionDM(correccion)
         : "") +
-      `# ACCIONES NUEVAS\n${textoAcciones(acciones)}`;
+      `# ACCIONES NUEVAS\n${[textoAcciones(acciones), V.secuencia.avisoAparte(acciones)].filter(Boolean).join("\n\n")}`;
     // Los mensajes del DM llevan SOLO su narración; los resultados del motor van aparte, en un mensaje del programa (ver armarHistorial).
     const msgs = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: instrucciones(), textoAcciones, final });
     // Desglose del tamaño de la entrada (solo medición): reglas, catálogo, estado, historial, crónica+diario+anales y acciones del turno (con lo demás del último mensaje).
@@ -2246,7 +2246,7 @@
       const frases = frasesDichas().slice(esc.dialogo ? -20 : -8);
       const final = mem.texto + [situacion(), "# ESTADO ACTUAL DEL JUEGO\n" + A.estadoNarrar(bn, copia, esc, rn),
         frases.length ? "# FRASES QUE YA HAS USADO (no las repitas)\n" + frases.map((x) => `- ${x}`).join("\n") : "",
-        ...delTurno(), pesa, A.textoResuelto(resueltos, esc.dicho), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), vuelta ? A.YA_NARRA : sinTirar().length ? A.textoSinTirar(sinTirar()) + "\nPídelo con <<motor>>." : ""].filter(Boolean).join("\n\n");
+        ...delTurno(), pesa, A.textoResuelto(resueltos, esc.dicho), "# ACCIONES NUEVAS\n" + textoAcciones(acciones), V.secuencia.avisoAparte(acciones), vuelta ? A.YA_NARRA : sinTirar().length ? A.textoSinTirar(sinTirar()) + "\nPídelo con <<motor>>." : ""].filter(Boolean).join("\n\n");
       const entrada = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: sistemaN, textoAcciones, final });
       const res = await pedir(entrada, { onText: ({ text }) => onText({ text: A.ocultarBloques(text) }) });
       const n = A.leerNarracion(res.text);
@@ -2291,7 +2291,7 @@
   function textoTurno(t) {
     const partes = [];
     if (t.acciones?.length) partes.push(textoAcciones(t.acciones));
-    if (t.texto) partes.push("DM: " + V.limpiarNarracion(t.texto));
+    if (t.texto) partes.push("DM: " + V.secuencia.sinAparte(V.limpiarNarracion(t.texto), t.acciones));
     const res = (t.avisos || []).map((a) => a.texto.split("\n").slice(0, 2).join(" ").slice(0, 240)).join(" | ");
     if (res) partes.push("Resultados: " + res);
     return partes.join("\n");
@@ -2986,12 +2986,13 @@
       // Guardas del motor: sin combate, heridas y saltos de 6 h o más solo valen si citan lo que los jugadores escribieron en este turno (el repaso es el mismo turno).
       V.fijarAccionesDelTurno(acciones.map((a) => a.nombre + ": " + a.texto));
       const nivelT = await nivelAhora(); // lee mesa/config fresco (nivel y línea de la historia) antes de armar la entrada
+      const dichoPorJugadores = correccion ? [...acciones, correccion] : acciones; // una corrección puede preguntar fuera de rol
       const entradaDM = construirEntrada(acciones, infoTurno, correccion);
       conAhorro = ahorroEnMesa(); // se decide al empezar el turno: cambiarlo a mitad no afecta a este
       if (copia.combate) delete copia.combate.avisoAsalto; // el aviso del asalto anterior ya le llegó al DM en esta entrada
       consumo.entrada = tamanoEntrada(entradaDM);
       consumo.partes = desgloseEntrada;
-      const alLlegar = ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* un fallo al pintar no debe romper la respuesta del DM */ } };
+      const alLlegar = ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.secuencia.sinAparte(V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true), dichoPorJugadores, true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* un fallo al pintar no debe romper la respuesta del DM */ } };
       let res = null, fallidosAhorro = [], respaldo = false;
       if (conAhorro) {
         consumo.entrada = 0; consumo.partes = null; consumo.modo = "ahorro"; consumo.llamadas = 0;
@@ -3014,7 +3015,7 @@
         onText: alLlegar,
       }), ctl.signal);
       let marca = V.secuencia.extraerMarca(res.text);
-      marca.limpio = texto = V.limpiarNarracion(marca.limpio); // si el modelo copió los resultados del motor, no pasan al relato
+      marca.limpio = texto = V.secuencia.sinAparte(V.limpiarNarracion(marca.limpio), dichoPorJugadores); // si el modelo copió los resultados del motor, no pasan al relato
       if (consumo.modo !== "ahorro") consumo.salida = (res.text || "").length;
       else if (respaldo) consumo.salida += (res.text || "").length;
       // Red de seguridad: si el DM resolvió las tiradas pero terminó sin escribir la narración, se le pide una vez más (sin herramientas).
@@ -3024,9 +3025,9 @@
         try {
           const resultados = avisos.map((a) => a.texto).join("\n") || llamadasTurno.join(", ");
           const nivelR = await nivelAhora();
-          const r2 = await conCorte(sample(V.promptNarrar({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), resultados, estado: V.estadoParaDM(copia, focoDe(infoTurno)) }), { modelTier: nivelR.nivel, signal: ctl.signal, onText: ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* pintar no debe romper la respuesta */ } } }), ctl.signal);
+          const r2 = await conCorte(sample(V.promptNarrar({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), resultados, estado: V.estadoParaDM(copia, focoDe(infoTurno)) }), { modelTier: nivelR.nivel, signal: ctl.signal, onText: ({ text }) => { ultimaActividad = Date.now(); if (!turnoVivo) return; try { texto = V.secuencia.sinAparte(V.limpiarNarracion(V.secuencia.ocultarMarcaParcial(text), true), dichoPorJugadores, true); turnoVivo.texto = texto; publicarVivo(); pintar(); } catch { /* pintar no debe romper la respuesta */ } } }), ctl.signal);
           marca = V.secuencia.extraerMarca(r2.text);
-          marca.limpio = texto = V.limpiarNarracion(marca.limpio);
+          marca.limpio = texto = V.secuencia.sinAparte(V.limpiarNarracion(marca.limpio), dichoPorJugadores);
           consumo.salida += (r2.text || "").length;
         } catch (e2) { if (e2?.code === "cancelled" || ctl.signal.aborted) throw e2; }
         if (texto.trim().length < 15) throw { code: "sin_narracion" };
