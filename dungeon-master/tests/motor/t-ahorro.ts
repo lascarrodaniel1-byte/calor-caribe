@@ -202,6 +202,10 @@ for (const e of datos.escenas) {
   E("ubicacion", { lugar: "Molino de Harnsel" });
   const acciones = [{ nombre: "Ana", texto: "Nos ponemos en camino al Vado ahora mismo." }];
   const e = A.escenaDe(p, acciones);
+  { // el mapa sortea las distancias: aquí el Vado queda siempre a 60 km (más de una jornada, menos de un día sin parar)
+    const l = Object.values(p.mapa.lugares) as any[], o = l.find((x) => x.nombre === "Molino de Harnsel"), f = 60 / A.rutaDe(p, e)!.km;
+    for (const x of l) if (x !== o) { x.x = o.x + (x.x - o.x) * f; x.y = o.y + (x.y - o.y) * f; }
+  }
   const ruta = A.rutaDe(p, e)!;
   const horas = Math.round((ruta.km / 4.8) * 2) / 2;
   const pedidas = [{ accion: "viajar", datos: { horas: 0.5, ritmo: "normal", terreno: "camino" } }, { accion: "ubicacion", datos: { lugar: "Vado Hueco" } }];
