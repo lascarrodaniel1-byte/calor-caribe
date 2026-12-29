@@ -53,5 +53,11 @@ t(/^Indómito/.test(rasgosNivelDe({ clase: C, reglas_clases: 3 })[9]?.[0] ?? "")
 { const { p, a, ej } = mesa(9, 2); // empezada antes
   const f = ej("prueba", salv(35)); t(!/Indómito/.test(f.contenido) && !a.salv_fallida && !!ej("usar_recurso", IND).error && !/Indómito/.test(estadoParaDM(normalizarPartida(p), "Aldo", [], null)), "una partida empezada sigue igual"); }
 { const { p } = mesa(); t(/Indómito 1\/1 \(descanso largo\)/.test(estadoParaDM(p, "Aldo", [], null)), "se ve en la ficha"); }
+{ const S = { quien: "Aldo", recurso: "Acción súbita" }; // segundo uso en el 17, uno por turno
+  const u = (n: number, v = 3) => { const { p, a, ej } = mesa(n, v); p.combate = { ronda: 1, orden: [], turnos: {} } as never; const r1 = ej("usar_recurso", S), r2 = ej("usar_recurso", S); const g = a.gastados?.["Acción súbita"]; p.combate!.turnos = {}; const r3 = ej("usar_recurso", S); return { r1, r2, r3, g }; };
+  const x = u(17), y = u(16), z = u(17, 2);
+  t(!x.r1.error && x.r2.error && /una por turno/.test(x.r2.contenido) && x.g === 1 && !x.r3.error, "nivel 17: dos usos, uno por turno y el rechazo no gasta", x);
+  t(!y.r1.error && y.r3.error && !z.r1.error && z.r3.error, "nivel 16 o partida empezada: uno", [y.r3, z.r3]);
+  t(/Acción súbita: 2 usos/.test((rasgosNivelDe({ clase: C, reglas_clases: 3 })[17] ?? []).join()), "en la tabla"); }
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

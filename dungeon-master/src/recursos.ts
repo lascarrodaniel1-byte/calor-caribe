@@ -1,7 +1,7 @@
 // Rasgos de clase con usos limitados (Segundo aliento, Acción súbita…): el programa lleva cuántos usos quedan y
 // los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. El LARGO devuelve todos los PV y la mitad de los dados de golpe;
 // en el CORTO se gastan dados de golpe (dadosgolpe.ts). Ninguno detiene una hemorragia ni cura heridas de lectura; el reposo por días es pasar_tiempo.
-import { INDOMITO, usarIndomito, usosIndomito } from "./indomito_base.js";
+import { INDOMITO, usarIndomito, usosIndomito, usosSubita } from "./indomito_base.js";
 import { resolverPrueba } from "./pruebas.js";
 import { R_FORMA } from "./forma_base.js";
 import { nvl } from "./niveles.js";
@@ -68,11 +68,11 @@ export const RECURSOS_CLASE: Record<string, DefRecurso[]> = {
     {
       nombre: "Acción súbita",
       desde: 2,
-      max: () => 1,
+      max: usosSubita,
       recarga: "corto",
       efecto: (p, partida) => {
         const turnos = partida?.combate?.turnos;
-        if (turnos) { const k = Object.keys(turnos).find((x) => norm(x) === norm(p.nombre)) ?? p.nombre; (turnos[k] ??= {}).subita = true; }
+        if (turnos) { const k = Object.keys(turnos).find((x) => norm(x) === norm(p.nombre)) ?? p.nombre; if (turnos[k]?.subita) throw new Error(`${p.nombre} ya usó Acción súbita en este turno: solo una por turno.`); (turnos[k] ??= {}).subita = true; }
         return `${p.nombre} se lanza a la acción: puede hacer UNA acción más en este turno (además de su acción normal). No concede un segundo ataque adicional si su rasgo de Ataque adicional no lo permite.`;
       },
     },

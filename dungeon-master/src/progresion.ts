@@ -1,7 +1,7 @@
 // Experiencia y subida de nivel (reglas básicas de D&D 5e): tabla de PX, PV por nivel, aumentos de característica y
 // los rasgos de clase hasta el nivel 7 (se desbloquean dos niveles después de la tabla base; ver niveles.ts). Más allá del 7 el programa sigue dando PV, competencia y aumentos, y el DM
 // diseña los rasgos de clase nuevos.
-import { INDOMITO, NIVELES_INDOMITO, usosIndomito } from "./indomito_base.js";
+import { INDOMITO, NIVEL_SEGUNDA_SUBITA, NIVELES_INDOMITO, usosIndomito } from "./indomito_base.js";
 import { segadorNuevo } from "./segador_base.js";
 import { NIVEL_SUBCLASE } from "./subclases_flagelante_base.js";
 import { tomarDote } from "./dotes.js";
@@ -154,6 +154,7 @@ function rasgosSegadorNuevo(subclases: boolean): Record<number, string[]> {
 function rasgosMercenarioNuevo(): Record<number, string[]> {
   const t: Record<number, string[]> = { ...RASGOS_NIVEL["Mercenario del Cuervo"] };
   NIVELES_INDOMITO.forEach((n, i) => { t[n] = [...(t[n] ?? []), i ? `${INDOMITO}: ${i + 1} usos por descanso largo` : `${INDOMITO} (1 por descanso largo): repite una salvación fallida y se queda con la segunda tirada; al fallarla o preparado de antemano (usar_recurso)`]; });
+  t[NIVEL_SEGUNDA_SUBITA] = [...(t[NIVEL_SEGUNDA_SUBITA] ?? []), "Acción súbita: 2 usos por descanso corto (una por turno)"];
   return t;
 }
 /** La tabla de rasgos por nivel de ESTE personaje (la de su clase; el Segador de una partida nueva, la suya). */

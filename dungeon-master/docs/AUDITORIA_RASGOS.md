@@ -41,7 +41,7 @@ Los niveles de la tabla son los **reales** (tabla base + 2; ver `src/niveles.ts`
 |---|---|---|---|
 | Mercenario del Cuervo | Estilo de la Compañía (+1 a todo ataque con armas) | 1 | **AUTO** |
 | | Segundo aliento | 1 | HERRAMIENTA (`usar_recurso`) |
-| | Acción súbita | 4 | HERRAMIENTA; el motor da luego otra acción de Atacar completa |
+| | Acción súbita | 4 (2 usos en el 17, partidas nuevas) | HERRAMIENTA; el motor da luego otra acción de Atacar completa; una por turno |
 | | Indómito (partidas nuevas, `reglas_clases` 3) | 9 (2 usos en el 13, 3 en el 17) | HERRAMIENTA (`usar_recurso`): repite la salvación recién fallada o queda preparado y entonces **AUTO** |
 | | Veterano de compañía (crítico 19-20) | 3 (excepción al desplazamiento) | **AUTO** |
 | | Ataque adicional (excepción al desplazamiento) | 4 | **AUTO** (2 ataques por acción de Atacar; avisa del tercero) |

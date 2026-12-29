@@ -11,6 +11,9 @@ export const VERSION_INDOMITO = 3;
 type Quien = Pick<Personaje, "clase" | "nivel" | "reglas_clases">;
 export const usosIndomito = (p: Quien): number =>
   p.clase === "Mercenario del Cuervo" && (p.reglas_clases ?? 0) >= VERSION_INDOMITO ? NIVELES_INDOMITO.filter((n) => p.nivel >= n).length : 0;
+/** Acción súbita: 1 uso por descanso corto; en las mismas partidas nuevas, 2 desde el nivel real 17 (nunca más de una por turno). */
+export const NIVEL_SEGUNDA_SUBITA = 17;
+export const usosSubita = (p: Quien): number => ((p.reglas_clases ?? 0) >= VERSION_INDOMITO && NIVEL_SEGUNDA_SUBITA <= p.nivel ? 2 : 1);
 export const quedanIndomito = (p: Personaje): number => Math.max(0, usosIndomito(p) - (p.gastados?.[INDOMITO] ?? 0));
 function gastar(p: Personaje): void {
   (p.gastados ??= {})[INDOMITO] = (p.gastados?.[INDOMITO] ?? 0) + 1;
