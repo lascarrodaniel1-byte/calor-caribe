@@ -107,6 +107,11 @@ for (const clase of CLASES.map((c) => c.nombre)) { // cada clase: pierde lo suyo
   t(/ya murió/.test(m.M("cinco", "cirujano").t), "no vuelve de la muerte");
   const q = mk(["Berserker de Ceniza"]); q.pelea(); q.negar(); q.E("terminar_combate", { resultado: "huida" }); t(!q.pj().negado, "acaba con el combate");
 }
+{ // volver a guardar la ficha a media negación no se la quita
+  const m = mk(["Degollador"]); m.pelea(); m.negar(); const x = m.pj();
+  const r = m.E("guardar_personaje", { nombre: "P0", jugador: "j0", raza: x.raza, clase: x.clase, nivel: x.nivel, pv_max: x.pv_max, ca: x.ca, atributos: x.atributos, inventario: x.inventario, condiciones: x.condiciones });
+  t(!r.error && m.pj().negado && m.pj().condiciones.includes("negado"), "guardar la ficha conserva la negación", r.t.slice(0, 200));
+}
 { // sus otras artes
   const m = mk(["Hechicero", "Druida"]), j = m.pelea();
   m.E("plano", { escena: "sala", poner: [{ nombre: "P0" }] }); m.E("plano", { poner: [{ nombre: C, ref: "P0", direccion: "N", metros: 20 }] });

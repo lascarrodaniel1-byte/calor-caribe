@@ -10,7 +10,7 @@ Todo se ejecuta desde `dungeon-master/`. No hay dependencias nuevas: motor y aud
 | `npm run test:ui` | Construye la página en un directorio temporal y lanza en serie los scripts de navegador (150 s de límite cada uno). Falla si un script sale con error o imprime `errores de página: N` / `errores: N` con N > 0. Sin Playwright: aviso y código 0. |
 | `npm run audit` | Coherencia de datos (herramientas, razas, criaturas, encuentros, estilos, numeración del README). Debe acabar en «sin problemas». |
 | `npm run fuzz` | 860 llamadas a las herramientas con entradas incompletas. Debe dar 0 problemas. |
-- `npm run interacciones [semilla] [mesas] [--usos] [--porques]`: mesas al azar de las 12 clases (niveles 9-17) contra El Cirujano y otras criaturas, comprobando invariantes tras cada llamada.
+| `npm run interacciones [semilla] [mesas]` | Mesas al azar de las 12 clases (niveles 9-17) contra El Cirujano y otras criaturas; comprueba invariantes tras cada llamada (`--usos`, `--porques`). Debe dar 0 problemas. |
 | `npm run soak -- <semilla>` | Simulación de partidas con semilla. Debe dar 0 problemas. |
 | `npm run dead-exports` | Lista exports de `src/` que nadie usa (informativo, no falla). |
 
