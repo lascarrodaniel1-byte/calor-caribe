@@ -3,6 +3,7 @@ import { nuevaPartida, normalizarPartida } from "../../src/estado.js";
 import { ejecutar, estadoParaDM } from "../../src/navegador.js";
 import { BONO_MARCA, esPersona, filosValen, MARCA, marcaEnSalvacion, TACTICA, usosMarca } from "../../src/marca_caza_base.js";
 import { rasgosNivelDe } from "../../src/progresion.js";
+import { mitigacion } from "../../src/cazador.js";
 import { potenciaDe } from "../../src/cazador_base.js";
 import { salvacion } from "../../src/reglas.js";
 import { equipoInicialDe } from "../../src/formulario.js";
@@ -89,6 +90,12 @@ t(!filosValen({ clase: C, reglas_clases: 4 } as never, "Ballesta", buscarCriatur
   p.combate!.turnos!.Rosa = { golpeado_por: ["Lobo A"] }; t(/vs CA 19/.test(ej("atacar", muerde).contenido) && /vs CA 15/.test(ej("atacar", { ...muerde, atacante: "Lobo B" }).contenido), "Guardia cerrada: +4 solo contra quien ya lo golpeó");
   a.tactica = "horda"; p.combate!.turnos = {}; t(/Contra la horda/.test(ej("atacar", { ...muerde, reaccion: true }).contenido), "Contra la horda");
   a.tactica = "temple"; a.raza = "Enano de Karak-Dûm"; t(/ventaja: Temple/.test(salvacion(a, "sab", 12, { contra: "miedo al lobo" }).texto) && !/ventaja/.test(salvacion(a, "sab", 12, { contra: "una trampa" }).texto), "Temple"); }
+for (const version of [3, 4]) for (const escenario of ["cerrado", "abierto"]) { // las runas nuevas no debilitan a los no-muertos; las de siempre, sí
+  const { p, a, ej } = mesa(12, version, ["Banshee"], "Banshee del Velo"); const j = p.jefes.Banshee!; a.papeles = { hojas: 40, estacas: 40 };
+  const col = ej("papeles", { quien: "Rosa", accion: "colocar", escenario }); t(!col.error && !!mitigacion(p, j) === (version === 3) && /regeneración/.test(col.contenido) === (version === 3), `runas v${version} ${escenario}`, col.contenido);
+  t(/RUNAS:/.test(estadoParaDM(p)) === (version === 3), `el estado v${version}`);
+  delete p.runas; a.muestras = ["Banshee"]; const m = ej("papeles", { quien: "Rosa", accion: "marcar_sangre", objetivo: "Banshee" });
+  t(!m.error && j.condiciones?.some((x) => /marcado por runas/.test(x)) && !!mitigacion(p, j) === (version === 3), `con su sangre v${version}`, m.contenido ?? m.error); }
 t(mesa(6).ej("usar_recurso", { quien: "Rosa", recurso: TACTICA, opcion: "horda" }).error, "antes del 7, no hay táctica");
 
 // Sal, equipo, tablas y textos
@@ -97,9 +104,10 @@ t(mesa(6).ej("usar_recurso", { quien: "Rosa", recurso: TACTICA, opcion: "horda" 
 t(!/sal/i.test(equipoInicialDe(C, true, 4)) && /sal \(5\)/.test(equipoInicialDe(C, true, 3)) && /sal \(5\)/.test(equipoInicialDe(C)), "equipo: sin sal solo en las partidas nuevas");
 { const tb = rasgosNivelDe({ clase: C, reglas_clases: 4 }), v = rasgosNivelDe({ clase: C, reglas_clases: 3 }); const de = (x: Record<number, string[]>, re: RegExp) => Object.keys(x).filter((n) => x[Number(n)]!.some((r) => re.test(r))).map(Number);
   t(de(tb, /^Táctica/).join() === "7" && de(tb, /^Marca/).join() === "9" && !de(v, /^Táctica|^Marca/).length, "tabla nueva y tabla de siempre");
+  t(!de(tb, /^Runas de potencia/).length && de(tb, /^Runas que curan/).join() === "10", "las runas nuevas no tienen potencia, pero curan");
   t(de(v, /^Runas de potencia/).every((n) => potenciaDe({ nivel: n } as never) === potenciaDe({ nivel: n - 1 } as never) + 1) && de(v, /^Runas de potencia/).length === 4 && de(v, /^Urumi/).join() === "5", "la tabla dice los niveles en que el motor lo da"); }
 { const v = JSON.stringify(vistaClase(C, { reglas_clases: 4, reglas_armadura: 1 })), a = JSON.stringify(vistaClase(C, { reglas_clases: 3, reglas_armadura: 1 }));
-  t(/Marca del cazador/.test(v) && /Filos de cazador/.test(v) && !/Frascos de sal \(5\)/.test(v) && !/Marca del cazador/.test(a) && /Filos de sal/.test(a), "la vista previa enseña el suyo a cada partida"); }
+  t(/Marca del cazador/.test(v) && /Filos de cazador/.test(v) && !/Apagan la regeneración|más fuertes son los seres/.test(v) && /Apagan la regeneración/.test(a) && !/Frascos de sal \(5\)/.test(v) && !/Marca del cazador/.test(a) && /Filos de sal/.test(a), "la vista previa enseña el suyo a cada partida"); }
 { const n = mesa(1, 4), v = mesa(1, 3); t(/la pasa al más cercano/.test(estadoParaDM(n.p)) && !/la pasa al más cercano/.test(estadoParaDM(v.p)), "las reglas llegan al DM solo si hacen falta"); }
 { const { a, marcar } = mesa(1, 3); t(marcar("Lobo A").error && !a.marca_caza, "en una partida empezada no hay Marca"); }
 console.log(`${ok} ok, ${mal} fallas`); if (mal) process.exit(1);

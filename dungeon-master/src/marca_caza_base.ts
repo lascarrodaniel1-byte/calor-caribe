@@ -50,10 +50,10 @@ export const AYUDA_CAZADOR: Record<string, string> = {
 export const AYUDA_MARCA = `Marca a un enemigo que veas (acción adicional): durante 1 minuto tienes +${BONO_MARCA} a la CA y a las salvaciones contra él, y tu Presa marcada (nivel 3) entra aunque no esté herido. Si cae, la marca pasa sola al enemigo más cercano. Con tus runas dispuestas, o un papel clavado en él, ataca con desventaja y tú lo atacas con ventaja.`;
 const RASGO_FILOS = `Filos de cazador: con sus shotels ribeteados de plata, su látigo de metal o su urumi ignora la resistencia a los golpes de cualquier criatura y le hace +${DANO_FILOS} de daño una vez por turno; no vale contra personas de ninguna raza`;
 const RASGO_MARCA = `${MARCA} (usar_recurso {objetivo}; acción adicional, 1 por descanso corto, 2 desde el nivel ${CAZADOR_SEGUNDA_MARCA}): durante 1 minuto tiene +${BONO_MARCA} a la CA y a las salvaciones contra el enemigo marcado; si el marcado cae, la marca pasa sola al enemigo más cercano`;
-const RASGO_RUNAS = "Con sus papeles dispuestos (o clavados en el marcado), el enemigo marcado ataca con desventaja y él lo ataca con ventaja, sea lo que sea";
+const RASGO_RUNAS = "No debilitan a nadie más: con sus papeles dispuestos (o clavados en el marcado), el enemigo marcado ataca con desventaja y él lo ataca con ventaja, sea lo que sea";
 /** Los rasgos de nivel 1 de la clase tal como los tiene ESTE Cazador (partidas nuevas: filos contra criaturas, Marca y runas que valen contra cualquiera). */
 export const rasgosDeCazador = (rasgos: string[], p: { clase: string; reglas_clases?: number }): string[] =>
-  !cazadorNuevo(p) ? rasgos : rasgos.flatMap((r) => (r.startsWith("Filos de sal") ? [RASGO_FILOS, RASGO_MARCA] : r.startsWith("Papeles de runas") ? [`${r}. ${RASGO_RUNAS}`] : [r]));
+  !cazadorNuevo(p) ? rasgos : rasgos.flatMap((r) => (r.startsWith("Filos de sal") ? [RASGO_FILOS, RASGO_MARCA] : r.startsWith("Papeles de runas") ? [`${r.replace(/Apagan la regeneración.*?mitigan\. /, "")}. ${RASGO_RUNAS}`] : [r]));
 export const RASGO_TACTICA = `${TACTICA}, una sola vez (usar_recurso {opcion}): ${Object.values(TACTICAS).map((x) => `${x.nombre} (${x.texto})`).join(", ")}`;
 export function textoMarca(p: Personaje): string {
   if (!cazadorNuevo(p)) return "";
@@ -63,4 +63,4 @@ export function textoMarca(p: Personaje): string {
     p.tactica ? `  🛡 Táctica: ${TACTICAS[p.tactica].nombre}` : eligeTactica(p) ? `  🛡 Falta elegir su ${TACTICA}` : "",
   ].filter(Boolean).join("\n");
 }
-export const REGLAS_MARCA = `- ${MARCA} (usar_recurso {objetivo}, 1 minuto): +${BONO_MARCA} a la CA y a las salvaciones contra él (con prueba, nómbralo en el motivo). Si cae, el programa la pasa al más cercano sin gastar otro uso. Con runas dispuestas o clavadas en él, ventaja del Cazador y desventaja del marcado: las suma el programa, como los filos. ${TACTICA} (nivel ${CAZADOR_TACTICA}, elige el jugador): opcion horda, guardia o temple.`;
+export const REGLAS_MARCA = `- ${MARCA} (usar_recurso {objetivo}, 1 minuto): +${BONO_MARCA} a la CA y a las salvaciones contra él (nómbralo en el motivo). Si cae, el programa la pasa al más cercano sin gastar otro uso. Con runas dispuestas o clavadas en él, ventaja del Cazador y desventaja del marcado: las suma el programa, como los filos; no quitan CD ni regeneración. ${TACTICA} (nivel ${CAZADOR_TACTICA}, elige el jugador): opcion horda, guardia o temple.`;

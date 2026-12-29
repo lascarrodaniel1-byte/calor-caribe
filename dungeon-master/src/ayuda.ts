@@ -94,7 +94,7 @@ const COMUNES: [RegExp, string][] = [
   [/herramientas de cirujano/i, "Instrumental de cirujano: bisturíes, agujas e hilo."],
   [/alcohol/i, "Desinfecta una herida y calma el dolor."],
   [/estaca/i, "Sirve para clavar papeles de runas (Cazador de Brujas) y, con la madera, para matar a los vampiros."],
-  [/papel|hoja.*runa/i, "Hojas de runas del Cazador de Brujas: se escriben, se clavan con estacas alrededor de la pelea o sobre un rival, y debilitan lo mágico."],
+  [/papel|hoja.*runa/i, "Hojas de runas del Cazador de Brujas: se escriben, se clavan con estacas alrededor de la pelea o sobre un rival. Qué hacen lo dice su rasgo «Papeles de runas»."],
   [/antorcha|yesca|aceite/i, "Luz y fuego: para ver en la oscuridad, cauterizar o prender el rito de sal y fuego."],
   [/cuerda|garfio/i, "Para trepar, atar o abordar. Con un garfio se une una nave a otra."],
   [/escudo|rodela|adarga/i, "Escudo: +2 a la CA mientras lo empuñas. Quien tiene Maestro del escudo suma +1 y empuja con él."],

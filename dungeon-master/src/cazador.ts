@@ -5,6 +5,7 @@ import { exigirLibre } from "./segador_base.js";
 import { REGLAS_SAL } from "./sal.js";
 import type { Partida, Personaje } from "./estado.js";
 import { curaConRunas, esCazador, MAX_HOJAS, papelesDe, potenciaDe, type RegistroMagia } from "./cazador_base.js";
+import { cazadorNuevo } from "./marca_caza_base.js";
 import type { EstadoJefe, Criatura } from "./bestiario.js";
 import { aplicarCondicion, localizar } from "./combate.js";
 import { cortarHemorragia } from "./heridas.js";
@@ -42,7 +43,7 @@ export function mitigacion(partida: Partida, j: EstadoJefe): Mitigacion | null {
   if (!esObjetivoRunas(j.definicion)) return null;
   let potencia = 0;
   const z = partida.runas;
-  if (z) potencia = Math.max(potencia, z.cerrado ? z.potencia : Math.max(1, z.potencia - 1));
+  if (z && !z.solo_marca) potencia = Math.max(potencia, z.cerrado ? z.potencia : Math.max(1, z.potencia - 1));
   for (const c of j.condiciones ?? []) {
     const m = /marcado por runas \(potencia (\d)\)/i.exec(c);
     if (m) potencia = Math.max(potencia, Number(m[1]));
@@ -54,10 +55,12 @@ export function mitigacion(partida: Partida, j: EstadoJefe): Mitigacion | null {
   return { nivel: "leve", cdMenos: 1, sinRegeneracion: false, texto: `las runas (potencia ${potencia}) apenas lo rozan: −1 a la CD de sus poderes; su regeneración sigue` };
 }
 
+const CURAN = " Curan a quienes están dentro: cada asalto cierran una herida leve y cada tres asaltos bajan una moderada un nivel.";
 export function textoRunas(partida: Partida): string {
   const z = partida.runas;
   if (!z) return "";
-  return `## Runas del Cazador de Brujas (${z.creador})\nPapeles dispuestos ${z.cerrado ? "en un espacio cerrado" : "al aire libre (potencia efectiva −1)"}: ${z.hojas} hoja(s), potencia ${z.potencia}. Los no-muertos, brujas y hechiceros de peligro ≤ ${z.potencia} pierden la regeneración y 6 a la CD de sus poderes (peligro ${z.potencia + 1}: 3 y regeneración apagada; más alto: 1).${z.curacion ? " Curan a quienes están dentro: cada asalto cierran una herida leve y cada tres asaltos bajan una moderada un nivel." : ""}`;
+  if (z.solo_marca) return `## Runas del Cazador de Brujas (${z.creador})\nPapeles dispuestos ${z.cerrado ? "en un espacio cerrado" : "al aire libre"}: ${z.hojas} hoja(s). Su marcado ataca con desventaja y él lo ataca con ventaja (lo suma el programa); a los demás no les hacen nada.${z.curacion ? CURAN : ""}`;
+  return `## Runas del Cazador de Brujas (${z.creador})\nPapeles dispuestos ${z.cerrado ? "en un espacio cerrado" : "al aire libre (potencia efectiva −1)"}: ${z.hojas} hoja(s), potencia ${z.potencia}. Los no-muertos, brujas y hechiceros de peligro ≤ ${z.potencia} pierden la regeneración y 6 a la CD de sus poderes (peligro ${z.potencia + 1}: 3 y regeneración apagada; más alto: 1).${z.curacion ? CURAN : ""}`;
 }
 
 function herido(partida: Partida, nombre: string): { nombre: string; herido: boolean } {
@@ -86,10 +89,11 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
   const p = cazador(partida, d.quien);
   if (d.accion !== "ver") exigirLibre(p, "Papeles de runas");
   const pa = papelesDe(p);
-  const pot = potenciaDe(p);
+  const pot = potenciaDe(p), nuevo = cazadorNuevo(p);
+  const marcado = nuevo ? "marcado por runas" : `marcado por runas (potencia ${pot})`; // sin potencia, mitigacion() no la cuenta
   switch (d.accion) {
     case "ver":
-      return `${p.nombre}: ${pa.hojas} hoja(s) de runas y ${pa.estacas} estaca(s); potencia ${pot}.${partida.runas ? `\n${textoRunas(partida)}` : "\nNo hay runas dispuestas."}`;
+      return `${p.nombre}: ${pa.hojas} hoja(s) de runas y ${pa.estacas} estaca(s)${nuevo ? "" : `; potencia ${pot}`}.${partida.runas ? `\n${textoRunas(partida)}` : "\nNo hay runas dispuestas."}`;
     case "colocar": {
       if (partida.runas) throw new Error("Ya hay runas dispuestas en la escena: recógelas antes o termina el combate.");
       const cerrado = d.escenario !== "abierto";
@@ -99,7 +103,7 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
         throw new Error(`Para ${cerrado ? "una sala cerrada (una hoja por pared)" : `un círculo de ${r} m al aire libre`} hacen falta ${necesarias} hojas y ${necesarias} estacas; ${p.nombre} tiene ${pa.hojas} y ${pa.estacas}.`);
       pa.hojas -= necesarias;
       pa.estacas -= necesarias;
-      partida.runas = { potencia: pot, cerrado, hojas: necesarias, creador: p.nombre, curacion: curaConRunas(p) };
+      partida.runas = { potencia: pot, cerrado, hojas: necesarias, creador: p.nombre, curacion: curaConRunas(p), ...(nuevo ? { solo_marca: true } : {}) };
       return `📜 ${p.nombre} dispone ${necesarias} papeles de runas ${cerrado ? "en las paredes de la sala" : `en un círculo de ${r} m`}, clavados con estacas. ${textoRunas(partida)}\nLe quedan ${pa.hojas} hoja(s) y ${pa.estacas} estaca(s).`;
     }
     case "recoger": {
@@ -140,7 +144,7 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
       pa.hojas -= 1;
       const nombre = p.muestras![i];
       p.muestras!.splice(i, 1);
-      const ap = aplicarCondicion(partida, { objetivo: nombre, accion: "aplicar", condicion: `marcado por runas (potencia ${pot})`, nota: `con su sangre, a distancia, por ${p.nombre}` });
+      const ap = aplicarCondicion(partida, { objetivo: nombre, accion: "aplicar", condicion: marcado, nota: `con su sangre, a distancia, por ${p.nombre}` });
       return `🩸 ${p.nombre} quema una hoja con la sangre de ${nombre} y pronuncia su nombre: las runas lo alcanzan donde esté, sin tocarlo. ${ap.split("\n")[0]} (Gasta la hoja y la muestra; le quedan ${pa.hojas} hoja(s).)`;
     }
     case "clavar": {
@@ -150,8 +154,8 @@ export function papeles(partida: Partida, d: DatosPapeles, atacarFn: AtacarFn): 
       pa.estacas -= 1;
       if (!/IMPACTO|CRÍTICO/i.test(r.texto)) return `${r.texto}\nEl papel no llega a clavarse (la estaca se pierde; la hoja se conserva).`;
       pa.hojas -= 1;
-      const ap = aplicarCondicion(partida, { objetivo: d.objetivo, accion: "aplicar", condicion: `marcado por runas (potencia ${pot})`, nota: `clavado por ${p.nombre}` });
-      return `${r.texto}\n📜 ${ap.split("\n")[0]} Lleva el papel clavado: aunque no haya runas en la sala, las runas lo mitigan a él.`;
+      const ap = aplicarCondicion(partida, { objetivo: d.objetivo, accion: "aplicar", condicion: marcado, nota: `clavado por ${p.nombre}` });
+      return `${r.texto}\n📜 ${ap.split("\n")[0]} Lleva el papel clavado: ${nuevo ? "si es su marcado, ataca con desventaja y el Cazador lo ataca con ventaja, aunque no haya runas en la sala." : "aunque no haya runas en la sala, las runas lo mitigan a él."}`;
     }
   }
 }

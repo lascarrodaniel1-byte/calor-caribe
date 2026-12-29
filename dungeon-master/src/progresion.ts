@@ -165,6 +165,7 @@ function rasgosMercenarioNuevo(): Record<number, string[]> {
 function rasgosCazadorNuevo(): Record<number, string[]> {
   const t: Record<number, string[]> = { ...RASGOS_NIVEL["Cazador de Brujas"] };
   t[NIVEL_PRESA_MARCADA] = (t[NIVEL_PRESA_MARCADA] ?? []).map((r) => (r.startsWith("Presa marcada") ? `${r}, o a la que tenga marcada` : r));
+  for (const n of Object.keys(t).map(Number)) t[n] = t[n]!.filter((r) => !r.startsWith("Runas de potencia")); // sus runas ya no dominan a nadie: no tienen potencia
   t[CAZADOR_TACTICA] = [RASGO_TACTICA, ...(t[CAZADOR_TACTICA] ?? [])];
   t[CAZADOR_SEGUNDA_MARCA] = [`${MARCA}: 2 usos por descanso corto`, ...(t[CAZADOR_SEGUNDA_MARCA] ?? [])];
   return t;
