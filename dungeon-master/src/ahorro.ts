@@ -922,6 +922,28 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
   }
   return out;
 }
+/** La esquiva que un Degollador declara es su acción adicional y vale desde ya: va ANTES de los golpes que recibe. Pasó en partida real: se aplicó cuando los enemigos ya habían atacado. La adelanta si se pidió tarde y la añade si nadie la pidió. */
+export function esquivaATiempo(p: Partida, acciones: AccionEscrita[], pedidas: AccionPedida[], resueltos: Resuelto[] = []): AccionPedida[] {
+  if (!p.combate) return pedidas;
+  let out = pedidas;
+  for (const x of Object.values(p.personajes ?? {})) {
+    if (x.clase !== "Degollador" || x.pv <= 0 || efectos(x.condiciones).incapacitado) continue;
+    const t = p.combate.turnos?.[x.nombre];
+    if (t?.esquiva || t?.adicional) continue;
+    const dicho = norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
+    if (!/(?<!\bno )(?<!\bsin )\besquiv(?:o|ar|arl[eoa]s?|ando)\b/.test(dicho)) continue;
+    if ([...out, ...resueltos.filter((r) => !r.error)].some((a) => a.accion === "atacar" && esDe(a.datos, x.nombre) && (a.datos as { mano_secundaria?: boolean }).mano_secundaria)) continue; // la acción adicional se va en la segunda arma
+    const contra = (a: AccionPedida) => { const o = a.datos?.objetivo; return a.accion === "atacar" && !esDe(a.datos, x.nombre) && typeof o === "string" && !!o.trim() && (norm(o) === norm(x.nombre) || norm(x.nombre).startsWith(norm(o).trim() + " ")); };
+    const golpe = out.findIndex(contra);
+    if (golpe < 0) continue;
+    const suya = out.findIndex((a) => a.accion === "accion_combate" && esDe(a.datos, x.nombre) && a.datos.accion === "esquivar");
+    if (suya >= 0 && suya < golpe) continue;
+    const esquiva = suya >= 0 ? out[suya]! : { accion: "accion_combate", datos: { quien: x.nombre, accion: "esquivar" } };
+    const resto = out.filter((_, i) => i !== suya);
+    out = [...resto.slice(0, golpe), esquiva, ...resto.slice(golpe)];
+  }
+  return out;
+}
 export const textoSinTirar = (f: GolpeSinTirar[]): string =>
   `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
 // ---------------------------------------------------------------- reacciones que son un ataque

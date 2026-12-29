@@ -2165,7 +2165,7 @@
       if (viajeCorregido) pedidas = pedidas.filter((a) => a.accion !== "viajar" && a.accion !== "ubicacion");
       const corregidas = A.corregirViaje(copia, esc, pedidas, acciones);
       if (corregidas) viajeCorregido = true;
-      const lista = corregidas ?? pedidas;
+      const lista = A.esquivaATiempo(copia, acciones, corregidas ?? pedidas, resueltos);
       const sinViajar = A.faltaViajar(copia, lista, resueltos);
       const vale = lista.filter((a) => !(sinViajar && (a.accion === "ubicacion" || a.accion === "tiempo")));
       // Una reacción que es un ataque (de oportunidad, contragolpe…) se tira en su momento: se para el lote, se resuelve y se sigue.

@@ -48,7 +48,8 @@ const TABLA: { patron: RegExp; p: Propiedades }[] = [
   { patron: /urumi|espada.l[aá]tigo/i, p: { nombre: "urumi", sutil: true, alcance: true } },
   { patron: /l[aá]tigo de (metal|eslabones|acero|cadena)/i, p: { nombre: "látigo de metal", sutil: true, alcance: true } },
   { patron: /flagelo/i, p: { nombre: "flagelo", ligera: true, sutil: true } },
-  { patron: /estoque|rapier|misericordia/i, p: { nombre: "estoque", sutil: true } },
+  { patron: /estoque|rapier/i, p: { nombre: "estoque", sutil: true } },
+  { patron: /misericordia/i, p: { nombre: "misericordia", ligera: true, sutil: true } }, // una daga de punta, no un estoque: sirve para pelear con dos armas
   { patron: /(sable|alfanje) de abordaje/i, p: { nombre: "sable de abordaje", ligera: true, sutil: true } },
   { patron: /hacha de abordaje/i, p: { nombre: "hacha de abordaje", ligera: true } },
   { patron: /chuzo/i, p: { nombre: "chuzo de abordaje", pesada: true, dosManos: true, alcance: true } },

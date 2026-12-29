@@ -66,6 +66,22 @@ for (const x of ["Me aparto y miro alrededor", "Le digo: \"te voy a atacar\"", "
   haz(q, "siguiente_asalto", {}); haz(q, "atacar", { atacante: "Dora", objetivo: m1, dano: "1d6+3" }); haz(q, "accion_combate", { quien: "Dora", accion: "correr" }); t(!!T().corrio && T().adicional === "correr", "también después de atacar");
   haz(q, "siguiente_asalto", {}); x.nivel = 2; t(!/astuta/.test(String(haz(q, "accion_combate", { quien: "Dora", accion: "retirarse" }))) && !T().adicional, "antes del nivel 4 es su acción normal");
 }
+// 1c. La esquiva declarada llega antes que los golpes, y una daga de misericordia es arma ligera
+{
+  const q = nuevaPartida(); haz(q, "tirar_don_arcano", { jugador: "Ana" });
+  const ficha = pj("Dora", "Ana", "Humano del Faro", "Degollador"); haz(q, "guardar_personaje", { ...ficha, atributos: { ...ficha.atributos, des: 16 }, inventario: ["Daga corta de buena factura", "Daga de misericordia"] });
+  haz(q, "iniciativa", { participantes: ["Dora"], pnj: matones }); haz(q, "empunar", { quien: "Dora", principal: "Daga corta de buena factura", secundaria: "Daga de misericordia" }); q.personajes.Dora!.pv = 60;
+  const ped = (accion: string, datos: Record<string, unknown>) => ({ accion, datos });
+  const mia = ped("atacar", { atacante: "Dora", objetivo: m1 }), suyo2 = ped("atacar", { atacante: m1, objetivo: "Dora" }), esq = ped("accion_combate", { quien: "Dora", accion: "esquivar" });
+  const que = (texto: string, l: A.AccionPedida[]) => A.esquivaATiempo(q, dice(texto), l).map((a) => (a.accion === "atacar" ? (a.datos.atacante === "Dora" ? "yo" : "el") : "esq")).join(" ");
+  const s = "Una puñalada al matón y como acción adicional centrarme en esquivar";
+  t(que(s, [mia, suyo2, esq]) === "yo esq el", "pedida tarde, se adelanta", que(s, [mia, suyo2, esq]));
+  t(que(s, [mia, suyo2]) === "yo esq el" && que(s, [mia, esq, suyo2]) === "yo esq el", "si nadie la pidió se añade, y bien puesta no se toca");
+  t(que("Una puñalada al matón", [mia, suyo2]) === "yo el" && que("Le apuñalo sin esquivar", [mia, suyo2]) === "yo el" && que(s, [mia]) === "yo", "sin declararla o sin golpes en contra, nada");
+  haz(q, "atacar", { atacante: "Dora", objetivo: m1, dano: "1d4+3" });
+  const r = ejecutar("atacar", { atacante: "Dora", objetivo: m1, mano_secundaria: true, dano: "1d4+3" }, q);
+  t(!r.error && /misericordia/i.test(r.contenido), "daga y misericordia: el segundo golpe sale", r.contenido);
+}
 // 2. Quien narra sí puede pedir el golpe que falta, y nada más
 {
   const f = A.golpesSinTirar(p, orden, [enemigo]);
