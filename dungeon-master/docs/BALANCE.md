@@ -2005,7 +2005,7 @@ Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él 
 
 **Fuerza de la Mano** (`reglas_mano` 2): ±1,25 % de PV por punto, de −4 a +4 (±5 %). Con ±10 % las victorias se movían unos 20 puntos; con ±5 %, unos 10 (docs/MANO.md). `--mundo N` lo mide.
 
-## 60. Cazador de Brujas nuevo (`reglas_clases` 4; diseño del dueño)
+## 62. Cazador de Brujas nuevo (`reglas_clases` 4; diseño del dueño)
 
 `simular.ts --flagelante --variantes base --n 120 --niveles 1,5,9,13`, semilla 1, mismos dados; `--clases-v 3` es el Cazador de antes, `--marca` usa la Marca y `--papeles` dispone los papeles en sala cerrada antes de cada pelea. Caídos del Cazador y daño por combate:
 
