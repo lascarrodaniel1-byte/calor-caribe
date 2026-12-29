@@ -47,6 +47,25 @@ for (const x of ["Me aparto y miro alrededor", "Le digo: \"te voy a atacar\"", "
   const f = A.golpesSinTirar(u, orden, [enemigo]);
   t(f[0]!.yaAtaco && /siguiente_asalto/.test(A.textoSinTirar(f)), "si ya gastó el ataque del asalto, se cierra antes el asalto");
 }
+// 1b. La segunda arma (acción adicional) declarada y no tirada, y la Acción astuta
+{
+  const q = nuevaPartida(); haz(q, "tirar_don_arcano", { jugador: "Ana" });
+  const ficha = pj("Dora", "Ana", "Humano del Faro", "Degollador"); haz(q, "guardar_personaje", { ...ficha, nivel: 4, atributos: { ...ficha.atributos, des: 16 }, inventario: ["Espada corta", "Daga"] });
+  haz(q, "iniciativa", { participantes: ["Dora"], pnj: matones }); haz(q, "empunar", { quien: "Dora", principal: "Espada corta", secundaria: "Daga" });
+  const x = q.personajes.Dora!; x.pv = x.pv_max = 60;
+  const uno = { accion: "atacar", datos: { atacante: "Dora", objetivo: m1, arma: "Espada corta" }, resultado: "impacto" }, dos = { ...uno, datos: { ...uno.datos, arma: "Daga", mano_secundaria: true } };
+  const f = (texto: string, r: A.Resuelto[]) => A.golpesSinTirar(q, dice(texto), r).flatMap((y) => y.que).join("+");
+  for (const s of ["Lanzar un tajo de la espada y una puñalada en la otra mano", "Ataco con las dos armas", "Tajo al matón y luego con la mano izquierda le clavo la daga"]) t(/^su segundo golpe, con Daga/.test(f(s, [uno])) && f(s, [uno, dos]) === "", `falta el segundo golpe: «${s}»`, f(s, [uno]));
+  t(f("Tajo al matón y con la otra mano le clavo la daga", [uno, { ...dos, error: true }]) === "", "si el motor lo rechazó, no se insiste");
+  for (const s of ["Ataco al matón", "Un tajo al matón. Empuño la daga en la otra mano", "Le doy un tajo y abro la puerta"]) t(f(s, [uno]) === "", `no es un segundo golpe: «${s}»`, f(s, [uno]));
+  const T = () => q.combate!.turnos!.Dora!;
+  t(/Acción astuta/.test(String(haz(q, "accion_combate", { quien: "Dora", accion: "retirarse" }))) && T().adicional === "retirarse", "nivel 4: retirarse es su acción adicional");
+  haz(q, "atacar", { atacante: "Dora", objetivo: m1, dano: "1d6+3" }); t(!!T().retirada, "y atacar después no se la quita");
+  t(f("Tajo y puñalada con la otra mano", [uno]) === "", "gastada la acción adicional, no se le debe el segundo golpe");
+  t(ejecutar("atacar", { atacante: "Dora", objetivo: m1, mano_secundaria: true, dano: "1d4" }, q).error === true, "una sola acción adicional por asalto");
+  haz(q, "siguiente_asalto", {}); haz(q, "atacar", { atacante: "Dora", objetivo: m1, dano: "1d6+3" }); haz(q, "accion_combate", { quien: "Dora", accion: "correr" }); t(!!T().corrio && T().adicional === "correr", "también después de atacar");
+  haz(q, "siguiente_asalto", {}); x.nivel = 2; t(!/astuta/.test(String(haz(q, "accion_combate", { quien: "Dora", accion: "retirarse" }))) && !T().adicional, "antes del nivel 4 es su acción normal");
+}
 // 2. Quien narra sí puede pedir el golpe que falta, y nada más
 {
   const f = A.golpesSinTirar(p, orden, [enemigo]);

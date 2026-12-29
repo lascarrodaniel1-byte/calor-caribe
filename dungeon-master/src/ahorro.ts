@@ -1,3 +1,5 @@
+import type { Personaje } from "./estado.js";
+import { valor } from "./reglas.js";
 import { kmEntre, rumboEntre, travesia } from "./mapa.js";
 import { estadoHuesosDM } from "./huesos.js";
 import { estadoManoDM } from "./mano.js";
@@ -38,7 +40,7 @@ import { REGLAS_MANIOBRAS } from "./maniobras.js";
 import { REGLAS_ARTES } from "./estilos.js";
 import { REGLAS_RECURSOS } from "./recursos.js";
 import { REGLAS_HECHICERO } from "./magia.js";
-import { REGLAS_MANOS } from "./manos.js";
+import { DES_DOS_ARMAS, propiedades, REGLAS_MANOS } from "./manos.js";
 import { REGLAS_SUSTENTO } from "./sustento.js";
 import { REGLAS_IDIOMAS } from "./idiomas.js";
 import { REGLAS_DOTES } from "./dotes.js";
@@ -889,6 +891,10 @@ export function sinOtroAsalto(pedidas: AccionPedida[], resueltos: Resuelto[], fa
 export interface GolpeSinTirar { pj: string; que: string[]; yaAtaco: boolean }
 const GOLPE = /\b(atac(?:o|ar|arl[eoa]s?|ando)|atizar?|golpear?l?[eoa]?s?|golpeo|(?:un|otro|mi|el|con) golpe|espadazo|hachazo|latigazo|mazazo|porrazo|garrotazo|cuchillad|punalada|punetazo|patada|patear|tajo|tajar|estocada|estoque|cabezazo|dispar(?:o|ar|arl[eoa]s?)|flecha|virote|dardo|apunal|acuchill|embest|embist|arremet|clav(?:o|ar|arl[eoa]s?)|cort(?:o|ar|arl[eoa]s?)|degoll|decapit|remat(?:o|ar|arl[eoa]s?))/;
 const MORDER = /\b(mord(?:er|erl[eoa]s?|isc|iz|ida|iendo)|muerd)/, COLA = /\b(coletazo|(?:golpe|golpear|azote|latigazo) (?:de|con) (?:la |mi )?cola)/;
+/** El segundo golpe de quien pelea con dos armas ligeras: un golpe y, cerca, la otra mano (o las dos). «Empuñar la daga en la otra mano» no es un golpe. */
+const OTRA_MANO = "(?:(?:la|mi) otra (?:mano|daga|arma|hoja)|mano (?:secundaria|izquierda|libre)|segunda (?:arma|daga|hoja)|ambas (?:manos|armas|dagas|hojas)|(?:las|mis) dos (?:manos|armas|dagas|hojas|espadas))";
+const SEGUNDO_GOLPE = new RegExp(`${GOLPE.source}[^.;\\n]{0,50}\\b${OTRA_MANO}|\\b${OTRA_MANO}[^.;,\\n]{0,30}${GOLPE.source}`);
+const dosLigeras = (x: Personaje): boolean => !x.manos?.dosManos && !!propiedades(x.manos?.principal)?.ligera && !!propiedades(x.manos?.secundaria)?.ligera && valor(x, "des") >= DES_DOS_ARMAS;
 /** Lo que atiende un golpe declarado: no solo atacar, también una maniobra, un conjuro o un recurso de quien lo declaró. */
 const ATIENDE = new Set(["atacar", "maniobra", "lanzar_hechizo", "usar_recurso", "arte_marcial", "accion_combate"]);
 const esDe = (datos: unknown, pj: string) => { const d = (datos ?? {}) as Record<string, unknown>; return [d.atacante, d.quien, d.lanzador, d.nombre].some((x) => typeof x === "string" && !!x.trim() && (norm(x) === norm(pj) || norm(pj).startsWith(norm(x).trim() + " "))); };
@@ -908,6 +914,10 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     if (GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !armas.some((a) => !natural(a))) que.push("su ataque");
     if (MORDER.test(dicho) && (x.raza === "Varg" || x.raza === "Nacido Pálido" || esSubespecie(x, "tiburon")) && !armas.some((a) => a.includes("mordisco"))) que.push("su mordisco");
     if (COLA.test(dicho) && esDraconiano(x) && !armas.some((a) => a.includes("cola"))) que.push("su golpe de cola");
+    // Pelea con dos armas: el segundo golpe (acción adicional) que declaró y nadie pidió. Si se pidió y el motor lo rechazó, no se insiste.
+    const t = p.combate.turnos?.[x.nombre];
+    if (dosLigeras(x) && !t?.adicional && SEGUNDO_GOLPE.test(dicho) && !suyas.some((r) => r.accion !== "atacar" && r.accion !== "accion_combate") && !resueltos.some((r) => r.accion === "atacar" && esDe(r.datos, x.nombre) && (r.datos as { mano_secundaria?: boolean }).mano_secundaria))
+      que.push(`su segundo golpe, con ${x.manos!.secundaria} (atacar {mano_secundaria: true}, su acción adicional: va después del primero y en el mismo asalto)`);
     if (que.length) out.push({ pj: x.nombre, que, yaAtaco: que.includes("su ataque") && (p.combate.turnos?.[x.nombre]?.ataques ?? 0) > 0 });
   }
   return out;

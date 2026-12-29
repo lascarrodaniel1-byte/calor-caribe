@@ -1301,7 +1301,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if ((tAt.ataques ?? 0) >= permitidos) throw new Error(`${at.nombre} ya hizo ${tAt.ataques} ataque(s) este asalto (${ataquesPorAccion(at.p) > 1 ? "su Ataque adicional da 2 por acción" : "sin Ataque adicional solo hace 1 por acción"}${tAt.subita ? ", ya con la Acción súbita" : ""}). Si es un asalto nuevo usa siguiente_asalto; si no, elige otra cosa (Acción súbita, acción adicional, movimiento).`);
   }
   // Empieza su turno: lo que hizo en el anterior (esquivar, retirarse, correr) ya no vale.
-  if (!d.reaccion && !d.legendaria) { if (tAt.adicional !== "esquivar") tAt.esquiva = false; tAt.retirada = false; tAt.corrio = false; tAt.pasoElusivo = false; delete tAt.preparada; } // la esquiva del Degollador (acción adicional) no se pierde al atacar
+  if (!d.reaccion && !d.legendaria) { if (tAt.adicional !== "esquivar") tAt.esquiva = false; if (tAt.adicional !== "retirarse") tAt.retirada = false; if (tAt.adicional !== "correr") tAt.corrio = false; tAt.pasoElusivo = false; delete tAt.preparada; } // la esquiva del Degollador (acción adicional) no se pierde al atacar
   if (tAt.ayuda && (!tAt.ayuda.contra || igual(tAt.ayuda.contra, ob.nombre))) {
     ventaja = true;
     motivos.push(`ventaja: lo ayuda ${tAt.ayuda.por}`);

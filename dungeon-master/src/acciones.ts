@@ -7,6 +7,7 @@ import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { tiene } from "./dotes_base.js";
 import type { Partida } from "./estado.js";
 import { esDegollador } from "./degollador_base.js";
+import { nvl } from "./niveles.js";
 import { condsDe, igual, localizar, puedeActuar, turnoDe, type Combatiente, type DatosAtaque } from "./combate.js";
 import { reconocer } from "./condiciones.js";
 import { olvidarEstado } from "./estados_base.js";
@@ -69,7 +70,13 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
   const t = turnoDe(partida, c.nombre);
   // Empieza su turno: lo que hizo en el turno anterior caduca.
   if (t.adicional !== "esquivar") t.esquiva = false; // la esquiva del Degollador (acción adicional) no se pierde por otra acción
-  t.retirada = false; t.corrio = false; t.pasoElusivo = false;
+  // Acción astuta (Degollador, nivel real 4): correr, retirarse o esconderse con la acción adicional, sin gastar la acción ni perderlo al atacar.
+  const astuta = c.tipo === "pj" && esDegollador(c.p) && c.p.nivel >= nvl(2) && !t.adicional && ["correr", "retirarse", "esconderse"].includes(d.accion);
+  if (astuta) t.adicional = d.accion;
+  const como = astuta ? " Acción astuta: es su acción adicional, aún tiene su acción." : "";
+  if (t.adicional !== "retirarse") t.retirada = false;
+  if (t.adicional !== "correr") t.corrio = false;
+  t.pasoElusivo = false;
   if (d.accion !== "preparar") delete t.preparada;
   switch (d.accion) {
     case "esquivar": {
@@ -84,10 +91,10 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
     case "correr":
       t.corrio = true;
       t.corrioRonda = partida.combate?.ronda;
-      return `${c.nombre} corre: mueve el doble de su velocidad este turno (suele ser 18 m en vez de 9) y no ataca con esta acción. Muévelo con plano (el programa recorta el movimiento a su velocidad: 9 m por asalto, el doble si corre, la mitad en el agua o agotado, 0 si está agarrado o sometido).`;
+      return `${c.nombre} corre: mueve el doble de su velocidad este turno (suele ser 18 m en vez de 9) ${astuta ? "" : "y no ataca con esta acción"}. Muévelo con plano (el programa recorta el movimiento a su velocidad: 9 m por asalto, el doble si corre, la mitad en el agua o agotado, 0 si está agarrado o sometido).${como}`;
     case "retirarse":
       t.retirada = true;
-      return `${c.nombre} se retira: su movimiento este turno no provoca ataques de oportunidad.`;
+      return `${c.nombre} se retira: su movimiento este turno no provoca ataques de oportunidad.${como}`;
     case "ayudar": {
       if (!d.objetivo) throw new Error("ayudar: di a quién ayuda (objetivo) y, si es un ataque, contra quién (contra).");
       const a = localizar(partida, d.objetivo);
@@ -105,7 +112,7 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
       return `${c.nombre} prepara: «${d.detalle}» cuando ${d.disparador}. Cuando ocurra, usa reaccion {tipo: "preparada"} (gasta su reacción). Si no ocurre antes de su próximo turno, se pierde.`;
     }
     case "esconderse":
-      return `${c.nombre} intenta esconderse: llama a prueba (Sigilo) contra la Percepción pasiva o la prueba de quien busca. No se esconde de quien lo está viendo, y atacar desde el escondite lo revela.`;
+      return `${c.nombre} intenta esconderse: llama a prueba (Sigilo) contra la Percepción pasiva o la prueba de quien busca. No se esconde de quien lo está viendo, y atacar desde el escondite lo revela.${como}`;
     case "apagarse": {
       const lista = condsDe(c);
       const arde = lista.filter((x) => reconocer(x)?.id === "quemado" && !/por la sal/i.test(x));
