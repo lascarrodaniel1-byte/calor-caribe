@@ -65,7 +65,7 @@ const TABLA: { patron: RegExp; p: Propiedades }[] = [
   { patron: /alabarda|guada[ñn]a|guja|bisarma/i, p: { nombre: "arma de asta", pesada: true, dosManos: true, alcance: true } },
   { patron: /pica/i, p: { nombre: "pica", pesada: true, dosManos: true, alcance: true } },
   { patron: /martillo de guerra/i, p: { nombre: "martillo de guerra", versatil: "1d10" } },
-  { patron: /maza|garrote|porra/i, p: { nombre: "maza", } },
+  { patron: /maza|garrote|porra|mangual/i, p: { nombre: "maza", } },
   { patron: /bast[oó]n|cayado/i, p: { nombre: "bastón", versatil: "1d8" } },
   { patron: /jabalina/i, p: { nombre: "jabalina", arrojadiza: { normal: 9, largo: 36 } } },
   { patron: /tridente|lanza/i, p: { nombre: "lanza", versatil: "1d8", arrojadiza: { normal: 6, largo: 18 } } },

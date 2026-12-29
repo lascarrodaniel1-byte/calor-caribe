@@ -29,7 +29,7 @@ const mk = (criaturas: string[]) => {
   const r = E("atacar", { atacante: "Aldo", objetivo: og, arma: "Espada larga", dano: "1d8+3" });
   const a: string = r.aviso;
   console.log("  ", a.replace(/\n/g, " ⏎ "));
-  t(/^⚔️ Aldo → Ogro: 🎲 d20 \[14\]\+\d+ = \d+ → impacto · daño 1d8\[6\]\+3 = 9 cortante/.test(a), "aviso de impacto: d20, bonificador, total, daño tirado y tipo", a);
+  t(/^⚔️ Aldo → Ogro: 🎲 d20 \[14\]\+\d+ = \d+( \(nervios -\d\))? → impacto · daño 1d8\[6\]\+3 = 9 cortante/.test(a), "aviso de impacto: d20, bonificador, total, daño tirado y tipo", a);
   t(!/vs CA/.test(a) && !/\d+\/\d+/.test(a), "no enseña la CA ni los PV de la criatura");
   t(/\((intacto|ileso)[^)]*\)\s*$/.test(a.split("\n")[0]) || /\([^)]*\)$/.test(a.split("\n")[0]), "mantiene el estado cualitativo de la criatura");
   t(/vs CA \d+/.test(r.contenido) && /Daño: 1d8\[6\] \+ 3 = 9/.test(r.contenido), "el texto del DM conserva el detalle (vs CA y daño)");
@@ -42,12 +42,12 @@ const mk = (criaturas: string[]) => {
   const og = nombres[0];
   dados([20, 20], [8, 4], [8, 5]);
   let a: string = E("atacar", { atacante: "Aldo", objetivo: og, arma: "Espada larga", dano: "1d8+3" }).aviso;
-  t(/^💥 Aldo → Ogro: 🎲 d20 \[20\]\+\d+ = \d+ → ¡crítico! \(20 natural\) · daño 2d8\[4,5\]\+3 = 12/.test(a), "crítico: marcado con el natural y dados dobles", a);
+  t(/^💥 Aldo → Ogro: 🎲 d20 \[20\]\+\d+ = \d+( \(nervios -\d\))? → ¡crítico! \(20 natural\) · daño 2d8\[4,5\]\+3 = 12/.test(a), "crítico: marcado con el natural y dados dobles", a);
   liberarDados();
   E("siguiente_asalto", {});
   dados([20, 1]);
   a = E("atacar", { atacante: "Aldo", objetivo: og, arma: "Espada larga", dano: "1d8+3" }).aviso;
-  t(/^💨 Aldo → Ogro: 🎲 d20 \[1\]\+\d+ = \d+ → torpeza \(1 natural\)/.test(a) && !/daño/.test(a), "pifia: torpeza con el 1 natural y sin daño", a);
+  t(/^💨 Aldo → Ogro: 🎲 d20 \[1\]\+\d+ = \d+( \(nervios -\d\))? → torpeza \(1 natural\)/.test(a) && !/daño/.test(a), "pifia: torpeza con el 1 natural y sin daño", a);
   liberarDados();
   E("siguiente_asalto", {});
   dados([20, 14], [20, 9], [8, 2]);
@@ -93,7 +93,7 @@ const mk = (criaturas: string[]) => {
   const r = m.E("reaccion", { quien: "Aldo", tipo: "ataque_oportunidad", objetivo: m.nombres[0], arma: "Espada larga", dano: "1d8+3" });
   a = r.aviso ?? "";
   console.log("  ", a.replace(/\n/g, " ⏎ "));
-  t(/Ataque de oportunidad de Aldo/.test(a) && /🎲 d20 \[16\]\+\d+ = \d+ → impacto · daño 1d8\[4\]\+3 = 7/.test(a), "ataque de oportunidad: cabecera + tirada y daño", a);
+  t(/Ataque de oportunidad de Aldo/.test(a) && /🎲 d20 \[16\]\+\d+ = \d+( \(nervios -\d\))? → impacto · daño 1d8\[4\]\+3 = 7/.test(a), "ataque de oportunidad: cabecera + tirada y daño", a);
   liberarDados();
 }
 

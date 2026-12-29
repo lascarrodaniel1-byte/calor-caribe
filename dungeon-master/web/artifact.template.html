@@ -1237,7 +1237,7 @@
   const esMiTurno = () => !porTurnos() || (estoySentado() && quienToca()?.id === miId);
 
   // ---- acciones programadas y reacciones preparadas (documento «programadas/<id del jugador>», lo lee cualquier pestaña)
-  const ctxProg = () => ({ ahora: ahora(), ronda: orden.ronda || 1, asalto: enCombate() ? partida.combate.ronda : undefined });
+  const ctxProg = () => ({ ahora: ahora(), ronda: orden.ronda || 1, asalto: enCombate() ? partida.combate.ronda : undefined, combate: enCombate() ? partida.combate.id : undefined });
   const conProgramada = () => T.idsConProgramada(programadas, ctxProg(), partida, jugadores);
   const programadaMia = () => programadas[miId] || null;
   // El mismo id para la misma programada, la entregue quien la entregue: una entrega repetida no la duplica (y si ya se narró, se descarta).
@@ -1346,10 +1346,10 @@
     const puede = !!db && !soloLectura && porTurnos() && estoySentado() && tieneFicha(partida, nombre);
     const p = programadaMia(), c = ctxProg();
     if (p && estadoListo && !limpiandoProg) {
-      const venceAccion = !!p.texto && T.caducada(p, c), venceReaccion = !!p.reaccion && !T.reaccionVigente(p, c);
+      const venceAccion = !!p.texto && T.caducada(p, c), venceReaccion = T.reaccionSobra(p, c);
       if (venceAccion || venceReaccion) {
         let q = venceAccion ? T.restoTrasEntregar(p, c) : p;
-        if (q?.reaccion && !T.reaccionVigente(q, c)) { const r = T.programarAccion(q, { reaccion: "" }, c); q = r.ok ? r.programada : null; }
+        if (q && T.reaccionSobra(q, c)) { const r = T.programarAccion(q, { reaccion: "" }, c); q = r.ok ? r.programada : null; }
         limpiandoProg = true; // antes de avisar: pintar() no puede volver a entrar aquí
         if (venceAccion) { privados.push("Tu acción programada caducó."); pintar(); }
         guardarProgramada(q).finally(() => { limpiandoProg = false; });
@@ -1920,11 +1920,13 @@
   function pintarObjetivo(p) {
     const el = $("objetivo-barra");
     const t = p && p.trama;
-    if (!t || (!t.objetivo && !t.paso)) { el.hidden = true; el.textContent = ""; return; }
+    const abiertas = (t?.arcos || []).length, cerradas = (t?.cerrados || []).length;
+    if (!t || (!t.objetivo && !t.paso && !abiertas && !cerradas)) { el.hidden = true; el.textContent = ""; return; }
     el.hidden = false;
     el.innerHTML = "";
     if (t.objetivo) { const b = document.createElement("b"); b.textContent = "🎯 Objetivo: "; el.append(b, document.createTextNode(t.objetivo)); }
     if (t.paso) { const s = document.createElement("span"); s.className = "paso"; const b = document.createElement("b"); b.textContent = "➡ Ahora: "; s.append(b, document.createTextNode(t.paso)); el.append(s); }
+    if (abiertas || cerradas) { const s = document.createElement("span"); s.className = "paso historias"; s.textContent = `📖 Historias: ${cerradas >= 8 ? "8 o más" : cerradas} ${cerradas === 1 ? "cerrada" : "cerradas"} · ${abiertas} en marcha`; el.append(s); }
   }
 
   function pintarFichas() {
@@ -2261,7 +2263,7 @@
       }
       if (n.registro.length) {
         soloRegistro(true);
-        try { for (const x of await ejecutarPedidas(n.registro)) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }
+        try { for (const x of await ejecutarPedidas(A.prepararRegistro(copia, n.registro))) if (x.error) fallidos.push(`No se pudo registrar ${x.accion} ${JSON.stringify(x.datos).slice(0, 300)}: ${String(x.resultado).slice(0, 200)}`); }
         finally { soloRegistro(false); }
       }
       return { res: { text: n.texto, truncated: res.truncated, modelTierApplied: res.modelTierApplied }, fallidos };
@@ -2840,7 +2842,7 @@
           try { const fresco = await db.collection("programadas").get(); progsReac = Object.fromEntries(fresco.docs.map((d) => [d.id, d.data()])); } catch { /* sin red: vale la caché */ }
           const reacciones = T.textoReaccionesPreparadas(partida, Object.fromEntries(Object.values(progsReac).filter((x) => x?.nombre && x.reaccion).map((x) => [x.nombre, x])));
           if (reacciones) infoTurno.reacciones = reacciones;
-          infoTurno.preparadas = Object.fromEntries(Object.values(progsReac).filter((x) => x?.nombre && x.reaccion && T.reaccionVigente(x, { ronda: 0, asalto: partida.combate?.ronda })).map((x) => [x.nombre, x.reaccion])); // modo ahorro: las aplica el programa
+          infoTurno.preparadas = Object.fromEntries(Object.values(progsReac).filter((x) => x?.nombre && x.reaccion && T.reaccionVigente(x, { ronda: 0, asalto: partida.combate?.ronda, combate: partida.combate?.id })).map((x) => [x.nombre, x.reaccion])); // modo ahorro: las aplica el programa
           infoTurno.combate = { asalto: cb.asalto, orden: cb.orden.map(({ nombre: n, tipo, tocaAlDM }) => ({ nombre: n, tipo, tocaAlDM })), resolverAntes: cb.resolverAntes.map(({ nombre: n, tipo, motivo, nuevoAsalto }) => ({ nombre: n, tipo, ...(motivo ? { motivo } : {}), ...(nuevoAsalto ? { nuevoAsalto } : {}) })), cierraAsalto: cb.cierraAsalto, entrada: cb.entradaActuante };
         }
       }
@@ -2853,6 +2855,7 @@
     const combateAntes = copia.combate, asaltoAntes = copia.combate?.ronda; // para avanzar el asalto una sola vez y solo si el combate es el mismo
     const avancesAntes = copia.trama?.avances ?? 0;
     let cronicaNueva = cronicaDM;
+    const resueltosTurno = []; // { accion, datos, resultado, error }: para avisar de lo que un jugador declaró y nadie tiró
     const llamadasTurno = []; // qué herramientas usó el DM en este turno (para el repaso)
     let texto = "";
     const consumo = { entrada: 0, salida: 0, repaso: false, sinNarracion: false, uso: {}, vueltas: 0, acc: 0, partes: null }; // para registrarConsumo (vueltas = llamadas a `motor` de la narración; acc = acciones que llevaron)
@@ -2948,6 +2951,7 @@
           if (accion === "guardar_personaje" && datos && !datos.jugador) datos.jugador = infoTurno?.actuante || nombre; // la ficha queda ligada a quien la juega
           const dadosAntes = V.dados.registroDados().length, tirar = () => V.ejecutar(String(accion), datos ?? {}, copia);
           const r = previaP ? V.dados.conLosMismosDados(previaP.dados, tirar) : tirar();
+          resueltosTurno.push({ accion: String(accion), datos: datos ?? {}, resultado: r.contenido, ...(r.error ? { error: true } : {}) });
           if (claveT && !r.error) tiradasHechas.set(claveT, r.contenido);
           if (previaP && !r.error) { const i = avisos.indexOf(previaP.aviso); if (i >= 0) avisos.splice(i, 1); if (r.aviso) r.aviso += " (misma tirada, con la ficha corregida)"; } // en pantalla queda solo la buena
           if (!r.error && V.CORRIGEN_PRUEBA.includes(String(accion))) { for (const x of pruebasHechas.values()) x.vieja = true; for (const k of tiradasHechas.keys()) if (k.startsWith("prueba|")) tiradasHechas.delete(k); }
@@ -3068,7 +3072,7 @@
             const rr = await conCorte(sample(pedido, { modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
             consumo.llamadas++; consumo.entrada += pedido.length;
             const d = V.ahorro.leerDecision(rr.text);
-            if (d?.acciones.length) motor.execute({ acciones: d.acciones });
+            if (d?.acciones.length) motor.execute({ acciones: V.ahorro.prepararRegistro(copia, d.acciones) });
           } else await conCorte(sample(V.promptRepaso({ acciones: acciones.map((a) => `${a.nombre}: ${a.texto}`).join("\n"), texto, llamadas: [...new Set(llamadasTurno)], pistas, estado: V.estadoParaRepaso(copia, focoDe(infoTurno)) }), { tools: [motor], modelTier: "quick", signal: ctlR.signal, repaso: true }), ctlR.signal);
           // Queda anotado cuándo el repaso tuvo que completar el registro: así se ve cuánto se le olvida al DM.
           if (llamadasTurno.length > antesRepaso && db) db.doc("repasos/r" + Date.now().toString(36)).set({ ts: Date.now(), pistas, completo: llamadasTurno.slice(antesRepaso) }).catch(() => {});
@@ -3090,6 +3094,8 @@
         const fin = V.ejecutar("terminar_combate", {}, copia);
         if (!fin.error) avisos.push({ pos: texto.length, texto: `⚔ Fin del combate: no queda ningún rival en pie.${fin.aviso ? "\n" + fin.aviso : ""}` });
       }
+      // Lo que un jugador declaró y se quedó sin tirada se dice, con su motivo (en los dos modos): que nadie tenga que adivinar si «se contó».
+      if (copia.combate) { try { for (const x of V.ahorro.avisosSinHacer(copia, acciones, resueltosTurno)) avisos.push({ pos: texto.length, texto: x }); } catch { /* un aviso nunca rompe el turno */ } }
       // Cierre de la ronda de iniciativa: el programa avanza el asalto (una vez; si el DM ya lo hizo, o el combate acabó o es otro, no se toca).
       if (infoTurno?.combate?.cierraAsalto && combateAntes && copia.combate === combateAntes) {
         const cierre = V.cerrarAsalto(copia, asaltoAntes);
@@ -3118,7 +3124,7 @@
       if (siguienteOrden && sj && sj.id !== actuanteJ?.id) {
         const prog = progsFrescas[sj.id];
         if (prog?.texto) {
-          const ctxE = { ahora: Date.now(), ronda: siguienteOrden.ronda, asalto: copia.combate && orden.modo !== "libre" ? copia.combate.ronda : undefined };
+          const ctxE = { ahora: Date.now(), ronda: siguienteOrden.ronda, asalto: copia.combate && orden.modo !== "libre" ? copia.combate.ronda : undefined, combate: copia.combate?.id };
           const resto = T.restoTrasEntregar(prog, ctxE);
           const yaTiene = pendientes.some((x) => x.jid === sj.id && !idsNarradas.has(x.id) && !cola.some((c) => c.id === x.id));
           if (T.debeEntregarse(prog, ctxE, T.jugadorCaido(copia, sj.nombre, siguienteJ.entrada)) && !yaTiene) {

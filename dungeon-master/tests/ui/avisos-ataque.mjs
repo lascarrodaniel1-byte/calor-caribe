@@ -25,7 +25,7 @@ await pg.evaluate(async ([p, ahora]) => {
 }, [partida, ahora]);
 await pg.waitForTimeout(1200);
 const nombreOgro = await pg.evaluate(() => Object.values(window.__store.get("mesa/estado").partida.jefes)[0].nombre);
-const LINEA = /Aldo → Ogro[^\n]*🎲 d20 (?:(?:ventaja|desventaja) )?\[[\d, |]+\][+-]\d+ = \d+ → (?:impacto|fallo|roce|torpeza|¡crítico!)/;
+const LINEA = /Aldo → Ogro[^\n]*🎲 d20 (?:(?:ventaja|desventaja) )?\[[\d, |]+\][+-]\d+ = \d+(?: \([^)]*\))? → (?:impacto|fallo|roce|torpeza|¡crítico!)/;
 await pg.evaluate((og) => {
   window.__accionesDM = [{ accion: "atacar", datos: { atacante: "Aldo", objetivo: og, arma: "Daga", dano: "1d4+3" } }];
   // El modelo copia además la línea del aviso al final de su relato: el relato debe quedar limpio.

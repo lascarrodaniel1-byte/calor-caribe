@@ -138,6 +138,9 @@ export function normalizarTrama(t: Trama): Trama {
 const sinSignos = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const igual = (a: string, b: string) => sinSignos(a) === sinSignos(b);
 
+/** ¿Se le conoce ya (registrado, o jefe parlante con ficha propia)? Entonces no hace falta inventarle voz ni deseo. */
+export const pnjConocido = (partida: Partida, nombre: string): boolean => Object.keys(partida.pnjs ?? {}).some((k) => igual(k, nombre)) || !!datosDeFicha(nombre);
+
 export interface DatosPnj {
   nombre: string;
   rol?: string;
@@ -363,6 +366,13 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   }
   if (d.avanzar_arco) {
     const a = buscarArco(t, d.avanzar_arco);
+    // Sin fase: del inicio solo se pasa al nudo; en el nudo, lo que cuenta es un giro más y queda anotado (antes se perdía entero).
+    if (!d.fase && a.fase === "inicio") d = { ...d, fase: "nudo" };
+    if (!d.fase && a.fase === "nudo" && d.hito) {
+      a.hito = d.hito;
+      log.push(`Giro en el nudo: ${a.nombre} — ${d.hito} (sigue en el nudo; si con esto se encamina a su final, avanzar_arco con fase: desenlace)`);
+      avanza = true;
+    } else {
     if (!d.fase) throw new Error("Falta la fase a la que pasa el arco: nudo o desenlace.");
     if (!d.hito) throw new Error(`Cuenta qué pasó para que «${a.nombre}» pase a ${d.fase} (hito): la complicación, el giro o la decisión.`);
     const orden = { inicio: 0, nudo: 1, desenlace: 2 } as const;
@@ -374,6 +384,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     a.turnos_fase = 0;
     log.push(`Arco ${d.fase === "nudo" ? "al nudo" : "al desenlace"}: ${a.nombre} — ${d.hito}`);
     avanza = true;
+    }
   }
   if (d.retirar_pista) {
     const buscado = d.retirar_pista.toLowerCase().trim();
@@ -518,9 +529,11 @@ export function pnjActivo(partida: Partida, p: Pnj): boolean {
   return (partida.secuencia?.pasos ?? []).slice(-3).some((x) => { const t = plano(`${x.accion} ${x.resultado}`); return claves.some((c) => t.includes(c)); });
 }
 
+/** Quien quedó tendido no se va andando con el grupo (si lo cargan, el DM lo vuelve a poner en escena). */
+const CAIDO = /^(ca[ií]d[oa]|muert[oa]|inconsciente|fuera de combate|derribad[oa])\b/i;
 /** El grupo ha cambiado de lugar: los PNJ marcados en escena que llevan turnos sin aparecer se quedaron atrás (en ahorro nadie los sacaba nunca). */
 export function dejarAtras(partida: Partida): string[] {
-  const fuera = Object.values(partida.pnjs ?? {}).filter((x) => x.en_escena && !pnjActivo(partida, x));
+  const fuera = Object.values(partida.pnjs ?? {}).filter((x) => x.en_escena && (!pnjActivo(partida, x) || CAIDO.test(x.estado ?? "")));
   for (const x of fuera) { x.en_escena = false; x.atras = true; }
   return fuera.map((x) => x.nombre);
 }

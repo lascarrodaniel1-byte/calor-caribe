@@ -128,7 +128,7 @@ export function deducirPiezas(texto: string, nuevas = false): string[] {
   if (nuevas) for (const [k, re] of Object.entries(PATRON_ESPECIAL)) if (re.test(inv)) { piezas.push(k); inv = inv.replace(new RegExp(re.source, "gi"), " "); } // el nombre de la pieza especial no dispara las genéricas («pieles»)
   if (/placas completas|armadura de placas|arnés/.test(inv)) piezas.push("placas_completas", "gambeson");
   else {
-    if (/coraza|peto/.test(inv)) piezas.push("coraza");
+    if (/coraza(?! de escamas)|peto/.test(inv)) piezas.push("coraza");
     if (/brigantina/.test(inv)) piezas.push("brigantina");
     if (/loriga/.test(inv)) piezas.push("loriga");
     else if (/cota de malla|camisote/.test(inv)) piezas.push("cota_malla");

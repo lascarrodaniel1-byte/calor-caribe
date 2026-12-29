@@ -8,6 +8,7 @@
 //  · Hechicero sin don: lo que su grimorio ya cubre (sus tipos de magia, hasta su círculo) no necesita pergamino; el pergamino da un hechizo SUELTO de otro tipo (`magia.sueltos`, máximo 2 y 3 desde
 //    archimago), que lanza sin dominar el tipo. El Druida: solo su lista elemental, círculo hasta el de sus espacios y dentro de su cupo (2/3/4; si está lleno, `sustituir`).
 //  · INTERRUPTOR POR PARTIDA: todo depende de `reglas_pergaminos` (solo `nuevaPartida` lo escribe). Sin él, ningún generador saca pergaminos ni el estudio funciona.
+import { gastarEn } from "./sustento.js";
 import { tirar } from "./dados.js";
 import { crearObjeto, type Origen } from "./equipo.js";
 import type { Partida } from "./estado.js";
@@ -165,7 +166,7 @@ export function estudiarPergamino(partida: Partida, d: DatosEstudioPergamino): s
     const negra = buscarTipo(tipoDe(h)) && !buscarTipo(tipoDe(h))!.licenciado;
     if (negra) lineas.push(`⚠ (solo DM) ${h.nombre} es magia negra (nadie la licencia): la Inquisición persigue a quien la practica o la lleva encima.`);
   }
-  if ((aprende && gasta) || estropeado) { p.inventario.splice(indice, 1); lineas.push(aprende ? `El pergamino se deshace: ya no hace falta.` : ""); }
+  if ((aprende && gasta) || estropeado) { gastarEn(p, indice); lineas.push(aprende ? `El pergamino se deshace: ya no hace falta.` : ""); }
   else if (aprende && !gasta) lineas.push("El grimorio no se gasta: sigue en su inventario (se puede vender o prestar).");
   return lineas.filter(Boolean).join(" ");
 }

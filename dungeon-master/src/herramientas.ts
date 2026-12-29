@@ -89,7 +89,7 @@ import { enfermedad, procesarEnfermedades } from "./enfermedades.js";
 import { agua, entrarEnAgua, estaEnAgua, estaSumergido, pasarAsaltoAgua } from "./agua.js";
 import { montura, revisarMonturas } from "./montura.js";
 import { marcarTiempo, nave, pasarAsaltoNave, procesarTiempo } from "./naves.js";
-import { revisarSustento, sustento, viajar } from "./sustento.js";
+import { gastarEn, revisarSustento, sustento, viajar } from "./sustento.js";
 import { revisarFuerza } from "./fuerza.js";
 import { mermaFue } from "./fuerza_base.js";
 import { avisosDeCalendario, clima as ejecutarClima } from "./clima.js";
@@ -114,6 +114,7 @@ import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { juicioDeArmadura } from "./armadura_clase_base.js";
+import { tolerar } from "./tolerar.js";
 import { actualizarTrama, dejarAtras, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
@@ -1568,10 +1569,31 @@ function objetivosAjenos(partida: Partida, texto: string): string[] {
   return l.every((c) => c) && l.some((c) => c!.tipo !== "pj") ? l.map((c) => c!.nombre) : [];
 }
 
+/** El último vial descontado por usar_vial: si en el mismo turno el DM lo quita además a mano, no se descuenta dos veces. */
+let vialRecien: { partida: Partida; vial: string; paso: number } | null = null;
+const sinCantidad = (t: string) => t.replace(/\s*(?:\(\s*x?\s*\d+\s*\)|[x×]\s*\d+)\s*$/i, "").trim().toLowerCase();
+/** quitar_objetos: el nombre tal cual quita la línea entera; sin la cantidad («Sangre de Santo» de «Sangre de Santo (x3)») gasta una, y con otra menor («(x2)»), esas. */
+function quitarObjeto(partida: Partida, p: Personaje, o: string, cambia: boolean): { quitado?: string; nota?: string } {
+  const v = vialRecien;
+  if (v && !cambia && v.partida === partida && v.paso === (partida.secuencia?.total ?? 0) && sinCantidad(o) === v.vial) {
+    vialRecien = null;
+    return { nota: `${o} no se quita otra vez: usar_vial ya la descontó de quien la llevaba.` };
+  }
+  const i = p.inventario.findIndex((x) => x.toLowerCase() === o.trim().toLowerCase());
+  if (i >= 0) { p.inventario.splice(i, 1); return { quitado: o }; }
+  const j = p.inventario.findIndex((x) => sinCantidad(x) === sinCantidad(o));
+  if (j < 0) return { nota: `${p.nombre} no lleva «${o}»: no se ha quitado nada. Usa el nombre exacto de su inventario.` };
+  const base = p.inventario[j]!, cuantas = Number(/(\d+)\s*\)?\s*$/.exec(o.slice(sinCantidad(o).length))?.[1] ?? 1);
+  let hechas = 0;
+  while (hechas < cuantas && p.inventario[j] && sinCantidad(p.inventario[j]!) === sinCantidad(base)) { gastarEn(p, j); hechas++; }
+  return { quitado: `${sinCantidad(base) === base.toLowerCase() ? base : base.replace(/\s*(?:\(\s*x?\s*\d+\s*\)|[x×]\s*\d+)\s*$/i, "")}${hechas > 1 ? ` (x${hechas})` : ""}` };
+}
+
 function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Resultado {
   if (!(nombre in esquemas)) return { contenido: `Herramienta desconocida: ${nombre}`, aviso: null, error: true };
   // Sin enemigos con oficio, iniciativa valida con el esquema de siempre (mismo error, byte a byte).
   const esquema: z.ZodType<unknown> = nombre === "iniciativa" && !reglasEnemigos(partida) ? iniciativaDeSiempre() : esquemas[nombre as Nombre];
+  entrada = tolerar(nombre, entrada);
   const validado = esquema.safeParse(entrada);
   if (!validado.success) {
     return { contenido: `Argumentos no válidos: ${z.prettifyError(validado.error)}`, aviso: null, error: true };
@@ -1767,11 +1789,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           cambios.push(`+ ${o}`);
         }
         for (const o of e.quitar_objetos ?? []) {
-          const i = p.inventario.findIndex((x) => x.toLowerCase() === o.toLowerCase());
-          if (i >= 0) {
-            p.inventario.splice(i, 1);
-            cambios.push(`- ${o}`);
-          }
+          const q = quitarObjeto(partida, p, o, !!e.agregar_objetos?.length);
+          if (q.quitado) cambios.push(`- ${q.quitado}`);
+          if (q.nota) lineasEstadoMod.push(q.nota);
         }
         { const v = vestir(p, e, vestia, dichoPor(p, contextoTurno)); if (v) cambios.push(v); } // lo puesto y su CA siguen al cambio
         for (const c of e.agregar_condiciones ?? []) {
@@ -1897,7 +1917,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const receptor = e.receptor ? buscar(partida, e.receptor) : undefined;
         const supervisor = e.supervisa ? buscar(partida, e.supervisa) : undefined;
         const texto = usarVial({ ...e, receptor, supervisor, partida, portador: port });
-        if (port) port.inventario.splice(i, 1);
+        if (port) { gastarEn(port, i); vialRecien = { partida, vial: e.vial.toLowerCase(), paso: partida.secuencia?.total ?? 0 }; }
         return { contenido: texto + (receptor ? `\n\nFicha:\n${fichaTexto(receptor)}` : ""), aviso: `🧪 ${texto}` };
       }
       case "generar_botin": {

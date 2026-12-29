@@ -6,6 +6,7 @@
 //  · Un voto vigente (dos con el don mágico). No se anula a voluntad: solo se rompe (maldición) o se disuelve ante un oficiante con un rito caro.
 //  · ROMPERLO: maldición mecánica (pierde el beneficio, −2 al atributo ligado y no sella otro voto) hasta expiar (rito con oficiante o misión que decide el DM).
 //  · Sin herramientas nuevas: va por `modificar_personaje {nombre, voto: {accion, …}}`. SIN `reglas_votos` (solo `nuevaPartida` lo escribe) nada de esto existe.
+import { gastarEn } from "./sustento.js";
 import { tirar } from "./dados.js";
 import { crearObjeto, type Origen } from "./equipo.js";
 import type { Partida, Personaje } from "./estado.js";
@@ -187,7 +188,7 @@ export function accionVoto(partida: Partida, quien: string, d: DatosVoto): strin
     if (votosDe(p).some((v) => v.id === l.voto.id)) throw new Error(`${p.nombre} ya tiene el voto de ${l.voto.nombre}: el papel no se gasta.`); // sin esto, un segundo papel del mismo voto se consumía para nada
     avanzarSiHay(partida, HORAS[d.medio] * 3600);
     sellado = { id: l.voto.id, medio: d.medio, dia: diaDePartida(partida) };
-    if (d.medio === "pergamino") { p.inventario.splice(i, 1); lineas.push(`${p.nombre} lee en voz alta ${x} durante ${HORAS.pergamino} h; la cera arde y el pergamino se consume.`); }
+    if (d.medio === "pergamino") { gastarEn(p, i); lineas.push(`${p.nombre} lee en voz alta ${x} durante ${HORAS.pergamino} h; la cera arde y el pergamino se consume.`); }
     else lineas.push(`${p.nombre} lee y sella el voto con ${x} durante ${HORAS.grimorio} h; el libro no se gasta (sigue en su inventario).`);
   } else {
     const cual = (d.cual ?? "").trim();

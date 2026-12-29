@@ -1,5 +1,6 @@
 // Enfermedades de Velmora: se contraen por exposición (agua sucia, ratas, ceniza, mordiscos de muertos), incuban, avanzan por días
 // con salvaciones de CON (el reloj las cuenta solo), empeoran o se curan, y algunas se contagian. Se tratan con medicina, hierbas o magia.
+import { gastarEn } from "./sustento.js";
 import { restarPV } from "./segador_base.js";
 import { agregarCondicion, nivelAgotamiento } from "./condiciones.js";
 import { tirar } from "./dados.js";
@@ -231,7 +232,7 @@ export function enfermedad(partida: Partida, d: DatosEnfermedad): { texto: strin
   if (metodo === "hierbas") {
     const i = san.inventario.findIndex((x) => /hierbas/i.test(x));
     if (i < 0) throw new Error(`${san.nombre} no tiene hierbas en el inventario.`);
-    san.inventario.splice(i, 1);
+    gastarEn(san, i);
   }
   const r = resolverPrueba(partida, { quien: san.nombre, habilidad: "medicina", cd: def.cd_tratar, bono: tiene(san, "manos_de_cirujano") ? 2 : 0, competente: undefined, motivo: `cuidar a ${objetivo.nombre} de ${def.nombre}` });
   if (!r.exito) return { texto: `${r.texto}\nLos cuidados no bastan esta vez.`, publico: null };

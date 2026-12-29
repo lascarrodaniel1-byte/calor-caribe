@@ -192,12 +192,16 @@ export function sustentoVisible(partida: Partida, p: Personaje): { hambre: Medid
   return { hambre: { horas: hh, limite: limH, fraccion: Math.min(1, hh / limH), estado: estH, nivel: nivelH }, sed: { horas: ha, limite: limA, fraccion: Math.min(1, ha / limA), estado: estA, nivel: nivelA } };
 }
 
-const CANTIDAD = /(?:\(\s*(\d+)\s*\)|[x×]\s*(\d+)|(\d+)\s*[x×])\s*$/i;
+const CANTIDAD = /(?:\(\s*[x×]?\s*(\d+)\s*[x×]?\s*\)|[x×]\s*(\d+)|(\d+)\s*[x×])\s*$/i;
 
 /** Gasta una unidad de un objeto del inventario ("Raciones de viaje (5)" → "(4)"; sin cantidad, lo quita). */
 export function gastarUnidad(p: Personaje, buscar: RegExp, vacio?: string): string | null {
   const i = p.inventario.findIndex((x) => buscar.test(x) && !/vac[ií]o/i.test(x));
-  if (i < 0) return null;
+  return i < 0 ? null : gastarEn(p, i, vacio);
+}
+
+/** Resta una unidad de la pila del puesto `i` («Sangre de Santo (x3)» → «(x2)»); la última, o lo que no lleva número, sale del inventario. */
+export function gastarEn(p: Personaje, i: number, vacio?: string): string {
   const nombre = p.inventario[i];
   const pre = /^(\d+)\s+(?=\D)/.exec(nombre); // «5 frascos de sal»
   if (pre) {

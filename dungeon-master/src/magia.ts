@@ -1,6 +1,7 @@
 // Magia de Velmora: rara y cara. Cada hechizo se cobra un tributo en el cuerpo
 // o la mente de quien lo lanza (calor, aliento, sangre, cordura o años de vida),
 // mayor cuanto más alto es su círculo. Los catalizadores absorben ese precio.
+import { gastarEn } from "./sustento.js";
 import { tiene } from "./dotes_base.js";
 import { exigirLibre, restarPV } from "./segador_base.js";
 import { motivoNoActua } from "./condiciones.js";
@@ -659,7 +660,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
       if (cat.tributo === "cualquiera") { coste = 0; aniosPagados = 0; }
       else if (cat.tributo === "anios") aniosPagados = Math.max(0, aniosPagados - cat.absorbe);
       else coste = Math.max(0, coste - (cat.escala ? 1 + Math.floor(p.nivel / 4) : cat.absorbe));
-      if (cat.consumible) p.inventario.splice(idxCat, 1);
+      if (cat.consumible) gastarEn(p, idxCat);
       log.push(`${cat.nombre} absorbe parte del precio${cat.consumible ? " y se consume" : ""}.`);
     }
 

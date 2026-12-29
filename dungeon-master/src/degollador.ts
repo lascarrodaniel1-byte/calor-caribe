@@ -1,6 +1,7 @@
 // Degollador: asesino a sueldo. Estudia a su presa (su primer ataque contra ella tiene ventaja y furtivo), sopla dardos
 // impregnados con viales por la cerbatana (la víctima los resiste con CON, como los viales), y abre puertas, ventanas,
 // cerraduras y ataduras para entrar y escapar de cualquier sitio.
+import { gastarEn } from "./sustento.js";
 import type { Partida, Personaje } from "./estado.js";
 import { danarConTipo, conPerfilPnj, perfilDePnj } from "./bestiario.js";
 import { aplicarDano } from "./danos.js";
@@ -111,7 +112,7 @@ export function dardos(partida: Partida, d: { quien: string; accion: "ver" | "im
   if (D.sanos < 1) throw new Error(`${p.nombre} no tiene dardos sanos que impregnar.`);
   if (partida.combate && !d.usa_accion) throw new Error("Impregnar dardos en pleno combate cuesta una acción: confírmalo con usa_accion=true.");
   const n = Math.min(DARDOS_POR_VIAL, D.sanos);
-  p.inventario.splice(i, 1);
+  gastarEn(p, i);
   D.sanos -= n;
   const ya = D.impregnados.find((x) => x.sustancia === sus);
   if (ya) ya.n += n; else D.impregnados.push({ sustancia: sus, n });

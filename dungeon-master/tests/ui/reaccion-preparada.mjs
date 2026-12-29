@@ -74,6 +74,17 @@ async function programar(pg, x) { await pg.fill("#accion", x); await pg.keyboard
   t(/^no vigente: tu personaje no está en el combate$/.test(await texto(f.pg, "#nota-reaccion")), "si su personaje no está en el combate: «no vigente: tu personaje no está en el combate»", await texto(f.pg, "#nota-reaccion"));
   await f.pg.screenshot({ path: salida("programada-reaccion-nota.png") });
   await f.pg.close();
+  // se deshace un turno: el asalto baja (y hasta puede desaparecer el combate un momento) y la reacción sigue ahí
+  const h = await montar({ combate: ["Ogro"], progs: { u1: { nombre: "Beto", jid: "u1", texto: "", ts: Date.now(), ronda: 1, reaccion: "Me cubro", reaccionAsalto: 3 } } });
+  const poner = (cambio) => h.pg.evaluate(async (c) => { const e = window.__store.get("mesa/estado"), p = JSON.parse(JSON.stringify(e.partida)); if (c.quitar) { window.__cb = p.combate; delete p.combate; } else { p.combate = p.combate || window.__cb; Object.assign(p.combate, c); } await window.__db.doc("mesa/estado").set({ ...e, partida: p, actualizado: Date.now() + 500 }); }, cambio);
+  await h.pg.evaluate(async () => { const id = window.__store.get("mesa/estado").partida.combate.id; await window.__db.doc("programadas/u1").set({ nombre: "Beto", jid: "u1", texto: "", ts: Date.now(), ronda: 1, reaccion: "Me cubro", reaccionAsalto: 3, reaccionCombate: id }); });
+  await poner({ ronda: 2 }); await h.pg.waitForTimeout(900);
+  t((await store(h.pg, "programadas/u1"))?.reaccion === "Me cubro" && (await h.pg.inputValue("#reaccion")) === "Me cubro", "si el asalto baja al deshacer un turno, la reacción escrita no se pierde");
+  await poner({ quitar: true }); await h.pg.waitForTimeout(900); await poner({ ronda: 1 }); await h.pg.waitForTimeout(900);
+  t((await store(h.pg, "programadas/u1"))?.reaccion === "Me cubro", "ni si el combate desaparece un momento y vuelve");
+  await poner({ id: "otro", ronda: 1 }); await h.pg.waitForTimeout(900);
+  t(!(await store(h.pg, "programadas/u1"))?.reaccion, "en un combate nuevo sí se borra");
+  await h.pg.close();
   // móvil: la nota cabe en una línea y no desborda
   const g = await montar({ ancho: 390, alto: 844, combate: ["Ogro"], progs: { u1: { nombre: "Beto", jid: "u1", texto: "", ts: Date.now(), ronda: 1, reaccion: "Me cubro", reaccionAsalto: 1 } } });
   await g.pg.evaluate(async () => { const e = window.__store.get("mesa/estado"); e.partida.combate.turnos = { ...(e.partida.combate.turnos || {}), Bruna: { reaccion: true } }; await window.__db.doc("mesa/estado").set({ ...e, actualizado: Date.now() + 500 }); });

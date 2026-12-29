@@ -468,6 +468,8 @@ export interface Programada {
   asalto?: number;
   /** Asalto en que se dejó la reacción (siempre en combate). */
   reaccionAsalto?: number;
+  /** De qué combate es la reacción (`combate.id`): si se deshace un turno, el asalto baja y la reacción sigue valiendo. */
+  reaccionCombate?: string;
 }
 
 /** Dónde está la mesa ahora: ronda de la mesa y, en combate, asalto del motor. */
@@ -475,6 +477,7 @@ export interface ContextoProgramada {
   ahora?: number;
   ronda: number;
   asalto?: number;
+  combate?: string;
 }
 
 const limpia = (t: string | undefined, max: number) => String(t ?? "").replace(/[«»]/g, '"').replace(/\s+/g, " ").trim().slice(0, max);
@@ -498,7 +501,7 @@ export function programarAccion(previa: Programada | null | undefined, entrada: 
   if (entrada.reaccion !== undefined) {
     const r = limpia(entrada.reaccion, MAX_REACCION);
     if (r && ctx.asalto === undefined) return { ok: false, motivo: "La reacción preparada solo se deja durante un combate." };
-    if (r) { p.reaccion = r; p.reaccionAsalto = ctx.asalto; } else { delete p.reaccion; delete p.reaccionAsalto; }
+    if (r) { p.reaccion = r; p.reaccionAsalto = ctx.asalto; if (ctx.combate) p.reaccionCombate = ctx.combate; else delete p.reaccionCombate; } else { delete p.reaccion; delete p.reaccionAsalto; delete p.reaccionCombate; }
   }
   if (!p.texto && !p.reaccion) return { ok: false, motivo: "No hay nada que programar." };
   return { ok: true, programada: p };
@@ -519,8 +522,15 @@ export function caducada(p: Programada, ctx: ContextoProgramada): boolean {
 /** ¿Sigue vigente la REACCIÓN preparada? Solo mientras dure el combate. */
 export function reaccionVigente(p: Programada, ctx: ContextoProgramada): boolean {
   if (!p.reaccion || ctx.asalto === undefined) return false;
+  if (p.reaccionCombate && ctx.combate) return p.reaccionCombate === ctx.combate;
   return p.reaccionAsalto === undefined || ctx.asalto >= p.reaccionAsalto;
 }
+
+/**
+ * ¿Hay que BORRAR ya la reacción guardada? Solo cuando consta que hay otro combate (o si no se sabe de cuál era y ya no hay ninguno). Sin combate no se borra (basta con no entregarla): el último turno
+ * se puede deshacer y el combate vuelve. En una partida real desaparecían al corregir un turno o recargar la página.
+ */
+export const reaccionSobra = (p: Programada, ctx: ContextoProgramada): boolean => !!p.reaccion && (ctx.asalto !== undefined || !p.reaccionCombate) && !reaccionVigente(p, ctx);
 
 /** ¿Está caído (0 PV, incapacitado) o muerto el personaje con el que actúa el jugador? Si lleva varios y `entrada` no lo aclara, solo si lo están todos. */
 export function jugadorCaido(partida: Partida, jugador: string, entrada?: string): boolean {
@@ -597,12 +607,12 @@ export function motivoReaccionNoVigente(partida: Partida, jugador: string, p: Pi
  * «Reacciones preparadas: Ana: «…»; Beto: «…»» de los jugadores en combate cuya reacción está libre este asalto (máx. ~300 caracteres).
  * Vacío si no hay ninguna. `progs` va por nombre de jugador.
  */
-export function textoReaccionesPreparadas(partida: Partida, progs: Record<string, Pick<Programada, "reaccion" | "reaccionAsalto">>): string {
+export function textoReaccionesPreparadas(partida: Partida, progs: Record<string, Pick<Programada, "reaccion" | "reaccionAsalto" | "reaccionCombate">>): string {
   const c = partida.combate;
   if (!c) return "";
   const piezas: string[] = [];
   for (const [jugador, p] of Object.entries(progs)) {
-    if (!reaccionVigente({ texto: "", ts: 0, ronda: 0, ...p }, { ronda: 0, asalto: c.ronda })) continue;
+    if (!reaccionVigente({ texto: "", ts: 0, ronda: 0, ...p }, { ronda: 0, asalto: c.ronda, combate: c.id })) continue;
     if (estadoReaccion(partida, jugador) === "libre") piezas.push(`${jugador}: «${limpia(p.reaccion, MAX_REACCION)}»`);
   }
   if (!piezas.length) return "";

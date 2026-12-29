@@ -889,23 +889,29 @@ export function sinOtroAsalto(pedidas: AccionPedida[], resueltos: Resuelto[], fa
 
 /** Un golpe que el jugador declaró en este turno y que nadie ha tirado. `yaAtaco`: gastó su acción de este asalto, así que antes hay que cerrarlo. */
 export interface GolpeSinTirar { pj: string; que: string[]; yaAtaco: boolean }
-const GOLPE = /\b(atac(?:o|ar|arl[eoa]s?|ando)|atizar?|golpear?l?[eoa]?s?|golpeo|(?:un|otro|mi|el|con) golpe|espadazo|hachazo|latigazo|mazazo|porrazo|garrotazo|cuchillad|punalada|punetazo|patada|patear|tajo|tajar|estocada|estoque|cabezazo|dispar(?:o|ar|arl[eoa]s?)|flecha|virote|dardo|apunal|acuchill|embest|embist|arremet|clav(?:o|ar|arl[eoa]s?)|cort(?:o|ar|arl[eoa]s?)|degoll|decapit|remat(?:o|ar|arl[eoa]s?))/;
+const GOLPE = /\b(atac(?:o|ar|arl[eoa]s?|ando)|atizar?|golpear?l?[eoa]?s?|golpeo|(?:un|otro|mi|el|con) golpe|(?:un|otro) corte|(?:dos|tres|varios|unos) (?:golpes|cortes)|espadazo|sablazo|mandoblazo|cuchillazo|hachazo|latigazo|mazazo|porrazo|garrotazo|cuchillad|punalada|punetazo|patada|patear|tajo|tajar|estocada|estoque|cabezazo|dispar(?:o|ar|arl[eoa]s?)|flecha|virote|dardo|apunal|acuchill|embest|embist|arremet|clav(?:o|ar|arl[eoa]s?)|cort(?:o|ar|arl[eoa]s?)|degoll|decapit|remat(?:o|ar|arl[eoa]s?))/;
 const MORDER = /\b(mord(?:er|erl[eoa]s?|isc|iz|ida|iendo)|muerd)/, COLA = /\b(coletazo|(?:golpe|golpear|azote|latigazo) (?:de|con) (?:la |mi )?cola)/;
 /** El segundo golpe de quien pelea con dos armas ligeras: un golpe y, cerca, la otra mano (o las dos). «Empuñar la daga en la otra mano» no es un golpe. */
 const OTRA_MANO = "(?:(?:la|mi) otra (?:mano|daga|arma|hoja)|mano (?:secundaria|izquierda|libre)|segunda (?:arma|daga|hoja)|ambas (?:manos|armas|dagas|hojas)|(?:las|mis) dos (?:manos|armas|dagas|hojas|espadas))";
-const SEGUNDO_GOLPE = new RegExp(`${GOLPE.source}[^.;\\n]{0,50}\\b${OTRA_MANO}|\\b${OTRA_MANO}[^.;,\\n]{0,30}${GOLPE.source}`);
+const UN_GOLPE = "(?:golpes?|ataques?|tajos?|cortes?|punaladas?|cuchilladas?|estocadas?)";
+const SEGUNDO_GOLPE = new RegExp([
+  `${GOLPE.source}[^.;\\n]{0,50}\\b${OTRA_MANO}`, `\\b${OTRA_MANO}[^.;,\\n]{0,30}${GOLPE.source}`,
+  `\\b(?:dos|2|doble) ${UN_GOLPE}\\b`, `\\bsegund[oa] ${UN_GOLPE}\\b`, // «dos golpes furtivos», «una segunda puñalada»
+  `\\bun[oa]? ${UN_GOLPE}\\b[^.;\\n]{0,45}\\b(?:y|luego|despues) (?:luego |despues )?(?:con )?otr[oa](?: ${UN_GOLPE})?(?: (?:al?|en|con|contra|mas)\\b| *(?:[.,;\\n]|$))`, // «una puñalada al abdomen y otra al cuello»
+].join("|"));
 const dosLigeras = (x: Personaje): boolean => !x.manos?.dosManos && !!propiedades(x.manos?.principal)?.ligera && !!propiedades(x.manos?.secundaria)?.ligera && valor(x, "des") >= DES_DOS_ARMAS;
 /** Lo que atiende un golpe declarado: no solo atacar, también una maniobra, un conjuro o un recurso de quien lo declaró. */
 const ATIENDE = new Set(["atacar", "maniobra", "lanzar_hechizo", "usar_recurso", "arte_marcial", "accion_combate"]);
 const esDe = (datos: unknown, pj: string) => { const d = (datos ?? {}) as Record<string, unknown>; return [d.atacante, d.quien, d.lanzador, d.nombre].some((x) => typeof x === "string" && !!x.trim() && (norm(x) === norm(pj) || norm(pj).startsWith(norm(x).trim() + " "))); };
 
+const dichoDe = (x: Personaje, acciones: AccionEscrita[]): string => norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
 /** En combate: lo que cada jugador dijo que golpea y sigue sin tirada. Pasó en partida real: los enemigos ya habían atacado, se dio el asalto por completo y el golpe del jugador se narró «a punto de caer». */
 export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos: Resuelto[]): GolpeSinTirar[] {
   if (!p.combate) return [];
   const out: GolpeSinTirar[] = [];
   for (const x of Object.values(p.personajes ?? {})) {
     if (x.pv <= 0 || x.condiciones.includes("muerto") || efectos(x.condiciones).incapacitado) continue;
-    const dicho = norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
+    const dicho = dichoDe(x, acciones);
     if (!dicho) continue;
     const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion);
     const armas = suyas.filter((r) => r.accion === "atacar").map((r) => { const d = r.datos as { arma?: string; ataque?: string }; return norm(`${d.arma ?? ""} ${d.ataque ?? ""}`); });
@@ -916,9 +922,38 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     if (COLA.test(dicho) && esDraconiano(x) && !armas.some((a) => a.includes("cola"))) que.push("su golpe de cola");
     // Pelea con dos armas: el segundo golpe (acción adicional) que declaró y nadie pidió. Si se pidió y el motor lo rechazó, no se insiste.
     const t = p.combate.turnos?.[x.nombre];
-    if (dosLigeras(x) && !t?.adicional && SEGUNDO_GOLPE.test(dicho) && !suyas.some((r) => r.accion !== "atacar" && r.accion !== "accion_combate") && !resueltos.some((r) => r.accion === "atacar" && esDe(r.datos, x.nombre) && (r.datos as { mano_secundaria?: boolean }).mano_secundaria))
-      que.push(`su segundo golpe, con ${x.manos!.secundaria} (atacar {mano_secundaria: true}, su acción adicional: va después del primero y en el mismo asalto)`);
+    if (dosLigeras(x) && !t?.adicional && SEGUNDO_GOLPE.test(dicho) && !(x.clase === "Degollador" && /\besquiv/.test(dicho)) && !suyas.some((r) => r.accion !== "atacar" && r.accion !== "accion_combate") && !resueltos.some((r) => r.accion === "atacar" && esDe(r.datos, x.nombre) && (r.datos as { mano_secundaria?: boolean }).mano_secundaria))
+      que.push(`su segundo golpe, con ${x.manos!.secundaria} (atacar {mano_secundaria: true}, su acción adicional: va después del primero y en el mismo asalto; si su objetivo ya cayó, contra otro enemigo a su alcance)`);
     if (que.length) out.push({ pj: x.nombre, que, yaAtaco: que.includes("su ataque") && (p.combate.turnos?.[x.nombre]?.ataques ?? 0) > 0 });
+  }
+  return out;
+}
+/** Por qué no salió, dicho para la mesa: solo motivos de reglas a la vista (el texto de un rechazo puede llevar cosas del DM). */
+const MOTIVOS: [RegExp, string][] = [
+  [/ya us[oó] su acci[oó]n adicional/i, "ya había usado su acción adicional de este asalto"],
+  [/ya hizo \d+ ataque|ya ha actuado este asalto/i, "ya había gastado su acción de este asalto"],
+  [/exige destreza/i, "pelear con dos armas exige Destreza 13 o más"],
+  [/deben ser ligeras|no tiene un arma en la mano secundaria/i, "para el segundo golpe hacen falta dos armas ligeras, una en cada mano"],
+  [/a[uú]n no ha atacado con su arma ligera/i, "el segundo golpe va después de atacar cuerpo a cuerpo con un arma ligera"],
+  [/no empuña «/i, "no llevaba esa arma en la mano"],
+  [/no llega|fuera de alcance|est[aá] a [\d.,]+ m/i, "no llegaba a su objetivo"],
+  [/ya ha ca[ií]do|ya est[aá] muerto/i, "su objetivo ya había caído"],
+];
+/** Al acabar el turno: lo que un jugador declaró y se quedó sin tirada, con su motivo, para que nadie tenga que adivinar si «se contó». Pasó en partida real: el tajo se narró como un amago y no se dijo por qué. */
+export function avisosSinHacer(p: Partida, acciones: AccionEscrita[], resueltos: Resuelto[]): string[] {
+  const out = golpesSinTirar(p, acciones, resueltos).map((f) => {
+    const suyos = resueltos.filter((r) => esDe(r.datos, f.pj));
+    const escudo = !f.que.every((q) => !q.startsWith("su ataque")) && suyos.some((r) => !r.error && r.accion === "empunar" && /gasta su acci[oó]n/i.test(String(r.resultado)));
+    const fallo = suyos.filter((r) => r.error && r.accion === "atacar").map((r) => MOTIVOS.find(([re]) => re.test(String(r.resultado)))?.[1]).filter(Boolean).pop();
+    const motivo = escudo ? "cambiar lo que llevaba en las manos le costó la acción" : fallo ?? (f.yaAtaco ? "ya había gastado su acción de este asalto" : "");
+    return `⏸️ ${f.pj}: ${f.que.map((q) => q.split(",")[0]).join(" y ")} no se ha tirado${motivo ? ` (${motivo})` : ""}. Puede hacerlo en su próximo turno${motivo ? "" : ", o pulsad «Corregir al DM»"}.`;
+  });
+  // Declaró dos golpes con dos armas que no sirven para eso: se le dice, en vez de tirar uno y callar.
+  for (const x of p.combate ? Object.values(p.personajes ?? {}) : []) {
+    const m = x.manos, dicho = dichoDe(x, acciones);
+    if (!m?.principal || !m.secundaria || m.dosManos || /escudo|rodela|adarga/i.test(m.secundaria) || dosLigeras(x) || !dicho || !SEGUNDO_GOLPE.test(dicho)) continue;
+    if (resueltos.filter((r) => !r.error && r.accion === "atacar" && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion).length !== 1) continue;
+    out.push(`⏸️ ${x.nombre}: solo un golpe este turno (para el segundo hacen falta dos armas ligeras, una en cada mano, y Destreza 13 o más; lleva ${m.principal} y ${m.secundaria}).`);
   }
   return out;
 }
@@ -930,7 +965,7 @@ export function esquivaATiempo(p: Partida, acciones: AccionEscrita[], pedidas: A
     if (x.clase !== "Degollador" || x.pv <= 0 || efectos(x.condiciones).incapacitado) continue;
     const t = p.combate.turnos?.[x.nombre];
     if (t?.esquiva || t?.adicional) continue;
-    const dicho = norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
+    const dicho = dichoDe(x, acciones);
     if (!/(?<!\bno )(?<!\bsin )\besquiv(?:o|ar|arl[eoa]s?|ando)\b/.test(dicho)) continue;
     if ([...out, ...resueltos.filter((r) => !r.error)].some((a) => a.accion === "atacar" && esDe(a.datos, x.nombre) && (a.datos as { mano_secundaria?: boolean }).mano_secundaria)) continue; // la acción adicional se va en la segunda arma
     const contra = (a: AccionPedida) => { const o = a.datos?.objetivo; return a.accion === "atacar" && !esDe(a.datos, x.nombre) && typeof o === "string" && !!o.trim() && (norm(o) === norm(x.nombre) || norm(x.nombre).startsWith(norm(o).trim() + " ")); };
@@ -1024,3 +1059,5 @@ export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: str
   ].join("\n");
 }
 
+
+export { prepararRegistro } from "./tolerar.js";

@@ -147,6 +147,10 @@ r = await turno({ base: flojo, accion: "Espero en guardia", decisiones: [J([deEn
 av = avisosDe(r);
 t(av.length === 2 && /desventaja/.test(av[0]) && /\(reacción\)/.test(av[1]), "«parar y devolver»: si el golpe falla, sale el contraataque", av.join(" | "));
 
+r = await turno({ base: pelea.p, accion: `Ataco a ${pelea.e1} con la espada`, decisiones: [J([deEnemigo]), J([])] });
+const sinHacer = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).filter((x) => x.startsWith("⏸️"));
+t(sinHacer.length === 1 && sinHacer[0].includes(pelea.pj), "si el DM no llega a tirar el golpe declarado, la mesa ve el aviso", sinHacer.join(" | "));
+
 await b.close();
 console.log("errores de página:", erroresPagina);
 process.exit(fallos || erroresPagina ? 1 : 0);

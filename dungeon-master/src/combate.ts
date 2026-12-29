@@ -56,7 +56,7 @@ import { limpiarEstados, olvidarEstado, registrarEstado } from "./estados_base.j
 import { nvl } from "./niveles.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
 import { dadoHaemajitsu } from "./estilos_base.js";
-import { REGLAS_DUREZA, exentaDeDureza, extraDano, paramsDureza } from "./dureza_base.js";
+import { REGLAS_DUREZA, exentaDeDureza, extraDano, mediaDados, paramsDureza } from "./dureza_base.js";
 import { distanciaPlano, numeros, palabras } from "./espacio.js";
 import { bonoClima, luzActual } from "./clima.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, type FuenteDano, type TipoDano } from "./danos.js";
@@ -281,6 +281,8 @@ export interface EstadoTurno {
 }
 
 export interface EstadoCombate {
+  /** Qué combate es: no cambia aunque se deshaga un turno y el asalto baje (las reacciones preparadas valen para él y no para el siguiente). */
+  id?: string;
   /** Huesos: quién ha quemado ya una astilla en este combate. */
   hueso_quemado?: string[];
   /** `reglas_enemigos`: quién gastó recursos en el primer asalto y qué PJ han lanzado magia. */
@@ -431,7 +433,7 @@ export function tirarIniciativa(partida: Partida, nombres: string[], pnj: PnjCom
 }
 
 function tirarIniciativaInterna(partida: Partida, nombres: string[], pnj: PnjCombate[], tactica?: Tactica): string {
-  const combate: EstadoCombate = { ronda: 1, orden: [], pnj: {}, sorprendidos: [] };
+  const combate: EstadoCombate = { ronda: 1, orden: [], pnj: {}, sorprendidos: [], id: partida.combate?.id ?? `${partida.reloj?.segundos ?? 0}-${partida.secuencia?.total ?? 0}` };
   for (const n of pnj) combate.pnj[n.nombre] = { ...n, pv_max: n.pv_max ?? n.pv };
   partida.combate = combate;
   // Quien viene en las dos listas (participantes y pnj) o repetido entra una sola vez: si no, actuaría dos veces por asalto.
@@ -1159,6 +1161,12 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (ob.tipo === "pnj" && ob.n.pv !== undefined && ob.n.pv <= 0) throw new Error(`${ob.nombre} ya ha caído (0 PV): no se le puede atacar.`);
   // Enemigo con ficha: su arma y su daño si el DM no los pone.
   const suFicha = at.tipo === "pnj" ? at.n.ficha : undefined;
+  let notaFicha = "";
+  // La ficha manda: un enemigo con oficio no pega más de lo que dice su ficha aunque el DM pase otro daño (menos, sí; y lo que no es un arma, como un frasco de fuego, va aparte).
+  if (suFicha && d.dano && mediaDados(d.dano) > mediaDados(suFicha.dano) && (!d.arma || igual(d.arma, suFicha.arma) || !!propiedades(d.arma) || !!reconocerArma(d.arma))) {
+    notaFicha = `Daño de ${at.nombre} según su ficha: ${suFicha.dano} (no ${d.dano}).`;
+    d = { ...d, dano: suFicha.dano };
+  }
   if (suFicha && !d.dano) d = { ...d, dano: suFicha.dano, arma: d.arma ?? suFicha.arma, tipo_dano: d.tipo_dano ?? suFicha.tipo_dano, a_distancia: d.a_distancia ?? suFicha.distancia };
   const distancia = !!d.a_distancia;
   // La Tarasca: el caparazón devuelve los proyectiles mágicos; sus golpes derriban lo que dé cobertura.
@@ -1484,6 +1492,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   lineas.push(...oficio.vistos.filter(Boolean));
   if (suFicha && at.tipo === "pnj" && tieneHab(at.n, "siega") && bajoMitad(ob)) { const v = seVe(at.n, "siega"); if (v) lineas.push(v); }
   if (notaRedir) lineas.push(notaRedir);
+  if (notaFicha) lineas.push(notaFicha);
   if (motivos.length) lineas.push(motivos.join("; "));
   if (posturaMuro) lineas.push(`🪨 Postura de muro (Piedra de Karak): ${ob.nombre} tiene +1 a la CA.`);
   // Danza marchita, Contragolpe (Practicante): si un ataque cuerpo a cuerpo le falla, contraataca como reacción.
@@ -1897,7 +1906,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const d20 = `d20${modo !== "normal" ? ` ${modo}` : ""} [${caras}]${t.modificador ? (t.modificador > 0 ? `+${t.modificador}` : `${t.modificador}`) : ""} = ${t.total}`;
   const marcas = [d.reaccion ? "reacción" : "", d.legendaria ? "legendaria" : "", d.mano_secundaria ? "mano secundaria" : "", d.adicional_racial ? "acción adicional" : "", !d.reaccion && !d.legendaria && !d.mano_secundaria && !d.sin_contar && combate && (tAt.ataques ?? 0) > 1 ? `${tAt.ataques}.º ataque` : ""].filter(Boolean);
   const etiquetaRes = resultado === "critico" ? `¡crítico! (${natural} natural)` : resultado === "torpeza" ? `torpeza (${natural} natural)` : resultado;
-  const tiradaAviso = `🎲 ${d20}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`} → ${etiquetaRes}`;
+  // Lo que baja la tirada y no se ve en la ficha: por qué un +5 salió como +1.
+  const pesan = desglose.filter((x) => /^(apunta |nervios )/.test(x)).map((x) => x.replace(/ \([^)]*\)$/, ""));
+  const tiradaAviso = `🎲 ${d20}${pesan.length ? ` (${pesan.join(", ")})` : ""}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`} → ${etiquetaRes}`;
   const danoAviso = dano ? ` · daño ${danoTirado}${dano !== danoVisible ? ` → ${dano} efectivos` : ""}` : d.dano && (resultado === "impacto" || resultado === "critico") ? ` · daño ${danoTirado}, la armadura aguanta` : "";
   let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}${furtivoAviso ? `\n${furtivoAviso}` : ""}`;
   // La furia deja marcas de Ceniza —permanentes— en todo el que hiere (una por individuo y furia); si el herido es otro
