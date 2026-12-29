@@ -1560,6 +1560,14 @@ function exigirDivino(partida: Partida, nombre: string, entrada: unknown): void 
   if (q && esDivino(q) && (q.en_sala || q.condiciones.includes("apagado"))) throw new Error(`Eso no le responde a ${q.nombre}: ${q.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino (hasta un descanso largo)"}.`);
 }
 
+/** Los objetivos de un hechizo cuando alguno no es un personaje: sus nombres. Vacío si es un personaje (o si nadie se llama así: que lo diga `buscar`). */
+function objetivosAjenos(partida: Partida, texto: string): string[] {
+  const uno = (n: string) => { try { return localizarCombatiente(partida, n); } catch { return undefined; } };
+  const solo = uno(texto);
+  const l = solo ? [solo] : texto.split(/\s*,\s*|\s+y\s+/).filter(Boolean).map(uno);
+  return l.every((c) => c) && l.some((c) => c!.tipo !== "pj") ? l.map((c) => c!.nombre) : [];
+}
+
 function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Resultado {
   if (!(nombre in esquemas)) return { contenido: `Herramienta desconocida: ${nombre}`, aviso: null, error: true };
   // Sin enemigos con oficio, iniciativa valida con el esquema de siempre (mismo error, byte a byte).
@@ -1575,7 +1583,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
     if (pjs.some((x) => x.negado && x.clase !== SIN_CLASE)) { // El Cirujano: sin acciones de clase, y golpes y salvaciones sin sus rasgos
       const d = entrada as { quien?: string; lanzador?: string; accion?: string };
       exigirSinNegar(pjs.find((x) => [x.nombre, x.jugador].some((n) => n && n.toLowerCase() === String(d.quien ?? d.lanzador ?? "").toLowerCase())), nombre, d.accion);
-      if (["atacar", "reaccion", "habilidad_criatura"].includes(nombre)) return sinPoderes(pjs, () => ejecutarInterno(nombre, entrada, partida));
+      if (["atacar", "reaccion", "habilidad_criatura", "accion_combate", "maniobra"].includes(nombre)) return sinPoderes(pjs, () => ejecutarInterno(nombre, entrada, partida));
     }
     switch (nombre as Nombre) {
       case "tirar_dados": {
@@ -2057,7 +2065,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const preparado = nuevo && buscarHechizoDe(p, e.hechizo!) === nuevo
           ? prepararHechizo(partida, p, nuevo, e.objetivo, { circulo: e.circulo ?? nuevo.circulo, nombre: e.hechizo! }, (a, b) => ataqueCompleto(partida, { atacante: a, objetivo: b, dano: `1d8${signo(mod(valor(partida.personajes[a]!, "fue")))}`, sin_contar: true, ventaja: true }).texto)
           : undefined;
-        const objetivo = e.objetivo && !aLaBestia && !preparado ? buscar(partida, e.objetivo) : undefined;
+        // Quien no es personaje (una criatura, un PNJ del combate, o varios) no lleva ficha que curar: el hechizo se lanza igual y sus efectos los aplica el DM.
+        const ajenos = e.objetivo && !aLaBestia && !preparado ? objetivosAjenos(partida, e.objetivo) : [];
+        const objetivo = e.objetivo && !aLaBestia && !preparado && !ajenos.length ? buscar(partida, e.objetivo) : undefined;
         if (objetivo && tragadoPor(objetivo.condiciones) && objetivo !== p) throw new Error(`${objetivo.nombre} está tragado: cobertura total, ningún conjuro de fuera lo alcanza.`);
         const texto0 = lanzar(p, { ...e, objetivo, partida, ...(preparado ? { motor: preparado.aplicar } : {}) });
         if (reglasEnemigos(partida) && partida.combate && !(partida.combate.lanzaron ??= []).includes(p.nombre)) partida.combate.lanzaron.push(p.nombre);
@@ -2066,7 +2076,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const hz = hzc;
         // Caparazón de la Tarasca: los proyectiles dirigidos a ella (o sin otro objetivo, con ella delante) rebotan.
         const rebota = hz && !objetivo && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto0) && esProyectil(hz.nombre, hz.efecto) ? rebote(partida, p, hz.nombre, hz.dados) : null;
-        const texto = [texto0, deuda, rebota].filter(Boolean).join("\n");
+        const alcanza = ajenos.length && /→ ÉXITO/.test(texto0) ? `Objetivo: ${ajenos.join(", ")}. Aplica tú el efecto con esa tirada: danar_criatura, y condicion si deja algún estado.` : "";
+        const texto = [texto0, alcanza, deuda, rebota].filter(Boolean).join("\n");
         if (hz && !/no sabe magia|aún no ha jurado|perdió su juramento|juramento roto/.test(texto))
           registrarMagia(partida, { hechizo: hz.nombre, escuela: hz.escuela, lanzador: p.nombre, victima: objetivo?.nombre, negra: esMagiaNegra(hz.escuela, hz.nombre), lugar: partida.mapa.posicion ? partida.mapa.lugares[partida.mapa.posicion]?.nombre : undefined });
         const licencia = hz ? avisoLicencia(p, hz) : "";

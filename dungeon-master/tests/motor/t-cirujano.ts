@@ -121,5 +121,12 @@ for (const clase of CLASES.map((c) => c.nombre)) { // cada clase: pierde lo suyo
   const m = mk(["Berserker de Ceniza"]); m.pelea(); m.negar(); const q: Partida = JSON.parse(JSON.stringify(m.p)); normalizarPartida(q);
   t(q.personajes.P0!.negado && q.personajes.P0!.clase === "Berserker de Ceniza" && ejecutar("usar_recurso", { quien: "P0", recurso: "Furia" }, q).error, "sigue negado al volver");
 }
+{ // un hechizo de ataque puede nombrar a su enemigo (antes: «No existe el personaje»)
+  const m = mk(["Hechicero", "Mercenario del Cuervo"], 12), g = m.pj().magia!; m.pelea(); g.tipos = ["fuego"] as never; g.escuelas = ["elemental"] as never;
+  const L = (objetivo: string) => { m.limpio(); fijos(20); const r = m.E("lanzar_hechizo", { lanzador: "P0", hechizo: "Bola de fuego", objetivo }); fijos(null); return r; };
+  const r = L(C); t(!r.error && /Tirada del hechizo/.test(r.t) && /Objetivo: El Cirujano\. Aplica/.test(r.t), "contra una criatura", r.t);
+  t(/Objetivo: El Cirujano, P1/.test(L("El Cirujano, P1").t), "contra varios"); t(!/Aplica tú/.test(L("P1").t), "sobre un personaje, como siempre");
+  t(/No existe el personaje/.test(L("Nadie").t), "a quien no existe, no");
+}
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);
