@@ -1,6 +1,8 @@
 // Rasgos de clase con usos limitados (Segundo aliento, Acción súbita…): el programa lleva cuántos usos quedan y
 // los recupera con los descansos. El descanso corto dura una hora; el largo, ocho. El LARGO devuelve todos los PV y la mitad de los dados de golpe;
 // en el CORTO se gastan dados de golpe (dadosgolpe.ts). Ninguno detiene una hemorragia ni cura heridas de lectura; el reposo por días es pasar_tiempo.
+import { INDOMITO, usarIndomito, usosIndomito } from "./indomito_base.js";
+import { resolverPrueba } from "./pruebas.js";
 import { R_FORMA } from "./forma_base.js";
 import { nvl } from "./niveles.js";
 import { tirar } from "./dados.js";
@@ -138,8 +140,10 @@ const ALIENTO_LEYENDA: DefRecurso = {
   efecto: (p) => `${p.nombre} invoca su leyenda: la tirada de ataque, prueba o salvación que acaba de fallar cuenta como ÉXITO (en un ataque, como un impacto normal). Narra cómo su nombre pesa.`,
 };
 
+/** Indómito: lo resuelve usarRecurso (repite la tirada fallada o queda preparado) y cuenta sus propios usos. */
+const RECURSO_INDOMITO: DefRecurso = { nombre: INDOMITO, desde: 1, max: usosIndomito, recarga: "largo", efecto: () => "" };
 export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastados: number }[] {
-  return [...(RECURSOS_CLASE[p.clase] ?? []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...RECURSOS_DINAMICOS.flatMap((f) => f(p)), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
+  return [...(RECURSOS_CLASE[p.clase] ?? []), ...(usosIndomito(p) ? [RECURSO_INDOMITO] : []), ...((p.raza === RAZA_VARG && reglasRazasNuevas(p) ? RECURSOS_VARG_NUEVO : RECURSOS_RAZA[p.raza]) ?? []), ...(RECURSOS_SUBESPECIE[subespecieDe(p)?.id ?? ""] ?? []), ...RECURSOS_DINAMICOS.flatMap((f) => f(p)), ...(p.leyenda?.coronada ? [ALIENTO_LEYENDA] : [])]
     .filter((d) => p.nivel >= nvl(d.desde) && !(p.sin_furia && d.nombre === "Furia"))
     .map((def) => ({ def, max: def.max(p), gastados: Math.min(def.max(p), p.gastados?.[def.grupo ?? def.nombre] ?? 0) }));
 }
@@ -147,7 +151,7 @@ export function recursosDe(p: Personaje): { def: DefRecurso; max: number; gastad
 export function textoRecursos(p: Personaje): string {
   const r = recursosDe(p);
   if (!r.length) return "";
-  return `  Usos: ${r.filter((x) => !x.def.gastaEspacios).map((x) => `${x.def.nombre} ${x.max - x.gastados}/${x.max} (${x.def.recarga === "corto" ? "descanso corto" : "descanso largo"})${selloDe(p.sellos, x.def.nombre) ? " 🔒 SELLADO" : ""}`).join(" · ")}`;
+  return `  Usos: ${r.filter((x) => !x.def.gastaEspacios).map((x) => `${x.def.nombre} ${x.max - x.gastados}/${x.max} (${x.def.recarga === "corto" ? "descanso corto" : "descanso largo"}${x.def === RECURSO_INDOMITO && p.indomito_listo ? "; PREPARADO" : ""})${selloDe(p.sellos, x.def.nombre) ? " 🔒 SELLADO" : ""}`).join(" · ")}`;
 }
 
 /** Lo que viene de los dioses (se apaga en la Sala Sin Cielo o al toque de la Primera Mano). */
@@ -164,6 +168,7 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   const p = personaje(partida, d.quien);
   const lista = recursosDe(p);
   if (d.accion === "terminar") {
+    if (d.recurso && norm(INDOMITO).includes(norm(d.recurso)) && p.indomito_listo) { delete p.indomito_listo; return `${p.nombre} guarda ${INDOMITO}: ya no está preparado (sin gastar).`; }
     const t = d.alTerminar?.(p) ?? "";
     if (!t) throw new Error(`${p.nombre} no tiene nada en curso que terminar.`);
     return t;
@@ -174,6 +179,10 @@ export function usarRecurso(partida: Partida, d: { quien: string; recurso: strin
   if (p.condiciones.includes("muerto") || p.pv <= 0) throw new Error(`${p.nombre} está a 0 PV o muerto: no puede usar ${r.def.nombre}.`);
   const sello = selloDe(p.sellos, r.def.nombre);
   if (sello) throw new Error(`${p.nombre} tiene sellada su ${r.def.nombre} (su alma está en manos de ${sello.por}): no puede usarla hasta que la liberen.`);
+  if (r.def === RECURSO_INDOMITO) { // no es una acción: vale también aturdido o paralizado
+    if (r.gastados >= r.max) throw new Error(`${p.nombre} ya gastó ${INDOMITO} (0/${r.max}); lo recupera con un descanso largo.`);
+    return usarIndomito(partida, p, (datos) => resolverPrueba(partida, datos));
+  }
   if (efectos(p.condiciones).incapacitado) throw new Error(`${p.nombre} está incapacitado: no puede usar ${r.def.nombre}.`);
   if (p.forma && r.def.nombre !== R_FORMA) throw new Error(`${p.nombre} es ${p.forma.nombre.toLowerCase()}: transformado no usa ${r.def.nombre}.`);
   if ((p.en_sala || p.condiciones.includes("apagado")) && esDivino(p)) throw new Error(`${r.def.nombre} de ${p.nombre} no responde: ${p.en_sala ? "en la Sala Sin Cielo no hay magia divina" : "la Primera Mano le apagó lo divino (hasta un descanso largo)"}.`);

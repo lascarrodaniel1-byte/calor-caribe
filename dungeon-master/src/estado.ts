@@ -247,6 +247,9 @@ export interface Personaje {
   hueso_origen?: { dios: import("./huesos_base.js").Dios; efecto?: number };
   hueso_repetir?: { tipo: "prueba" | "atacar"; datos: never; ronda: number; reloj: number };
   quema_salv?: string;
+  /** Indómito (Mercenario, `reglas_clases` 3): preparado para la próxima salvación que falle, y la última fallada que aún puede repetir. */
+  indomito_listo?: boolean;
+  salv_fallida?: { datos: never; ronda: number; reloj: number };
   /** Almas selladas por un Segador: habilidades que no puede usar. */
   sellos?: Sello[];
   /** Barbero-Cirujano: anestesia mágica en este paciente (bono al próximo tratamiento: 2, o 4 si es profunda) y usos que le quedan del kit de sanador. */

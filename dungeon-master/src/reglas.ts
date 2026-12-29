@@ -1,4 +1,5 @@
 // Utilidades de reglas compartidas: modificadores y tiradas de salvación de los personajes.
+import { gastarSiPreparado } from "./indomito_base.js";
 import { bonoHuesoSalvacion, efectoSinNombre } from "./huesos_base.js";
 import { desventajaSab, quemarEnSalvacion } from "./segador_base.js";
 import { describir, tirar } from "./dados.js";
@@ -47,6 +48,8 @@ export interface Salvacion {
   natural: number;
   margen: number;
   texto: string;
+  /** Ya se repitió con Indómito: no admite otra repetición. */
+  repetida?: boolean;
 }
 
 export function salvacion(
@@ -77,10 +80,17 @@ export function salvacion(
     const alma = quemarEnSalvacion(p);
     if (alma) { const r = tirar(`1d20${signo(bono)}`, modo); total = r.total; exito = r.total >= cd; insp += ` · quema el alma de ${alma.nombre} y repite: ${describir(r)}`; }
   }
+  let repetida = false;
+  if (!exito && gastarSiPreparado(p)) { // Indómito preparado (Mercenario, partidas nuevas): vale la segunda tirada
+    const r = tirar(`1d20${signo(bono)}`, modo);
+    total = r.total; exito = r.total >= cd; repetida = true;
+    insp += ` · Indómito: repite ${describir(r)}`;
+  }
   return {
     exito,
     total,
     natural,
+    ...(repetida ? { repetida } : {}),
     margen: total - cd,
     texto: `salvación de ${a.toUpperCase()} ${describir(t)}${modo !== "normal" ? ` (${modo}${racial && modo === "ventaja" ? `: ${racial}` : debil && modo === "desventaja" ? `: ${debil}` : ""})` : ""} vs CD ${cd}${insp} → ${exito ? "éxito" : "fallo"}`,
   };

@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { anotarSalvacion, INDOMITO, quedanIndomito, usosIndomito } from "./indomito_base.js";
 import { olvidoEnPrueba } from "./forma_base.js";
 import { ventajaConjuro } from "./hechizos_base.js";
 import { oyeVoces, PENA_VOCES } from "./huesos_base.js";
@@ -118,7 +119,7 @@ export function clave(h: string): string {
   return k;
 }
 
-export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: string; exito: boolean; margen?: number } {
+export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: string; exito: boolean; margen?: number; automatico?: boolean } {
   const n = sinTildes(d.quien);
   const pj = Object.values(partida.personajes).find((p) => sinTildes(p.nombre) === n || (p.jugador && sinTildes(p.jugador) === n));
   const salv = d.tipo === "salvacion";
@@ -155,7 +156,8 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
     const esquiva = attr === "des" && !!partida.combate?.turnos && Object.entries(partida.combate.turnos).some(([k, t]) => t.esquiva && k.toLowerCase() === pj.nombre.toLowerCase());
     const bcS = bonoClima(partida, pj);
     const s = salvacion(pj, attr!, d.cd, { extra: (d.bono ?? 0) + bcS.bono + (attr === "des" ? (d.cobertura === "media" ? 2 : d.cobertura === "tres_cuartos" ? 5 : 0) : 0), ventaja: d.ventaja || esquiva, desventaja: d.desventaja, contra: d.motivo });
-    return { texto: `🎲 ${pj.nombre}: ${s.texto}${bcS.bono ? ` [${bcS.texto}]` : ""} — ${d.motivo} (${s.exito ? "ÉXITO" : "FALLO"}, ${s.margen >= 0 ? "+" : ""}${s.margen})`, exito: s.exito };
+    anotarSalvacion(partida, pj, d, !s.exito && !s.repetida); // Indómito: la última fallada se puede repetir
+    return { texto: `🎲 ${pj.nombre}: ${s.texto}${bcS.bono ? ` [${bcS.texto}]` : ""} — ${d.motivo} (${s.exito ? "ÉXITO" : "FALLO"}, ${s.margen >= 0 ? "+" : ""}${s.margen})${pj.salv_fallida ? ` · 🛡 Puede repetirla con ${INDOMITO} si lo pide (${quedanIndomito(pj)}/${usosIndomito(pj)}).` : ""}`, exito: s.exito, ...(s.margen === -99 ? { automatico: true } : {}) };
   }
   const efP = efectos(pj.condiciones);
   const hayD = olvidoEnPrueba(pj, attr) || !!d.desventaja || efP.pruebas === "desventaja" || (hab === "sigilo" && desventajaSigilo(pj)) || !!desventajaPorArmadura(pj, hab, attr); // huesos que crujen (Segador, Deuda 5+)

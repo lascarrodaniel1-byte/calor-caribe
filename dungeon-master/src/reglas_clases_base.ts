@@ -4,7 +4,7 @@
 //  · Druida: elige sus hechizos iniciales en el formulario y, con el don arcano mágico, tiene dos espacios de conjuro de círculo 1 más.
 //  · Artificiero de nivel alto: arma para el autómata (golpe más fuerte y golpe adicional).
 /** Versión de estas reglas que reciben las partidas NUEVAS. */
-export const VERSION_REGLAS_CLASES = 2; // 2: el Cazador de Brujas es competente en Trato con animales (pruebas.ts)
+export const VERSION_REGLAS_CLASES = 3; // 2: el Cazador de Brujas es competente en Trato con animales (pruebas.ts) · 3: Indómito del Mercenario (indomito_base.ts)
 /** ¿Aplica este personaje o esta partida las mejoras de clase nuevas? */
 export const reglasClasesNuevas = (x?: { reglas_clases?: number }): boolean => (x?.reglas_clases ?? 0) >= 1;
 /** El don arcano MÁGICO de un personaje (`Personaje.don`, el que sale de tirar_don_arcano con un 20; el Hechicero lo guarda además en `magia.don`). */

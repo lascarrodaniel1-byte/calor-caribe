@@ -134,7 +134,7 @@ t(/desde el nivel 5/.test(consultarReglas("clase", "Artificiero")), "consultar_r
     return { p, E, i: () => p.personajes.Ilse as any, r };
   };
   const n = crea(false, false), v = crea(true, false);
-  t((n.p as any).reglas_clases === 2 && n.i().reglas_clases === 2, "una partida nueva trae reglas_clases y el personaje la hereda");
+  t((n.p as any).reglas_clases === 3 && n.i().reglas_clases === 3, "una partida nueva trae reglas_clases y el personaje la hereda");
   t(JSON.stringify(n.i().magia.hechizos) === JSON.stringify(["Piel de hierro", "Vigor de ceniza"]) && /protecc/i.test(n.i().magia.escuelas.join()), "Artificiero nuevo: recibe solo Piel de hierro y Vigor de ceniza (protección y mejora)", JSON.stringify(n.i().magia.hechizos));
   t(v.i().magia.hechizos.length === 0 && v.i().reglas_clases === undefined, "en una partida antigua no recibe ningún hechizo ni el interruptor (como siempre)");
   t(/Rasgos:.*Infusiones.*Autómata de ceniza.*Granada de ceniza.*Reparar.*Competencias de oficio.*Magia de apoyo/.test(fichaTexto(n.i())), "la ficha lista sus rasgos por nombre", fichaTexto(n.i()).split("\n").find((l: string) => /Rasgos:/.test(l)));
