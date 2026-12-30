@@ -1,5 +1,6 @@
 // Artificiero: ingeniero de reliquias. Infusiones (objetos del grupo con efecto hasta el descanso largo), autómata de ceniza (compañero y armadura),
 // artefactos con usos (usar_recurso), Reparar y competencias de oficio. Datos y reglas puras en artificiero_base.ts; reglas de jugador y del DM en docs/ARTIFICIERO.md.
+import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { restarPV } from "./segador_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { atacar, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
@@ -150,7 +151,7 @@ function granada(partida: Partida, p: Personaje, nombres: string[]): string {
   const log = [`💥 ${R_GRANADA} de ${p.nombre}: ${dados}d6 de fuego, salvación de DES (CD ${cd}): ${describir(t)}.`];
   for (const c of blancos) {
     const esquiva = !!partida.combate && !!turnoDe(partida, c.nombre).esquiva;
-    const s = salvar(c, "des", cd, { motivo: esquiva ? "esquiva" : undefined, contra: "granada de ceniza" });
+    const s = salvar(c, "des", cd, { motivo: esquiva ? "esquiva" : undefined, contra: "granada de ceniza", extra: bonoCobertura(coberturaFrente(partida, c.nombre, p.nombre)) });
     log.push(`· ${c.nombre}: ${s.texto}${s.exito ? " (mitad de daño)" : ""}`);
     const r = danarA(partida, c, t.total, "fuego", { mitad: s.exito, magico: false });
     for (const l of r.lineas) log.push(`  ${l.split("\n").join("\n  ")}`);

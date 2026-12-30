@@ -1,6 +1,7 @@
 // Punto de entrada de la versión web (artifact de claude.ai): el mismo motor que
 // la terminal, empaquetado para el navegador. El DM es Claude a través de la
 // capacidad "sample" del artifact, que llama al motor con la herramienta "motor".
+import { textoCubierto } from "./cobertura.js";
 import { estadoHuesosDM, guiaHuesos } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
 import { estadoManoDM, guiaMano } from "./mano.js";
@@ -250,7 +251,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
         `\n${estadoDelAsalto(p)}` +
         (p.combate.avisoAsalto ? `\nAVISO DEL ASALTO (el programa lo avanzó al cerrar la ronda; revisa si alguna condición debe terminar): ${p.combate.avisoAsalto}` : "") +
         (() => {
-          const t = Object.entries(p.combate.turnos ?? {}).map(([k, v]) => [k, [v.reaccion ? "reacción gastada" : "", v.esquiva ? "esquivando" : "", v.retirada ? "retirado" : "", v.corrio ? "corrió" : "", v.ayuda ? `ayudado por ${v.ayuda.por}` : "", v.preparada ? `acción preparada («${v.preparada.accion}» al ocurrir «${v.preparada.disparador}»)` : ""].filter(Boolean)] as const).filter(([, l]) => l.length);
+          const t = Object.entries(p.combate.turnos ?? {}).map(([k, v]) => [k, [v.reaccion ? "reacción gastada" : "", v.esquiva ? "esquivando" : "", v.retirada ? "retirado" : "", v.corrio ? "corrió" : "", v.cubierto ? textoCubierto(v.cubierto) : "", v.ayuda ? `ayudado por ${v.ayuda.por}` : "", v.preparada ? `acción preparada («${v.preparada.accion}» al ocurrir «${v.preparada.disparador}»)` : ""].filter(Boolean)] as const).filter(([, l]) => l.length);
           return t.length ? `\nEste asalto: ${t.map(([k, l]) => `${k} (${l.join(", ")})`).join("; ")}` : "";
         })(),
     );

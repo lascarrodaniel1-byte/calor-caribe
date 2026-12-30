@@ -29,6 +29,7 @@ import { dadosCastigo, esCaballero, juramentoActivo } from "./juramento_base.js"
 import { bonoVoto, ecoVoto } from "./votos_base.js";
 import { gastarReserva, usoDivino } from "./juramento.js";
 import { autoManos, caEfectiva, propiedades } from "./manos.js";
+import { bonoCobertura, coberturaFrente, cubiertoDe, descubrir, NOMBRE_COBERTURA, type Cubierto } from "./cobertura.js";
 import { armaduraBloqueaFurtivo, esDegollador, furtivoDados, ojosEnLaEspalda, esquivaAsombrosa } from "./degollador_base.js";
 import { inspiracionAlFallar, revisarHimnos } from "./bardo_base.js";
 import { esFlagelante, esquivaAutomatica, nivelDolor, pasoElusivoActivo } from "./flagelante_base.js";
@@ -276,6 +277,8 @@ export interface EstadoTurno {
   /** Cazador de Brujas (partidas nuevas): ya sumó el daño de sus filos este asalto, y quién lo ha golpeado en él (Guardia cerrada). */
   filos?: boolean;
   golpeado_por?: string[];
+  /** A cubierto (cobertura.ts): no caduca con el asalto, sino al moverse. */
+  cubierto?: Cubierto;
   /** Acción preparada: qué hará cuando ocurra el disparador (gasta su reacción). */
   preparada?: { disparador: string; accion: string };
 }
@@ -813,7 +816,7 @@ export interface DatosAtaque {
   /** Región a la que apunta, o "hueco" para buscar las juntas de la armadura. */
   apuntar?: Ubicacion | "hueco";
   /** Cobertura del objetivo: media (+2 CA), tres_cuartos (+5) o total (no se le puede atacar). */
-  cobertura?: "media" | "tres_cuartos" | "total";
+  cobertura?: "media" | "tres_cuartos" | "total" | "ninguna";
   /** Castigo divino del Caballero Juramentado (nivel 4+): gasta 5 PV de su reserva y añade dados de daño radiante. */
   castigo?: boolean;
   /** Es un ataque hecho como reacción (en turno ajeno): no cuenta como su turno. */
@@ -1174,7 +1177,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const r = rebote(partida, at.p, d.arma, d.dano);
     if (r) return { texto: r, aviso: r, resultado: "fallo" };
   }
-  if (at.tipo === "criatura" && at.j.definicion.tarasca) d = { ...d, cobertura: undefined };
+  if (at.tipo === "criatura" && at.j.definicion.tarasca) { d = { ...d, cobertura: "ninguna" }; descubrir(partida, ob.nombre); }
   const sal = bloqueoDeSal(partida, at, ob, distancia);
   if (sal) return { texto: sal, aviso: sal, resultado: "fallo" };
   const vet = veteraniaCombatiente(at);
@@ -1235,8 +1238,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
 
   // Defensa
-  if (d.cobertura === "total") throw new Error(`${ob.nombre} tiene cobertura total: no se le puede atacar directamente (rodéalo, destruye la cobertura o usa un efecto de área).`);
-  const cobBono = d.cobertura === "media" ? 2 : d.cobertura === "tres_cuartos" ? 5 : 0;
+  // La cobertura recordada vale contra lo que llega de lejos; quien golpea cuerpo a cuerpo ya la ha rodeado (salvo que el DM diga otra cosa).
+  const cobertura = d.cobertura ?? (distancia ? coberturaFrente(partida, ob.nombre, at.nombre) : undefined);
+  if (cobertura === "total") throw new Error(`${ob.nombre} tiene cobertura total${d.cobertura ? "" : " (se puso a cubierto)"}: no se le puede atacar directamente (rodéalo, destruye la cobertura o usa un efecto de área; si el atacante ya lo ve sin nada en medio, cobertura: «ninguna»).`);
+  const cobBono = bonoCobertura(cobertura);
   // Piedra de Karak, Postura de muro: +1 a la CA contra cuerpo a cuerpo si no ha corrido ni se ha retirado este asalto.
   const posturaMuro = !distancia && ob.tipo === "pj" && arteDeCombatiente(ob, "piedra") && !(partida.combate && (turnoDe(partida, ob.nombre).corrio || turnoDe(partida, ob.nombre).retirada)) ? 1 : 0;
   // Cazador de Brujas (partidas nuevas): la CA contra el enemigo que tiene marcado y, con Guardia cerrada, contra quien ya lo golpeó este asalto.
@@ -1292,7 +1297,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   bono += oficio.bono; ventaja ||= oficio.ventaja; desventaja ||= oficio.desventaja; motivos.push(...oficio.motivos);
   if (oficio.bono) desglose.push(`oficio ${signo(oficio.bono)}`);
   if (oficio.reaccionDe && combate) turnoDe(partida, oficio.reaccionDe).reaccion = true;
-  if (cobBono) motivos.push(`${ob.nombre} tiene cobertura ${d.cobertura === "media" ? "media (+2 CA)" : "de tres cuartos (+5 CA)"}`);
+  if (cobBono) motivos.push(`${ob.nombre} tiene cobertura ${cobertura === "media" ? "media (+2 CA)" : "de tres cuartos (+5 CA)"}`);
   const efOb = efectos(condsDe(ob));
   // Cada fuente cuenta por separado: cualquier ventaja y cualquier desventaja, de donde vengan, se anulan al final.
   if (efAt.atacaD) { desventaja = true; motivos.push(`desventaja por ${efAt.motivos.join(", ")}`); }
@@ -1310,6 +1315,9 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
   // Empieza su turno: lo que hizo en el anterior (esquivar, retirarse, correr) ya no vale.
   if (!d.reaccion && !d.legendaria) { if (tAt.adicional !== "esquivar") tAt.esquiva = false; if (tAt.adicional !== "retirarse") tAt.retirada = false; if (tAt.adicional !== "correr") tAt.corrio = false; tAt.pasoElusivo = false; delete tAt.preparada; } // la esquiva del Degollador (acción adicional) no se pierde al atacar
+  // Para atacar hay que asomarse: la cobertura total baja a tres cuartos hasta que vuelva a cubrirse.
+  const asomado = cubiertoDe(partida, at.nombre);
+  if (asomado?.tipo === "total") { asomado.tipo = "tres_cuartos"; motivos.push(`${at.nombre} se asoma para atacar: su cobertura baja a tres cuartos`); }
   if (tAt.ayuda && (!tAt.ayuda.contra || igual(tAt.ayuda.contra, ob.nombre))) {
     ventaja = true;
     motivos.push(`ventaja: lo ayuda ${tAt.ayuda.por}`);
@@ -1908,7 +1916,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const etiquetaRes = resultado === "critico" ? `¡crítico! (${natural} natural)` : resultado === "torpeza" ? `torpeza (${natural} natural)` : resultado;
   // Lo que baja la tirada y no se ve en la ficha: por qué un +5 salió como +1.
   const pesan = desglose.filter((x) => /^(apunta |nervios )/.test(x)).map((x) => x.replace(/ \([^)]*\)$/, ""));
-  const tiradaAviso = `🎲 ${d20}${pesan.length ? ` (${pesan.join(", ")})` : ""}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`} → ${etiquetaRes}`;
+  const tiradaAviso = `🎲 ${d20}${pesan.length ? ` (${pesan.join(", ")})` : ""}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`}${cobBono && cobertura ? ` (cobertura ${NOMBRE_COBERTURA[cobertura as "media"]}: CA +${cobBono})` : ""} → ${etiquetaRes}`;
   const danoAviso = dano ? ` · daño ${danoTirado}${dano !== danoVisible ? ` → ${dano} efectivos` : ""}` : d.dano && (resultado === "impacto" || resultado === "critico") ? ` · daño ${danoTirado}, la armadura aguanta` : "";
   let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}${furtivoAviso ? `\n${furtivoAviso}` : ""}`;
   // La furia deja marcas de Ceniza —permanentes— en todo el que hiere (una por individuo y furia); si el herido es otro

@@ -2471,7 +2471,7 @@ export function danar(e: EstadoJefe, cantidad: number): string {
 /** Nivel de terror de una criatura: 0 (ninguno), 1 (rival terrible) o 2 (rival terrible y horror). `true` equivale a 1. */
 export const nivelAterrador = (c: Criatura): 0 | 1 | 2 => (c.aterrador === 2 ? 2 : c.aterrador ? 1 : 0);
 
-export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos: Personaje[], cdMenos = 0, esquivan: string[] = [], alFallar?: (p: Personaje, log: string[]) => void, alDanar?: (p: Personaje, info: { tipo: TipoDano; final: number; falla: boolean }, log: string[]) => void): string {
+export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos: Personaje[], cdMenos = 0, esquivan: string[] = [], alFallar?: (p: Personaje, log: string[]) => void, alDanar?: (p: Personaje, info: { tipo: TipoDano; final: number; falla: boolean }, log: string[]) => void, cobertura?: (nombre: string) => number): string {
   const log: string[] = [];
   const quien = e?.nombre ?? "La criatura";
   const sello = e?.sellos?.find((s) => h.nombre.toLowerCase().includes(s.habilidad.toLowerCase()) || s.habilidad.toLowerCase().includes(h.nombre.toLowerCase()));
@@ -2495,7 +2495,7 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     let falla = true;
     let margen = -99;
     if (h.salvacion && h.cd) {
-      const s = salvacion(p, h.salvacion, Math.max(5, h.cd - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), de: e?.nombre, contra: `${h.magica ? "efecto mágico " : ""}${h.nombre} ${h.descripcion}${h.condicion ? ` (condición: ${h.condicion})` : ""}` }); // quien esquiva tiene ventaja en las salvaciones de DES
+      const s = salvacion(p, h.salvacion, Math.max(5, h.cd - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), extra: h.salvacion === "des" ? cobertura?.(p.nombre) ?? 0 : 0, de: e?.nombre, contra: `${h.magica ? "efecto mágico " : ""}${h.nombre} ${h.descripcion}${h.condicion ? ` (condición: ${h.condicion})` : ""}` }); // quien esquiva tiene ventaja en las salvaciones de DES
       falla = !s.exito;
       margen = s.margen;
       log.push(`· ${p.nombre}: ${s.texto}`);

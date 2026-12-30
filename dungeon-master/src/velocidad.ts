@@ -1,3 +1,4 @@
+import { moverConCobertura } from "./cobertura.js";
 import { acelerado, volando } from "./hechizos_base.js";
 import { nvl } from "./niveles.js";
 import { bonoBotas } from "./artificiero_base.js";
@@ -105,6 +106,8 @@ export function limitarMovimiento(partida: Partida, nombres: string[], antes: Re
       avisos.push(`⏱ ${c.nombre} se queda corto: se mueve a ${vel} m por asalto${motivos.length ? ` (${motivos.join(", ")})` : ""}${t.movido ? ` y ya había recorrido ${Math.round(t.movido * 10) / 10} m` : ""}, así que solo avanza ${Math.round(hecho * 10) / 10} de los ${Math.round(metros * 10) / 10} m pedidos y se detiene en el camino.${t.corrioRonda === partida.combate.ronda ? "" : " (Si corre, accion_combate correr, mueve el doble.)"}`);
     }
     t.movido = (t.movido ?? 0) + hecho;
+    const sale = moverConCobertura(partida, c.nombre, hecho);
+    if (sale) avisos.push(sale);
     if (c.tipo === "pj" && esSubespecie(c.p, "pez_espada")) t.tramo = { x0: a.x, y0: a.y, x1: d.x, y1: d.y }; // para la Embestida: el último movimiento en línea recta
   }
   return avisos;

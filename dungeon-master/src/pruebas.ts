@@ -1,6 +1,7 @@
 // Pruebas de característica, de habilidad y salvaciones: cada habilidad usa SU característica, y el programa lo
 // comprueba (no vale una tirada de Carisma para algo que no es de Carisma). Suma la competencia solo si la clase
 // o el trasfondo del personaje la justifican.
+import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { anotarSalvacion, INDOMITO, quedanIndomito, usosIndomito } from "./indomito_base.js";
 import { olvidoEnPrueba } from "./forma_base.js";
 import { ventajaConjuro } from "./hechizos_base.js";
@@ -87,7 +88,7 @@ export interface DatosPrueba {
   /** PNJ o ajuste de situación: bonificador total (PNJ) o extra (PJ). */
   bono?: number;
   /** Salvación de DES a cubierto: +2 (media) o +5 (tres cuartos). */
-  cobertura?: "media" | "tres_cuartos";
+  cobertura?: "media" | "tres_cuartos" | "ninguna";
   /** Quien oye conoce el nombre del personaje: una leyenda tiene ventaja social (Persuasión si es de gloria, Intimidación si es de infamia). */
   conoce_su_nombre?: boolean;
   /** Pruebas de percepción o rastreo sobre alguien concreto (Olfato de sangre del Tiburón, Ecolocalización de la Orca): si es una ficha del juego, se leen sus condiciones, heridas y PV, y con plano, la distancia. */
@@ -155,7 +156,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   if (salv) {
     const esquiva = attr === "des" && !!partida.combate?.turnos && Object.entries(partida.combate.turnos).some(([k, t]) => t.esquiva && k.toLowerCase() === pj.nombre.toLowerCase());
     const bcS = bonoClima(partida, pj);
-    const s = salvacion(pj, attr!, d.cd, { extra: (d.bono ?? 0) + bcS.bono + (attr === "des" ? (d.cobertura === "media" ? 2 : d.cobertura === "tres_cuartos" ? 5 : 0) : 0), ventaja: d.ventaja || esquiva, desventaja: d.desventaja, contra: d.motivo });
+    const s = salvacion(pj, attr!, d.cd, { extra: (d.bono ?? 0) + bcS.bono + (attr === "des" ? bonoCobertura(d.cobertura ?? coberturaFrente(partida, pj.nombre)) : 0), ventaja: d.ventaja || esquiva, desventaja: d.desventaja, contra: d.motivo });
     anotarSalvacion(partida, pj, d, !s.exito && !s.repetida); // Indómito: la última fallada se puede repetir
     return { texto: `🎲 ${pj.nombre}: ${s.texto}${bcS.bono ? ` [${bcS.texto}]` : ""} — ${d.motivo} (${s.exito ? "ÉXITO" : "FALLO"}, ${s.margen >= 0 ? "+" : ""}${s.margen})${pj.salv_fallida ? ` · 🛡 Puede repetirla con ${INDOMITO} si lo pide (${quedanIndomito(pj)}/${usosIndomito(pj)}).` : ""}`, exito: s.exito, ...(s.margen === -99 ? { automatico: true } : {}) };
   }

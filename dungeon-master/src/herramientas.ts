@@ -1,5 +1,6 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
 import { arteDelNegador, esLavar, lavarSangre, revisarNegados, tomarSangre } from "./negador.js";
 import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
@@ -348,7 +349,8 @@ const esquemas = {
     objetivo: z.string().optional().describe("ayudar: a quién ayuda"),
     contra: z.string().optional().describe("ayudar: contra quién (opcional)"),
     disparador: z.string().optional().describe("preparar: «cuando…»"),
-    detalle: z.string().optional().describe("preparar: qué hará; otras: descripción"),
+    detalle: z.string().optional().describe("preparar: qué hará; cubrirse: tras qué; otras: descripción"),
+    cobertura: z.enum(["media", "tres_cuartos", "total", "ninguna"]).optional().describe("cubrirse: cuánto tapa (ninguna: sale de ella)"),
   }),
   reaccion: z.object({
     quien: z.string(),
@@ -770,7 +772,7 @@ const esquemas = {
     bono_arma: z.number().int().optional().describe("Bonificador mágico o de calidad del arma"),
     magico: z.boolean().optional().describe("true si el daño es mágico (arma encantada o +N sin objeto registrado): salta las resistencias «no mágicas» de la criatura. Un objeto encantado del inventario se deduce solo"),
     material: z.string().optional().describe("Material del arma para «salvo plata» o vulnerabilidades a un material (plata, llama gris…)"),
-    cobertura: z.enum(["media", "tres_cuartos", "total"]).optional().describe("Cobertura del objetivo: +2 CA, +5 CA o no se le puede atacar"),
+    cobertura: z.enum(["media", "tres_cuartos", "total", "ninguna"]).optional().describe("Cobertura del objetivo: +2 CA, +5 CA o no se le puede atacar. Si se puso a cubierto (cubrirse) ya se cuenta sola a distancia; ninguna: este atacante lo ve sin nada en medio"),
     nervio: z.enum(["brazo", "pierna", "columna"]).optional().describe("Barbero-Cirujano: golpea un nervio (−2, columna −3): si hiere, CON o brazo entumecido, pierna entumecida o paralizado un asalto"),
     oscuridad: z.boolean().optional().describe("Nervios del PJ: true = pelea a oscuras (sin luz); false = hay luz (antorchas, hoguera) aunque sea de noche. Por defecto, de noche y sin visión en la oscuridad ni luz en el grupo (antorcha, linterna) cuenta como oscuridad (una presión de miedo)"),
     presion_extra: z.number().int().min(1).max(2).optional().describe("Nervios del PJ: presión de miedo que añades tú por lo que ve (1 = escena de horror, 2 = algo devastador). Solo PJ; quien no se achanta (arrogante, temerario, fanático, valiente) no la sufre"),
@@ -902,7 +904,7 @@ const esquemas = {
     ventaja: z.boolean().optional(),
     desventaja: z.boolean().optional(),
     bono: z.number().int().optional().describe("PNJ: su bonificador total. PJ: ajuste por situación (herramientas…)"),
-    cobertura: z.enum(["media", "tres_cuartos"]).optional().describe("Salvación de DES a cubierto: +2 o +5"),
+    cobertura: z.enum(["media", "tres_cuartos", "ninguna"]).optional().describe("Salvación de DES a cubierto: +2 o +5 (si usó cubrirse se suma sola; ninguna: aquí no le vale)"),
     conoce_su_nombre: z.boolean().optional().describe("Una leyenda: quien la oye conoce su nombre (ventaja en Persuasión si es de gloria, Intimidación si es de infamia)"),
     objetivo: z.string().optional().describe("Percepción o rastreo sobre alguien concreto: el motor lee sus condiciones y heridas y, con plano, su distancia (Olfato de sangre, Ecolocalización)"),
     motivo: z.string().describe("Qué intenta, en pocas palabras"),
@@ -1105,7 +1107,7 @@ const descripciones: Record<Nombre, string> = {
   regente:
     "Política de los regentes (Juez Sin Ojos, Ysolde, Madre de los Hambrientos) en segundo plano. Comprar voluntades, espías, sabotajes, chantaje, propaganda, emisarios, alianzas y traiciones; y la relación entre ellos, que cambia por conveniencia y situación.",
   accion_combate:
-    "Acción de combate que no es un ataque: esquivar, correr, retirarse (evita ataques de oportunidad), ayudar a un aliado (ventaja), preparar una acción, esconderse o usar un objeto. El programa recuerda sus efectos.",
+    "Acción de combate que no es un ataque: esquivar, correr, retirarse (evita ataques de oportunidad), ayudar a un aliado (ventaja), preparar una acción, esconderse, usar un objeto o cubrirse (ponerse a cubierto: solo movimiento, no gasta acción). El programa recuerda sus efectos.",
   reaccion:
     "Gasta la reacción de un combatiente (una por asalto): ataque de oportunidad contra quien sale de su alcance, o ejecutar una acción preparada.",
   maniobra:
@@ -2035,7 +2037,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const alFallar = tragando ? (p: Personaje, log: string[]) => tragarA(partida, j!, p, log) : j && j.definicion.canto && h.nombre === "Canto de olvido" ? (p: Personaje, log: string[]) => alFallarElCanto(partida, j, p, log)
           // Caer al agua es lo mismo venga de donde venga (agua.ts): apaga a quien arde y respeta a los del agua.
           : h.condicion === "en el agua" ? (p: Personaje, log: string[]) => { log.push(...entrarEnAgua(partida, [p.nombre]).map((l) => `  ${l}`)); } : undefined;
-        let texto = usarHabilidad(j, h, objetivos, mit?.cdMenos ?? 0, esquivan, alFallar, ganchoEstados(partida, j, h)) + (mit ? `\n📜 Runas: ${mit.texto}.` : "");
+        let texto = usarHabilidad(j, h, objetivos, mit?.cdMenos ?? 0, esquivan, alFallar, ganchoEstados(partida, j, h), (q) => bonoCobertura(coberturaFrente(partida, q, j?.nombre))) + (mit ? `\n📜 Runas: ${mit.texto}.` : "");
         if (j && j.definicion.canto && !texto.includes("Elige otra acción.")) {
           if (h.nombre === "Silencio del festín") texto += `\n${silencio(partida, j)}`;
           if (h.nombre === "Devorar") { for (const p of objetivos) texto += `\n${devorar(partida, j, p.nombre, p)}`; for (const n of victimasPnj) texto += `\n${devorar(partida, j, n)}`; }
@@ -2110,7 +2112,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "accion_combate": {
         const e = validado.data as z.infer<typeof esquemas.accion_combate>;
         const texto = accionCombate(partida, e);
-        return { contenido: texto, aviso: null };
+        return { contenido: texto, aviso: e.accion === "cubrirse" && !/no estaba a cubierto/.test(texto) ? `🛡 ${texto}` : null };
       }
       case "reaccion": {
         const e = validado.data as z.infer<typeof esquemas.reaccion>;

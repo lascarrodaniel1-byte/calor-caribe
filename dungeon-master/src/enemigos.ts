@@ -1,4 +1,5 @@
 // Enemigos y aliados con raza y clase: el motor arma la ficha, aplica lo pasivo en `atacar` y resuelve lo activo con `usar_recurso` (docs/ENEMIGOS.md).
+import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { silenciado } from "./hechizos_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { marcadoConRunas, type PnjCombate } from "./combate.js";
@@ -324,7 +325,7 @@ export function usarHabilidadPnj(partida: Partida, n: PnjCombate, d: { recurso: 
       const r = tirar(id === "bomba" ? `${dadosGranada(f.nivel)}d6` : dadosDe(CONJURO[id], f.nivel));
       lineas.push(`Daño: ${describir(r)}. Salvación de ${SALVA[id].toUpperCase()} CD ${cd}.`);
       for (const p of blancos) {
-        const s = salvacion(p, SALVA[id], cd, { de: n.nombre, ventaja: SALVA[id] === "des" && Object.entries(c.turnos ?? {}).some(([k, x]) => x.esquiva && norm(k) === norm(p.nombre)) });
+        const s = salvacion(p, SALVA[id], cd, { extra: SALVA[id] === "des" ? bonoCobertura(coberturaFrente(partida, p.nombre, n.nombre)) : 0, de: n.nombre, ventaja: SALVA[id] === "des" && Object.entries(c.turnos ?? {}).some(([k, x]) => x.esquiva && norm(k) === norm(p.nombre)) });
         lineas.push(`${p.nombre}: ${s.texto}. ${herir(p, s.exito ? Math.floor(r.total / 2) : r.total, id === "bomba" ? "fuego" : buscarHechizo(CONJURO[id])!.tipo_dano)}`);
       }
       visto += ` sobre ${blancos.map((p) => p.nombre).join(" y ")}`;

@@ -28,6 +28,11 @@ const piezas = (v: unknown): unknown => {
   }))];
 };
 
+const cobertura = (v: string): string => {
+  const t = norm(v).replace(/_/g, " ");
+  return /^(no|sin|ningun|nada)/.test(t) ? "ninguna" : /3\/4|tres/.test(t) ? "tres_cuartos" : /total|complet/.test(t) ? "total" : /medi|1\/2|parcial|liger/.test(t) ? "media" : v;
+};
+
 /** La misma entrada, con lo que tiene una sola lectura ya traducido. No toca nada más. */
 export function tolerar(nombre: string, entrada: unknown): unknown {
   if (!entrada || typeof entrada !== "object") return entrada;
@@ -38,6 +43,11 @@ export function tolerar(nombre: string, entrada: unknown): unknown {
     const n = /\d+/.exec(d.precio)?.[0], { precio: _p, ...resto } = d;
     return n ? { ...resto, precio: Number(n) } : resto;
   }
+  if (typeof d.cobertura === "string" && ["atacar", "prueba", "accion_combate"].includes(nombre)) {
+    const c = cobertura(d.cobertura);
+    if (c !== d.cobertura) return tolerar(nombre, { ...d, cobertura: nombre === "prueba" && c === "total" ? "tres_cuartos" : c });
+  }
+  if (nombre === "accion_combate" && typeof d.accion === "string" && /^(?:cubrir|cubierto|cobertura|(?:poner(?:se)?_?)?a_cubierto|parapetarse)$/.test(norm(d.accion).replace(/\s+/g, "_"))) return { ...d, accion: "cubrirse" };
   if (nombre === "modificar_personaje" && d.armadura !== undefined) return { ...d, armadura: piezas(d.armadura) };
   return entrada;
 }

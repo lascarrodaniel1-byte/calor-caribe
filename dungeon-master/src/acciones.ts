@@ -1,6 +1,7 @@
 // Acciones de combate (esquivar, correr, retirarse, ayudar, preparar…), reacciones y ataques de oportunidad de las
 // reglas básicas de D&D 5e. El programa lleva quién ha usado su reacción este asalto, quién esquiva o se retiró y quién
 // ayuda a quién, y avisa cuando un movimiento sobre el plano provoca un ataque de oportunidad.
+import { bonoCobertura, descubrir, textoCubierto, type TipoCobertura } from "./cobertura.js";
 import { alcanceAstral, sinProvocar } from "./subclases_flagelante_base.js";
 import { propiedades } from "./manos.js";
 import { arteDeCombatiente, maestriaDe } from "./estilos_base.js";
@@ -13,7 +14,7 @@ import { reconocer } from "./condiciones.js";
 import { olvidarEstado } from "./estados_base.js";
 import { esSubespecie } from "./subespecies.js";
 
-export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar", "esconderse", "usar_objeto", "apagarse", "otra"] as const;
+export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar", "esconderse", "usar_objeto", "apagarse", "cubrirse", "otra"] as const;
 export type AccionCombate = (typeof ACCIONES)[number];
 
 const ALCANCE = 2; // metros: el cuerpo a cuerpo normal llega a 1,5 m
@@ -59,6 +60,15 @@ export interface DatosAccionCombate {
   /** preparar: «cuando…»; otras: descripción. */
   disparador?: string;
   detalle?: string;
+  cobertura?: TipoCobertura | "ninguna";
+}
+
+/** Ponerse a cubierto es parte del movimiento: no gasta acción ni borra lo que ya hizo este turno (esquivar, retirarse, preparar). */
+function cubrirse(partida: Partida, c: Combatiente, d: DatosAccionCombate): string {
+  if (d.cobertura === "ninguna") return descubrir(partida, c.nombre) ? `${c.nombre} deja la cobertura.` : `${c.nombre} no estaba a cubierto.`;
+  const t = turnoDe(partida, c.nombre), tipo = d.cobertura ?? "media", tras = d.detalle?.trim().replace(/^(?:tras|detr[aá]s de)\s+/i, "").slice(0, 60);
+  t.cubierto = { tipo, ...(tras ? { tras } : {}), ronda: partida.combate!.ronda };
+  return `${c.nombre} se pone ${textoCubierto(t.cubierto)}: ${tipo === "total" ? "a distancia no se le puede apuntar (al atacar se asoma y baja a tres cuartos)" : `+${bonoCobertura(tipo)} a la CA contra ataques a distancia y en salvaciones de DES`}. No gasta acción y dura hasta que se mueva; a quien esté pegado a él no lo para.`;
 }
 
 export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
@@ -67,6 +77,7 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
   const motivo = puedeActuar(c);
   if (motivo) throw new Error(motivo + ".");
   if (partida.combate?.ronda === 1 && partida.combate.sorprendidos?.some((x) => igual(x, c.nombre))) throw new Error(`${c.nombre} está sorprendido: no puede actuar ni reaccionar en el primer asalto.`);
+  if (d.accion === "cubrirse") return cubrirse(partida, c, d);
   const t = turnoDe(partida, c.nombre);
   // Empieza su turno: lo que hizo en el turno anterior caduca.
   if (t.adicional !== "esquivar") t.esquiva = false; // la esquiva del Degollador (acción adicional) no se pierde por otra acción

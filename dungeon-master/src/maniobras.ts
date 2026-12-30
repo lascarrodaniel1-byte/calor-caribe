@@ -1,6 +1,7 @@
 // Agarrar, empujar y escapar (reglas básicas de D&D 5e), y cobertura. Agarrar y empujar sustituyen un ataque: es una
 // prueba enfrentada de Atletismo (FUE) del atacante contra Atletismo (FUE) o Acrobacias (DES) del objetivo, lo mejor de los dos.
 // Un empate deja las cosas como estaban. El objetivo no puede ser más de un tamaño mayor que el atacante.
+import { descubrir } from "./cobertura.js";
 import { conPluma } from "./hechizos_base.js";
 import { restarPV } from "./segador_base.js";
 import { tiene } from "./dotes_base.js";
@@ -173,6 +174,7 @@ export function maniobra(partida: Partida, d: DatosManiobra): string {
         else partes.push(`${ob.nombre} se estrella contra ${otro.nombre}:`, caida(partida, { quien: otro.nombre, metros: 3 }));
       }
     } else {
+      descubrir(partida, ob.nombre); // sale despedido de donde se cubría
       partes.push(caida(partida, { quien: ob.nombre, metros: 6 }));
       if (partida.plano && Object.keys(partida.plano.puntos).some((k) => igual(k, ob.nombre)) && Object.keys(partida.plano.puntos).some((k) => igual(k, at.nombre))) {
         try { partes.push(actualizarPlano(partida, { mover: [{ nombre: ob.nombre, de: at.nombre, metros: 3 }] }).split("\n")[0]); } catch { /* sin plano utilizable */ }
@@ -194,6 +196,7 @@ export function maniobra(partida: Partida, d: DatosManiobra): string {
     const r = aplicarCondicion(partida, { objetivo: ob.nombre, accion: "aplicar", condicion: "derribado" });
     return `${cabecera} → ¡LO DERRIBA! ${r.split("\n")[0]}`;
   }
+  descubrir(partida, ob.nombre); // apartado de donde se cubría
   let plano = "";
   if (partida.plano && Object.keys(partida.plano.puntos).some((k) => igual(k, ob.nombre)) && Object.keys(partida.plano.puntos).some((k) => igual(k, at.nombre))) {
     try { plano = "\n" + actualizarPlano(partida, { mover: [{ nombre: ob.nombre, de: at.nombre, metros: 1.5 }] }).split("\n")[0]; } catch { /* sin plano utilizable */ }
@@ -242,4 +245,4 @@ export function caida(partida: Partida, d: { quien: string; metros: number; blan
 export const REGLAS_MANIOBRAS = `## Agarrar, empujar, escapar y cobertura
 - Agarrar o empujar sustituye a un ataque y usa la herramienta maniobra: prueba enfrentada de Atletismo del atacante contra Atletismo o Acrobacias del objetivo (la mejor). Si gana, agarrar deja al objetivo agarrado (velocidad 0) y empujar lo derriba o lo aparta 1,5 m. No vale contra un objetivo más de un tamaño mayor. Empate: sigue igual. El agarrado se zafa con maniobra {tipo: escapar} (su acción).
 - Caídas y colgarse: quien cae usa la herramienta caida (1d6 por cada 3 m, derriba y puede herir). Quien se agarra a un borde o cornisa mantiene el agarre con Atletismo (FUE) CD 10 + 2 cada 3 m de altura; si falla, cae. Los compañeros pueden agarrarlo con maniobra (agarrar) si lo alcanzan.
-- Cobertura: pásala en atacar (cobertura): media da +2 a la CA y a las salvaciones de DES, tres cuartos +5; la cobertura total impide apuntar al objetivo. Para una salvación de DES a cubierto usa el parámetro cobertura de prueba.`;
+- Cobertura: ponerse a cubierto es accion_combate cubrirse y dura hasta que se mueva: media +2 a la CA (a distancia) y a las salvaciones de DES, tres cuartos +5, total: no se le apunta. En otro caso: cobertura en atacar o prueba.`;

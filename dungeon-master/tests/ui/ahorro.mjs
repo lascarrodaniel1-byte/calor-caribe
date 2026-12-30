@@ -151,6 +151,10 @@ r = await turno({ base: pelea.p, accion: `Ataco a ${pelea.e1} con la espada`, de
 const sinHacer = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).filter((x) => x.startsWith("⏸️"));
 t(sinHacer.length === 1 && sinHacer[0].includes(pelea.pj), "si el DM no llega a tirar el golpe declarado, la mesa ve el aviso", sinHacer.join(" | "));
 
+r = await turno({ base: pelea.p, accion: `Ataco a ${pelea.e1} con la espada y me pongo a cubierto tras la columna`, decisiones: [J([suyo, ["atacar", { ...deEnemigo[1], a_distancia: true, cobertura: undefined }]])] });
+const cubre = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).join("\n");
+t(/🛡 Aldo se pone a cubierto tras la columna/.test(cubre), "«me pongo a cubierto» queda anotado aunque el DM no lo pida, y la mesa lo ve", cubre);
+
 await b.close();
 console.log("errores de página:", erroresPagina);
 process.exit(fallos || erroresPagina ? 1 : 0);

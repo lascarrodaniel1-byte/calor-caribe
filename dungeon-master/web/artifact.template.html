@@ -825,7 +825,7 @@
       <summary>Combate</summary>
       <div>
         <ul>
-          <li><strong>En tu turno</strong> te mueves, haces una acción (atacar, esquivar, correr, retirarte, ayudar a un aliado, prepararte, esconderte, usar un objeto) y, una vez por asalto, puedes reaccionar. Dilo claro: «esquivo», «me retiro hacia el norte», «ayudo a Brenna a atacar al bandido».</li>
+          <li><strong>En tu turno</strong> te mueves, haces una acción (atacar, esquivar, correr, retirarte, ayudar a un aliado, prepararte, esconderte, usar un objeto) (ponerte a cubierto es parte del movimiento) y, una vez por asalto, puedes reaccionar. Dilo claro: «esquivo», «me retiro hacia el norte», «ayudo a Brenna a atacar al bandido».</li>
           <li><strong>Esquivar</strong> hace más difícil que te golpeen; <strong>retirarte</strong> evita que el enemigo te ataque de oportunidad al alejarte; <strong>ayudar</strong> da ventaja al próximo ataque de un aliado.</li>
           <li><strong>Agarrar, empujar y cobertura:</strong> puedes intentar agarrar, derribar o apartar a un enemigo en lugar de un ataque (tu Atletismo contra su Atletismo o Acrobacias). A cubierto ganas +2 o +5 de defensa, según cuánto te tape.</li>
           <li><strong>Condiciones</strong> como cegado, asustado, envenenado, derribado o paralizado tienen efectos reales: desventajas, ventajas para los enemigos o perder el turno. En tu ficha verás lo que significan.</li>
@@ -2125,7 +2125,7 @@
       (correccion
         ? textoCorreccionDM(correccion)
         : "") +
-      `# ACCIONES NUEVAS\n${[textoAcciones(acciones), V.secuencia.avisoAparte(acciones)].filter(Boolean).join("\n\n")}`;
+      `# ACCIONES NUEVAS\n${[textoAcciones(acciones), V.secuencia.avisoAparte(acciones), partida ? V.ahorro.textoCubrirse(partida, acciones) : ""].filter(Boolean).join("\n\n")}`;
     // Los mensajes del DM llevan SOLO su narración; los resultados del motor van aparte, en un mensaje del programa (ver armarHistorial).
     const msgs = V.secuencia.armarHistorial(turnos, { compactadoHasta, instrucciones: instrucciones(), textoAcciones, final });
     // Desglose del tamaño de la entrada (solo medición): reglas, catálogo, estado, historial, crónica+diario+anales y acciones del turno (con lo demás del último mensaje).
@@ -2167,7 +2167,7 @@
       if (viajeCorregido) pedidas = pedidas.filter((a) => a.accion !== "viajar" && a.accion !== "ubicacion");
       const corregidas = A.corregirViaje(copia, esc, pedidas, acciones);
       if (corregidas) viajeCorregido = true;
-      const lista = A.esquivaATiempo(copia, acciones, corregidas ?? pedidas, resueltos);
+      const lista = A.cubrirseATiempo(copia, acciones, A.esquivaATiempo(copia, acciones, corregidas ?? pedidas, resueltos), resueltos);
       const sinViajar = A.faltaViajar(copia, lista, resueltos);
       const vale = lista.filter((a) => !(sinViajar && (a.accion === "ubicacion" || a.accion === "tiempo")));
       // Una reacción que es un ataque (de oportunidad, contragolpe…) se tira en su momento: se para el lote, se resuelve y se sigue.
@@ -2239,6 +2239,9 @@
       if (!pedidas.length) break;
       await ejecutarPedidas(pedidas);
     }
+    // Se puso a cubierto y el DM no pidió nada: que conste igual.
+    const cubren = A.cubrirseATiempo(copia, acciones, [], resueltos);
+    if (cubren.length) await ejecutarPedidas(cubren);
     // 2. NARRAR (con una vuelta más si le falta una tirada o un recuerdo)
     const fallidos = [];
     for (let vuelta = 0; ; vuelta++) {

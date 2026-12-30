@@ -1,3 +1,4 @@
+import { coberturaDicha } from "./cobertura.js";
 import type { Personaje } from "./estado.js";
 import { valor } from "./reglas.js";
 import { kmEntre, rumboEntre, travesia } from "./mapa.js";
@@ -913,7 +914,7 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     if (x.pv <= 0 || x.condiciones.includes("muerto") || efectos(x.condiciones).incapacitado) continue;
     const dicho = dichoDe(x, acciones);
     if (!dicho) continue;
-    const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion);
+    const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion && !(r.accion === "accion_combate" && (r.datos as { accion?: string }).accion === "cubrirse")); // cubrirse es moverse: no ocupa el sitio del golpe
     const armas = suyas.filter((r) => r.accion === "atacar").map((r) => { const d = r.datos as { arma?: string; ataque?: string }; return norm(`${d.arma ?? ""} ${d.ataque ?? ""}`); });
     const natural = (a: string) => /mordisco|cola/.test(a);
     const que: string[] = [];
@@ -979,6 +980,35 @@ export function esquivaATiempo(p: Partida, acciones: AccionEscrita[], pedidas: A
   }
   return out;
 }
+const esCubrirse = (a: { accion: string; datos?: unknown }, pj: string) => a.accion === "accion_combate" && /cub/i.test(String((a.datos as { accion?: unknown })?.accion ?? "")) && esDe(a.datos, pj);
+/** Quién ha escrito que se pone a cubierto y tras qué. */
+export function coberturasDichas(p: Partida, acciones: AccionEscrita[]): { pj: string; tipo: string; tras?: string }[] {
+  if (!p.combate) return [];
+  return Object.values(p.personajes ?? {}).flatMap((x) => {
+    if (x.pv <= 0 || efectos(x.condiciones).incapacitado || (p.combate!.ronda === 1 && p.combate!.sorprendidos?.some((n) => norm(n) === norm(x.nombre)))) return [];
+    const c = coberturaDicha(dichoDe(x, acciones));
+    return c ? [{ pj: x.nombre, ...c }] : [];
+  });
+}
+/** El jugador se pone a cubierto y nadie lo pidió: se añade tras lo último que hace él en el asalto y antes de que le respondan. Si el DM ya decidió sobre su cobertura (aunque sea que no hay), manda. */
+export function cubrirseATiempo(p: Partida, acciones: AccionEscrita[], pedidas: AccionPedida[], resueltos: Resuelto[] = []): AccionPedida[] {
+  let out = pedidas;
+  for (const c of coberturasDichas(p, acciones)) {
+    if ([...out, ...resueltos].some((a) => esCubrirse(a, c.pj))) continue;
+    const cierre = out.findIndex((a) => a.accion === "siguiente_asalto"), tope = cierre < 0 ? out.length : cierre;
+    const suya = (a: AccionPedida) => esDe(a.datos, c.pj) || (a.accion === "plano" && Array.isArray(a.datos?.mover) && (a.datos.mover as unknown[]).some((m) => esDe(m, c.pj)));
+    let i = -1;
+    for (let k = 0; k < tope; k++) if (suya(out[k]!) && !(out[k]!.datos as { reaccion?: boolean }).reaccion) i = k;
+    if (i < 0) { const ajena = out.findIndex((a, k) => k < tope && a.accion === "atacar"); i = (ajena < 0 ? tope : ajena) - 1; }
+    out = [...out.slice(0, i + 1), { accion: "accion_combate", datos: { quien: c.pj, accion: "cubrirse", cobertura: c.tipo, ...(c.tras ? { detalle: c.tras } : {}) } }, ...out.slice(i + 1)];
+  }
+  return out;
+}
+/** Para el modo normal, donde el DM llama a las herramientas él mismo. */
+export const textoCubrirse = (p: Partida, acciones: AccionEscrita[]): string => {
+  const l = coberturasDichas(p, acciones);
+  return l.length ? `# SE PONEN A CUBIERTO\n${l.map((c) => `- ${c.pj}${c.tras ? ` (${c.tras})` : ""}: accion_combate cubrirse, tras lo que haga en su turno y antes de que le ataquen, con la cobertura que de verdad haya.`).join("\n")}` : "";
+};
 export const textoSinTirar = (f: GolpeSinTirar[]): string =>
   `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
 // ---------------------------------------------------------------- reacciones que son un ataque

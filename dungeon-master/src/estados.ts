@@ -1,6 +1,7 @@
 // Estados por tipo de daño (docs/DANOS.md, «Estados por tipo de daño»; BALANCE §18): un golpe elemental que causa daño FINAL > 0 puede dejar un estado
 // (fuego → quemado, eléctrico → paralizado…), con SALVACIÓN contra una CD fija derivada del atacante. Todo el mapa es PROPUESTA A CONFIRMAR.
 // Usa el catálogo de condiciones (condiciones.ts): no inventa efectos que el motor no sepa aplicar.
+import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { restarPV } from "./segador_base.js";
 import { esHemorragia, sangra, sangrar } from "./heridas.js";
 import { describir, tirar } from "./dados.js";
@@ -100,17 +101,17 @@ export const perfilDe = (partida: Partida, c: Combatiente): PerfilDano => (c.tip
 const vivo = (c: Combatiente): boolean => (c.tipo === "pj" ? c.p.pv > 0 && !c.p.condiciones.includes("muerto") : c.tipo === "criatura" ? c.j.pv > 0 : c.n.pv === undefined || c.n.pv > 0);
 
 /** Salvación del estado. `motivo`: por qué hay ventaja (resiste el tipo…); `contra`: contra qué es (miedo, veneno, hechizo…) para las ventajas raciales. El texto dice siempre de dónde viene la ventaja. */
-export function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string; contra?: string } = {}): { exito: boolean; margen: number; texto: string } {
+export function salvar(c: Combatiente, atr: Atributo, cd: number, o: { motivo?: string; contra?: string; extra?: number } = {}): { exito: boolean; margen: number; texto: string } {
   if (c.tipo === "pj") {
     const racial = ventajaRacial(c.p, o.contra);
     const cauterio = c.p.clase === "Barbero-Cirujano" && /quemad|envenenad/i.test(o.contra ?? ""); // Cauterio y quemaduras (BALANCE §25.4): ventaja y +2 contra quemado y envenenado
-    const s = salvacion(c.p, atr, cd, { ventaja: !!o.motivo || cauterio, contra: o.contra, ...(cauterio ? { extra: BONO_CAUTERIO } : {}) });
+    const s = salvacion(c.p, atr, cd, { ventaja: !!o.motivo || cauterio, contra: o.contra, extra: (o.extra ?? 0) + (cauterio ? BONO_CAUTERIO : 0) });
     const razon = o.motivo ?? racial ?? (cauterio ? `Cauterio y quemaduras, +${BONO_CAUTERIO}` : undefined);
     const texto = razon ? s.texto.replace(/\(ventaja(?:: [^)]*)?\)/, `(ventaja: ${razon})`) : s.texto;
     return { exito: s.exito, margen: s.margen, texto };
   }
   const ventaja = !!o.motivo;
-  const m = c.tipo === "criatura" ? modTexto(c.j.definicion.atributos, atr) : atr === "des" && c.n.des ? mod(c.n.des) : atr === "sab" && c.n.sab ? mod(c.n.sab) : 0;
+  const m = (o.extra ?? 0) + (c.tipo === "criatura" ? modTexto(c.j.definicion.atributos, atr) : atr === "des" && c.n.des ? mod(c.n.des) : atr === "sab" && c.n.sab ? mod(c.n.sab) : 0);
   const t = tirar(`1d20${signo(m)}`, ventaja ? "ventaja" : "normal");
   const exito = t.total >= cd;
   return { exito, margen: t.total - cd, texto: `salvación de ${atr.toUpperCase()} ${describir(t)}${ventaja ? ` (ventaja: ${o.motivo})` : ""} vs CD ${cd} → ${exito ? "éxito" : "fallo"}` };
@@ -310,7 +311,7 @@ export function alientoDeAcido(partida: Partida, p: Personaje, objetivos: string
   const log: string[] = [`🧪 Aliento de ácido de ${p.nombre}: línea de ${largo} m (salvación de DES, CD ${cd}). Daño: ${describir(t)} de ácido.`];
   for (const c of blancos) {
     const esquiva = !!partida.combate && !!turnoDe(partida, c.nombre).esquiva;
-    const s = salvar(c, "des", cd, { motivo: esquiva ? "esquiva" : undefined, contra: "aliento de ácido" });
+    const s = salvar(c, "des", cd, { motivo: esquiva ? "esquiva" : undefined, contra: "aliento de ácido", extra: bonoCobertura(coberturaFrente(partida, c.nombre, p.nombre)) });
     const falla = !s.exito;
     log.push(`· ${c.nombre}: ${s.texto}${falla ? "" : " (mitad de daño)"}`);
     let final = 0;
