@@ -155,6 +155,12 @@ r = await turno({ base: pelea.p, accion: `Ataco a ${pelea.e1} con la espada y me
 const cubre = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).join("\n");
 t(/🛡 Aldo se pone a cubierto tras la columna/.test(cubre), "«me pongo a cubierto» queda anotado aunque el DM no lo pida, y la mesa lo ve", cubre);
 
+const pareja = JSON.parse(JSON.stringify(pelea.p)), dos = Object.values(pareja.personajes).find((x) => x.nombre !== pelea.pj);
+Object.assign(dos, { pv: 80, pv_max: 80, condiciones: [] }); pareja.personajes[pelea.pj].manos = { principal: pelea.arma, secundaria: "Escudo" };
+r = await turno({ base: pareja, accion: `Ataco a ${pelea.e1} con la espada y cubro a ${dos.nombre} con el escudo`, decisiones: [J([suyo, ["atacar", { atacante: pelea.e2, objetivo: dos.nombre, dano: "1d4" }]])] });
+const escudo = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).join("\n");
+t(/cruza el escudo para cubrir a/.test(escudo) && /desventaja/.test(escudo), "«cubro a … con el escudo» da desventaja al golpe contra el compañero", escudo);
+
 await b.close();
 console.log("errores de página:", erroresPagina);
 process.exit(fallos || erroresPagina ? 1 : 0);

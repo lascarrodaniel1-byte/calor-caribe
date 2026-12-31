@@ -26,7 +26,7 @@ const mesa = (nivel = 1, version = 4, criaturas = ["Lobo A", "Lobo B"], plantill
 const golpe = { atacante: "Rosa", arma: "Shotel", dano: "1d6+3" }, muerde = { atacante: "Lobo A", objetivo: "Rosa", dano: "1d6" };
 const hasta = (f: () => string, re: RegExp, n = 60) => { for (let i = 0; i < n; i++) { const x = f(); if (re.test(x)) return x; } return ""; };
 
-t(nuevaPartida().reglas_clases === 4, "las partidas nuevas lo traen");
+t(nuevaPartida().reglas_clases === 5, "las partidas nuevas lo traen");
 t([1, 8, 9, 20].map((nivel) => usosMarca({ clase: C, nivel, reglas_clases: 4 })).join() === "1,1,2,2" && usosMarca({ clase: C, nivel: 9, reglas_clases: 3 }) === 0, "usos de la Marca");
 
 { const { p, a, ej, marcar } = mesa();

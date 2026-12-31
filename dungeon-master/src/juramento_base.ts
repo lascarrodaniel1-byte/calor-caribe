@@ -25,6 +25,13 @@ export const VOTOS: Voto[] = [
   { id: "merced", nombre: "Merced", promesa: "No mata a quien se rinde ni ataca al que no puede defenderse", ventaja: "ventaja en las pruebas de Persuasión con enemigos vencidos" },
 ];
 
+/** Aura de coraje (partidas nuevas, `reglas_clases` 5): sustituye a la ventaja del voto de Lealtad. */
+export const METROS_AURA = 3;
+const AURA = `aura de coraje: ni él ni los suyos a ${METROS_AURA} m pueden quedar asustados mientras esté en pie (la aplica el programa)`;
+const conAura = (p: Pick<Personaje, "reglas_clases">) => (p.reglas_clases ?? 0) >= 5;
+export const tieneAura = (p: Personaje) => conAura(p) && esCaballero(p) && p.nivel >= nvl(3) && juramentoActivo(p) && p.juramento!.votos.includes("lealtad");
+const ventajaDe = (id: string, p: Personaje) => (id === "lealtad" && conAura(p) ? AURA : VOTOS.find((v) => v.id === id)?.ventaja);
+
 export interface Juramento {
   dios: string;
   /** Ids de los votos jurados (1-5). */
@@ -57,6 +64,6 @@ export function textoJuramento(p: Personaje): string {
   const votos = j.votos.map((id) => VOTOS.find((v) => v.id === id)?.nombre ?? id).join(", ");
   if (j.perdido) return `  ✝ JURAMENTO PERDIDO para siempre (votos: ${votos}): ya no puede usar magia divina`;
   if (j.roto) return `  ⛓ JURAMENTO ROTO (${j.roto.voto}): sus poderes callan hasta que expíe. ${j.roto.consecuencia}`;
-  const perks = p.nivel >= nvl(3) ? ` · ventajas: ${j.votos.map((id) => `${VOTOS.find((v) => v.id === id)?.nombre}: ${VOTOS.find((v) => v.id === id)?.ventaja}`).join("; ")}` : "";
+  const perks = p.nivel >= nvl(3) ? ` · ventajas: ${j.votos.map((id) => `${VOTOS.find((v) => v.id === id)?.nombre}: ${ventajaDe(id, p)}`).join("; ")}` : "";
   return `  ☀ Juramento a ${j.dios}: ${votos} (intensidad ${j.votos.length}/${MAX_VOTOS}) · reserva de imposición de manos ${j.reserva}/${reservaMax(p)} PV${perks}`;
 }

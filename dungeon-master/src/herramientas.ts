@@ -1,5 +1,6 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { revisarAura } from "./aura.js";
 import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
 import { arteDelNegador, esLavar, lavarSangre, revisarNegados, tomarSangre } from "./negador.js";
@@ -1493,6 +1494,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     const venc = delta > 0 ? caducarEstadosFuera(partida, delta) : [];
     if (venc.length) { r.contenido += `\n${venc.join("\n")}`; r.aviso = [r.aviso, ...venc].filter(Boolean).join("\n"); }
   }
+  if (!r.error) { const aura = revisarAura(partida); if (aura.length) { r.contenido += `\n${aura.join("\n")}`; r.aviso = [r.aviso, ...aura].filter(Boolean).join("\n"); } }
   if (!r.error) actualizarCodice(partida, enEscena); // el bestiario del grupo aprende de lo que ve y derrota
   if (!r.error) for (const [n, a] of Object.entries(antes)) { const p = partida.personajes[n]; if (p && !a.muerto && p.condiciones.includes("muerto")) anotarSuceso(partida, `☠ ${n} muere`); }
   if (r.error || nombre === "salvacion_muerte") return r;

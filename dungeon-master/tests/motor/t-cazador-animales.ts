@@ -9,5 +9,5 @@ for (const [v, clase, si] of [[2, "Cazador de Brujas", true], [1, "Cazador de Br
   const r = String(ejecutar("prueba", { quien: "Hal", habilidad: "trato_con_animales", cd: 10, motivo: "calmar a un perro" } as never, p).contenido);
   t(/competencia \+2/.test(r) === si, `${clase}, versión ${v}: ${si ? "competente" : "sin competencia"}`, r);
 }
-t(nuevaPartida().reglas_clases === 4, "la partida nueva trae la versión 4");
+t(nuevaPartida().reglas_clases === 5, "la partida nueva trae la versión 5");
 console.log(`${ok} ok, ${mal} fallas`); if (mal) process.exit(1);
