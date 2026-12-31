@@ -490,9 +490,14 @@ function sinSolapar(m: EstadoMapa, p: { x: number; y: number }, dir: Direccion, 
 /** «Barca sin farol en el canal, saliendo de la bajada de…»: el nombre es lo de antes de la coma; el resto, descripción. */
 const NOMBRE_LARGO = 60;
 function acortarNombre(nombre: string): string {
-  const corto = nombre.length > NOMBRE_LARGO ? nombre.split(/\s*[,;(]/)[0].trim() : "";
-  return corto.length >= 8 ? corto : nombre;
+  if (nombre.length <= NOMBRE_LARGO) return nombre;
+  // «En su tonel, dentro del bote atracado junto al muelle…»: el tonel es donde va metido alguien, no el sitio; vale el trozo siguiente.
+  const trozos = nombre.split(/\s*[,;(]\s*/).map((x) => x.replace(/\)$/, "").trim()), sitio = trozos.find((x) => x.length >= 8 && !METIDO_EN.test(x));
+  if (!sitio) return nombre;
+  const limpio = sitio.replace(/^(?:en|dentro de|a bordo de)(?:l| el| la| los| las| un| una)?\s+/i, "");
+  return limpio.charAt(0).toUpperCase() + limpio.slice(1);
 }
+const METIDO_EN = /^(?:en|dentro de|metid[oa]s? en|escondid[oa]s? en)\s*(?:l|su|sus|el|los|la|las|un|una|unos|unas)?\s+(?:tonel|barril|saco|caja|caj[oó]n|cofre|ba[uú]l|manta|cama|catre)(?:e?s)?\b/i;
 
 export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nuevo: boolean; movido?: string } {
   // Un lugar fijo se busca solo por su nombre exacto: «Entrada de Karak-Dûm» no es «Karak-Dûm» ni «Puerto de Aldenmar» es «Aldenmar».

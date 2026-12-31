@@ -282,6 +282,25 @@ export function sustento(partida: Partida, d: DatosSustento): string {
   return `${textoReloj(partida.reloj)}\n${lineas.join("\n")}`;
 }
 
+/**
+ * «Pasamos el tiempo hasta el puerto, comemos y bebemos»: el DM anota la comida y luego avanza seis horas, y las barras acababan más llenas que antes
+ * (pasó en partida real). Lo que se come y se bebe en el mismo turno que un rato largo (de 1 h a un día) cuenta al final de ese rato.
+ */
+export function comidaDelRato(partida: Partida, relojAntes: number | undefined, llamadas: string[]): string[] {
+  const ahora = partida.reloj?.segundos;
+  if (ahora === undefined || relojAntes === undefined || !llamadas.includes("sustento")) return [];
+  const rato = (t: number) => t >= relojAntes && ahora - t >= 3600 && ahora - t <= DIA;
+  const out: string[] = [];
+  for (const p of vivos(partida)) {
+    const s = p.sustento, hechos: string[] = [];
+    if (!s) continue;
+    if (rato(s.comida)) { s.comida = ahora; s.hambre = 0; s.extraHambre = 0; p.condiciones = p.condiciones.filter((c) => !ESTADOS_HAMBRE.test(c)); hechos.push("comido"); }
+    if (rato(s.agua)) { s.agua = ahora; s.sed = 0; s.seco = 0; s.extraSed = 0; p.condiciones = p.condiciones.filter((c) => !ESTADOS_SED.test(c)); hechos.push("bebido"); }
+    if (hechos.length) out.push(`🍖 ${p.nombre} llega ${hechos.join(" y ")}: su barra vuelve a cero.`);
+  }
+  return out;
+}
+
 /** Con comida y bebida en las últimas 24 h, un descanso largo quita un nivel de agotamiento. */
 export function recuperarAgotamiento(partida: Partida, p: Personaje): string {
   const s = p.sustento;

@@ -4,6 +4,7 @@ import { nuevaPartida, type Partida } from "../../src/estado.js";
 import { hechosDelMotor, MAX_DIARIO, recortarSituacion } from "../../src/memoria.js";
 import { dejarAtras } from "../../src/narrativa.js";
 import { pistasDeRepaso, sinDoblarSustento } from "../../src/repaso.js";
+import { comidaDelRato, sustentoVisible } from "../../src/sustento.js";
 import { esAgua } from "../../src/mapa_agua.js";
 import { textoCuradas } from "../../src/pasado.js";
 
@@ -86,6 +87,25 @@ const mesa = () => {
   t(q(["Raciones de viaje (1)", "Daga"])?.quitar_objetos?.join() === "Daga" && !!q(["Odre de agua"], { oro: -2 }), "lo demás sí");
   const d = { nombre: "Aldo", quitar_objetos: ["Raciones de viaje"] };
   t(sinDoblarSustento("modificar_personaje", d, ["prueba"]) === d, "sin sustento en el turno, se quita como siempre");
+}
+// 9. Nombre de un sitio cuando van metidos en algo
+{
+  const p = mesa(), aqui = () => p.mapa.lugares[p.mapa.posicion!];
+  haz(p, "ubicacion", { lugar: "En su tonel, dentro del bote atracado junto al muelle de un puerto desconocido al sur (de madrugada, con lluvia)", tipo: "otro" });
+  t(/^Bote atracado junto al muelle/.test(aqui().nombre) && !aqui().ciudad, "el bote, no «En su tonel»", aqui());
+}
+// 10. Comer y beber en un viaje cuenta al llegar
+{
+  const p = mesa(), a = Object.values(p.personajes)[0]; a.raza = "Tritón de las Mareas"; a.inventario.push("Raciones de viaje (5)", "Odre de agua (2)");
+  haz(p, "tiempo", { fijar: { dia: 1, hora: 12, minuto: 0 } });
+  const comer = () => { for (const accion of ["comer", "beber"]) haz(p, "sustento", { accion, quienes: [a.nombre] }); };
+  const antes = p.reloj!.segundos; comer(); haz(p, "tiempo", { avanzar: { horas: 6 } });
+  t(sustentoVisible(p, a)!.sed.horas >= 11, "sin el arreglo, el tritón llega con más sed", sustentoVisible(p, a));
+  t(comidaDelRato(p, antes, ["prueba"]).length === 0, "sin comer en el turno, nada cambia");
+  t(comidaDelRato(p, antes, ["sustento", "tiempo"]).length === 1 && sustentoVisible(p, a)!.sed.horas === 0 && sustentoVisible(p, a)!.hambre.horas === 0, "las dos barras a cero", sustentoVisible(p, a));
+  t(!a.condiciones.some((c) => /sed|hambre/.test(c)), "y sin «con sed»");
+  comer(); const d2 = p.reloj!.segundos; haz(p, "tiempo", { avanzar: { horas: 72 } });
+  t(comidaDelRato(p, d2, ["sustento"]).length === 0, "una ración no cubre tres días");
 }
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

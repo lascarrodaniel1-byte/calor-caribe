@@ -15,7 +15,7 @@ import { textoTarascaDM } from "./tarasca.js";
 import { textoOlvidos } from "./canto.js";
 import { buscarCriatura, describirEnEscena, estadoTexto, fichaCriatura } from "./bestiario.js";
 import { tiradaPendiente } from "./magia.js";
-import { sustentoVisible, textoSustento } from "./sustento.js";
+import { comidaDelRato, sustentoVisible, textoSustento } from "./sustento.js";
 import { textoTrampas } from "./trampas.js";
 import { textoSal } from "./sal.js";
 import { textoGuaridas } from "./guarida.js";
@@ -312,7 +312,7 @@ export function estadoParaRepaso(p: Partida, foco?: string, sinFicha?: string[],
 export { ahorro, clima, linea, memoria };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
-export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, sinDoblarSustento, relojYaMovido, claveDeTirada, clavePrueba, CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };
+export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, sinDoblarSustento, relojYaMovido, claveDeTirada, clavePrueba, CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, sustentoVisible as sustentoDe, comidaDelRato, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };
 /** ¿Hay artes marciales en juego? Algún personaje con estilo (o Flagelante) o una criatura en escena que los domina. */
 export function hayArtes(p: Partida): boolean {
   return Object.values(p.personajes ?? {}).some((x) => artesDe(x).length > 0) ||

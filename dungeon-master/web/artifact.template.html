@@ -3104,6 +3104,7 @@
       if (copia.trama && (copia.trama.avances ?? 0) === avancesAntes) copia.trama.sin_avance = (copia.trama.sin_avance ?? 0) + 1;
       // El tiempo corre aunque el DM no lo avance (avance automático, antes de guardar el turno): 🕒 «⏱ automático», hambre, sed, enfermedades, estados que caducan…
       // Sin avance si el DM ya movió el reloj, hay combate (en este turno o ya antes) o se están creando personajes; el aviso entra en el mismo guardado atómico del turno.
+      for (const t of V.comidaDelRato(copia, relojAntes, llamadasTurno)) avisos.push({ pos: texto.length, texto: t }); // lo que se come en un viaje cuenta al llegar, no al salir
       for (const t of V.tiempoDeTurno(copia, relojAntes, { enCombate: !!(combateAntes || copia.combate), creando: creandoAntes })) avisos.push({ pos: texto.length, texto: t });
       V.regentes.contarTurno(copia);
       for (const t of V.narrativa.contarTurno(copia) || []) avisos.push({ pos: texto.length, texto: t }); // los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse
