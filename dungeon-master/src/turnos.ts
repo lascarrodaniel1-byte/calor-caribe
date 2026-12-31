@@ -389,15 +389,39 @@ export function combateResuelto(partida: Partida): boolean {
  * (Pasó en una partida real: el DM anunció «abres tú» a quien ganó la iniciativa y la página dio la palabra a otro.)
  * Si quien actuaba ya gastó su ataque al empezarlo, se sigue desde él. Null = no hay a quién dársela (rige la rotación normal).
  */
-export function abrirCombate(js: Jugador[], actual: Jugador, ahora: number, conProgramada: ReadonlySet<string> | undefined, partida: Partida, presentes: string[], controles: Controles = {}): PasoMesa | null {
+export function abrirCombate(js: Jugador[], actual: Jugador, ahora: number, conProgramada: ReadonlySet<string> | undefined, partida: Partida, presentes: string[], controles: Controles = {}, resueltos: HechoTurno[] = []): PasoMesa | null {
   const c = partida.combate;
   const A = c ? ordenDeCombate(partida, presentes, controles, c.ronda) : [];
   if (!c || !hayRivales(A)) return null;
   const suyo = A.find((e) => !!e.jugador && sinTildes(e.jugador) === sinTildes(actual.nombre));
-  if (suyo && (c.turnos?.[suyo.nombre]?.ataques ?? 0) > 0) return pasarPalabra(js, actual, ahora, conProgramada, partida, presentes, controles, suyo.nombre);
+  if (suyo && ((c.turnos?.[suyo.nombre]?.ataques ?? 0) > 0 || lanzoTrasIniciativa(resueltos, suyo.nombre))) return pasarPalabra(js, actual, ahora, conProgramada, partida, presentes, controles, suyo.nombre);
   const primero = A.find((e) => !!e.jugador && !e.tocaAlDM);
   const jugador = primero && js.find((j) => sinTildes(j.nombre) === sinTildes(primero.jugador!));
   return jugador ? { jugador, entrada: primero.nombre, nuevaRonda: false, combate: null } : null;
+}
+
+type HechoTurno = { accion: string; datos?: unknown; error?: boolean };
+/** Abrió la pelea con un conjuro: también gastó su acción. */
+const lanzoTrasIniciativa = (r: HechoTurno[], pj: string) => {
+  const i = r.map((x) => x.accion === "iniciativa" && !x.error).lastIndexOf(true);
+  return i >= 0 && r.slice(i + 1).some((x) => x.accion === "lanzar_hechizo" && !x.error && sinTildes(String((x.datos as { lanzador?: unknown } | undefined)?.lanzador ?? "")) === sinTildes(pj));
+};
+
+/**
+ * Lo que el DM necesita saber cuando la pelea empieza en este turno: deja al día el bloque de turnos (en una partida real decía «da la palabra a
+ * Guarapo» y la página se la daba a Fabian) y devuelve la línea para el resultado de la herramienta.
+ */
+export function anunciarApertura(info: InfoTurno, abre: PasoMesa): string {
+  info.siguiente = abre.jugador.nombre;
+  info.cierraRonda = false;
+  const cb = abre.combate;
+  if (!cb) return `La palabra pasa a ${abre.jugador.nombre} (${abre.entrada}), que abre por iniciativa: termina el relato dándosela.${sinTildes(info.actuante) === sinTildes(abre.jugador.nombre) ? " Si su acción de este mensaje ya es un ataque o un conjuro, resuélvela ahora: ese es su turno del asalto 1 y la palabra pasará al siguiente." : ""}`;
+  info.combate = {
+    asalto: cb.asalto, orden: cb.orden.map(({ nombre, tipo, tocaAlDM }) => ({ nombre, tipo, tocaAlDM })), cierraAsalto: cb.cierraAsalto, entrada: cb.entradaActuante,
+    resolverAntes: cb.resolverAntes.map(({ nombre, tipo, motivo, nuevoAsalto }) => ({ nombre, tipo, ...(motivo ? { motivo } : {}), ...(nuevoAsalto ? { nuevoAsalto } : {}) })),
+  };
+  const faltan = cb.resolverAntes.filter((x) => !x.nuevoAsalto && !x.motivo).map((x) => x.nombre);
+  return `${cb.entradaActuante} ya ha gastado su turno del asalto ${cb.asalto} (esto sustituye a lo dicho antes).${faltan.length ? ` Resuelve ahora el turno de: ${faltan.join(", ")}.` : ""}${cb.cierraAsalto ? ` El programa cierra el asalto ${cb.asalto}: no llames a siguiente_asalto.` : ""} Después la palabra pasa a ${abre.jugador.nombre}${abre.entrada ? ` (${abre.entrada})` : ""}: termina el relato dándosela.`;
 }
 
 export interface PasoMesa {

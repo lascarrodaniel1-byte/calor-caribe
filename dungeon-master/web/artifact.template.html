@@ -2959,9 +2959,14 @@
           if (previaP && !r.error) { const i = avisos.indexOf(previaP.aviso); if (i >= 0) avisos.splice(i, 1); if (r.aviso) r.aviso += " (misma tirada, con la ficha corregida)"; } // en pantalla queda solo la buena
           if (!r.error && V.CORRIGEN_PRUEBA.includes(String(accion))) { for (const x of pruebasHechas.values()) x.vieja = true; for (const k of tiradasHechas.keys()) if (k.startsWith("prueba|")) tiradasHechas.delete(k); }
           // El combate empieza en este turno: se le dice al DM a quién le pasa la palabra la página (quien abre por iniciativa).
-          if (accion === "iniciativa" && !r.error && !combateAntes && actuanteJ && siguienteJ) {
-            const abre = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles);
-            if (abre) r.contenido += `\nLa palabra pasa a ${abre.jugador.nombre} (${abre.entrada}), que abre por iniciativa: termina el relato dándosela.`;
+          // Si quien abre la pelea ya gastó su acción en ella, se le avisa una vez de quién va después y qué turnos faltan.
+          if (!r.error && !combateAntes && copia.combate && actuanteJ && siguienteJ && !infoTurno.creando && (accion === "iniciativa" || (["atacar", "lanzar_hechizo"].includes(String(accion)) && !infoTurno.combate))) {
+            const abre = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles, resueltosTurno);
+            if (abre && (accion === "iniciativa" || abre.combate)) {
+              const linea = T.anunciarApertura(infoTurno, abre);
+              r.contenido += "\n" + linea;
+              resueltosTurno[resueltosTurno.length - 1].resultado = r.contenido;
+            }
           }
           if (accion === "ubicacion" || accion === "tiempo" || accion === "clima") pintarMapa(copia);
           if (accion === "trama") pintarObjetivo(copia);
@@ -3112,8 +3117,11 @@
       }
       // El combate empezó en este turno: abre quien ganó la iniciativa, no el siguiente de la rueda.
       if (!combateAntes && copia.combate && actuanteJ && siguienteJ) {
-        const p3 = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles);
+        const p3 = T.abrirCombate(jugadores, actuanteJ, ahora(), conProgramada(), copia, presentesAhora(actuanteJ.nombre), controles, resueltosTurno);
         if (p3) siguienteJ = { jugador: p3.jugador, nuevaRonda: false, entrada: p3.entrada || "" };
+        // Abrió la pelea con su acción y nadie más va antes de que se cierre la iniciativa: empieza otro asalto (si no, repetía turno con la acción gastada).
+        const cierre = p3?.combate?.cierraAsalto ? V.cerrarAsalto(copia, p3.combate.asalto) : null;
+        if (cierre) for (const x of cierre.avisos) avisos.push({ pos: texto.length, texto: x });
       }
       const { historial, ...sinHistorial } = copia;
       // Mientras el personaje de quien actúa no esté completo (guardado), el turno no pasa: sigue creándolo.

@@ -2,7 +2,7 @@
 // palabra al empezar la pelea, reloj avanzado dos veces y lo que se queda viejo en silencio (viaje, trama, hemorragia). Datos inventados.
 import { ejecutar } from "../../src/herramientas.js";
 import { nuevaPartida, type Partida } from "../../src/estado.js";
-import { abrirCombate, combateResuelto, type Jugador } from "../../src/turnos.js";
+import { abrirCombate, anunciarApertura, bloqueTurnos, combateResuelto, type InfoTurno, type Jugador } from "../../src/turnos.js";
 import { pistasDeRepaso, relojYaMovido } from "../../src/repaso.js";
 import { pistasFuertes } from "../../src/ahorro.js";
 
@@ -88,6 +88,15 @@ const golpe = (hacer: () => Partida, d: object, previo?: (p: Partida) => void) =
   t(abre() === "Ana", "abre quien ganó la iniciativa aunque acabara de actuar", abre());
   (p.combate!.turnos ??= {})["Sil"] = { ataques: 1 };
   t(abre() === "Beto", "si ya gastó su ataque al empezarla, sigue el siguiente", abre());
+  // Emboscada real: abre y golpea quien va primero; los demás, sorprendidos → el asalto se cierra y vuelve a él con la acción nueva.
+  p.combate!.sorprendidos = ["Aldo", R];
+  const info = { actuante: "Ana", orden: ["Ana", "Beto"], ronda: 3, siguiente: "Beto", cierraRonda: false } as InfoTurno;
+  const paso = abrirCombate(js, js[0]!, 1000, undefined, p, ["Ana", "Beto"])!, dicho = anunciarApertura(info, paso);
+  t(paso.jugador.nombre === "Ana" && paso.combate?.cierraAsalto === true, "todos sorprendidos: vuelve a él, pero en otro asalto", paso.combate);
+  t(info.siguiente === "Ana" && /da la palabra a Ana|la palabra a Ana/.test(bloqueTurnos(info)) && !/Resuelve ahora/.test(dicho), "y el DM sabe a quién nombrar", dicho);
+  p.combate!.sorprendidos = []; t(new RegExp(`Resuelve ahora el turno de: ${R}`).test(anunciarApertura(info, abrirCombate(js, js[0]!, 1000, undefined, p, ["Ana", "Beto"])!)), "un enemigo despierto actúa antes de pasar la palabra");
+  p.combate!.turnos!["Sil"] = {}; const conjuro = [{ accion: "iniciativa" }, { accion: "lanzar_hechizo", datos: { lanzador: "Sil" } }];
+  t(abrirCombate(js, js[0]!, 1000, undefined, p, ["Ana", "Beto"], {}, conjuro)?.jugador.nombre === "Beto" && abre() === "Ana", "abrir con un conjuro también gasta el turno");
   delete p.combate; t(abrirCombate(js, js[0]!, 1000, undefined, p, ["Ana", "Beto"]) === null, "sin combate, la rueda normal");
 }
 // 5. Reloj y lo que se queda viejo

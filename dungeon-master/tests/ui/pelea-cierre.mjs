@@ -46,6 +46,23 @@ const doc = (pg, k) => pg.evaluate((k) => window.__store.get(k), k);
     await pg.close();
   }
 }
+// 1b. Emboscada (partida real): quien la abre golpea, gana la iniciativa y los demás están sorprendidos → otro asalto, no el mismo con la acción gastada.
+{
+  let hecho = false;
+  for (let i = 0; i < 25 && !hecho; i++) {
+    const pg = await montar(`V.ejecutar("aparecer_criatura", { nombre: "Ogro", repetir: true }, p);`);
+    await pg.evaluate(() => { window.__accionesDM = [{ accion: "iniciativa", datos: { participantes: ["Aldo", "Bruna", "Ogro"], tactica: { bando: ["Aldo"], emboscada: true, plan: "brillante", alerta: "dormidos" } } }, { accion: "atacar", datos: { atacante: "Aldo", objetivo: "Ogro", dano: "1d4" } }]; window.__textoDM = "Aldo salta sobre el Ogro."; });
+    const u = await jugar(pg, "Ataco al Ogro por sorpresa");
+    const c = (await doc(pg, "mesa/estado")).partida.combate, o = await doc(pg, "mesa/orden");
+    if (c && c.orden[0].nombre === "Aldo" && (u.avisos || []).filter((a) => /(Bruna|Ogro): percepción.*SORPRENDIDO/.test(a.texto) && /Bruna: .*SORPRENDIDO/.test(a.texto) && /Ogro: .*SORPRENDIDO/.test(a.texto)).length) {
+      hecho = true;
+      t(o.turno === "u1" && c.ronda === 2 && !c.turnos?.Aldo?.ataques, "1b. vuelve a él en el asalto 2, con la acción nueva", JSON.stringify([o, c.ronda, c.turnos?.Aldo]));
+      t((u.avisos || []).some((a) => /Asalto 2/.test(a.texto)), "1b. y la mesa ve el cambio de asalto");
+    }
+    await pg.close();
+  }
+  t(hecho, "1b. se llegó a probar");
+}
 // 2. Cae el último rival: el combate se cierra solo y la mesa vuelve a su rueda.
 {
   const pg = await montar(`V.ejecutar("aparecer_criatura", { nombre: "Ogro", repetir: true }, p); V.ejecutar("iniciativa", { participantes: ["Aldo", "Bruna", "Ogro"] }, p); p.combate.orden = ["Aldo", "Ogro", "Bruna"].map((nombre, i) => ({ nombre, total: 30 - i }));`);
