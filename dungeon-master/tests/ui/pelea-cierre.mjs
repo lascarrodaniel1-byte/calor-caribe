@@ -116,6 +116,29 @@ const doc = (pg, k) => pg.evaluate((k) => window.__store.get(k), k);
   t(!!m && m.detalles.some((x) => /Berta/.test(x)) && !JSON.stringify(m).includes("Zutano") && !JSON.stringify(m).includes("Capítulo viejo"), "5. la memoria nueva empieza de cero", JSON.stringify(m)?.slice(0, 200));
   await pg.close();
 }
+// 6. Mientras el cronista funde los capítulos viejos, otro turno relee la memoria guardada: el diario nuevo no se pierde.
+{
+  const pg = await montar("");
+  await pg.evaluate(async () => {
+    const largo = (n) => `Capítulo ${n}. ` + "Pasaron muchas cosas en el camino. ".repeat(50);
+    await window.__db.doc("mesa/memoria").set({ diario: "SITUACIÓN VIEJA", anales: [1, 2, 3, 4, 5].map(largo), detalles: [], compactado_hasta: 1 });
+    for (let i = 0; i < 9; i++) await window.__db.doc("turnos/v" + i).set({ ts: 1000 + i, acciones: [{ nombre: "Ana", texto: "ando" }], texto: "Turno " + i, avisos: [] });
+    window.__responder = async (e) => {
+      if (typeof e !== "string") return undefined;
+      if (/cronista de una partida/.test(e)) { window.__pedidoCronista = e; return { text: "=== CAPÍTULO ===\nAndan.\n=== SITUACIÓN ===\nSITUACIÓN NUEVA\n=== DETALLES ===\n=== OBSOLETOS ===\n", truncated: false }; }
+      if (/^Funde estos capítulos/.test(e)) { window.__fundiendo = true; await new Promise((r) => setTimeout(r, 3500)); return { text: "Todo lo viejo, en breve.", truncated: false }; }
+      return undefined;
+    };
+  });
+  await jugar(pg, "Sigo andando");
+  for (let i = 0; i < 40 && !(await pg.evaluate(() => window.__fundiendo)); i++) await pg.waitForTimeout(100);
+  await pg.evaluate(() => window.__db.doc("mesa/orden").set({ modo: "turnos", turno: "u1", ronda: 2, desde: Date.now() })); await pg.waitForTimeout(300);
+  await jugar(pg, "Miro atrás"); await pg.waitForTimeout(6000);
+  const m = await doc(pg, "mesa/memoria");
+  t(m.diario === "SITUACIÓN NUEVA" && m.compactado_hasta > 1 && m.anales.some((x) => /Todo lo viejo/.test(x)), "6. el diario nuevo se guarda aunque otro turno relea la memoria", JSON.stringify({ d: m.diario, c: m.compactado_hasta, n: m.anales.length }));
+  t(/HECHOS COMPROBADOS/.test(await pg.evaluate(() => window.__pedidoCronista)), "6. y el cronista recibe los hechos del programa");
+  await pg.close();
+}
 await b.close();
 console.log(`errores de página: ${erroresPagina}`);
 console.log(fallos ? `${fallos} fallos` : "todo bien");

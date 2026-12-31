@@ -61,6 +61,8 @@ function masCercana(p: XY, vale: (c: number, f: number, q: XY) => boolean, radio
 const VECINAS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 /** El punto de tierra más cercano que cumpla `y` (misma masa de tierra, dentro de la ciudad…). */
 export const aTierra = (p: XY, y: (q: XY) => boolean = () => true, radio = 260): XY => masCercana(p, (c, f, q) => !agua(c, f) && y(q), radio);
+/** El punto de mar más cercano que cumpla `y`. */
+export const alMar = (p: XY, y: (q: XY) => boolean = () => true, radio = 400): XY => masCercana(p, (c, f, q) => agua(c, f) && y(q), radio);
 /** El punto de la orilla (tierra pegada al agua) más cercano que cumpla `y`. */
 export const aOrilla = (p: XY, y: (q: XY) => boolean = () => true, radio = 260): XY => masCercana(p, (c, f, q) => !agua(c, f) && VECINAS.some(([a, b]) => agua(c + a, f + b)) && y(q), radio);
 

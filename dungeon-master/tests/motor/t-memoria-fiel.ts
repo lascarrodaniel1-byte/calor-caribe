@@ -3,7 +3,8 @@ import { ejecutar, fijarAccionesDelTurno } from "../../src/herramientas.js";
 import { nuevaPartida, type Partida } from "../../src/estado.js";
 import { hechosDelMotor, MAX_DIARIO, recortarSituacion } from "../../src/memoria.js";
 import { dejarAtras } from "../../src/narrativa.js";
-import { pistasDeRepaso } from "../../src/repaso.js";
+import { pistasDeRepaso, sinDoblarSustento } from "../../src/repaso.js";
+import { esAgua } from "../../src/mapa_agua.js";
 import { textoCuradas } from "../../src/pasado.js";
 
 let ok = 0, mal = 0;
@@ -68,6 +69,23 @@ const mesa = () => {
 {
   const p = mesa(), r = (x: string) => pistasDeRepaso(p, { texto: x, llamadas: [], relojAntes: p.reloj!.segundos }).some((y) => /hace pasar tiempo/.test(y));
   t(r("Pasa media hora entre trapos y correas.") && r("Pasan dos horas.") && !r("Quedan dos horas para el ocaso."), "se avisa");
+}
+// 7. En el mar no se está dentro de la ciudad
+{
+  const p = mesa(), aqui = () => p.mapa.lugares[p.mapa.posicion!];
+  haz(p, "ubicacion", { lugar: "Muelle Alto", tipo: "puerto", region: "Aldenmar", dentro: true }); t(aqui().ciudad === "Aldenmar", "el muelle sí");
+  haz(p, "ubicacion", { lugar: "Aguas abiertas frente a Aldenmar", cerca_de: "Muelle Alto", dentro: true, tipo: "otro" });
+  t(!aqui().ciudad && esAgua(aqui().x, aqui().y), "aguas abiertas: fuera y en el agua", aqui());
+  haz(p, "ubicacion", { lugar: "Casco grande fondeado fuera del muelle de un puerto desconocido al sur", cerca_de: "Aguas abiertas frente a Aldenmar", direccion: "S", distancia: "lejos", tipo: "otro" });
+  t(!aqui().ciudad && esAgua(aqui().x, aqui().y), "y el barco fondeado, también", aqui());
+}
+// 8. La comida no se descuenta dos veces
+{
+  const q = (quitar_objetos: string[], mas = {}) => sinDoblarSustento("modificar_personaje", { nombre: "Aldo", quitar_objetos, ...mas }, ["sustento"]) as { quitar_objetos?: string[] } | null;
+  t(q(["Raciones de viaje", "Raciones de viaje"]) === null, "nada que quitar");
+  t(q(["Raciones de viaje (1)", "Daga"])?.quitar_objetos?.join() === "Daga" && !!q(["Odre de agua"], { oro: -2 }), "lo demás sí");
+  const d = { nombre: "Aldo", quitar_objetos: ["Raciones de viaje"] };
+  t(sinDoblarSustento("modificar_personaje", d, ["prueba"]) === d, "sin sustento en el turno, se quita como siempre");
 }
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

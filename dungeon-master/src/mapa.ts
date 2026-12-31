@@ -6,7 +6,7 @@
 // el continente de Velmora (centro-este), el Califato zhalsemenida (suroeste) y las islas de Skandia (noroeste);
 // entre masas solo se va por mar (ver `travesia`).
 import { tirar } from "./dados.js";
-import { aOrilla, aTierra, esAgua, porAgua } from "./mapa_agua.js";
+import { alMar, aOrilla, aTierra, esAgua, porAgua } from "./mapa_agua.js";
 
 export const ANCHO = 1439;
 export const ALTO = 1536;
@@ -273,9 +273,14 @@ const CAMPO = /\b(bosque|cueva|gruta|granja|molino|ermita|aldea|campamento|mina|
 const PORTUARIO = /\b(muelle|muelles|puerto|embarcadero|darsena|lonja|salazon|astillero|atarazanas|atracadero|varadero|playa|cala)\b/;
 const MARINO = /\b(mar|alta mar|isla|islote|arrecife|pecio|bahia|estrecho|canal|naufragio|barco|nave|galera|carraca)\b/;
 const TIPOS_FUERA = new Set<string>(["aldea", "bosque", "cueva", "ruina", "mazmorra", "campamento"]);
+/** En el mar, aunque nombre la ciudad que deja atrás: «Aguas abiertas frente a Aldenmar» no está dentro de Aldenmar (pasó en partida real, y el puerto siguiente se quedó también dentro). */
+const ALTA_MAR = /\b(aguas abiertas|mar abierto|alta mar|mar adentro|en el mar|altura del mar|fondead[oa]s? (frente|fuera|lejos))\b/;
+const PUERTO_AJENO = /\bpuerto (desconocido|sin nombre|extranjero|lejano)\b/;
+const deFuera = (n: string) => ALTA_MAR.test(n) || PUERTO_AJENO.test(n);
 /** Lo que dice el nombre y el tipo de un sitio: dentro de una ciudad, fuera de ella o no se sabe. */
 function situacion(l: { nombre: string; tipo?: string }): "dentro" | "fuera" | "no se sabe" {
   const n = normal(l.nombre), urbano = URBANO.exec(n), fuera = AFUERAS.exec(n);
+  if (deFuera(n)) return "fuera";
   // «Camino al cuartel» es de la ciudad; «Afueras de Aldenmar, junto al mercado de ganado» no: manda la palabra de fuera, salvo un camino que lleva a un sitio urbano.
   if (fuera && !(urbano && /^(camino|sendero|ruta|senda)/.test(fuera[0]))) return "fuera";
   if (urbano) return "dentro";
@@ -285,6 +290,7 @@ function situacion(l: { nombre: string; tipo?: string }): "dentro" | "fuera" | "
 /** Lleva un punto a suelo firme de su misma masa de tierra (los puertos y muelles, a la orilla), sin sacarlo de su ciudad ni meterlo en ella. Lo que está en el mar se queda en el mar. */
 function asentar(m: EstadoMapa, l: { id?: string; nombre: string; tipo?: string; region: string; x: number; y: number }, ciudad?: string): { x: number; y: number } {
   const n = normal(l.nombre), costero = l.tipo === "puerto" || PORTUARIO.test(n), c = CIUDADES.find((x) => x.region === l.region);
+  if (ALTA_MAR.test(n)) return alMar(l, (q) => !CIUDADES.some((x) => enCiudad(x, q)));
   if (!costero && MARINO.test(n)) return { x: l.x, y: l.y };
   const tierra = tierraDeRegion(l.region), urbano = c && ciudad === c.nombre;
   const vale = (q: { x: number; y: number }) => tierraDePunto(q.x, q.y) === tierra && (!c || !ciudad === !enCiudad(c, q) || (!!ciudad && !urbano));
@@ -544,7 +550,7 @@ function colocar(m: EstadoMapa, d: DatosLugar, region: Region, ancla?: Lugar, pr
   const grupo = m.posicion ? m.lugares[m.posicion] : undefined;
   const deLaCiudad = !!c && (region.nombre === c.nombre || ancla?.ciudad === c.nombre || c.alias.some((a) => n.includes(a)));
   // Lo que se dice expreso manda; después, el nombre; y si nada lo aclara, sigue donde está el grupo (o el sitio de referencia), salvo que quede lejos.
-  const dentro = d.dentro ?? (que === "dentro" ? deLaCiudad || !!ancla?.ciudad : que === "fuera" || lejos ? false : ancla ? !!ancla.ciudad : deLaCiudad && (d.direccion || d.distancia ? grupo?.ciudad === c!.nombre || d.distancia === "pegado" : grupo?.ciudad === c!.nombre || !grupo));
+  const dentro = deFuera(n) ? false : d.dentro ?? (que === "dentro" ? deLaCiudad || !!ancla?.ciudad : que === "fuera" || lejos ? false : ancla ? !!ancla.ciudad : deLaCiudad && (d.direccion || d.distancia ? grupo?.ciudad === c!.nombre || d.distancia === "pegado" : grupo?.ciudad === c!.nombre || !grupo));
   if (dentro && c && (!ancla?.ciudad || ancla.ciudad === c.nombre)) {
     const base = ancla?.ciudad === c.nombre && !esLaCiudad(c, ancla.nombre) ? ancla : undefined;
     const k = { pegado: 0.25, cerca: 0.5, lejos: 0.7, muy_lejos: 0.85 }[d.distancia ?? "cerca"];

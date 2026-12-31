@@ -180,6 +180,18 @@ export function rechazoDeRepaso(accion: string, datos: unknown): string | null {
   return `El repaso no tira dados ni resuelve ataques, daño o combate (${accion}${conTipoDano ? " con tipo_dano" : conObjetivos ? " con objetivos" : ""}): lo que pasó ya se resolvió en el turno. Si algo narrado no quedó registrado, anótalo con las herramientas de registro (ficha, lugar, hora, PNJ, trama, notas); si no, responde «ok».`;
 }
 
+const PROVISION = /^(?:x?\d+\s*(?:x\s*)?)?(?:raci[oó]n|raciones|odres?|agua|cantimplora|provisi[oó]n|provisiones)\b/i;
+/** El sustento ya gastó la comida y el agua del turno: el registro no las quita otra vez (pasó en partida real: una comida, tres raciones). Null = no queda nada que registrar. */
+export function sinDoblarSustento(accion: string, datos: unknown, llamadas: string[]): unknown {
+  const d = datos as { quitar_objetos?: unknown } | null;
+  if (accion !== "modificar_personaje" || !llamadas.includes("sustento") || !d || !Array.isArray(d.quitar_objetos)) return datos;
+  const quedan = d.quitar_objetos.filter((x) => !PROVISION.test(String(x).trim()));
+  if (quedan.length === d.quitar_objetos.length) return datos;
+  const { quitar_objetos: _, ...resto } = d as Record<string, unknown>;
+  if (quedan.length) return { ...resto, quitar_objetos: quedan };
+  return Object.keys(resto).some((k) => !["nombre", "motivo"].includes(k)) ? resto : null;
+}
+
 const REPETIBLES = new Set(["tirar_dados", "prueba", "atacar"]);
 const forma = (v: unknown): unknown => typeof v === "string" ? v.trim().toLowerCase().replace(/\s+/g, " ") : Array.isArray(v) ? v.map(forma) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, forma(x)])) : v;
 

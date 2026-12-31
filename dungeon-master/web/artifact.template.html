@@ -2324,7 +2324,12 @@
       // Sin documento, la partida es nueva: lo que esta pestaña recuerde es de la aventura anterior y no debe colarse en ella.
       if (m.exists) aplicarMemoria(m.data());
       else { const e = await db.doc("mesa/estado").get(); aplicarMemoria(e.exists && hayMemoria(e.data()) ? e.data() : {}); }
-      const snap = await db.collection("turnos").where("ts", ">", compactadoHasta).orderBy("ts").get();
+      // Se trabaja sobre una copia: mientras el cronista escribe, otro turno puede releer la memoria guardada y pisar lo que llevamos
+      // (en partida real el diario nuevo se perdía y los turnos quedaban como resumidos: ocho horas de juego sin apuntar).
+      let nuevoDiario = diario, corte = compactadoHasta;
+      const nAnales = anales.slice();
+      let nDetalles = detalles.slice();
+      const snap = await db.collection("turnos").where("ts", ">", corte).orderBy("ts").get();
       const pendientes = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
       if (pendientes.length <= TURNOS_SIN_COMPACTAR) return;
       const lote = pendientes.slice(0, pendientes.length - TURNOS_QUE_QUEDAN);
@@ -2337,29 +2342,31 @@
         `En la SITUACIÓN escribe siempre los seis apartados, cada uno breve. En MISIÓN Y OBJETIVOS, solo lo pendiente (como mucho 6): lo cumplido se quita. Repasa los PNJ uno a uno: si en lo nuevo alguien despertó, habló, recibió algo o se fue, cambia su línea. No escribas PV, CA ni inventario completo: van en la ficha.\n\n` +
         `=== DETALLES ===\nLos detalles menores NUEVOS de estos acontecimientos que un buen narrador no debería olvidar, uno por línea empezando por "- ", como mucho 15 y cada uno corto: nombres de secundarios y animales y cómo son, precios pagados, objetos dados, prestados o perdidos, cicatrices, apodos, frases o gestos memorables, cómo es un lugar, gustos y manías. No repitas los que ya están en la lista de detalles conocidos.\n\n` +
         `=== OBSOLETOS ===\nDe la lista de detalles ya conocidos, los que los nuevos acontecimientos han dejado de ser ciertos, copiados exactamente, uno por línea empezando por "- ". Si no hay ninguno, deja la sección vacía.\n\n` +
-        `## DETALLES YA CONOCIDOS\n${detalles.slice(-60).map((x) => `- ${x}`).join("\n") || "(ninguno)"}\n\n` +
-        `## SITUACIÓN ANTERIOR\n${diario || "(vacía)"}\n\n## NUEVOS ACONTECIMIENTOS\n${lote.map(textoTurno).join("\n\n")}\n\n` +
+        `## DETALLES YA CONOCIDOS\n${nDetalles.slice(-60).map((x) => `- ${x}`).join("\n") || "(ninguno)"}\n\n` +
+        `## SITUACIÓN ANTERIOR\n${nuevoDiario || "(vacía)"}\n\n## NUEVOS ACONTECIMIENTOS\n${lote.map(textoTurno).join("\n\n")}\n\n` +
         (partida ? `## HECHOS COMPROBADOS A DÍA DE HOY (los lleva el programa y mandan sobre todo lo anterior: una herida que aquí no está abierta ya no existe; no la escribas en la situación, y el detalle que la mencione va a OBSOLETOS)\n${V.memoria.hechosDelMotor(partida)}\n\n` : "") +
         `Responde solo con las cuatro secciones, empezando por la línea "=== CAPÍTULO ===".`;
       const res = await sample(prompt, { modelTier: "quick", cache: false });
       const partes = partirSecciones(String(res.text || ""));
       if (!partes.situacion) return;
-      diario = V.memoria.recortarSituacion(partes.situacion);
-      if (partes.capitulo) anales.push(partes.capitulo.slice(0, 1000));
+      nuevoDiario = V.memoria.recortarSituacion(partes.situacion);
+      if (partes.capitulo) nAnales.push(partes.capitulo.slice(0, 1000));
       // Los detalles que dejaron de ser ciertos se quitan antes de añadir los nuevos.
       for (const o of partes.obsoletos.slice(0, 30)) {
         const ol = o.toLowerCase();
-        detalles = detalles.filter((x) => { const xl = x.toLowerCase(); return !(xl === ol || (ol.length > 12 && xl.length > 12 && (xl.includes(ol) || ol.includes(xl)))); });
+        nDetalles = nDetalles.filter((x) => { const xl = x.toLowerCase(); return !(xl === ol || (ol.length > 12 && xl.length > 12 && (xl.includes(ol) || ol.includes(xl)))); });
       }
-      const vistos = new Set(detalles.map((x) => x.toLowerCase()));
-      for (const x of partes.detalles.slice(0, 20)) if (!vistos.has(x.toLowerCase())) { detalles.push(x.slice(0, 180)); vistos.add(x.toLowerCase()); }
-      await fundirAnales();
-      await fundirDetalles();
-      compactadoHasta = lote[lote.length - 1].ts;
+      const vistos = new Set(nDetalles.map((x) => x.toLowerCase()));
+      for (const x of partes.detalles.slice(0, 20)) if (!vistos.has(x.toLowerCase())) { nDetalles.push(x.slice(0, 180)); vistos.add(x.toLowerCase()); }
+      await fundirAnales(nAnales);
+      await fundirDetalles(nDetalles);
+      corte = lote[lote.length - 1].ts;
       // Si mientras tanto se reinició la partida, esta memoria es de la aventura anterior: no se guarda.
       // (Con el estado no basta: la partida nueva puede tener ya el suyo; el turno resumido, en cambio, se borró con la vieja.)
       if (!(await db.doc("turnos/" + lote[lote.length - 1]._id).get().then((x) => x.exists, () => true))) { aplicarMemoria({}); pintarDiario(); return; }
-      await db.doc("mesa/memoria").set({ diario, anales, detalles, compactado_hasta: compactadoHasta }).catch(() => {});
+      const memoriaNueva = { diario: nuevoDiario, anales: nAnales, detalles: nDetalles, compactado_hasta: corte };
+      await db.doc("mesa/memoria").set(memoriaNueva);
+      aplicarMemoria(memoriaNueva);
       pintarDiario();
     } catch {
       // Si falla, se intenta de nuevo tras el próximo turno; no se pierde nada.
@@ -2368,7 +2375,7 @@
 
   // Los detalles se guardan sueltos; si son demasiados, los más viejos se agrupan sin perder nombres ni objetos.
   const LIMITE_DETALLES = 80;       // antes 120: hasta 26.000 caracteres de detalles en una partida larga
-  async function fundirDetalles() {
+  async function fundirDetalles(detalles) {
     if (detalles.length <= LIMITE_DETALLES) return;
     const viejos = detalles.slice(0, 50);
     const res = await sample(
@@ -2380,7 +2387,7 @@
   }
 
   // Los anales solo crecen; cuando pesan demasiado, los capítulos más antiguos se funden en uno.
-  async function fundirAnales() {
+  async function fundirAnales(anales) {
     while (anales.join("").length > LIMITE_ANALES && anales.length > 3) {
       const viejos = anales.slice(0, 4);
       const res = await sample(
@@ -2944,6 +2951,7 @@
           // El repaso solo registra: ni tiradas, ni ataques, ni daño (volvería a tirar lo que el DM ya tiró).
           const noRepaso = enRepaso ? V.rechazoDeRepaso(String(accion), datos) : null;
           if (noRepaso) return { accion, resultado: noRepaso, error: true };
+          if (enRepaso || enRegistro) { datos = V.sinDoblarSustento(String(accion), datos, llamadasTurno); if (!datos) return { accion, resultado: "La comida y el agua ya las descontó sustento en este turno: no se quitan otra vez." }; }
           // La misma tirada idéntica dos veces en un turno (dentro de un lote o en otra vuelta): se devuelve la anterior sin tirar ni avisar.
           if (accion === "reabrir_tiradas") { tiradasHechas.clear(); pruebasHechas.clear(); }
           const claveT = V.claveDeTirada(String(accion), datos, !!copia.combate);
