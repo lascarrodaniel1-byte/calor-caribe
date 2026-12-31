@@ -251,7 +251,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
         `\n${estadoDelAsalto(p)}` +
         (p.combate.avisoAsalto ? `\nAVISO DEL ASALTO (el programa lo avanzó al cerrar la ronda; revisa si alguna condición debe terminar): ${p.combate.avisoAsalto}` : "") +
         (() => {
-          const t = Object.entries(p.combate.turnos ?? {}).map(([k, v]) => [k, [v.reaccion ? "reacción gastada" : "", v.esquiva ? "esquivando" : "", v.retirada ? "retirado" : "", v.corrio ? "corrió" : "", v.cubierto ? textoCubierto(v.cubierto) : "", v.ayuda ? `ayudado por ${v.ayuda.por}` : "", v.preparada ? `acción preparada («${v.preparada.accion}» al ocurrir «${v.preparada.disparador}»)` : ""].filter(Boolean)] as const).filter(([, l]) => l.length);
+          const t = Object.entries(p.combate.turnos ?? {}).map(([k, v]) => [k, [v.reaccion ? "reacción gastada" : "", v.esquiva ? "esquivando" : "", v.retirada ? "retirado" : "", v.corrio ? "corrió" : "", v.cubierto ? textoCubierto(v.cubierto) : "", v.protege && p.combate!.ronda - v.protege.ronda <= 1 ? `cubre con el escudo a ${v.protege.a}` : "", v.ayuda ? `ayudado por ${v.ayuda.por}` : "", v.preparada ? `acción preparada («${v.preparada.accion}» al ocurrir «${v.preparada.disparador}»)` : ""].filter(Boolean)] as const).filter(([, l]) => l.length);
           return t.length ? `\nEste asalto: ${t.map(([k, l]) => `${k} (${l.join(", ")})`).join("; ")}` : "";
         })(),
     );

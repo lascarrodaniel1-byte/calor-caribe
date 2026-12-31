@@ -1,3 +1,4 @@
+import { escudoEnMano, proteccionDicha } from "./proteger.js";
 import { coberturaDicha } from "./cobertura.js";
 import type { Personaje } from "./estado.js";
 import { valor } from "./reglas.js";
@@ -914,7 +915,7 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     if (x.pv <= 0 || x.condiciones.includes("muerto") || efectos(x.condiciones).incapacitado) continue;
     const dicho = dichoDe(x, acciones);
     if (!dicho) continue;
-    const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion && !(r.accion === "accion_combate" && (r.datos as { accion?: string }).accion === "cubrirse")); // cubrirse es moverse: no ocupa el sitio del golpe
+    const suyas = resueltos.filter((r) => !r.error && ATIENDE.has(r.accion) && esDe(r.datos, x.nombre) && !(r.datos as { reaccion?: boolean }).reaccion && !(r.accion === "accion_combate" && /^(cubrirse|proteger)$/.test(String((r.datos as { accion?: string }).accion)))); // no ocupan el sitio del golpe
     const armas = suyas.filter((r) => r.accion === "atacar").map((r) => { const d = r.datos as { arma?: string; ataque?: string }; return norm(`${d.arma ?? ""} ${d.ataque ?? ""}`); });
     const natural = (a: string) => /mordisco|cola/.test(a);
     const que: string[] = [];
@@ -949,6 +950,7 @@ export function avisosSinHacer(p: Partida, acciones: AccionEscrita[], resueltos:
     const motivo = escudo ? "cambiar lo que llevaba en las manos le costó la acción" : fallo ?? (f.yaAtaco ? "ya había gastado su acción de este asalto" : "");
     return `⏸️ ${f.pj}: ${f.que.map((q) => q.split(",")[0]).join(" y ")} no se ha tirado${motivo ? ` (${motivo})` : ""}. Puede hacerlo en su próximo turno${motivo ? "" : ", o pulsad «Corregir al DM»"}.`;
   });
+  for (const c of proteccionesDichas(p, acciones)) if (!escudoEnMano(p.personajes[c.pj]!)) out.push(`⏸️ ${c.pj} no puede cubrir a ${c.a}: hace falta un escudo en la mano.`);
   // Declaró dos golpes con dos armas que no sirven para eso: se le dice, en vez de tirar uno y callar.
   for (const x of p.combate ? Object.values(p.personajes ?? {}) : []) {
     const m = x.manos, dicho = dichoDe(x, acciones);
@@ -1004,10 +1006,41 @@ export function cubrirseATiempo(p: Partida, acciones: AccionEscrita[], pedidas: 
   }
   return out;
 }
+/** A quién dice este personaje que cubre con el escudo (otro PJ en pie o un aliado del combate). */
+function cubreA(p: Partida, x: Personaje, dicho: string): string | null {
+  const otros = [...Object.values(p.personajes ?? {}).filter((o) => o !== x && o.pv > 0 && !o.condiciones.includes("muerto")), ...Object.values(p.combate?.pnj ?? {}).filter((n) => n.aliado)] as { nombre: string; jugador?: string }[];
+  return proteccionDicha(dicho, otros.map((o) => ({ nombre: o.nombre, formas: [...new Set([o.nombre, o.nombre.split(" ")[0]!, o.jugador ?? ""].map(norm).filter((n) => n.length > 2))] })));
+}
+/** Quién ha escrito, en su acción o en su reacción preparada, que cubre a un compañero. */
+export function proteccionesDichas(p: Partida, acciones: AccionEscrita[], escritas: Record<string, string> = {}): { pj: string; a: string }[] {
+  if (!p.combate) return [];
+  return Object.values(p.personajes ?? {}).flatMap((x) => {
+    if (x.pv <= 0 || efectos(x.condiciones).incapacitado || (p.combate!.ronda === 1 && p.combate!.sorprendidos?.some((n) => norm(n) === norm(x.nombre)))) return [];
+    const reaccion = Object.entries(escritas).find(([j]) => x.jugador && norm(j) === norm(x.jugador))?.[1];
+    const a = cubreA(p, x, dichoDe(x, acciones)) ?? (reaccion ? cubreA(p, x, norm(reaccion)) : null);
+    return a ? [{ pj: x.nombre, a }] : [];
+  });
+}
+/** Cubre a un compañero y nadie lo pidió: se añade tras lo suyo y antes del primer ataque contra quien protege. Pasó en partida real: «cubrir a … con el escudo» se quedó en adorno. */
+export function protegerATiempo(p: Partida, acciones: AccionEscrita[], pedidas: AccionPedida[], resueltos: Resuelto[] = [], escritas: Record<string, string> = {}): AccionPedida[] {
+  let out = pedidas;
+  for (const c of proteccionesDichas(p, acciones, escritas)) {
+    const x = p.personajes[c.pj]!, es = (a: { accion: string; datos?: unknown }) => a.accion === "accion_combate" && (a.datos as { accion?: unknown })?.accion === "proteger" && esDe(a.datos, c.pj);
+    if ([...out, ...resueltos].some(es) || p.combate!.turnos?.[c.pj]?.protege?.ronda === p.combate!.ronda) continue;
+    const empuna = out.findIndex((a) => a.accion === "empunar" && esDe(a.datos, c.pj));
+    if (!escudoEnMano(x) && empuna < 0) continue; // sin escudo no hay con qué: lo dice el aviso del final
+    const contra = out.findIndex((a, k) => k > empuna && a.accion === "atacar" && typeof a.datos?.objetivo === "string" && (norm(a.datos.objetivo) === norm(c.a) || norm(c.a).startsWith(norm(a.datos.objetivo).trim() + " ")));
+    const cierre = out.findIndex((a, k) => k > empuna && a.accion === "siguiente_asalto");
+    const i = contra >= 0 && (cierre < 0 || contra < cierre) ? contra : cierre >= 0 ? cierre : out.length;
+    out = [...out.slice(0, i), { accion: "accion_combate", datos: { quien: c.pj, accion: "proteger", objetivo: c.a } }, ...out.slice(i)];
+  }
+  return out;
+}
 /** Para el modo normal, donde el DM llama a las herramientas él mismo. */
 export const textoCubrirse = (p: Partida, acciones: AccionEscrita[]): string => {
-  const l = coberturasDichas(p, acciones);
-  return l.length ? `# SE PONEN A CUBIERTO\n${l.map((c) => `- ${c.pj}${c.tras ? ` (${c.tras})` : ""}: accion_combate cubrirse, tras lo que haga en su turno y antes de que le ataquen, con la cobertura que de verdad haya.`).join("\n")}` : "";
+  const l = coberturasDichas(p, acciones), e = proteccionesDichas(p, acciones);
+  const cubren = e.length ? `# CUBREN A OTRO CON EL ESCUDO\n${e.map((c) => `- ${c.pj} a ${c.a}: accion_combate proteger (objetivo: «${c.a}»), con él a su lado y antes de que ataquen a ${c.a}.`).join("\n")}` : "";
+  return [cubren, l.length ? `# SE PONEN A CUBIERTO\n${l.map((c) => `- ${c.pj}${c.tras ? ` (${c.tras})` : ""}: accion_combate cubrirse, tras lo que haga en su turno y antes de que le ataquen, con la cobertura que de verdad haya.`).join("\n")}` : ""].filter(Boolean).join("\n\n");
 };
 export const textoSinTirar = (f: GolpeSinTirar[]): string =>
   `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
@@ -1053,7 +1086,7 @@ export function reaccionPreparada(p: Partida, a: AccionPedida, escritas: Record<
   const texto = Object.entries(escritas).find(([j]) => norm(j) === norm(x.jugador!))?.[1];
   if (!texto || estadoReaccion(p, x.jugador) !== "libre" || x.pv <= 0) return null;
   const t = norm(texto);
-  if (OTRO_DISPARADOR.test(t)) return null;
+  if (OTRO_DISPARADOR.test(t) || cubreA(p, x, t)) return null; // cubrir a otro lo lleva protegerATiempo
   const si = t.replace(/^\s*si [^,:]*(?:[,:]|$)/, " "); // «si me ataca el ogro, …»: lo que cuenta es lo de después
   const cubre = CUBRE.test(si), devuelve = DEVUELVE.test(si);
   return cubre || devuelve ? { pj: x.nombre, atacante, texto, cubre, devuelve } : null;

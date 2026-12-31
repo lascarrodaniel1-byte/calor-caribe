@@ -1,6 +1,7 @@
 // Acciones de combate (esquivar, correr, retirarse, ayudar, preparar…), reacciones y ataques de oportunidad de las
 // reglas básicas de D&D 5e. El programa lleva quién ha usado su reacción este asalto, quién esquiva o se retiró y quién
 // ayuda a quién, y avisa cuando un movimiento sobre el plano provoca un ataque de oportunidad.
+import { AL_LADO, escudoEnMano, metrosEntre } from "./proteger.js";
 import { bonoCobertura, descubrir, textoCubierto, type TipoCobertura } from "./cobertura.js";
 import { alcanceAstral, sinProvocar } from "./subclases_flagelante_base.js";
 import { propiedades } from "./manos.js";
@@ -14,7 +15,7 @@ import { reconocer } from "./condiciones.js";
 import { olvidarEstado } from "./estados_base.js";
 import { esSubespecie } from "./subespecies.js";
 
-export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar", "esconderse", "usar_objeto", "apagarse", "cubrirse", "otra"] as const;
+export const ACCIONES = ["esquivar", "correr", "retirarse", "ayudar", "preparar", "esconderse", "usar_objeto", "apagarse", "cubrirse", "proteger", "otra"] as const;
 export type AccionCombate = (typeof ACCIONES)[number];
 
 const ALCANCE = 2; // metros: el cuerpo a cuerpo normal llega a 1,5 m
@@ -71,6 +72,17 @@ function cubrirse(partida: Partida, c: Combatiente, d: DatosAccionCombate): stri
   return `${c.nombre} se pone ${textoCubierto(t.cubierto)}: ${tipo === "total" ? "a distancia no se le puede apuntar (al atacar se asoma y baja a tres cuartos)" : `+${bonoCobertura(tipo)} a la CA contra ataques a distancia y en salvaciones de DES`}. No gasta acción y dura hasta que se mueva; a quien esté pegado a él no lo para.`;
 }
 
+/** Cubrir a otro con el escudo: no gasta acción; gastará su reacción cuando ataquen a quien protege. */
+function proteger(partida: Partida, c: Combatiente, d: DatosAccionCombate): string {
+  if (!d.objetivo) throw new Error("proteger: di a quién cubre (objetivo).");
+  const o = localizar(partida, d.objetivo);
+  if (igual(o.nombre, c.nombre)) throw new Error("proteger es para cubrir a otro; para sí mismo, esquivar o cubrirse.");
+  if (c.tipo === "pj" && !escudoEnMano(c.p)) throw new Error(`${c.nombre} no lleva un escudo en la mano: no puede cubrir a ${o.nombre} (empunar, antes).`);
+  const t = turnoDe(partida, c.nombre), lejos = metrosEntre(partida, c.nombre, o.nombre);
+  t.protege = { a: o.nombre, ronda: partida.combate!.ronda };
+  return `${c.nombre} cubre a ${o.nombre} con su escudo hasta su próximo turno: el primer ataque contra ${o.nombre} irá con desventaja y gastará la reacción de ${c.nombre}${t.reaccion ? " (este asalto ya la ha gastado: valdrá desde el siguiente)" : ""}. No gasta acción.${lejos !== null && lejos > AL_LADO ? ` OJO: está a ${String(lejos).replace(".", ",")} m; solo sirve si está a su lado (1,5 m).` : ""}`;
+}
+
 export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
   exigirCombate(partida);
   const c = localizar(partida, d.quien);
@@ -78,6 +90,7 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
   if (motivo) throw new Error(motivo + ".");
   if (partida.combate?.ronda === 1 && partida.combate.sorprendidos?.some((x) => igual(x, c.nombre))) throw new Error(`${c.nombre} está sorprendido: no puede actuar ni reaccionar en el primer asalto.`);
   if (d.accion === "cubrirse") return cubrirse(partida, c, d);
+  if (d.accion === "proteger") return proteger(partida, c, d);
   const t = turnoDe(partida, c.nombre);
   // Empieza su turno: lo que hizo en el turno anterior caduca.
   if (t.adicional !== "esquivar") t.esquiva = false; // la esquiva del Degollador (acción adicional) no se pierde por otra acción
@@ -89,6 +102,7 @@ export function accionCombate(partida: Partida, d: DatosAccionCombate): string {
   if (t.adicional !== "correr") t.corrio = false;
   t.pasoElusivo = false;
   if (d.accion !== "preparar") delete t.preparada;
+  if (t.protege && t.protege.ronda !== partida.combate?.ronda) delete t.protege;
   switch (d.accion) {
     case "esquivar": {
       t.esquiva = true;

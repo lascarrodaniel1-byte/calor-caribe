@@ -47,6 +47,7 @@ export function tolerar(nombre: string, entrada: unknown): unknown {
     const c = cobertura(d.cobertura);
     if (c !== d.cobertura) return tolerar(nombre, { ...d, cobertura: nombre === "prueba" && c === "total" ? "tres_cuartos" : c });
   }
+  if (nombre === "accion_combate" && typeof d.accion === "string" && d.objetivo && /^(?:cubrir|cubrir_a|cubrir_a_otro|escudar|proteger_a|interponerse)$/.test(norm(d.accion).replace(/\s+/g, "_"))) return { ...d, accion: "proteger" };
   if (nombre === "accion_combate" && typeof d.accion === "string" && /^(?:cubrir|cubierto|cobertura|(?:poner(?:se)?_?)?a_cubierto|parapetarse)$/.test(norm(d.accion).replace(/\s+/g, "_"))) return { ...d, accion: "cubrirse" };
   if (nombre === "modificar_personaje" && d.armadura !== undefined) return { ...d, armadura: piezas(d.armadura) };
   return entrada;

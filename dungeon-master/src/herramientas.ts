@@ -346,7 +346,7 @@ const esquemas = {
   accion_combate: z.object({
     quien: z.string(),
     accion: z.enum(ACCIONES),
-    objetivo: z.string().optional().describe("ayudar: a quién ayuda"),
+    objetivo: z.string().optional().describe("ayudar o proteger: a quién"),
     contra: z.string().optional().describe("ayudar: contra quién (opcional)"),
     disparador: z.string().optional().describe("preparar: «cuando…»"),
     detalle: z.string().optional().describe("preparar: qué hará; cubrirse: tras qué; otras: descripción"),
@@ -1107,7 +1107,7 @@ const descripciones: Record<Nombre, string> = {
   regente:
     "Política de los regentes (Juez Sin Ojos, Ysolde, Madre de los Hambrientos) en segundo plano. Comprar voluntades, espías, sabotajes, chantaje, propaganda, emisarios, alianzas y traiciones; y la relación entre ellos, que cambia por conveniencia y situación.",
   accion_combate:
-    "Acción de combate que no es un ataque: esquivar, correr, retirarse (evita ataques de oportunidad), ayudar a un aliado (ventaja), preparar una acción, esconderse, usar un objeto o cubrirse (ponerse a cubierto: solo movimiento, no gasta acción). El programa recuerda sus efectos.",
+    "Acción de combate que no es un ataque: esquivar, correr, retirarse (evita ataques de oportunidad), ayudar a un aliado (ventaja), preparar una acción, esconderse, usar un objeto o cubrirse (ponerse a cubierto: solo movimiento, no gasta acción) o proteger (cubrir a otro que está a su lado con el escudo en la mano: sin acción; da desventaja al primer ataque contra él y gasta la reacción del que cubre, lo hace el programa). El programa recuerda sus efectos.",
   reaccion:
     "Gasta la reacción de un combatiente (una por asalto): ataque de oportunidad contra quien sale de su alcance, o ejecutar una acción preparada.",
   maniobra:
@@ -2112,7 +2112,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "accion_combate": {
         const e = validado.data as z.infer<typeof esquemas.accion_combate>;
         const texto = accionCombate(partida, e);
-        return { contenido: texto, aviso: e.accion === "cubrirse" && !/no estaba a cubierto/.test(texto) ? `🛡 ${texto}` : null };
+        return { contenido: texto, aviso: (e.accion === "cubrirse" || e.accion === "proteger") && !/no estaba a cubierto/.test(texto) ? `🛡 ${texto}` : null };
       }
       case "reaccion": {
         const e = validado.data as z.infer<typeof esquemas.reaccion>;

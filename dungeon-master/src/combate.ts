@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { AL_LADO, escudoEnMano, metrosEntre, protectoresDe, type Protege } from "./proteger.js";
 import { errorNegado } from "./negador_base.js";
 import { acelerado, confundido, guardianDe, tamanio, volando } from "./hechizos_base.js";
 import { conDios, DADO_AESIR, DADO_QUEMA, DADO_SOL, PATRON_ASTILLA, PROTEGE_ZHAL, sumarRastro, tieneSol } from "./huesos_base.js";
@@ -279,6 +280,8 @@ export interface EstadoTurno {
   golpeado_por?: string[];
   /** A cubierto (cobertura.ts): no caduca con el asalto, sino al moverse. */
   cubierto?: Cubierto;
+  /** Cubre a otro con su escudo (proteger.ts) hasta su próximo turno. */
+  protege?: Protege;
   /** Acción preparada: qué hará cuando ocurra el disparador (gasta su reacción). */
   preparada?: { disparador: string; accion: string };
 }
@@ -1314,7 +1317,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     if ((tAt.ataques ?? 0) >= permitidos) throw new Error(`${at.nombre} ya hizo ${tAt.ataques} ataque(s) este asalto (${ataquesPorAccion(at.p) > 1 ? "su Ataque adicional da 2 por acción" : "sin Ataque adicional solo hace 1 por acción"}${tAt.subita ? ", ya con la Acción súbita" : ""}). Si es un asalto nuevo usa siguiente_asalto; si no, elige otra cosa (Acción súbita, acción adicional, movimiento).`);
   }
   // Empieza su turno: lo que hizo en el anterior (esquivar, retirarse, correr) ya no vale.
-  if (!d.reaccion && !d.legendaria) { if (tAt.adicional !== "esquivar") tAt.esquiva = false; if (tAt.adicional !== "retirarse") tAt.retirada = false; if (tAt.adicional !== "correr") tAt.corrio = false; tAt.pasoElusivo = false; delete tAt.preparada; } // la esquiva del Degollador (acción adicional) no se pierde al atacar
+  if (!d.reaccion && !d.legendaria) { if (tAt.adicional !== "esquivar") tAt.esquiva = false; if (tAt.adicional !== "retirarse") tAt.retirada = false; if (tAt.adicional !== "correr") tAt.corrio = false; tAt.pasoElusivo = false; delete tAt.preparada; if (tAt.protege && tAt.protege.ronda !== combate?.ronda) delete tAt.protege; } // la esquiva del Degollador (acción adicional) no se pierde al atacar
   // Para atacar hay que asomarse: la cobertura total baja a tres cuartos hasta que vuelva a cubrirse.
   const asomado = cubiertoDe(partida, at.nombre);
   if (asomado?.tipo === "total") { asomado.tipo = "tres_cuartos"; motivos.push(`${at.nombre} se asoma para atacar: su cobertura baja a tres cuartos`); }
@@ -1382,6 +1385,20 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (at.tipo === "pj" && marcaA(at.p, ob.nombre) && conRunas(partida, ob)) { ventaja = true; motivos.push("ventaja: las runas pesan sobre el marcado"); }
   if (at.tipo !== "pj" && marcadoConRunas(partida, at)) { desventaja = true; motivos.push("desventaja: marcado entre las runas del Cazador"); }
   if (d.reaccion && !distancia && ob.tipo === "pj" && ob.p.tactica === "horda") { desventaja = true; motivos.push("desventaja: Contra la horda"); }
+  // Un compañero le cubre con el escudo: gasta su reacción, y solo si sirve de algo.
+  let protegeAviso = "";
+  if (combate && !desventaja) for (const n of protectoresDe(partida, ob.nombre)) {
+    if (igual(n, at.nombre)) continue;
+    let g: Combatiente; try { g = localizar(partida, n); } catch { continue; }
+    if (puedeActuar(g) || sorprendido(g.nombre) || efectos(condsDe(g)).ids.includes("cegado") || (g.tipo === "pj" && !escudoEnMano(g.p))) continue;
+    const lejos = metrosEntre(partida, g.nombre, ob.nombre);
+    if (lejos !== null && lejos > AL_LADO) { protegeAviso = `🛡 ${g.nombre} no llega a cubrir a ${ob.nombre}: está a ${String(lejos).replace(".", ",")} m (tiene que estar a su lado).`; continue; }
+    desventaja = true;
+    turnoDe(partida, g.nombre).reaccion = true;
+    motivos.push(`desventaja: ${g.nombre} lo cubre con su escudo (gasta su reacción)`);
+    protegeAviso = `🛡 ${g.nombre} cruza el escudo para cubrir a ${ob.nombre}: ese ataque va con desventaja (gasta su reacción).`;
+    break;
+  }
   const modo: Modo = ventaja && !desventaja ? "ventaja" : desventaja && !ventaja ? "desventaja" : "normal";
 
   // Apuntar: a una región concreta o a los huecos de la armadura (cuanto más oficio, menos cuesta).
@@ -1918,7 +1935,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   const pesan = desglose.filter((x) => /^(apunta |nervios )/.test(x)).map((x) => x.replace(/ \([^)]*\)$/, ""));
   const tiradaAviso = `🎲 ${d20}${pesan.length ? ` (${pesan.join(", ")})` : ""}${repetido ? " ↻ repite el 1" : ""}${ob.tipo === "criatura" ? "" : ` vs CA ${ca}`}${cobBono && cobertura ? ` (cobertura ${NOMBRE_COBERTURA[cobertura as "media"]}: CA +${cobBono})` : ""} → ${etiquetaRes}`;
   const danoAviso = dano ? ` · daño ${danoTirado}${dano !== danoVisible ? ` → ${dano} efectivos` : ""}` : d.dano && (resultado === "impacto" || resultado === "critico") ? ` · daño ${danoTirado}, la armadura aguanta` : "";
-  let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}${furtivoAviso ? `\n${furtivoAviso}` : ""}`;
+  let aviso = `${icono} ${at.nombre} → ${ob.nombre}${marcas.length ? ` (${marcas.join(", ")})` : ""}: ${tiradaAviso}${danoAviso}${estadoObj}${protegeAviso ? `\n${protegeAviso}` : ""}${furtivoAviso ? `\n${furtivoAviso}` : ""}`;
   // La furia deja marcas de Ceniza —permanentes— en todo el que hiere (una por individuo y furia); si el herido es otro
   // personaje, el propio Berserker carga también con una.
   if (at.tipo === "pj" && at.p.furia?.activa && dano > 0 && ob.nombre !== at.nombre) {
