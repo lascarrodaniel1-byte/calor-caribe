@@ -1,3 +1,4 @@
+import { HIEL, puestoDelVial, untadasDichas } from "./veneno.js";
 import { escudoEnMano, proteccionDicha } from "./proteger.js";
 import { coberturaDicha } from "./cobertura.js";
 import type { Personaje } from "./estado.js";
@@ -188,7 +189,8 @@ const DE_CLASE_GENERAL: Record<string, string[]> = {
 const POR_PALABRA: [RegExp, string[]][] = [
   [/\b(compr|vend[eio]|pago|paga|dinero|oro\b|monedas?)/, ["generar_botin", "crear_objeto"]],
   [/\b(saqu|botin|registro el cadaver|registro los cuerpos|cofre|arcon|baul)/, ["generar_botin", "examinar_objeto"]],
-  [/\b(vial|antidoto|brebaje|pocion|bebo la|sangre de santo|amapola)/, ["usar_vial"]],
+  [/\b(vial|antidoto|brebaje|pocion|bebo la|sangre de santo|amapola|unt(?:o|ar|e)\b|envenen|veneno|embadurn|hiel\b)/, ["usar_vial"]],
+  [/\b(impregn|dardos?\b)/, ["dardos"]],
   [/\b(cae|caigo|salto|trepo|precipicio)/, ["caida"]],
   [/\b(presagi)/, ["presagio_criatura"]],
   [/\b(juro|juramento|voto)\b/, ["juramento", "romper_juramento"]],
@@ -523,7 +525,7 @@ export function sistemaDecidir(p: Partida, e: Escena): string {
   const resto = [
     e.combate && "- Criaturas y jefes", e.dialogo && "- Qué sabe cada PNJ", (e.magia || e.clases.includes("Hechicero")) && "- Magia con",
     (e.viaje || e.exploracion) && "- Mapa", (e.viaje || e.descanso || e.magia || e.combate) && "- Detalles",
-    (e.combate || /\b(vial|pocion|antidoto|botin|saque)/.test(e.dicho)) && "- Viales", (!!p.behelit?.oferta || /behelit/.test(e.dicho)) && "- Behelits",
+    (e.combate || /\b(vial|pocion|antidoto|botin|saque|veneno|envenen)/.test(e.dicho)) && "- Viales", (!!p.behelit?.oferta || /behelit/.test(e.dicho)) && "- Behelits",
   ].filter(Boolean) as string[];
   if (resto.length) partes.push("## Sistemas\n" + lineasDe(RESTO, ...resto));
   partes.push(lineaNoCargadas(p, temas, e.creacion ? [] : e.clases), catalogoDeEscena(p, e), FORMATO_DECIDIR);
@@ -993,6 +995,21 @@ export function coberturasDichas(p: Partida, acciones: AccionEscrita[]): { pj: s
   });
 }
 /** El jugador se pone a cubierto y nadie lo pidió: se añade tras lo último que hace él en el asalto y antes de que le respondan. Si el DM ya decidió sobre su cobertura (aunque sea que no hay), manda. */
+/** «Enveneno la daga»: si el DM no unta nada, se unta igual, antes de sus golpes. Vale también fuera de combate (en la partida real se narró y no constó). */
+export function untarATiempo(p: Partida, acciones: AccionEscrita[], pedidas: AccionPedida[], resueltos: Resuelto[] = []): AccionPedida[] {
+  let out = pedidas;
+  for (const x of Object.values(p.personajes ?? {})) {
+    if (x.pv <= 0 || x.forma || efectos(x.condiciones).incapacitado || puestoDelVial(x, HIEL) < 0) continue;
+    const ya = [...out, ...resueltos].some((a) => (a.accion === "usar_vial" && norm(String((a.datos as { portador?: unknown })?.portador ?? "")) === norm(x.nombre)) || (a.accion === "dardos" && esDe(a.datos, x.nombre)));
+    if (ya) continue;
+    const armas = untadasDichas(x, dichoDe(x, acciones)).filter((a) => !x.untadas?.some((u) => u.arma === a)).slice(0, p.combate ? 1 : 2);
+    if (!armas.length) continue;
+    const golpe = out.findIndex((a) => a.accion === "atacar" && esDe(a.datos, x.nombre)), cierre = out.findIndex((a) => a.accion === "siguiente_asalto");
+    const i = golpe >= 0 ? golpe : cierre >= 0 ? cierre : out.length;
+    out = [...out.slice(0, i), ...armas.map((arma) => ({ accion: "usar_vial", datos: { vial: HIEL, portador: x.nombre, via: "arma", arma } })), ...out.slice(i)];
+  }
+  return out;
+}
 export function cubrirseATiempo(p: Partida, acciones: AccionEscrita[], pedidas: AccionPedida[], resueltos: Resuelto[] = []): AccionPedida[] {
   let out = pedidas;
   for (const c of coberturasDichas(p, acciones)) {

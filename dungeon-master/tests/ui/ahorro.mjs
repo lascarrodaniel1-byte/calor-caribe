@@ -161,6 +161,11 @@ r = await turno({ base: pareja, accion: `Ataco a ${pelea.e1} con la espada y cub
 const escudo = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).join("\n");
 t(/cruza el escudo para cubrir a/.test(escudo) && /desventaja/.test(escudo), "«cubro a … con el escudo» da desventaja al golpe contra el compañero", escudo);
 
+const ponzona = JSON.parse(JSON.stringify(pelea.p)); ponzona.personajes[pelea.pj].inventario.push("Veneno (x2)"); ponzona.personajes[pelea.pj].manos = { principal: pelea.arma };
+r = await turno({ base: ponzona, accion: `Enveneno mi arma y ataco a ${pelea.e1}`, decisiones: [J([suyo])] });
+const untada = r.turnos.flatMap((y) => y.avisos || []).map((y) => y.texto).join("\n");
+t(/unta .* con Hiel de Víbora Gris/.test(untada), "«enveneno mi arma» unta aunque el DM lo olvide", untada);
+
 await b.close();
 console.log("errores de página:", erroresPagina);
 process.exit(fallos || erroresPagina ? 1 : 0);

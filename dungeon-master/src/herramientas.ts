@@ -1,5 +1,6 @@
 // Herramientas que el Dungeon Master (Claude) puede usar. Los dados los tira
 // este programa, no el modelo, para que los resultados sean realmente aleatorios.
+import { HIEL, puestoDelVial, untar } from "./veneno.js";
 import { revisarAura } from "./aura.js";
 import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
@@ -16,7 +17,7 @@ import { RANGOS, matonBase, pesoRango, reglasEnemigos } from "./enemigos_base.js
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { describir, dadosFijados, liberarDados, tirar } from "./dados.js";
-import { aplicarPresa, dardos, estudiarPresa, forzarAcceso, NOMBRES_OBSTACULOS, prepararSoplo, resolverSoplo } from "./degollador.js";
+import { aplicarPresa, dardos, estudiarPresa, forzarAcceso, NOMBRES_OBSTACULOS, prepararSoplo, resolverSoplo, resolverUntada } from "./degollador.js";
 import { ALCANCE_CERBATANA } from "./degollador_base.js";
 import { golpeNervio, gastarKit, gastarManoFirme, kitSanador, rasgoConObjetivoBarbero, usosKit } from "./barbero.js";
 import { esBarberoC } from "./barbero_base.js";
@@ -292,7 +293,8 @@ const esquemas = {
       .object({ nombre: z.string(), bono_con: z.number().int() })
       .optional()
       .describe("Solo para envenenar a un PNJ"),
-    via: z.enum(["bebido", "arma"]).optional().describe("Hiel: bebida (CD 15) o en un arma (CD 13)"),
+    via: z.enum(["bebido", "arma"]).optional().describe("Hiel: bebida (CD 15) o arma: portador unta un arma suya (CD 13 en sus 3 siguientes golpes que hieran; en combate, su acción adicional)"),
+    arma: z.string().optional().describe("Qué arma unta (sin ella, la de la mano principal)"),
     dosis: z.number().int().min(1).max(10).optional().describe("Leche de Amapola: dosis que toma ahora"),
   }),
   generar_botin: z.object({
@@ -1371,6 +1373,11 @@ function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaqu
     if (s.texto) { r.texto += `\n${s.texto}`; r.aviso += `\n${s.texto}`; }
     if (s.muerto && !r.muerto) r.muerto = s.muerto;
   }
+  else {
+    const u = resolverUntada(partida, e, r); // arma untada con Hiel (veneno.ts)
+    if (u.texto) { r.texto += `\n${u.texto}`; r.aviso += `\n${u.texto}`; }
+    if (u.muerto && !r.muerto) r.muerto = u.muerto;
+  }
   if ((r.dano ?? 0) > 0) { // la Bakunawa con alguien dentro: el daño de fuera y de dentro cuenta como presión para que lo escupa
     const ob = Object.values(partida.jefes).find((x) => x.nombre.toLowerCase() === e.objetivo.toLowerCase());
     const pres = ob ? presionDeDano(partida, ob, r.dano ?? 0, e.atacante) : [];
@@ -1916,12 +1923,18 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.usar_vial>;
         const port = e.portador ? buscar(partida, e.portador) : undefined;
         if (port?.forma) throw new Error(`${port.nombre} es ${port.forma.nombre.toLowerCase()}: su equipo está fundido con la forma. Que vuelva antes, o que otro le dé un vial suyo.`);
-        const i = port ? port.inventario.findIndex((x) => x.toLowerCase().includes(e.vial.toLowerCase())) : -1;
+        const i = port ? puestoDelVial(port, e.vial) : -1;
         if (port && i < 0) throw new Error(`${port.nombre} no lleva ${e.vial} en el inventario.`);
+        if (port && e.vial === HIEL && e.via === "arma") { // untar: el veneno espera en el filo; atacar lo aplica solo
+          const texto = untar(partida, port, e.arma);
+          const de = gastarEn(port, i);
+          vialRecien = { partida, vial: sinCantidad(de), paso: partida.secuencia?.total ?? 0 };
+          return { contenido: `${texto} atacar pide la salvación y descuenta los golpes solo: no llames a usar_vial al herir.\n\nFicha:\n${fichaTexto(port)}`, aviso: `🧪 ${texto}` };
+        }
         const receptor = e.receptor ? buscar(partida, e.receptor) : undefined;
         const supervisor = e.supervisa ? buscar(partida, e.supervisa) : undefined;
         const texto = usarVial({ ...e, receptor, supervisor, partida, portador: port });
-        if (port) { gastarEn(port, i); vialRecien = { partida, vial: e.vial.toLowerCase(), paso: partida.secuencia?.total ?? 0 }; }
+        if (port) { vialRecien = { partida, vial: sinCantidad(gastarEn(port, i)), paso: partida.secuencia?.total ?? 0 }; }
         return { contenido: texto + (receptor ? `\n\nFicha:\n${fichaTexto(receptor)}` : ""), aviso: `🧪 ${texto}` };
       }
       case "generar_botin": {

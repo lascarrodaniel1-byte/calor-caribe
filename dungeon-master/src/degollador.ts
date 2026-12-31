@@ -1,6 +1,7 @@
 // Degollador: asesino a sueldo. Estudia a su presa (su primer ataque contra ella tiene ventaja y furtivo), sopla dardos
 // impregnados con viales por la cerbatana (la víctima los resiste con CON, como los viales), y abre puertas, ventanas,
 // cerraduras y ataduras para entrar y escapar de cualquier sitio.
+import { esVenenoCorriente, golpeUntado, HIEL, puestoDelVial } from "./veneno.js";
 import { gastarEn } from "./sustento.js";
 import type { Partida, Personaje } from "./estado.js";
 import { danarConTipo, conPerfilPnj, perfilDePnj } from "./bestiario.js";
@@ -105,9 +106,9 @@ export function dardos(partida: Partida, d: { quien: string; accion: "ver" | "im
     return `${p.nombre} repone ${n} dardo(s). ${resumen()}`;
   }
   if (!d.sustancia) throw new Error(`Di con qué sustancia: ${SUSTANCIAS.join(" o ")}.`);
-  const sus = SUSTANCIAS.find((s) => norm(s).includes(norm(d.sustancia!)) || norm(d.sustancia!).includes(norm(s)));
+  const sus = esVenenoCorriente(d.sustancia) ? HIEL : SUSTANCIAS.find((s) => norm(s).includes(norm(d.sustancia!)) || norm(d.sustancia!).includes(norm(s)));
   if (!sus) throw new Error(`«${d.sustancia}» no sirve para impregnar dardos: solo ${SUSTANCIAS.join(" y ")}.`);
-  const i = p.inventario.findIndex((x) => norm(x).includes(norm(sus)));
+  const i = puestoDelVial(p, sus);
   if (i < 0) throw new Error(`${p.nombre} no lleva ${sus} en el inventario.`);
   if (D.sanos < 1) throw new Error(`${p.nombre} no tiene dardos sanos que impregnar.`);
   if (partida.combate && !d.usa_accion) throw new Error("Impregnar dardos en pleno combate cuesta una acción: confírmalo con usa_accion=true.");
@@ -136,21 +137,21 @@ export function prepararSoplo(partida: Partida, e: DatosAtaque): { e: DatosAtaqu
 
 const INMUNES = /no-muerto|no muerto|ghul|espectro|vampiro|aut[oó]mata|constructo/i;
 
-/** Efecto de la sustancia sobre quien recibe el dardo: salvación de CON, igual que con los viales. */
-function efectoSustancia(partida: Partida, objetivo: string, sustancia: string): { texto: string; muerto?: string } {
+/** Efecto de la sustancia sobre quien recibe el dardo o el filo untado: salvación de CON, igual que con los viales. */
+function efectoSustancia(partida: Partida, objetivo: string, sustancia: string, que = "el dardo"): { texto: string; muerto?: string } {
   const c = localizar(partida, objetivo);
   if (c.tipo === "pj") {
-    return { texto: `${c.p.nombre} recibe el dardo con ${sustancia}:\n${usarVial({ vial: sustancia as NombreVial, receptor: c.p, via: "arma", dosis: 1 })}` };
+    return { texto: `${c.p.nombre} recibe ${que} con ${sustancia}:\n${usarVial({ vial: sustancia as NombreVial, receptor: c.p, via: "arma", dosis: 1, partida })}` };
   }
   const naturaleza = c.tipo === "criatura" ? `${c.j.definicion.temple ?? ""} ${c.j.definicion.nombre} ${c.j.definicion.descripcion}` : c.n.temple ?? "";
-  if (INMUNES.test(naturaleza)) return { texto: `${c.nombre} recibe el dardo con ${sustancia}, pero su naturaleza no siente venenos ni sueños: sin efecto.` };
+  if (INMUNES.test(naturaleza)) return { texto: `${c.nombre} recibe ${que} con ${sustancia}, pero su naturaleza no siente venenos ni sueños: sin efecto.` };
   const con = c.tipo === "criatura" ? Number(/CON\s*(\d+)/i.exec(c.j.definicion.atributos)?.[1] ?? 10) : 10;
   const hiel = sustancia === "Hiel de Víbora Gris";
   const cd = hiel ? 13 : 12;
   const t = tirar(`1d20${signo(mod(con))}`);
   const exito = t.total >= cd;
   const margen = t.total - cd;
-  const lineas = [`${c.nombre} recibe el dardo con ${sustancia}: salvación de CON ${describir(t)} vs CD ${cd} → ${exito ? "éxito" : "fallo"}.`];
+  const lineas = [`${c.nombre} recibe ${que} con ${sustancia}: salvación de CON ${describir(t)} vs CD ${cd} → ${exito ? "éxito" : "fallo"}.`];
   let muerto: string | undefined;
   if (hiel) {
     const dano = tirar("4d6").total;
@@ -184,6 +185,19 @@ export function resolverSoplo(partida: Partida, e: DatosAtaque, r: ResultadoAtaq
   }
   const motivo = r.resultado === "impacto" || r.resultado === "critico" ? "la armadura frena el dardo antes de llegar a la carne" : "el dardo no da en el blanco";
   return { texto: `🧪 El dardo con ${previo.sustancia} se pierde: ${motivo}; la sustancia no hace efecto.` };
+}
+
+/** Tras herir con un arma untada: un golpe menos de veneno y su salvación, si la víctima sigue en pie. */
+export function resolverUntada(partida: Partida, e: DatosAtaque, r: ResultadoAtaque): { texto: string; muerto?: string } {
+  const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante));
+  if (!p?.untadas?.length || !(r.resultado === "impacto" || r.resultado === "critico") || !((r.dano ?? 0) > 0)) return { texto: "" };
+  const g = golpeUntado(p, e.arma);
+  if (!g) return { texto: "" };
+  const queda = g.quedan ? `A ${g.arma} le queda veneno para ${g.quedan} golpe${g.quedan === 1 ? "" : "s"}.` : `A ${g.arma} ya no le queda veneno.`;
+  const c = (() => { try { return localizar(partida, e.objetivo); } catch { return null; } })();
+  if (r.muerto || !c || (c.tipo === "criatura" && c.j.pv <= 0) || (c.tipo === "pnj" && c.n.pv !== undefined && c.n.pv <= 0)) return { texto: `🧪 ${queda}` };
+  const ef = efectoSustancia(partida, e.objetivo, HIEL, "el filo");
+  return { texto: `🧪 ${ef.texto}\n${queda}`, muerto: ef.muerto };
 }
 
 // ------------------------------------------------------------------ entrar y salir

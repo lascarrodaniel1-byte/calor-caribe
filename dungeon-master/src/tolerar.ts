@@ -1,5 +1,6 @@
 // Lo que el DM escribe casi bien no se tira a la basura: antes de validar, se traduce lo que tiene una sola lectura («mercado» → otro,
 // «unas 15 po» → 15, «coraza de escamas» → escamas). Sale de registros rechazados en una partida real, que perdían el dato entero.
+import { esVenenoCorriente, HIEL } from "./veneno.js";
 import { deducirPiezas, NOMBRES_PIEZAS } from "./armadura.js";
 import type { Partida } from "./estado.js";
 import { TIPOS_LUGAR, type TipoLugar } from "./mapa.js";
@@ -49,6 +50,7 @@ export function tolerar(nombre: string, entrada: unknown): unknown {
   }
   if (nombre === "accion_combate" && typeof d.accion === "string" && d.objetivo && /^(?:cubrir|cubrir_a|cubrir_a_otro|escudar|proteger_a|interponerse)$/.test(norm(d.accion).replace(/\s+/g, "_"))) return { ...d, accion: "proteger" };
   if (nombre === "accion_combate" && typeof d.accion === "string" && /^(?:cubrir|cubierto|cobertura|(?:poner(?:se)?_?)?a_cubierto|parapetarse)$/.test(norm(d.accion).replace(/\s+/g, "_"))) return { ...d, accion: "cubrirse" };
+  if (nombre === "usar_vial" && typeof d.vial === "string" && d.vial !== HIEL && (esVenenoCorriente(d.vial) || /^hiel\b/.test(norm(d.vial)))) return { ...d, vial: HIEL };
   if (nombre === "modificar_personaje" && d.armadura !== undefined) return { ...d, armadura: piezas(d.armadura) };
   return entrada;
 }

@@ -26,7 +26,7 @@ export const VIALES = {
     tipo: "veneno",
     precio: 30,
     descripcion:
-      "Veneno verdoso. Bebido (CD 15) o untado en un arma, que envenena los 3 siguientes golpes (CD 13). Fallo: 4d6 de veneno y envenenado 1 hora; fallo por 5 o más: además paralizado 1 minuto. Éxito: mitad de daño.",
+      "Veneno verdoso. Es el «Veneno» corriente de las fichas. Bebido (CD 15) o untado en un arma (via: arma, portador y arma; en combate, su acción adicional), que envenena los 3 siguientes golpes que hieran (CD 13; lo aplica atacar solo). Fallo: 4d6 de veneno y envenenado 1 hora; fallo por 5 o más: además paralizado 1 minuto. Éxito: mitad de daño.",
   },
   "Esencia Clara": {
     tipo: "purga de estados",

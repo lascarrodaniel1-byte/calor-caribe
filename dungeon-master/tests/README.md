@@ -81,6 +81,7 @@ Todo se ejecuta desde `dungeon-master/`. No hay dependencias nuevas: motor y aud
   - `t-partida-fiel` — fallos vistos en partida real: pilas «(x3)», registros casi bien escritos, arco sin fase, reacción preparada al deshacer, golpes declarados sin tirar (con su motivo), daño según la ficha y catálogo de armas.
   - `t-cobertura` — la cobertura que el motor recuerda: a distancia, salvaciones de DES, se pierde al moverse, y el texto del jugador en modo ahorro.
   - `t-proteger` — cubrir a otro con el escudo: desventaja a un ataque, reacción, distancia y lo que escribe el jugador.
+  - `t-veneno` — untar armas: «Veneno» = Hiel, 3 golpes que hieran, salvación, acción adicional y lo que escribe el jugador.
   - `t-aura` — aura de coraje del Caballero Juramentado (solo partidas nuevas).
   - `t-programadas` — acciones programadas y reacciones preparadas: `programarAccion`, `caducada`, `debeEntregarse`, `restoTrasEntregar`, `jugadorCaido`, jugador desconectado con programada (`siguiente`, `puedeSaltar`, combate), `textoReaccionesPreparadas`, `lineaAccion`, cuenta atrás y el bloque de turnos (idéntico sin programadas), `estadoReaccion` y `motivoReaccionNoVigente` (la nota «no vigente: …» del campo de reacción).
   - `t-integracion` — auditoría de integración: guardas de cita con programadas y varias acciones, velocidad y cierre de asalto, reacciones de PJ y criaturas, calendario activado a mitad de partida, exportar/importar y tope de criaturas supervivientes.

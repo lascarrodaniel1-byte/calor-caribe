@@ -1,4 +1,5 @@
 // Estado persistente de la partida: historial de la conversación, fichas y notas del mundo.
+import { textoUntadas, type ArmaUntada } from "./veneno.js";
 import { VERSION_REGLAS_CRIATURAS, VERSION_REGLAS_ENEMIGOS } from "./enemigos_base.js";
 import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
 import { sortearMano, VERSION_REGLAS_MANO } from "./mano_base.js";
@@ -262,6 +263,8 @@ export interface Personaje {
   anestesia?: number;
   kit_usos?: number;
   dardos?: Dardos;
+  /** Armas untadas con veneno y los golpes que les quedan (veneno.ts). */
+  untadas?: ArmaUntada[];
   /** Rivales cuya sangre tiene guardada (para marcarlos a distancia con un papel). */
   muestras?: string[];
   /** Qué empuña en cada mano (ver manos.ts) y su estilo de lucha. */
@@ -526,7 +529,7 @@ export function fichaTexto(p: Personaje): string {
     textoVotos(p),
     textoCazador(p),
     textoMarca(p),
-    textoDegollador(p),
+    textoDegollador(p), textoUntadas(p),
     textoFlagelante(p),
     textoRunasHaema(p),
     textoCestos(p),
