@@ -93,7 +93,7 @@ import { enfermedad, procesarEnfermedades } from "./enfermedades.js";
 import { agua, entrarEnAgua, estaEnAgua, estaSumergido, pasarAsaltoAgua } from "./agua.js";
 import { montura, revisarMonturas } from "./montura.js";
 import { marcarTiempo, nave, pasarAsaltoNave, procesarTiempo } from "./naves.js";
-import { gastarEn, revisarSustento, sustento, viajar } from "./sustento.js";
+import { gastarEn, LLENA_ODRES, revisarSustento, sustento, viajar } from "./sustento.js";
 import { revisarFuerza } from "./fuerza.js";
 import { mermaFue } from "./fuerza_base.js";
 import { avisosDeCalendario, clima as ejecutarClima } from "./clima.js";
@@ -2503,7 +2503,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "sustento": {
         const e = validado.data as z.infer<typeof esquemas.sustento>;
-        const texto = sustento(partida, e);
+        const texto = sustento(partida, e.accion === "beber" && !e.libre && contextoTurno?.some((a) => LLENA_ODRES.test(a)) ? { ...e, libre: true } : e);
         return { contenido: texto, aviso: e.accion === "ver" ? null : `🍖 ${texto.split("\n").slice(1).join(" ")}` };
       }
       case "clima": {

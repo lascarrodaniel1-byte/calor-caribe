@@ -69,7 +69,7 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
   const t = sinMarca(d.texto);
   const usa = (...n: string[]) => d.llamadas.some((l) => n.includes(l));
   const pistas: string[] = [];
-  if (partida.reloj && d.relojAntes !== undefined && partida.reloj.segundos - d.relojAntes <= 600 && /\b(amanece|anochece|atardece|al día siguiente|a la mañana siguiente|horas después|pasan (varias |unas |dos |tres )?(horas|días)|toda la noche|una hora (después|más tarde)|dormís|duermen|descansan hasta)\b/i.test(t))
+  if (partida.reloj && d.relojAntes !== undefined && partida.reloj.segundos - d.relojAntes <= 600 && /\b(amanece|anochece|atardece|al día siguiente|a la mañana siguiente|horas después|pasan? (varias |unas |dos |tres |media |una |un par de )?(horas?|días)|toda la noche|una hora (después|más tarde)|dormís|duermen|descansan hasta)\b/i.test(t))
     pistas.push("La narración hace pasar tiempo (horas, noche o días) pero el reloj apenas se movió: usa tiempo {avanzar} o descanso.");
   const pend = partida.botinPendiente;
   const hayPend = !!pend && (pend.oro > 0 || pend.objetos.length > 0);

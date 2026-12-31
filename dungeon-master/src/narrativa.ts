@@ -540,10 +540,11 @@ const plano = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\
 const mismo = (a: string, b: string) => { const x = plano(a), y = plano(b); return x === y || (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))); };
 
 /** ¿Está este PNJ de verdad en la escena ahora? Lo tocó el DM hace poco, está en el plano o el combate, tiene situación reciente o sale en los últimos turnos. */
-export function pnjActivo(partida: Partida, p: Pnj): boolean {
+export function pnjActivo(partida: Partida, p: Pnj, sinPlano = false): boolean {
   const total = partida.secuencia?.total ?? 0;
   if (p.visto !== undefined && total - p.visto <= PNJ_QUIETO) return true;
-  if (Object.keys(partida.plano?.puntos ?? {}).some((n) => mismo(n, p.nombre))) return true;
+  // «taller de Ludo Parr» es una cosa, no Ludo Parr.
+  if (!sinPlano && Object.entries(partida.plano?.puntos ?? {}).some(([n, x]) => x.tipo !== "cosa" && mismo(n, p.nombre))) return true;
   if (partida.combate && (Object.values(partida.combate.pnj ?? {}).some((n) => mismo(n.nombre, p.nombre)) || partida.combate.orden.some((o) => mismo(o.nombre, p.nombre)))) return true;
   const sit = Object.entries(partida.secuencia?.situacion ?? {}).find(([k]) => mismo(k, p.nombre));
   if (sit && total - sit[1].paso <= PNJ_QUIETO) return true;
@@ -555,7 +556,7 @@ export function pnjActivo(partida: Partida, p: Pnj): boolean {
 const CAIDO = /^(ca[ií]d[oa]|muert[oa]|inconsciente|fuera de combate|derribad[oa])\b/i;
 /** El grupo ha cambiado de lugar: los PNJ marcados en escena que llevan turnos sin aparecer se quedaron atrás (en ahorro nadie los sacaba nunca). */
 export function dejarAtras(partida: Partida): string[] {
-  const fuera = Object.values(partida.pnjs ?? {}).filter((x) => x.en_escena && (!pnjActivo(partida, x) || CAIDO.test(x.estado ?? "")));
+  const fuera = Object.values(partida.pnjs ?? {}).filter((x) => x.en_escena && (!pnjActivo(partida, x, true) || /* el plano es el del sitio que dejan */ CAIDO.test(x.estado ?? "")));
   for (const x of fuera) { x.en_escena = false; x.atras = true; }
   return fuera.map((x) => x.nombre);
 }

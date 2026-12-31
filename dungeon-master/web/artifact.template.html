@@ -2334,15 +2334,17 @@
         `- LO MÁS RECIENTE MANDA: si algo nuevo contradice o sustituye a algo anterior (alguien murió, cambió de bando o de sitio, se perdió o se ganó un objeto, una promesa se cumplió o se rompió, una sospecha resultó falsa), refleja el cambio y NO conserves la versión antigua como si siguiera siendo cierta.\n\n` +
         `=== CAPÍTULO ===\nLo que pasó en los nuevos acontecimientos, en orden, en frases cortas (como mucho 800 caracteres): quién hizo qué, a quién conocieron, qué se prometió, quién murió o quedó herido, qué se ganó o perdió.\n\n` +
         `=== SITUACIÓN ===\nEl estado actual tras esos acontecimientos (como mucho 2500 caracteres). Conserva lo que siga siendo cierto de la situación anterior, aunque no salga en lo nuevo, pero corrige o quita lo que los nuevos acontecimientos han cambiado. Apartados:\nDÓNDE ESTAMOS:\nMISIÓN Y OBJETIVOS:\nPERSONAJES Y PNJ (nombre: quién es, relación con el grupo, estado):\nPROMESAS, DEUDAS Y ENEMIGOS:\nOBJETOS Y RECURSOS CLAVE:\nHILOS ABIERTOS:\n\n` +
+        `En la SITUACIÓN escribe siempre los seis apartados, cada uno breve. En MISIÓN Y OBJETIVOS, solo lo pendiente (como mucho 6): lo cumplido se quita. Repasa los PNJ uno a uno: si en lo nuevo alguien despertó, habló, recibió algo o se fue, cambia su línea. No escribas PV, CA ni inventario completo: van en la ficha.\n\n` +
         `=== DETALLES ===\nLos detalles menores NUEVOS de estos acontecimientos que un buen narrador no debería olvidar, uno por línea empezando por "- ", como mucho 15 y cada uno corto: nombres de secundarios y animales y cómo son, precios pagados, objetos dados, prestados o perdidos, cicatrices, apodos, frases o gestos memorables, cómo es un lugar, gustos y manías. No repitas los que ya están en la lista de detalles conocidos.\n\n` +
         `=== OBSOLETOS ===\nDe la lista de detalles ya conocidos, los que los nuevos acontecimientos han dejado de ser ciertos, copiados exactamente, uno por línea empezando por "- ". Si no hay ninguno, deja la sección vacía.\n\n` +
         `## DETALLES YA CONOCIDOS\n${detalles.slice(-60).map((x) => `- ${x}`).join("\n") || "(ninguno)"}\n\n` +
         `## SITUACIÓN ANTERIOR\n${diario || "(vacía)"}\n\n## NUEVOS ACONTECIMIENTOS\n${lote.map(textoTurno).join("\n\n")}\n\n` +
+        (partida ? `## HECHOS COMPROBADOS A DÍA DE HOY (los lleva el programa y mandan sobre todo lo anterior: una herida que aquí no está abierta ya no existe; no la escribas en la situación, y el detalle que la mencione va a OBSOLETOS)\n${V.memoria.hechosDelMotor(partida)}\n\n` : "") +
         `Responde solo con las cuatro secciones, empezando por la línea "=== CAPÍTULO ===".`;
       const res = await sample(prompt, { modelTier: "quick", cache: false });
       const partes = partirSecciones(String(res.text || ""));
       if (!partes.situacion) return;
-      diario = partes.situacion.slice(0, 3200);
+      diario = V.memoria.recortarSituacion(partes.situacion);
       if (partes.capitulo) anales.push(partes.capitulo.slice(0, 1000));
       // Los detalles que dejaron de ser ciertos se quitan antes de añadir los nuevos.
       for (const o of partes.obsoletos.slice(0, 30)) {

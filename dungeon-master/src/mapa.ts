@@ -481,6 +481,13 @@ function sinSolapar(m: EstadoMapa, p: { x: number; y: number }, dir: Direccion, 
   return { x, y };
 }
 
+/** «Barca sin farol en el canal, saliendo de la bajada de…»: el nombre es lo de antes de la coma; el resto, descripción. */
+const NOMBRE_LARGO = 60;
+function acortarNombre(nombre: string): string {
+  const corto = nombre.length > NOMBRE_LARGO ? nombre.split(/\s*[,;(]/)[0].trim() : "";
+  return corto.length >= 8 ? corto : nombre;
+}
+
 export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nuevo: boolean; movido?: string } {
   // Un lugar fijo se busca solo por su nombre exacto: «Entrada de Karak-Dûm» no es «Karak-Dûm» ni «Puerto de Aldenmar» es «Aldenmar».
   const existente = fijoDe(d.nombre) ? Object.values(m.lugares).find((l) => normal(l.nombre) === normal(d.nombre)) : buscarLugar(m, d.nombre);
@@ -501,6 +508,8 @@ export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nue
     }
     return { lugar: existente, nuevo: false };
   }
+  const corto = acortarNombre(d.nombre);
+  if (corto !== d.nombre && Object.values(m.lugares).some((l) => normal(l.nombre) === normal(corto))) return asegurarLugar(m, { ...d, nombre: corto });
   // Un lugar fijo de la ilustración (puertos, Dunas de huesos, la ciudad del Califato…) va siempre en su sitio.
   const fijo = fijoDe(d.nombre);
   if (fijo) {
@@ -517,7 +526,7 @@ export function asegurarLugar(m: EstadoMapa, d: DatosLugar): { lugar: Lugar; nue
   if (ancla && ancla.region !== region.nombre) ancla = undefined;
   const id = `L${Object.keys(m.lugares).length + 1}`;
   const { x, y, ciudad } = colocar(m, d, region, ancla);
-  const lugar: Lugar = { id, nombre: d.nombre, region: region.nombre, tipo: d.tipo ?? "otro", x, y, descripcion: d.descripcion ?? "", ...(ciudad ? { ciudad } : {}) };
+  const lugar: Lugar = { id, nombre: corto, region: region.nombre, tipo: d.tipo ?? "otro", x, y, descripcion: d.descripcion ?? (corto !== d.nombre ? d.nombre : ""), ...(ciudad ? { ciudad } : {}) };
   m.lugares[id] = lugar;
   return { lugar, nuevo: true };
 }

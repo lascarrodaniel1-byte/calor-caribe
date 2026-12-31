@@ -64,4 +64,4 @@ export function cerrarLoPasado(partida: Partida, p: Personaje, largo: boolean): 
 }
 
 /** Para la ficha del DM: lo que ya está curado y no debe narrarse como abierto. */
-export const textoCuradas = (p: Personaje): string => (p.curadas?.length ? `Ya curado (sin dolor, cojera ni vendas; no lo narres abierto): ${p.curadas.map((c) => c.texto.slice(0, 60)).join("; ")}` : "");
+export const textoCuradas = (p: Personaje): string => (p.curadas?.length ? `Ya curado (sin dolor, cojera ni vendas; no lo narres aunque la memoria o los turnos recientes aún lo mencionen): ${p.curadas.map((c) => c.texto.slice(0, 60)).join("; ")}` : "");

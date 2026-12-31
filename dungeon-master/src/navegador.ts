@@ -62,6 +62,7 @@ import * as linea from "./linea.js";
 
 import { lineaClimaFicha, textoEstacion } from "./clima.js";
 import * as clima from "./clima.js";
+import * as memoria from "./memoria.js";
 import { avisoVisionOscuridad } from "./degollador_base.js";
 import { cuerpoParaNarrar, rasgosAutomaticos, razaParaElDM, subespecieParaElDM } from "./rasgos.js";
 import { bestiarioGrupo } from "./codice.js";
@@ -308,7 +309,7 @@ export function estadoParaRepaso(p: Partida, foco?: string, sinFicha?: string[],
   return partes.join("\n\n");
 }
 
-export { ahorro, clima, linea };
+export { ahorro, clima, linea, memoria };
 export { buscadosMotor as buscados };
 export const activarCalendario = clima.activarCalendario;
 export { nivelEfectivo, limpiarNarracion, bestiarioGrupo, pistasDeRepaso, promptRepaso, promptNarrar, rechazoDeRepaso, relojYaMovido, claveDeTirada, clavePrueba, CORRIGEN_PRUEBA, avisoPruebaHecha, avisoYaTirado, sustentoVisible as sustentoDe, tiempoDeTurno, ayudaFicha, aventuras, dados, espacio, regentes, formulario, vista, narrativa, secuencia, turnos };

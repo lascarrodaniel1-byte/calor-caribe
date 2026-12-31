@@ -213,7 +213,7 @@ export function gastarEn(p: Personaje, i: number, vacio?: string): string {
   const m = CANTIDAD.exec(nombre);
   if (m) {
     const n = Number(m[1] ?? m[2] ?? m[3]);
-    if (n > 1) p.inventario[i] = nombre.replace(CANTIDAD, (t) => t.replace(String(n), String(n - 1)));
+    if (n > 1) { p.inventario[i] = nombre.replace(CANTIDAD, (t) => t.replace(String(n), String(n - 1))); if (vacio) p.inventario.push(vacio); } // el odre vacío se queda, para rellenarlo
     else if (vacio) p.inventario[i] = vacio;
     else p.inventario.splice(i, 1);
   } else if (vacio) p.inventario[i] = vacio;
@@ -228,6 +228,21 @@ export interface DatosSustento {
   /** Comió o bebió de algo que no está en el inventario (una posada, un río, la caza): no gasta provisiones. */
   libre?: boolean;
 }
+
+/** En una fuente, los odres vacíos se llenan. Devuelve cuántos. */
+function rellenar(p: Personaje): number {
+  const vacios = p.inventario.filter((x) => /^odre vac[ií]o$/i.test(x)).length;
+  if (!vacios) return 0;
+  p.inventario = p.inventario.filter((x) => !/^odre vac[ií]o$/i.test(x));
+  const i = p.inventario.findIndex((x) => /^odre de agua(?: \(x?\d+\))?$/i.test(x));
+  const n = vacios + (i < 0 ? 0 : Number(/\d+/.exec(p.inventario[i])?.[0] ?? 1));
+  const lleno = n > 1 ? `Odre de agua (${n})` : "Odre de agua";
+  if (i < 0) p.inventario.push(lleno); else p.inventario[i] = lleno;
+  return vacios;
+}
+
+/** «Preparar odres de agua», «relleno la cantimplora»: es llenar, no gastar. */
+export const LLENA_ODRES = /\b(rellen|llen[ao]|prepar|recarg)\w*\b[^.\n]{0,40}\b(odres?|cantimploras?)\b/i;
 
 export function sustento(partida: Partida, d: DatosSustento): string {
   if (!partida.reloj) throw new Error("El reloj no está fijado (tiempo fijar): sin él no se cuenta el hambre ni la sed.");
@@ -258,9 +273,10 @@ export function sustento(partida: Partida, d: DatosSustento): string {
     } else {
       const gastado = d.libre ? "una fuente" : gastarUnidad(p, /agua|odre|cantimplora/i, "Odre vacío");
       if (!gastado) { lineas.push(`${p.nombre}: no tiene qué beber (sin agua ni odre lleno; si bebe de un río o un pozo, pasa libre=true).`); continue; }
+      const llenos = d.libre ? rellenar(p) : 0;
       s.agua = ahora; s.sed = 0; s.seco = 0; s.extraSed = 0;
       p.condiciones = p.condiciones.filter((c) => !ESTADOS_SED.test(c));
-      lineas.push(`${p.nombre} bebe (${gastado}).`);
+      lineas.push(`${p.nombre} bebe (${gastado})${llenos ? ` y rellena ${llenos} odre(s)` : ""}.`);
     }
   }
   return `${textoReloj(partida.reloj)}\n${lineas.join("\n")}`;
