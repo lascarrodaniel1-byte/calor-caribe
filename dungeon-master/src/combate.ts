@@ -310,6 +310,8 @@ export interface EstadoCombate {
   pnj: Record<string, PnjCombate>;
   /** Sorprendidos: no actúan en el primer asalto y se les ataca con ventaja. */
   sorprendidos?: string[];
+  /** Quien se metió en la pelea por su cuenta y en qué asalto: ese asalto ya lo ha jugado. */
+  entraron?: Record<string, number>;
   /** Esgrimistas que ya usaron su ventaja de duelo en este combate. */
   duelos?: string[];
   /** Jefes en cuya guarida se lucha, y qué acción de guarida usaron por última vez. */
@@ -455,7 +457,12 @@ function tirarIniciativaInterna(partida: Partida, nombres: string[], pnj: PnjCom
     if (fuera.length) throw new Error(`${fuera.join(", ")} no está entre los participantes del combate.`);
   }
   const bando = todos.filter(enBando);
-  const rivales = todos.filter((c) => !enBando(c));
+  // El resto del grupo no es rival de sus propios compañeros: ni se le sorprende ni lee su plan. Pasó en partida real: Dionisio emboscó a un
+  // ballestero, el motor dio a Dario por SORPRENDIDO y su jugador perdió el asalto.
+  const delGrupo = (c: Combatiente) => c.tipo === "pj" || (c.tipo === "pnj" && !!c.n.aliado);
+  const otros = todos.filter((c) => !enBando(c));
+  const enfrente = bando.length ? otros.filter((c) => delGrupo(c) !== delGrupo(bando[0]!)) : otros;
+  const rivales = enfrente.length ? enfrente : otros;
   const plan = tactica?.plan ? PLANES[tactica.plan] : undefined;
 
   // Emboscada: el sigilo del más torpe del bando contra la percepción de cada rival.
@@ -539,6 +546,33 @@ function agregarAlCombateInterno(partida: Partida, nombres: string[], pnj: PnjCo
   }
   if (!nuevos.length) return "Todos ya estaban en el orden de iniciativa.";
   return `Se suma al combate:\n${lineas.join("\n")}\nOrden: ${combate.orden.map((o) => `${o.nombre} (${o.total})`).join(" → ")}`;
+}
+
+/** Fuera de combate sin haber muerto: el PNJ al que dejaron inconsciente o dormido por horas (un sueño de pocos asaltos no cuenta). */
+export const noqueado = (n: PnjCombate): boolean => (n.pv === undefined || n.pv > 0) && (n.condiciones ?? []).some((c) => /^inconsciente|^noquead|^dormid[oa] \([^)]*hora/i.test(c));
+
+/**
+ * Un personaje que ataca (o recibe el ataque de un enemigo) sin estar en la iniciativa entra en ella. Pasó en partida real: el DM abrió la pelea solo
+ * con Dario, Dionisio se tiró al agua a ayudarlo y peleó cinco asaltos fuera del orden (siempre con los nervios de quien golpea después).
+ */
+export function meterEnLaPelea(partida: Partida, nombre: string, d: { atacante?: string; lanzador?: string; objetivo?: string; reaccion?: boolean }): { texto: string; quienes: string[] } | "" {
+  const c = partida.combate;
+  if (!c || !c.orden.length) return "";
+  const pj = (n: string | undefined) => { const p = n ? Object.values(partida.personajes).find((x) => igual(x.nombre, n) || (!!x.jugador && igual(x.jugador, n))) : undefined; return p && p.pv > 0 && !p.condiciones.includes("muerto") && !c.orden.some((o) => igual(o.nombre, p.nombre)) ? p.nombre : undefined; };
+  const enLiza = (n: string | undefined) => !!n && c.orden.some((o) => igual(o.nombre, n)) && !Object.values(partida.personajes).some((p) => igual(p.nombre, n));
+  const quien = pj(nombre === "lanzar_hechizo" ? d.lanzador : d.atacante), contra = pj(d.objetivo);
+  const quienes = [...(quien && enLiza(d.objetivo) ? [quien] : []), ...(contra && enLiza(d.atacante) ? [contra] : [])];
+  if (!quienes.length) return "";
+  const texto = agregarAlCombate(partida, quienes);
+  if (quien && quienes.includes(quien) && !d.reaccion) (c.entraron ??= {})[quien] = c.ronda; // ya juega este asalto: su puesto en el orden cuenta desde el siguiente
+  return { texto: `${quienes.join(" y ")} entra${quienes.length > 1 ? "n" : ""} en la pelea. ${texto}`, quienes };
+}
+/** El ataque se rechazó: quien iba a entrar con él sigue fuera. */
+export function sacarDeLaPelea(partida: Partida, e: { quienes: string[] }): void {
+  const c = partida.combate;
+  if (!c) return;
+  c.orden = c.orden.filter((o) => !e.quienes.includes(o.nombre));
+  for (const q of e.quienes) delete c.entraron?.[q];
 }
 
 /** Pasa al siguiente asalto: la sorpresa y el efecto del plan solo duran el primero. */
@@ -1196,6 +1230,11 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const p = at.p;
     const attr = d.atributo ?? (distancia ? "des" : valor(p, "des") > valor(p, "fue") ? "des" : "fue");
     const mAttr = mod(valor(p, attr));
+    // El daño de un arma llega sin su modificador («1d4» en vez de «1d4+3»): se lo suma el programa. Pasó en partida real con una daga lanzada.
+    if (d.dano && d.arma && !d.mano_secundaria && mAttr > 0 && (attr === "fue" || attr === "des") && propiedades(d.arma) && !/cerbatana/i.test(d.arma) && /^\s*\d*d\d+(\s*\+\s*\d*d\d+)*\s*$/i.test(d.dano)) {
+      d = { ...d, dano: `${d.dano.trim()}${signo(mAttr)}` };
+      desglose.push(`daño con su modificador: ${signo(mAttr)}`);
+    }
     const merma = mermaFue(p);
     if (merma && d.dano && attr === "fue") { // Fuerza mermada: si el daño llega con el modificador de antes de la pérdida, se corrige
       const sin = mod(valor(p, "fue") + merma), m = /([+-]\s*\d+)\s*$/.exec(d.dano);

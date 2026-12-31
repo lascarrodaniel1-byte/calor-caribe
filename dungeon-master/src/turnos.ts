@@ -4,7 +4,7 @@
 // página guarda a los jugadores en `jugadores/<id>` y el turno en `mesa/orden`.
 // En combate (solo en modo «turnos») la mesa sigue la iniciativa del motor: ver `ordenDeCombate`.
 
-import { condsDe, igual, localizar, type Combatiente } from "./combate.js";
+import { condsDe, igual, localizar, noqueado, type Combatiente } from "./combate.js";
 import { efectos } from "./condiciones.js";
 import type { Partida } from "./estado.js";
 import { MAX_ACCION } from "./formulario.js";
@@ -357,6 +357,7 @@ export function siguienteEnCombate(partida: Partida, presentes: string[], contro
   for (let k = 1; k <= N; k++) {
     const envuelve = i + k >= N;
     const e = (envuelve ? B : A)[(i + k) % N];
+    if (!envuelve && recien(c, e.nombre)) continue; // entró en la pelea en este asalto y ya lo ha jugado
     if (!e.tocaAlDM) return { jugador: e.jugador!, entrada: e.nombre, resolverAntes, cierraAsalto: envuelve, asalto: c.ronda, entradaActuante: A[i].nombre, orden: A };
     resolverAntes.push({ ...e, ...(envuelve ? { nuevoAsalto: true } : {}) });
   }
@@ -364,6 +365,7 @@ export function siguienteEnCombate(partida: Partida, presentes: string[], contro
   return { jugador: A[i].jugador!, entrada: A[i].nombre, resolverAntes, cierraAsalto: true, asalto: c.ronda, entradaActuante: A[i].nombre, orden: A };
 }
 
+const recien = (c: NonNullable<Partida["combate"]>, nombre: string) => c.entraron?.[nombre] === c.ronda;
 /** Nombre del jugador → ¿tiene su turno atado a la iniciativa? (un PJ suyo está en el orden, aunque esté caído: ese turno lo resuelve el DM). */
 const enLaIniciativa = (orden: EntradaCombate[], jugador: string) => orden.some((e) => e.tipo === "pj" && !!e.jugador && sinTildes(e.jugador) === sinTildes(jugador));
 /** ¿Queda algún rival (criatura o PNJ hostil en pie)? Un combate sin rivales no ata a la mesa: rige la rotación normal. */
@@ -378,7 +380,7 @@ export function combateResuelto(partida: Partida): boolean {
     let x: Combatiente;
     try { x = localizar(partida, o.nombre, true); } catch { continue; }
     if (x.tipo === "pj" || (x.tipo === "pnj" && x.n.aliado)) continue;
-    if ((x.tipo === "criatura" ? x.j.pv : x.n.pv ?? 1) > 0) return false;
+    if ((x.tipo === "criatura" ? x.j.pv : x.n.pv ?? 1) > 0 && !(x.tipo === "pnj" && noqueado(x.n))) return false; // un rival noqueado o dormido por horas tampoco pelea
     caidos++;
   }
   return caidos > 0;
@@ -451,9 +453,10 @@ export function pasarPalabra(js: Jugador[], actual: Jugador, ahora: number, conP
   const A = c ? ordenDeCombate(partida, presentes, controles, c.ronda) : [];
   if (!c || !A.length || !hayRivales(A)) return rotacion;
   const lista = ordenar(js).filter((j) => activo(j, ahora) || j.id === actual.id || !!conProgramada?.has(j.id));
-  const libres = lista.filter((j) => !enLaIniciativa(A, j.nombre));
+  const nuevo = A.some((e) => !!e.jugador && sinTildes(e.jugador) === sinTildes(actual.nombre) && recien(c, e.nombre)); // acaba de meterse en la pelea: este asalto aún juega aparte
+  const libres = lista.filter((j) => !enLaIniciativa(A, j.nombre) || (nuevo && j.id === actual.id));
   const aJugador = (nombre: string) => lista.find((j) => sinTildes(j.nombre) === sinTildes(nombre));
-  const cb = enLaIniciativa(A, actual.nombre) ? siguienteEnCombate(partida, presentes, controles, actual.nombre, entrada) : null;
+  const cb = !nuevo && enLaIniciativa(A, actual.nombre) ? siguienteEnCombate(partida, presentes, controles, actual.nombre, entrada) : null;
   if (cb) {
     const sig = cb.cierraAsalto && libres.length ? libres[0] : aJugador(cb.jugador);
     if (!sig) return rotacion;
@@ -463,7 +466,8 @@ export function pasarPalabra(js: Jugador[], actual: Jugador, ahora: number, conP
   const i = libres.findIndex((j) => j.id === actual.id);
   if (i < 0) return rotacion;
   if (i + 1 < libres.length) return { jugador: libres[i + 1], nuevaRonda: false, fuera: true, combate: null };
-  const primero = A.find((e) => e.tipo === "pj" && e.jugador && !e.tocaAlDM) ?? A.find((e) => e.tipo === "pj" && e.jugador);
+  const B = A.filter((e) => !recien(c, e.nombre)); // quien acaba de entrar no repite
+  const primero = B.find((e) => e.tipo === "pj" && e.jugador && !e.tocaAlDM) ?? B.find((e) => e.tipo === "pj" && e.jugador);
   const j = primero && aJugador(primero.jugador!);
   return j ? { jugador: j, entrada: primero!.nombre, nuevaRonda: false, fuera: true, combate: null } : rotacion;
 }

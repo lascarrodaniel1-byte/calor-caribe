@@ -48,6 +48,7 @@ import { CATEGORIAS_BOTIN, generarBotinDe } from "./botin.js";
 import { cofreFalso } from "./mimico.js";
 import { ACCIONES_BUSCADOS, buscados, cartelPorId } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
+import { anotarLibre, caducarLibres, cerrarLoPasado } from "./pasado.js";
 import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
 import { UBICACIONES } from "./armadura.js";
 import { estudiarPergamino } from "./pergaminos.js";
@@ -121,7 +122,7 @@ import { tolerar } from "./tolerar.js";
 import { actualizarTrama, dejarAtras, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
-import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
+import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, meterEnLaPelea, noqueado, sacarDeLaPelea, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
 import { ATRIBUTOS, competencia, mod, signo, valor } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
@@ -1436,7 +1437,7 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
   if (!seg || !partida.reloj) return [];
   const antes = partida.reloj.segundos;
   partida.reloj.segundos += seg;
-  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida), ...(reglasManoMundo(partida) ? avanzarMundo(partida) : [])];
+  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...caducarLibres(partida), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida), ...(reglasManoMundo(partida) ? avanzarMundo(partida) : [])];
 }
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
@@ -1501,6 +1502,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
     const venc = delta > 0 ? caducarEstadosFuera(partida, delta) : [];
     if (venc.length) { r.contenido += `\n${venc.join("\n")}`; r.aviso = [r.aviso, ...venc].filter(Boolean).join("\n"); }
   }
+  if (!r.error && nombre !== "condicion") { const pasa = caducarLibres(partida); if (pasa.length) { r.contenido += `\n${pasa.join("\n")}`; r.aviso = [r.aviso, ...pasa].filter(Boolean).join("\n"); } } // un zumbido de oídos no dura toda la partida
   if (!r.error) { const aura = revisarAura(partida); if (aura.length) { r.contenido += `\n${aura.join("\n")}`; r.aviso = [r.aviso, ...aura].filter(Boolean).join("\n"); } }
   if (!r.error) actualizarCodice(partida, enEscena); // el bestiario del grupo aprende de lo que ve y derrota
   if (!r.error) for (const [n, a] of Object.entries(antes)) { const p = partida.personajes[n]; if (p && !a.muerto && p.condiciones.includes("muerto")) anotarSuceso(partida, `☠ ${n} muere`); }
@@ -1618,6 +1620,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       exigirSinNegar(pjs.find((x) => [x.nombre, x.jugador].some((n) => n && n.toLowerCase() === String(d.quien ?? d.lanzador ?? "").toLowerCase())), nombre, d.accion);
       if (["atacar", "reaccion", "habilidad_criatura", "accion_combate", "maniobra"].includes(nombre)) return sinPoderes(pjs, () => ejecutarInterno(nombre, entrada, partida));
     }
+    const entran = partida.combate && ["atacar", "maniobra", "lanzar_hechizo"].includes(nombre) ? meterEnLaPelea(partida, nombre, validado.data as never) : "";
+    if (entran) {
+      const r = ejecutarInterno(nombre, entrada, partida);
+      if (r.error) sacarDeLaPelea(partida, entran);
+      return { ...r, ...(r.error ? {} : { contenido: `${entran.texto}\n${r.contenido}`, aviso: [`⏳ ${entran.texto.split("\n")[0]}`, r.aviso].filter(Boolean).join("\n") }) };
+    }
     switch (nombre as Nombre) {
       case "tirar_dados": {
         const e = validado.data as z.infer<typeof esquemas.tirar_dados>;
@@ -1699,7 +1707,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         // Volver a guardar la ficha conserva el estado propio de cada clase (sellos, Deuda, juramento, usos, dardos…).
         if (!nuevoEnClase && previo) {
           const q = previo as unknown as Record<string, unknown>, n = p as unknown as Record<string, unknown>;
-          for (const k of ["en_sala", "sin_furia", "forma", "forma_seg", "dano_forma", "armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "indomito_listo", "salv_fallida", "marca_caza", "tactica", "negado", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
+          for (const k of ["en_sala", "sin_furia", "forma", "forma_seg", "dano_forma", "armadura_mago", "respira_conjuro", "sellos", "almas", "deuda", "invocaciones", "pielHueso", "pv_temp", "avatar", "siega", "guardia", "quema_golpe", "quema_salv", "indomito_listo", "curadas", "libres", "salv_fallida", "marca_caza", "tactica", "negado", "marca", "traspasado", "gastados", "dardos", "presa", "kit_usos", "anestesia", "sustento", "idiomas", "enfermedades", "aislado", "dotes", "dote_humano", "habilidad_extra", "luna", "montura", "sumergido", "nave", "juramento", "papeles", "muestras", "mascota", "artes", "genero", "manos", "estilo", "leyenda", "mariscal", "veterania", "subespecie", "runas_forja", "tatuajes", "pv_runa", "cestos", "subclase", "subclase_elemento", "votos", "erudito_arco", "pericias", "inspiracion", "himno", "cancion", "infusiones", "planos", "automata", "torreta", "competencias_art", "pericias_art"]) if (q[k] !== undefined && n[k] === undefined) n[k] = q[k];
         }
         { const rv = nuevoPj ? partida.reglas_armadura : previo?.reglas_armadura; if (rv) p.reglas_armadura = rv; else delete p.reglas_armadura; } // reforma de armaduras: el personaje hereda el interruptor de SU partida al crearse; una partida antigua (sin él) nunca lo recibe
         { const rc = nuevoPj ? partida.reglas_clases : previo?.reglas_clases; if (rc) p.reglas_clases = rc; else delete p.reglas_clases; } // mejoras de Artificiero y Druida: igual, el personaje hereda el interruptor de SU partida al crearse
@@ -1807,6 +1815,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         { const v = vestir(p, e, vestia, dichoPor(p, contextoTurno)); if (v) cambios.push(v); } // lo puesto y su CA siguen al cambio
         for (const c of e.agregar_condiciones ?? []) {
           if (agregarCondicion(p.condiciones, c) && reconocer(c)?.id === "quemado") registrarEstado(partida, { nombre: p.nombre, id: "quemado", texto: c, tipo: "fuego", asaltos: 3 }); // el quemado puesto a mano también arde y caduca
+          anotarLibre(partida, p, c);
         }
         if (e.quitar_condiciones) p.condiciones = p.condiciones.filter((c) => !e.quitar_condiciones!.some((q) => c === q || mismaCondicion(c, q) || c.toLowerCase().startsWith(q.toLowerCase())));
         for (const x of e.agregar_secuelas ?? []) p.secuelas.push(x);
@@ -1907,7 +1916,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           ...(contextoTurno ? [avisoSustento(`${e.dias} día(s)`)] : []),
           ...(e.personajes?.length && otros ? [`Ojo: el reloj del mundo avanza para todos (${otros} personajes no descansan y sufren hambre y sed).`] : []),
         ];
-        const texto = [...furias, ...ps.map((p) => `## ${p.nombre}\n${pasarTiempo(p, e.dias, e.calidad, p.largo_dia !== undefined && p.largo_dia === diaIni ? 1 : 0)}`), ...aviso].join("\n\n");
+        const texto = [...furias, ...ps.map((p) => `## ${p.nombre}\n${[pasarTiempo(p, e.dias, e.calidad, p.largo_dia !== undefined && p.largo_dia === diaIni ? 1 : 0), ...(p.condiciones.includes("muerto") ? [] : cerrarLoPasado(partida, p, e.dias >= 1 && e.calidad !== "esfuerzo"))].join("\n")}`), ...aviso].join("\n\n");
         return { contenido: texto, aviso: `⏳ ${e.dias} día(s), ${e.calidad}\n${texto}` };
       }
       case "avanzar_asaltos": {
@@ -2379,6 +2388,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "condicion": {
         const e = validado.data as z.infer<typeof esquemas.condicion>;
         const texto = aplicarCondicion(partida, e);
+        if (e.accion === "aplicar" && e.condicion) for (const p of Object.values(partida.personajes)) if (texto.startsWith(p.nombre)) anotarLibre(partida, p, p.condiciones.at(-1) ?? "");
         return { contenido: texto, aviso: e.accion === "ver" ? null : `🩸 ${texto.split("\n")[0]}` };
       }
       case "encuentro": {
@@ -2552,7 +2562,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const furias = terminarTodas(partida, "se apaga al acabar el combate");
         furias.push(...retirarPuestas(partida, true));
         // La experiencia de la victoria: criaturas caídas (ya anotadas) y enemigos con ficha de PNJ que cayeron.
-        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && n.pv !== undefined && n.pv <= 0).map((n) => ({ nombre: n.nombre, px: (PX_PNJ[n.veterania ?? "curtido"] ?? 50) * (n.ficha ? pesoRango(n.ficha.rango, matonBase(n.ficha.nivel).peligro) : 1) }));
+        const caidos = Object.values(partida.combate?.pnj ?? {}).filter((n) => !n.aliado && ((n.pv !== undefined && n.pv <= 0) || noqueado(n))).map((n) => ({ nombre: n.nombre, px: (PX_PNJ[n.veterania ?? "curtido"] ?? 50) * (n.ficha ? pesoRango(n.ficha.rango, matonBase(n.ficha.nivel).peligro) : 1) }));
         const xp = repartirBajas(partida, caidos);
         if (xp) furias.push(`✨ ${xp.split("\n")[0]}`);
         if (partida.runas) furias.push("📜 Las runas se agotan y los papeles se queman: la zona queda limpia.");

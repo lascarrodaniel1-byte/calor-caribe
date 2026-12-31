@@ -124,8 +124,8 @@ function golpe(m: ReturnType<typeof mk>, tipo: string | undefined, extra: object
   const p = nuevaPartida(); normalizarPartida(p);
   const m = mk("Banshee del Velo", ["Espada larga [O1]"]);
   m.p.objetos["O1"] = { id: "O1", nombre: "Espada larga", calidad: "encantado", apariencia: "x", verdad: "plata y sal", precio: 0, identificado: true } as any;
-  const g = golpe(m, "cortante", { arma: "Espada larga" }); t(g.d === 10 && !/resistencia/.test(g.s), "Banshee: la espada encantada del inventario cuenta como mágica", g.s.slice(-100));
-  m.p.objetos["O1"].calidad = "normal"; const h = golpe(m, "cortante", { arma: "Espada larga" }); t(h.d === 5, "con el objeto de calidad normal, no es mágica");
+  const g = golpe(m, "cortante", { arma: "Espada larga" }, "2d6+0"); t(g.d === 10 && !/resistencia/.test(g.s), "Banshee: la espada encantada del inventario cuenta como mágica", g.s.slice(-100));
+  m.p.objetos["O1"].calidad = "normal"; const h = golpe(m, "cortante", { arma: "Espada larga" }, "2d6+0"); t(h.d === 5, "con el objeto de calidad normal, no es mágica");
 }
 { // Elemental de fuego: inmune al fuego y al veneno
   const m = mk("Elemental de fuego");

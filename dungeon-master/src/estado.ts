@@ -55,6 +55,7 @@ import { armaduraBloqueaFurtivo, avisoFichaFurtivo } from "./degollador_base.js"
 import { veteraniaDe, type EstadoCombate, type Veterania } from "./combate.js";
 import type { Objeto } from "./equipo.js";
 import { resumenHerida, sangra, type Herida } from "./heridas.js";
+import { textoCuradas } from "./pasado.js";
 import { magiaInicial, textoMagia, type MagiaPersonaje } from "./magia.js";
 import { lugarMansion, pnjsRetirados } from "./retirados.js";
 import { mapaVacio, migrarMapa, type EstadoMapa } from "./mapa.js";
@@ -160,6 +161,10 @@ export interface Personaje {
   notas: string;
   /** Heridas de LECTURA: notas narrativas sin efecto mecánico (lo que sangra es la condición «hemorragia»). */
   heridas: Herida[];
+  /** Heridas ya cerradas por un descanso largo (se recuerdan unos días para no narrarlas abiertas). */
+  curadas?: { texto: string; dia: number }[];
+  /** Condiciones de texto libre puestas por el DM: segundo de reloj en que empezaron (caducan solas). */
+  libres?: Record<string, number>;
   /** Secuelas permanentes o de larga duración (Behelit, magia, viales…). */
   secuelas: string[];
   /** Marcas de Ceniza por recibir magia divina. */
@@ -486,6 +491,7 @@ export function fichaCorta(p: Personaje): string {
     (mermaFue(p) ? ` · ${rotuloFuerza(p, valor(p, "fue"))}` : "") +
     (p.condiciones.length ? ` · ${p.condiciones.join(", ")}` : "") +
     (heridas ? ` · Heridas: ${heridas}` : "") +
+    (p.curadas?.length ? ` · ${textoCuradas(p)}` : "") +
     (p.secuelas.length ? ` · ${p.secuelas.length} secuela(s)` : "")
   );
 }
@@ -548,6 +554,7 @@ export function fichaTexto(p: Personaje): string {
     (() => { const b = armaduraBloqueaFurtivo(p); return b ? `  ${avisoFichaFurtivo(b)}` : ""; })(),
     p.condiciones.length ? `  Condiciones: ${p.condiciones.join(", ")}${textoEfectos(p.condiciones) ? ` → ${textoEfectos(p.condiciones)}` : ""}` : "",
     p.heridas.length ? `  Heridas (solo lectura):\n${p.heridas.map((h) => `    ${resumenHerida(h)}`).join("\n")}` : "",
+    p.curadas?.length ? `  ${textoCuradas(p)}` : "",
     p.secuelas.length ? `  Secuelas: ${p.secuelas.join("; ")}` : "",
     p.ceniza ? `  Ceniza: ${p.ceniza}` : "",
     textoMagia(p.magia, p),

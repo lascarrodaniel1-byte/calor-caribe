@@ -908,7 +908,11 @@ const dosLigeras = (x: Personaje): boolean => !x.manos?.dosManos && !!propiedade
 const ATIENDE = new Set(["atacar", "maniobra", "lanzar_hechizo", "usar_recurso", "arte_marcial", "accion_combate"]);
 const esDe = (datos: unknown, pj: string) => { const d = (datos ?? {}) as Record<string, unknown>; return [d.atacante, d.quien, d.lanzador, d.nombre].some((x) => typeof x === "string" && !!x.trim() && (norm(x) === norm(pj) || norm(pj).startsWith(norm(x).trim() + " "))); };
 
-const dichoDe = (x: Personaje, acciones: AccionEscrita[]): string => norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ");
+/** Lo que se dice amenazando no es un golpe: «una patada más y te desangras», «ríndete o te corto el cuello». Pasó en partida real: contaba como un ataque sin tirar. */
+const AMENAZA = /\b(?:un[oa]?|otr[oa]) [a-z]+(?: mas)? y (?:te|os|quedas|estas|mueres)\b[^.;\n]*|\b(?:rindete|rendios|rendiros|sueltal[oa]|suelta|habla|hablad|quiet[oa]s?|callate) (?:[a-z]+ ){0,4}?o (?:te|os|quedas|mueres|morireis)\b[^.,;\n]*/g;
+/** Sujetar a alguien es una maniobra, y también se tira. Pasó en partida real: «agarrarle el brazo y estrangularlo» se quedó sin tirada y sin aviso. */
+const SUJETAR = /\bagarr(?:arl[eoa]s?|(?:ar|o) al?)\b|\bagarr\w* (?:el|la|del|de la|su) (?:brazo|cuello|mano|muneca|pierna|cintura|garganta)|\bestrangul|\binmoviliz|\bplacarl?[eoa]?s?\b|\bderrib(?:ar|arl[eoa]s?|o)\b|\bzancadilla|\b(?:hacer(?:le|la|lo)?|hago|con) (?:una )?llave (?:al?|y|de|para)\b|\bcon una llave$/;
+const dichoDe = (x: Personaje, acciones: AccionEscrita[]): string => norm(acciones.filter((a) => [x.jugador, x.nombre].some((n) => n && norm(n) === norm(a.nombre))).map((a) => a.texto).join(" \n ")).replace(/"[^"]*"|«[^»]*»|“[^”]*”/g, " ").replace(AMENAZA, " ");
 /** En combate: lo que cada jugador dijo que golpea y sigue sin tirada. Pasó en partida real: los enemigos ya habían atacado, se dio el asalto por completo y el golpe del jugador se narró «a punto de caer». */
 export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos: Resuelto[]): GolpeSinTirar[] {
   if (!p.combate) return [];
@@ -922,13 +926,15 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     const natural = (a: string) => /mordisco|cola/.test(a);
     const que: string[] = [];
     if (GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !armas.some((a) => !natural(a))) que.push("su ataque");
+    else if (SUJETAR.test(dicho) && !GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !resueltos.some((r) => !r.error && r.accion === "prueba" && esDe(r.datos, x.nombre) && /agarr|llave|sujet|torcer|brazo|desarm|derrib|estrangul|inmovil/.test(norm(JSON.stringify(r.datos)))))
+      que.push("su agarre (maniobra {tipo: agarrar}, o empujar si lo derriba)");
     if (MORDER.test(dicho) && (x.raza === "Varg" || x.raza === "Nacido Pálido" || esSubespecie(x, "tiburon")) && !armas.some((a) => a.includes("mordisco"))) que.push("su mordisco");
     if (COLA.test(dicho) && esDraconiano(x) && !armas.some((a) => a.includes("cola"))) que.push("su golpe de cola");
     // Pelea con dos armas: el segundo golpe (acción adicional) que declaró y nadie pidió. Si se pidió y el motor lo rechazó, no se insiste.
     const t = p.combate.turnos?.[x.nombre];
     if (dosLigeras(x) && !t?.adicional && SEGUNDO_GOLPE.test(dicho) && !(x.clase === "Degollador" && /\besquiv/.test(dicho)) && !suyas.some((r) => r.accion !== "atacar" && r.accion !== "accion_combate") && !resueltos.some((r) => r.accion === "atacar" && esDe(r.datos, x.nombre) && (r.datos as { mano_secundaria?: boolean }).mano_secundaria))
       que.push(`su segundo golpe, con ${x.manos!.secundaria} (atacar {mano_secundaria: true}, su acción adicional: va después del primero y en el mismo asalto; si su objetivo ya cayó, contra otro enemigo a su alcance)`);
-    if (que.length) out.push({ pj: x.nombre, que, yaAtaco: que.includes("su ataque") && (p.combate.turnos?.[x.nombre]?.ataques ?? 0) > 0 });
+    if (que.length) out.push({ pj: x.nombre, que, yaAtaco: que.some((q) => q === "su ataque" || q.startsWith("su agarre")) && (p.combate.turnos?.[x.nombre]?.ataques ?? 0) > 0 });
   }
   return out;
 }
@@ -950,7 +956,7 @@ export function avisosSinHacer(p: Partida, acciones: AccionEscrita[], resueltos:
     const escudo = !f.que.every((q) => !q.startsWith("su ataque")) && suyos.some((r) => !r.error && r.accion === "empunar" && /gasta su acci[oó]n/i.test(String(r.resultado)));
     const fallo = suyos.filter((r) => r.error && r.accion === "atacar").map((r) => MOTIVOS.find(([re]) => re.test(String(r.resultado)))?.[1]).filter(Boolean).pop();
     const motivo = escudo ? "cambiar lo que llevaba en las manos le costó la acción" : fallo ?? (f.yaAtaco ? "ya había gastado su acción de este asalto" : "");
-    return `⏸️ ${f.pj}: ${f.que.map((q) => q.split(",")[0]).join(" y ")} no se ha tirado${motivo ? ` (${motivo})` : ""}. Puede hacerlo en su próximo turno${motivo ? "" : ", o pulsad «Corregir al DM»"}.`;
+    return `⏸️ ${f.pj}: ${f.que.map((q) => q.split(/,| \(/)[0]).join(" y ")} no se ha tirado${motivo ? ` (${motivo})` : ""}. Puede hacerlo en su próximo turno${motivo ? "" : ", o pulsad «Corregir al DM»"}.`;
   });
   for (const c of proteccionesDichas(p, acciones)) if (!escudoEnMano(p.personajes[c.pj]!)) out.push(`⏸️ ${c.pj} no puede cubrir a ${c.a}: hace falta un escudo en la mano.`);
   // Declaró dos golpes con dos armas que no sirven para eso: se le dice, en vez de tirar uno y callar.
@@ -1060,7 +1066,7 @@ export const textoCubrirse = (p: Partida, acciones: AccionEscrita[]): string => 
   return [cubren, l.length ? `# SE PONEN A CUBIERTO\n${l.map((c) => `- ${c.pj}${c.tras ? ` (${c.tras})` : ""}: accion_combate cubrirse, tras lo que haga en su turno y antes de que le ataquen, con la cobertura que de verdad haya.`).join("\n")}` : ""].filter(Boolean).join("\n\n");
 };
 export const textoSinTirar = (f: GolpeSinTirar[]): string =>
-  `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
+  `# FALTA TIRAR (el jugador lo ha declarado en este turno y no tiene tirada)\n${f.map((x) => `- ${x.pj}: ${x.que.join(" y ")}.${x.yaAtaco ? " Ya gastó su ataque de este asalto: haz actuar a quien falte, siguiente_asalto y, cuando le toque, su golpe." : ""}`).join("\n")}\nEl asalto NO está completo sin esto, aunque los enemigos ya hayan atacado: pide ahora esos ataques (atacar, o maniobra si es un agarre, con su nombre en atacante), muévelo antes si no llega y no repitas lo ya hecho. Solo si de verdad no puede ser (el objetivo ya cayó, o no era un ataque) no pidas nada.`;
 // ---------------------------------------------------------------- reacciones que son un ataque
 
 /** Un ataque que el motor ofrece como reacción (de oportunidad, contragolpe, contraataque) y que hay que tirar en el momento. */

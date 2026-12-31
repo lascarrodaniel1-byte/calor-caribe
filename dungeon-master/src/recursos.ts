@@ -15,6 +15,7 @@ import { caraDeGolpe, dadosDelLargo, dgRestantes, gastarDados, recuperarDados } 
 import { selloDe } from "./segador_base.js";
 import { agregarCondicion } from "./condiciones.js";
 import { limpiarEstados } from "./estados_base.js";
+import { cerrarLoPasado } from "./pasado.js";
 import { ALCANCE_PULSO, NIVEL_PULSO, objetivosPulso, subespecieDe, USO_AGUIJON, USO_DESCARGA, USO_DESTELLO, USO_PULSO, usosPulso } from "./subespecies.js";
 import { USO_ALIENTO } from "./draconiano.js";
 import { USO_BRASA_CORTA } from "./razas_buffs.js";
@@ -226,6 +227,7 @@ export function descanso(partida: Partida, d: { tipo: "corto" | "largo"; quienes
     for (const g of ALDESCANSAR) g(p, d.tipo);
     descansarMagia(p, 0, "normal"); // el calor y el aliento bajan con la calma
     recuperarFuerza(p, d.tipo); // Fuerza mermada (docs/FUERZA.md); sangrando, nada
+    lineas.push(...cerrarLoPasado(partida, p, d.tipo === "largo"));
     if (d.tipo === "largo") {
       if (partida.reloj) p.largo_dia = Math.floor(partida.reloj.segundos / 86400);
       if (sangra(p)) lineas.push(`${p.nombre}: sangra; un descanso no detiene la hemorragia (detener_hemorragia primero): no recupera PV ni dados de golpe.`);
