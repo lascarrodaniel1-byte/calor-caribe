@@ -236,7 +236,7 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
     const pend = p.secuencia?.pendientes?.length ?? 0;
     const enredo = pend > 5 ? `\n⚠ [INTERNO, solo para ti: no se lo menciones a los jugadores ni a sus personajes] hay ${pend} asuntos pendientes. Simplifica en silencio: no abras nada nuevo, resuelve o descarta pendientes con la propia narración y deja el objetivo y el próximo paso claros.` : "";
     const atar = lineasAtaduras(p); // solo con `reglas_ataduras`
-    partes.push(`## Trama\n${textoTrama(p.trama)}${atar ? `\n${atar}` : ""}${enredo}`);
+    partes.push(`## Trama\n${textoTrama(p.trama, reglasAtaduras(p))}${atar ? `\n${atar}` : ""}${enredo}`);
   }
   const trasfondo = textoTrasfondo(p, conFoco ? esFoco : undefined); // solo con `reglas_trasfondo`
   if (trasfondo) partes.push(trasfondo);

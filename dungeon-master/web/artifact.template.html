@@ -3096,7 +3096,7 @@
       // Sin avance si el DM ya movió el reloj, hay combate (en este turno o ya antes) o se están creando personajes; el aviso entra en el mismo guardado atómico del turno.
       for (const t of V.tiempoDeTurno(copia, relojAntes, { enCombate: !!(combateAntes || copia.combate), creando: creandoAntes })) avisos.push({ pos: texto.length, texto: t });
       V.regentes.contarTurno(copia);
-      V.narrativa.contarTurno(copia); // los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse
+      for (const t of V.narrativa.contarTurno(copia) || []) avisos.push({ pos: texto.length, texto: t }); // los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse
       // Cayó el último rival y el DM no cerró el combate: lo cierra el programa (experiencia y estados que caducan), sin que nadie tenga que pedirlo.
       if (T.combateResuelto(copia)) {
         const fin = V.ejecutar("terminar_combate", {}, copia);

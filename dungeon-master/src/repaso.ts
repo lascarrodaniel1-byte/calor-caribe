@@ -3,9 +3,9 @@
 // 2) un REPASO tras cada turno: pistas deterministas de lo que la narración cuenta y el DM no registró, y el texto para que una segunda pasada,
 //    corta y centrada en el registro, lo ponga al día con las mismas herramientas.
 import type { Partida } from "./estado.js";
-import { conQueAtar } from "./ataduras.js";
+import { conQueAtar, reglasAtaduras } from "./ataduras.js";
 import { textoReloj } from "./espacio.js";
-import { RITMO } from "./narrativa.js";
+import { GIRO_FINAL, RITMO } from "./narrativa.js";
 
 import { fugasDeSaber } from "./saber.js";
 const MAX_SUCESOS = 40; // el libro viaja en cada guardado de la partida: corto
@@ -127,7 +127,7 @@ function avisoArcoParado(partida: Partida): string {
   if (partida.combate) return "";
   const a = partida.trama?.arcos?.find((x) => x.turnos_fase >= RITMO[x.fase] && (x.turnos_fase - RITMO[x.fase]) % TURNOS_SIN_ARCO === 0);
   if (!a) return "";
-  const mover = a.fase === "inicio" ? "si ya hubo giro, coste o decisión difícil, trama {avanzar_arco, fase: nudo, hito: qué pasó}" : a.fase === "nudo" ? "si ya se encamina a su final, trama {avanzar_arco, fase: desenlace, hito: qué pasó}" : "si ya se resolvió, trama {cerrar_arco, conseguido, costo} con el nuevo objetivo y proximo_paso";
+  const mover = a.fase === "inicio" ? "si ya hubo giro, coste o decisión difícil, trama {avanzar_arco, fase: nudo, hito: qué pasó}" : a.fase === "nudo" ? reglasAtaduras(partida) && a.turnos_fase >= GIRO_FINAL ? "si en este turno averiguaron, consiguieron o perdieron algo, eso ya es el desenlace: trama {avanzar_arco, fase: desenlace, hito: qué pasó}" : "si ya se encamina a su final, trama {avanzar_arco, fase: desenlace, hito: qué pasó}" : "si ya se resolvió, trama {cerrar_arco, conseguido, costo} con el nuevo objetivo y proximo_paso";
   return `El arco «${a.nombre}» lleva ${a.turnos_fase} turnos en su ${a.fase} (${a.premisa}${a.hito ? `; último hito: ${a.hito}` : ""}): ${mover}; solo con lo ya narrado. Si no ha pasado, nada.`;
 }
 
@@ -144,6 +144,8 @@ function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): st
   const parados = (tr?.sin_avance ?? 0) + 1;
   if (tr && (tr.objetivo || tr.situacion) && parados >= TURNOS_TRAMA && parados % TURNOS_TRAMA === 0 && !usa("trama"))
     out.push(`La trama lleva ${parados} turnos sin tocarse. Dice: objetivo «${tr.objetivo}»${tr.paso ? `; próximo paso «${tr.paso}»` : ""}${tr.situacion ? `; situación «${tr.situacion}»` : ""}. Si ya no es cierto, trama {objetivo?, proximo_paso?, situacion?} con lo de ahora; si sigue igual, nada.`);
+  const seis = tr?.seis_turnos ?? 0;
+  if (tr && seis >= TURNOS_TRAMA && seis % TURNOS_TRAMA === 0) out.push(`La amenaza lleva ${seis} turnos a 6/6 («${tr.amenaza}»): si ya golpeó, o la historia la dejó atrás, trama {amenaza: la de ahora, con quién, qué quiere y su plazo}; solo con lo ya narrado.`);
   const sinArco = avisoSinArco(partida);
   if (sinArco) out.push(sinArco);
   const parado = usa("trama") ? "" : avisoArcoParado(partida);

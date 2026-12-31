@@ -96,6 +96,8 @@ export interface Trama {
   amenaza: string;
   /** 0-6: al llegar a 6, la amenaza golpea. */
   reloj: number;
+  /** Turnos que lleva la amenaza parada a 6/6 (ya golpeó y nadie ha dicho qué viene después). */
+  seis_turnos?: number;
   /** Cuántas veces ha avanzado la trama (lo usa la página para saber si un turno avanzó). */
   avances: number;
   /** Turnos seguidos sin avanzar (lo lleva la página). */
@@ -114,6 +116,11 @@ const MAX_SITUACION = 300;
 const recorta = (x: string, n: number) => (x.length > n ? x.slice(0, n - 1).trimEnd() + "…" : x);
 /** Cuántos turnos como mucho en cada fase antes de que el programa avise al DM de que empuje. */
 export const RITMO = { inicio: 3, nudo: 7, desenlace: 3 } as const;
+/**
+ * El nudo no dura siempre (partidas con `reglas_ataduras`). Pasó en partida real: al DM se le recordó más de 30 veces, siempre con un «si ya se encamina a su final»,
+ * y siguió añadiendo eslabones: 179 turnos en el nudo. Desde `GIRO_FINAL` turnos, el siguiente giro que anote ya es el desenlace; a los `NUDO_MAXIMO`, lo pasa el programa.
+ */
+export const GIRO_FINAL = 21, NUDO_MAXIMO = 28;
 /** Turnos fuera de escena tras los que un PNJ con nombre tiene que mover ficha (y que su eco llegue a los protagonistas). */
 export const FUERA_ECO = 3;
 const MAX_CERRADOS = 8;
@@ -368,6 +375,7 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
     const a = buscarArco(t, d.avanzar_arco);
     // Sin fase: del inicio solo se pasa al nudo; en el nudo, lo que cuenta es un giro más y queda anotado (antes se perdía entero).
     if (!d.fase && a.fase === "inicio") d = { ...d, fase: "nudo" };
+    if (!d.fase && a.fase === "nudo" && d.hito && atan && a.turnos_fase >= GIRO_FINAL) d = { ...d, fase: "desenlace" };
     if (!d.fase && a.fase === "nudo" && d.hito) {
       a.hito = d.hito;
       log.push(`Giro en el nudo: ${a.nombre} — ${d.hito} (sigue en el nudo; si con esto se encamina a su final, avanzar_arco con fase: desenlace)`);
@@ -424,9 +432,11 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   if (d.amenaza !== undefined) {
     t.amenaza = d.amenaza;
     t.reloj = 0;
+    delete t.seis_turnos;
     log.push(`Amenaza: ${d.amenaza}`);
   }
   if (d.avanzar_amenaza) {
+    if (atan && t.reloj >= 6 && (t.seis_turnos ?? 0) > 0) { t.reloj = 0; delete t.seis_turnos; log.push("La amenaza ya golpeó: su reloj vuelve a empezar."); } // antes se quedaba a 6/6 para siempre
     t.reloj = Math.max(0, Math.min(6, t.reloj + d.avanzar_amenaza));
     log.push(`La amenaza avanza: ${t.reloj}/6${t.reloj >= 6 ? " — ¡GOLPEA! Hazlo ocurrir ahora, en la ficción." : ""}`);
     avanza = true;
@@ -443,24 +453,36 @@ export function actualizarTrama(partida: Partida, d: DatosTrama): string {
   return log.join("\n");
 }
 
-/** Cuenta un turno más: los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse. */
-export function contarTurno(partida: Partida): void {
+/** Cuenta un turno más: los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse. Devuelve lo que la mesa debe ver. */
+export function contarTurno(partida: Partida): string[] {
+  const avisos: string[] = [], atan = reglasAtaduras(partida);
   const t = partida.trama ? normalizarTrama(partida.trama) : null;
   if (t) t.paso_turnos = (t.paso_turnos ?? 0) + 1;
   for (const a of t?.arcos ?? []) {
     a.turnos += 1;
     a.turnos_fase += 1;
+    if (atan && !partida.combate && a.fase === "nudo" && a.turnos_fase >= NUDO_MAXIMO) {
+      a.fase = "desenlace";
+      a.turnos_fase = 0;
+      t!.avances += 1;
+      t!.sin_avance = 0;
+      avisos.push(`📖 Arco al desenlace: ${a.nombre}`);
+    }
   }
+  if (t && atan && t.reloj >= 6) t.seis_turnos = (t.seis_turnos ?? 0) + 1;
   for (const p of Object.values(partida.pnjs ?? {})) {
     if (MUERTO.test(p.estado ?? "")) continue;
     p.fuera_turnos = p.en_escena ? 0 : (p.fuera_turnos ?? 0) + 1;
   }
+  return avisos;
 }
 
 const ETAPA = { inicio: "INICIO", nudo: "NUDO", desenlace: "DESENLACE" } as const;
 
 /** Avisos de ritmo de un arco (vacío si va bien). */
-function avisoArco(a: Arco): string {
+function avisoArco(a: Arco, atan: boolean): string {
+  if (atan && a.fase === "nudo" && a.turnos_fase >= GIRO_FINAL) return `⚠ El nudo ya se ha alargado demasiado (${a.turnos_fase} turnos): basta de intermediarios. Lo próximo que averigüen señala a quien lo mueve y dónde dar con él, y eso es el desenlace (avanzar_arco a desenlace).`;
+  if (atan && a.fase === "desenlace") return `⚠ DESENLACE (${a.turnos_fase} turnos): nada de eslabones ni sospechosos nuevos. Quien lo mueve queda a su alcance; llévalos al enfrentamiento o a la decisión final y, al resolverse, ciérralo con su consecuencia (cerrar_arco).`;
   if (a.fase === "inicio" && a.turnos_fase >= RITMO.inicio) return `⚠ Lleva ${a.turnos_fase} turnos en el inicio: plantea ya la complicación y pásalo al nudo (avanzar_arco).`;
   if (a.fase === "nudo" && a.turnos_fase >= RITMO.nudo) return `⚠ El nudo se alarga (${a.turnos_fase} turnos): acércalo al desenlace con una decisión, un giro o un coste (avanzar_arco a desenlace).`;
   if (a.fase === "desenlace" && a.turnos_fase >= RITMO.desenlace) return `⚠ Lleva ${a.turnos_fase} turnos en el desenlace: ciérralo ya, con su consecuencia (cerrar_arco).`;
@@ -482,7 +504,7 @@ function pistasVisibles(t: Trama): string[] {
   return t.pistas.filter((x) => !copia.has(x)).slice(-8).map((x) => (x.length > 220 ? x.slice(0, 219).trimEnd() + "…" : x));
 }
 
-export function textoTrama(t: Trama): string {
+export function textoTrama(t: Trama, atan = false): string {
   normalizarTrama(t);
   const arcos = t.arcos ?? [];
   return [
@@ -500,12 +522,12 @@ export function textoTrama(t: Trama): string {
             (a.final_previsto ? ` | Final previsto: ${a.final_previsto}` : "") +
             textoAtadura(a) +
             (a.pnjs.length ? ` | Inciden: ${a.pnjs.join(", ")}` : "") +
-            (avisoArco(a) ? `\n  ${avisoArco(a)}` : ""),
+            (avisoArco(a, atan) ? `\n  ${avisoArco(a, atan)}` : ""),
         )
       : ["  ninguno" + (t.objetivo ? " ⚠ abre un arco (abrir_arco) para el siguiente tramo de la historia: la historia necesita siempre su próximo inicio, nudo y desenlace" : "")]),
     resueltos(t),
     pistasVisibles(t).length ? `Ya revelado (no lo contradigas ni lo vuelvas a esconder): ${pistasVisibles(t).join(" | ")}` : "",
-    t.amenaza ? `Amenaza: ${t.amenaza} — reloj ${t.reloj}/6` : arcos.length ? "Amenaza: (sin fijar) fíjala con trama {amenaza}: quién, qué quiere y su plan en marcha" : "",
+    t.amenaza ? `Amenaza: ${t.amenaza} — reloj ${t.reloj}/6${atan && t.reloj >= 6 ? " ⚠ GOLPEA: que ocurra ya en escena y, después, fija la siguiente (trama {amenaza}): el reloj vuelve a 0" : ""}` : arcos.length ? "Amenaza: (sin fijar) fíjala con trama {amenaza}: quién, qué quiere y su plan en marcha" : "",
     t.sin_avance >= 3 ? `⚠ Llevas ${t.sin_avance} turnos sin que la trama avance: en este turno haz avanzar un arco (nudo, desenlace), revela una pista o haz avanzar la amenaza.` : "",
   ]
     .filter(Boolean)
