@@ -4,6 +4,7 @@ import { nuevaPartida, type Partida } from "../../src/estado.js";
 import { hechosDelMotor, MAX_DIARIO, recortarSituacion } from "../../src/memoria.js";
 import { dejarAtras } from "../../src/narrativa.js";
 import { pistasDeRepaso, sinDoblarSustento } from "../../src/repaso.js";
+import { prepararSoplo } from "../../src/degollador.js";
 import { comidaDelRato, sustentoVisible } from "../../src/sustento.js";
 import { esAgua } from "../../src/mapa_agua.js";
 import { textoCuradas } from "../../src/pasado.js";
@@ -107,5 +108,33 @@ const mesa = () => {
   comer(); const d2 = p.reloj!.segundos; haz(p, "tiempo", { avanzar: { horas: 72 } });
   t(comidaDelRato(p, d2, ["sustento"]).length === 0, "una ración no cubre tres días");
 }
+// 11. El dardo que sale es el que pide el jugador
+{
+  const p = mesa(), a = Object.values(p.personajes)[0]; a.clase = "Degollador"; a.inventario.push("Cerbatana");
+  const poner = () => { a.dardos = { sanos: 5, impregnados: [{ sustancia: "Leche de Amapola Negra", n: 2 }, { sustancia: "Hiel de Víbora Gris", n: 3 }] }; a.manos = undefined; };
+  const sale = (dicho: string, dardo?: "sano" | "impregnado" | "hiel" | "amapola") => { poner(); const s = prepararSoplo(p, { atacante: a.nombre, objetivo: "x", arma: "Cerbatana", ...(dardo ? { dardo } : {}) } as never, dicho); return s?.sustancia ?? s?.dardo; };
+  const H = "Hiel de Víbora Gris", A = "Leche de Amapola Negra";
+  t(sale("Dispararle un dardo de veneno de vibora gris para matarlo") === H && sale("un dardo de víbora", "impregnado") === H, "víbora: la hiel");
+  t(sale("Disparar un dardo para dormir al marinero") === A && sale("le soplo la amapola", "hiel") === A, "dormir: la amapola, aunque el DM pida otra");
+  t(sale("disparo un dardo envenenado") === H && sale("disparo otro dardo", "hiel") === H && sale("disparo otro dardo") === A, "sin nombrarla: veneno, o lo que diga el DM");
+  t(sale("un dardo que no sea para matarlo, sin matarlo") === A && sale("disparo la amapola, no la hiel") === A && sale("soplo un dardo", "sano") === "sano", "negaciones y dardo sin untar");
+  poner(); a.dardos!.impregnados = [{ sustancia: A, n: 1 }];
+  let e = ""; try { prepararSoplo(p, { atacante: a.nombre, objetivo: "x", arma: "Cerbatana" } as never, "el dardo de víbora"); } catch (x) { e = String(x); }
+  t(/no tiene dardos con Hiel/.test(e) && a.dardos!.impregnados[0].n === 1, "si no le queda, se dice y no se gasta otro", e);
+  t(prepararSoplo(p, { atacante: a.nombre, objetivo: "x", arma: "Cerbatana" } as never, "un dardo envenenado")?.sustancia === A, "genérico: lo que haya");
+}
+// 12. Lejos de la ciudad, un sitio urbano no es de ella; y el nombre sin «dentro de»
+{
+  const p = mesa(), aqui = () => p.mapa.lugares[p.mapa.posicion!];
+  haz(p, "ubicacion", { lugar: "Muelle Alto", tipo: "puerto", region: "Aldenmar", dentro: true });
+  haz(p, "ubicacion", { lugar: "Aguas abiertas frente a Aldenmar", tipo: "otro" });
+  haz(p, "ubicacion", { lugar: "Muelle de un puerto desconocido", tipo: "puerto", cerca_de: "Aguas abiertas frente a Aldenmar", direccion: "S", distancia: "lejos" });
+  haz(p, "ubicacion", { lugar: "dentro del bote atracado, junto a los caídos atados", tipo: "otro" });
+  t(aqui().nombre === "Bote atracado, junto a los caídos atados" && !aqui().ciudad, "sin «dentro de»", aqui());
+  haz(p, "ubicacion", { lugar: "Patio tras el almacén de Puerto Sarna", tipo: "otro" }); t(!aqui().ciudad, "Puerto Sarna no es Aldenmar", aqui());
+  haz(p, "ubicacion", { lugar: "Taberna del Farol, en Aldenmar", tipo: "otro" }); t(aqui().ciudad === "Aldenmar", "volver a la ciudad, sí", aqui());
+}
+// 13. El cronista no confunde al jugador con un PNJ
+{ const p = mesa(), a = Object.values(p.personajes)[0]; a.jugador = "Zoilo"; t(hechosDelMotor(p).includes(`«Zoilo» es la persona que juega y su personaje es ${a.nombre}`), "jugador y personaje, aclarados"); }
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);

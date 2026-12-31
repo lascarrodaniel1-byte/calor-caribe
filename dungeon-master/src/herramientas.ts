@@ -780,7 +780,7 @@ const esquemas = {
     nervio: z.enum(["brazo", "pierna", "columna"]).optional().describe("Barbero-Cirujano: golpea un nervio (−2, columna −3): si hiere, CON o brazo entumecido, pierna entumecida o paralizado un asalto"),
     oscuridad: z.boolean().optional().describe("Nervios del PJ: true = pelea a oscuras (sin luz); false = hay luz (antorchas, hoguera) aunque sea de noche. Por defecto, de noche y sin visión en la oscuridad ni luz en el grupo (antorcha, linterna) cuenta como oscuridad (una presión de miedo)"),
     presion_extra: z.number().int().min(1).max(2).optional().describe("Nervios del PJ: presión de miedo que añades tú por lo que ve (1 = escena de horror, 2 = algo devastador). Solo PJ; quien no se achanta (arrogante, temerario, fanático, valiente) no la sufre"),
-    dardo: z.enum(["sano", "impregnado"]).optional().describe("Cerbatana del Degollador: qué dardo sopla (por defecto, uno impregnado si tiene)"),
+    dardo: z.enum(["sano", "impregnado", "hiel", "amapola"]).optional().describe("Cerbatana del Degollador: qué dardo sopla. Si el jugador nombra el veneno, el suyo: hiel (mata) o amapola (duerme)"),
     temerario: z.boolean().optional().describe("Berserker: false = NO ataca con temeridad. Por defecto el motor lo hace solo en sus ataques cuerpo a cuerpo de FUE (ventaja para él y para quien lo ataque hasta su próximo turno)"),
     yunque: z.boolean().optional().describe("Piedra de Karak (Practicante, Golpe de yunque): el golpe aplasta la armadura (como un martillo)"),
     desarmar: z.boolean().optional().describe("Filo del Cuervo (técnica Desarmar): si impacta, el rival salva (FUE o DES) o suelta el arma"),
@@ -1308,7 +1308,7 @@ function ataqueCompleto(partida: Partida, e: DatosAtaque): ResultadoAtaque {
 
 function ataqueCompletoInterno(partida: Partida, e: DatosAtaque): ResultadoAtaque {
   // Cerbatana del Degollador: a distancia (30 m), 1 de daño y un dardo de la reserva.
-  const soplo = /cerbatana/i.test(e.arma ?? "") ? prepararSoplo(partida, e) : null;
+  const soplo = /cerbatana/i.test(e.arma ?? "") ? prepararSoplo(partida, e, Object.values(partida.personajes).filter((x) => sinTildes(x.nombre) === sinTildes(e.atacante)).map((x) => dichoPor(x, contextoTurno)).join(" ")) : null;
   if (soplo) e = soplo.e;
   if (/^llama sagrada$/i.test((e.arma ?? "").trim())) e = { ...e, a_distancia: true }; // el truco del Cenizo es a distancia (18 m)
   if (e.nervio && !esBarberoC(Object.values(partida.personajes).find((x) => x.nombre.toLowerCase() === e.atacante.toLowerCase()) ?? ({} as never)))

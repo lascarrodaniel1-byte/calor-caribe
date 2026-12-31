@@ -35,6 +35,8 @@ export function hechosDelMotor(p: Partida): string {
   return [
     p.reloj ? `Ahora: ${textoReloj(p.reloj)}` : "",
     sitio ? `Lugar: ${sitio.nombre}` : "",
+    // En partida real el cronista llamó «Fabian» (el jugador) a un preso del muelle y lo dio por muerto.
+    ...Object.values(p.personajes).filter((x) => x.jugador && x.jugador !== x.nombre).map((x) => `«${x.jugador}» es la persona que juega y su personaje es ${x.nombre}: escribe siempre ${x.nombre}, y nunca llames «${x.jugador}» a un PNJ`),
     ...Object.values(p.personajes).map((x) =>
       `${x.nombre}: ${x.heridas.length ? `heridas abiertas: ${x.heridas.map((h) => h.texto).join("; ")}` : "sin heridas abiertas (ni cojera ni vendas)"}` +
       `${x.curadas?.length ? `; ya curado: ${x.curadas.map((c) => c.texto).join("; ")}` : ""}; condiciones: ${x.condiciones.join(", ") || "ninguna"}; lleva: ${x.inventario.join(", ")}`),

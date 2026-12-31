@@ -490,6 +490,7 @@ function sinSolapar(m: EstadoMapa, p: { x: number; y: number }, dir: Direccion, 
 /** «Barca sin farol en el canal, saliendo de la bajada de…»: el nombre es lo de antes de la coma; el resto, descripción. */
 const NOMBRE_LARGO = 60;
 function acortarNombre(nombre: string): string {
+  if (/^dentro del?\s/i.test(nombre)) { const s = nombre.replace(/^dentro del?\s+(?:(?:el|la|los|las|un|una)\s+)?/i, ""); if (s.length >= 4) nombre = s.charAt(0).toUpperCase() + s.slice(1); }
   if (nombre.length <= NOMBRE_LARGO) return nombre;
   // «En su tonel, dentro del bote atracado junto al muelle…»: el tonel es donde va metido alguien, no el sitio; vale el trozo siguiente.
   const trozos = nombre.split(/\s*[,;(]\s*/).map((x) => x.replace(/\)$/, "").trim()), sitio = trozos.find((x) => x.length >= 8 && !METIDO_EN.test(x));
@@ -555,7 +556,9 @@ function colocar(m: EstadoMapa, d: DatosLugar, region: Region, ancla?: Lugar, pr
   const grupo = m.posicion ? m.lugares[m.posicion] : undefined;
   const deLaCiudad = !!c && (region.nombre === c.nombre || ancla?.ciudad === c.nombre || c.alias.some((a) => n.includes(a)));
   // Lo que se dice expreso manda; después, el nombre; y si nada lo aclara, sigue donde está el grupo (o el sitio de referencia), salvo que quede lejos.
-  const dentro = deFuera(n) ? false : d.dentro ?? (que === "dentro" ? deLaCiudad || !!ancla?.ciudad : que === "fuera" || lejos ? false : ancla ? !!ancla.ciudad : deLaCiudad && (d.direccion || d.distancia ? grupo?.ciudad === c!.nombre || d.distancia === "pegado" : grupo?.ciudad === c!.nombre || !grupo));
+  // «Patio tras el almacén de Puerto Sarna»: con el grupo ya lejos de la ciudad, un sitio urbano que no la nombra es de otra población (pasó en partida real).
+  const lejosDeAqui = !!c && !!grupo && !grupo.ciudad && !ancla?.ciudad && !(d.region && !ancla && d.dentro) && !c.alias.some((a) => n.includes(a)) && Math.hypot((grupo.x - c.x) / (c.rx + 15), (grupo.y - c.y) / (c.ry + 15)) > 1;
+  const dentro = deFuera(n) || (lejosDeAqui && que === "dentro") ? false : d.dentro ?? (que === "dentro" ? deLaCiudad || !!ancla?.ciudad : que === "fuera" || lejos ? false : ancla ? !!ancla.ciudad : deLaCiudad && (d.direccion || d.distancia ? grupo?.ciudad === c!.nombre || d.distancia === "pegado" : grupo?.ciudad === c!.nombre || !grupo));
   if (dentro && c && (!ancla?.ciudad || ancla.ciudad === c.nombre)) {
     const base = ancla?.ciudad === c.nombre && !esLaCiudad(c, ancla.nombre) ? ancla : undefined;
     const k = { pegado: 0.25, cerca: 0.5, lejos: 0.7, muy_lejos: 0.85 }[d.distancia ?? "cerca"];

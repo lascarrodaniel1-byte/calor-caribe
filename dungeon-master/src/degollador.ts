@@ -120,16 +120,31 @@ export function dardos(partida: Partida, d: { quien: string; accion: "ver" | "im
   return `${p.nombre} impregna ${n} dardo(s) con ${sus} (el vial se gasta${partida.combate ? "; gasta su acción" : ""}). ${resumen()}`;
 }
 
+const PIDE: [string, RegExp][] = [["Hiel de Víbora Gris", /\b(hiel|vibora)\b/], ["Leche de Amapola Negra", /\b(amapola|dormir\w*|duerm\w*|adormec\w*|sueno|somnifero|narcotic[oa]s?|sedante)\b/]];
+/** Qué sustancia nombra el jugador (o el DM) para el dardo. «De veneno», «para matarlo» es la hiel, pero solo como preferencia; dos nombradas a la vez no deciden. */
+export function sustanciaPedida(texto: string): { sustancia: string; expresa: boolean } | null {
+  const t = norm(texto).replace(/\b(?:no|sin|en vez de|en lugar de|guard\w*|reserv\w*)\s+(?:(?:usar?|con|de|del|el|la|los|las|un|una|dardos?|sea|para|quier[eo]|queremos)\s+)*(?:hiel|vibora|amapola|dormir\w*|matar\w*)\b/g, " ");
+  const n = PIDE.filter(([, r]) => r.test(t));
+  if (n.length === 1) return { sustancia: n[0][0], expresa: true };
+  return !n.length && /\b(venenos[oa]s?|veneno|envenenad[oa]s?|matar\w*)\b/.test(t) ? { sustancia: PIDE[0][0], expresa: false } : null;
+}
+
 /** Antes de soplar: que haya cerbatana en la mano y dardos. Devuelve qué dardo saldrá. */
-export function prepararSoplo(partida: Partida, e: DatosAtaque): { e: DatosAtaque; dardo: "sano" | "impregnado"; sustancia?: string } | null {
+export function prepararSoplo(partida: Partida, e: DatosAtaque, dicho = ""): { e: DatosAtaque; dardo: "sano" | "impregnado"; sustancia?: string } | null {
   const p = Object.values(partida.personajes).find((x) => norm(x.nombre) === norm(e.atacante));
   if (!p) return null; // un PNJ o una criatura: sin cuenta de dardos
   const m = p.manos;
   if (m && !/cerbatana/i.test(`${m.principal ?? ""} ${m.secundaria ?? ""}`)) throw new Error(`${p.nombre} no empuña la cerbatana: lleva ${m.principal ?? "nada"}${m.secundaria ? ` y ${m.secundaria}` : ""}. Usa empuñar antes.`);
   const D = dardosDe(p);
   if (totalDardos(D) < 1) throw new Error(`${p.nombre} no tiene dardos para la cerbatana.`);
-  const imp = D.impregnados.find((x) => x.n > 0);
-  const dardo = e.dardo ?? (imp ? "impregnado" : "sano");
+  // Con dos sustancias en la bolsa manda lo que pidió el jugador; antes salía siempre la primera (partida real: pidió víbora y gastó amapola).
+  const porDatos = e.dardo === "hiel" || e.dardo === "amapola" ? sustanciaPedida(e.dardo) : null;
+  const deTexto = e.dardo === "sano" && !sustanciaPedida(dicho)?.expresa ? null : sustanciaPedida(dicho);
+  const pide = deTexto?.expresa ? deTexto : porDatos ?? deTexto;
+  const hay = D.impregnados.filter((x) => x.n > 0), suya = pide && hay.find((x) => x.sustancia === pide.sustancia);
+  if (pide?.expresa && !suya) throw new Error(`${p.nombre} no tiene dardos con ${pide.sustancia}: le quedan ${[`${D.sanos} sin untar`, ...hay.map((x) => `${x.n} con ${x.sustancia}`)].join(", ")}. No lo cambies por otro sin que el jugador lo diga.`);
+  const imp = suya || hay[0];
+  const dardo = pide && suya ? "impregnado" : e.dardo === "sano" || e.dardo === "impregnado" ? e.dardo : (imp ? "impregnado" : "sano");
   if (dardo === "impregnado" && !imp) throw new Error(`${p.nombre} no tiene dardos impregnados.`);
   if (dardo === "sano" && D.sanos < 1) throw new Error(`${p.nombre} solo tiene dardos impregnados: indica dardo: impregnado.`);
   return { e: { ...e, a_distancia: true, dano: e.dano ?? "1", atributo: e.atributo ?? "des" }, dardo, sustancia: dardo === "impregnado" ? imp!.sustancia : undefined };

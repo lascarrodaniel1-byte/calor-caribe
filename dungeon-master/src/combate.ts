@@ -872,7 +872,7 @@ export interface DatosAtaque {
   /** Barbero-Cirujano: golpea un nervio (brazo, pierna o columna): puede incapacitar. */
   nervio?: "brazo" | "pierna" | "columna";
   /** Cerbatana del Degollador: qué dardo sopla (por defecto, uno impregnado si tiene). */
-  dardo?: "sano" | "impregnado";
+  dardo?: "sano" | "impregnado" | "hiel" | "amapola";
   /** PNJ o criatura que combate sobre la cubierta de una nave (los PJ ya lo saben por estar a bordo). */
   en_cubierta?: boolean;
   /** Golpe demoledor (dote): con arma pesada, −5 al ataque y +10 al daño. */
