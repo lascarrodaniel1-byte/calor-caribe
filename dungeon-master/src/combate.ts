@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { auraSobre } from "./aura.js";
 import { AL_LADO, escudoEnMano, metrosEntre, protectoresDe, type Protege } from "./proteger.js";
 import { errorNegado } from "./negador_base.js";
 import { acelerado, confundido, guardianDe, tamanio, volando } from "./hechizos_base.js";
@@ -1443,7 +1444,10 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   revisarHimnos(partida); // el Himno de pira (Cantor): una presión de miedo menos, que no se suma a sereno o confiado (vale el mayor)
   const himno = at.tipo === "pj" && !!at.p.himno;
   const quita = Math.max(presionCaracter < 0 ? -presionCaracter : 0, himno || suFicha?.raza === "Humano del Faro" ? 1 : 0);
-  const presion = Math.max(0, Math.min(4, presiones.length - Math.min(quita, deMiedo)));
+  const aura = deMiedo ? auraSobre(partida, at.nombre) : null; // Aura de coraje: ninguna presión de miedo (quedan golpear después y estar malherido)
+  if (aura) for (let i = presiones.length - 1; i >= 0; i--) if (presiones[i] !== "golpea después" && presiones[i] !== "malherido") presiones.splice(i, 1);
+  if (aura) motivos.push(`Aura de coraje de ${aura}: sin nervios de miedo`);
+  const presion = Math.max(0, Math.min(4, presiones.length - (aura ? 0 : Math.min(quita, deMiedo))));
   const nervios = at.tipo === "criatura" || tp.sinNervios ? 0 : of.nervios[presion];
   if (nervios) {
     bono += nervios;

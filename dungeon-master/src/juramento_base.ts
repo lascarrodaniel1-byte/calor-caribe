@@ -27,7 +27,7 @@ export const VOTOS: Voto[] = [
 
 /** Aura de coraje (partidas nuevas, `reglas_clases` 5): sustituye a la ventaja del voto de Lealtad. */
 export const METROS_AURA = 3;
-const AURA = `aura de coraje: ni él ni los suyos a ${METROS_AURA} m pueden quedar asustados mientras esté en pie (la aplica el programa)`;
+const AURA = `aura de coraje: ni él ni los suyos a ${METROS_AURA} m pueden quedar asustados ni atacan peor por los nervios de miedo mientras esté en pie (la aplica el programa)`;
 const conAura = (p: Pick<Personaje, "reglas_clases">) => (p.reglas_clases ?? 0) >= 5;
 export const tieneAura = (p: Personaje) => conAura(p) && esCaballero(p) && p.nivel >= nvl(3) && juramentoActivo(p) && p.juramento!.votos.includes("lealtad");
 const ventajaDe = (id: string, p: Personaje) => (id === "lealtad" && conAura(p) ? AURA : VOTOS.find((v) => v.id === id)?.ventaja);

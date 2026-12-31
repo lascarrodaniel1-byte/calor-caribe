@@ -30,6 +30,22 @@ const mesa = (o: { nivel?: number; version?: number; votos?: string[]; metros?: 
 { const m = mesa({ nivel: 4 }); m.asusta("Dora"); t(m.miedo("Dora"), "antes del nivel 5, no"); }
 { const m = mesa({ votos: ["verdad"] }); m.asusta("Dora"); t(m.miedo("Dora"), "sin el voto de Lealtad, no"); }
 { const m = mesa({ version: 4 }); m.asusta("Dora"); t(m.miedo("Dora") && /ni hechizado/.test(estadoParaDM(m.p)), "las partidas ya empezadas siguen igual"); }
+{ // los nervios de miedo al atacar a un rival terrible
+  const nervios = (o: Parameters<typeof mesa>[0], quien = "Dora", herido = false) => {
+    const m = mesa(o); for (const x of Object.values(m.p.personajes)) x.veterania = "recluta";
+    if (herido) m.p.personajes[quien]!.pv = 10;
+    m.ej("aparecer_criatura", { nombre: "Ysolde" }); const jefe = Object.values(m.p.jefes)[0]!; jefe.pv = jefe.pv_max = 900;
+    m.p.combate!.orden = ["Rosa", "Dora", jefe.nombre, "Matón"].map((nombre, i) => ({ nombre, total: 20 - i }));
+    m.ej("plano", { poner: [{ nombre: jefe.nombre, tipo: "pnj", ref: quien, direccion: "N", metros: 1.4 }] });
+    return m.ej("atacar", { atacante: quien, objetivo: jefe.nombre, arma: "Espada larga", dano: "1d8+2" }).contenido;
+  };
+  const sin = nervios({ votos: ["verdad"] }), con = nervios({});
+  t(/rival terrible/.test(sin) && !/rival terrible|nervios -/.test(con) && /Aura de coraje de Rosa/.test(con), "junto al Caballero no hay nervios ante un rival terrible", `${sin}\n${con}`);
+  t(!/rival terrible/.test(nervios({}, "Rosa")), "tampoco para él");
+  t(/rival terrible/.test(nervios({ metros: 6 })), "lejos, sí");
+  t(/rival terrible/.test(nervios({ version: 4 })), "en las partidas ya empezadas, como siempre");
+  const h = nervios({}, "Dora", true); t(/malherido/.test(h) && !/rival terrible/.test(h), "estar malherido sigue pesando: no es miedo", h);
+}
 t(nuevaPartida().reglas_clases === 5, "las partidas nuevas lo traen");
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);
