@@ -46,16 +46,17 @@ const doc = (pg, k) => pg.evaluate((k) => window.__store.get(k), k);
     await pg.close();
   }
 }
-// 1b. Emboscada (partida real): quien la abre golpea, gana la iniciativa y los demás están sorprendidos → otro asalto, no el mismo con la acción gastada.
+// 1b. Emboscada (partida real): quien la abre golpea, gana la iniciativa y nadie más puede actuar (el Ogro, sorprendido; Bruna, paralizada) → otro asalto, no el mismo con la acción gastada.
 {
   let hecho = false;
   for (let i = 0; i < 25 && !hecho; i++) {
-    const pg = await montar(`V.ejecutar("aparecer_criatura", { nombre: "Ogro", repetir: true }, p);`);
+    const pg = await montar(`V.ejecutar("aparecer_criatura", { nombre: "Ogro", repetir: true }, p); p.personajes.Bruna.condiciones.push("paralizado");`);
     await pg.evaluate(() => { window.__accionesDM = [{ accion: "iniciativa", datos: { participantes: ["Aldo", "Bruna", "Ogro"], tactica: { bando: ["Aldo"], emboscada: true, plan: "brillante", alerta: "dormidos" } } }, { accion: "atacar", datos: { atacante: "Aldo", objetivo: "Ogro", dano: "1d4" } }]; window.__textoDM = "Aldo salta sobre el Ogro."; });
     const u = await jugar(pg, "Ataco al Ogro por sorpresa");
     const c = (await doc(pg, "mesa/estado")).partida.combate, o = await doc(pg, "mesa/orden");
-    if (c && c.orden[0].nombre === "Aldo" && (u.avisos || []).filter((a) => /(Bruna|Ogro): percepción.*SORPRENDIDO/.test(a.texto) && /Bruna: .*SORPRENDIDO/.test(a.texto) && /Ogro: .*SORPRENDIDO/.test(a.texto)).length) {
+    if (c && c.orden[0].nombre === "Aldo" && (u.avisos || []).filter((a) => /Ogro: .*SORPRENDIDO/.test(a.texto)).length) {
       hecho = true;
+      t(!(u.avisos || []).some((a) => /Bruna: .*SORPRENDIDO/.test(a.texto)), "1b. la emboscada de Aldo no sorprende a su compañera");
       t(o.turno === "u1" && c.ronda === 2 && !c.turnos?.Aldo?.ataques, "1b. vuelve a él en el asalto 2, con la acción nueva", JSON.stringify([o, c.ronda, c.turnos?.Aldo]));
       t((u.avisos || []).some((a) => /Asalto 2/.test(a.texto)), "1b. y la mesa ve el cambio de asalto");
     }
