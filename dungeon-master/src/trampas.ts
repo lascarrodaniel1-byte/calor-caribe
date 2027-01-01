@@ -1,7 +1,7 @@
 // Trampas con CD y Percepción pasiva. El DM las coloca en secreto; el grupo las nota solo (pasiva) o las busca (prueba),
 // se desarman con una prueba de Juego de manos y, si saltan, afectan como la habilidad de una criatura (salvación, daño, heridas…).
 import { tiene } from "./dotes_base.js";
-import { usarHabilidad, type Habilidad } from "./bestiario.js";
+import { cdDeHabilidad, usarHabilidad, type Habilidad } from "./bestiario.js";
 import { efectos } from "./condiciones.js";
 import type { Partida, Personaje } from "./estado.js";
 import { resolverPrueba, COMPETENCIAS_CLASE } from "./pruebas.js";
@@ -77,7 +77,7 @@ export function trampa(partida: Partida, d: DatosTrampa): { texto: string; publi
   const todas = (partida.trampas ??= {});
   if (d.accion === "ver") {
     const l = Object.values(todas);
-    return { texto: l.length ? l.map((t) => `${t.nombre}${t.lugar ? ` (${t.lugar})` : ""}: ${t.estado} · detectar CD ${t.cd_detectar}, desarmar CD ${t.cd_desarmar} · ${t.efecto.dano ?? ""} ${t.efecto.salvacion ? `salv. ${t.efecto.salvacion.toUpperCase()} CD ${t.efecto.cd}` : ""}`).join("\n") : "No hay trampas registradas.", publico: null };
+    return { texto: l.length ? l.map((t) => `${t.nombre}${t.lugar ? ` (${t.lugar})` : ""}: ${t.estado} · detectar CD ${t.cd_detectar}, desarmar CD ${t.cd_desarmar} · ${t.efecto.dano ?? ""} ${t.efecto.salvacion ? `salv. ${t.efecto.salvacion.toUpperCase()} CD ${cdDeHabilidad(t.efecto)}` : ""}`).join("\n") : "No hay trampas registradas.", publico: null };
   }
   if (d.accion === "colocar") {
     if (!d.nombre || !d.efecto || !d.cd_detectar) throw new Error("colocar: pasa nombre, cd_detectar (10 fácil, 15 normal, 20 difícil), cd_desarmar y efecto (como la habilidad de una criatura: salvación, cd, daño…).");

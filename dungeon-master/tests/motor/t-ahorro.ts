@@ -205,6 +205,7 @@ for (const e of datos.escenas) {
   { // el mapa sortea las distancias: aquí el Vado queda siempre a 60 km (más de una jornada, menos de un día sin parar)
     const l = Object.values(p.mapa.lugares) as any[], o = l.find((x) => x.nombre === "Molino de Harnsel"), f = 60 / A.rutaDe(p, e)!.km;
     for (const x of l) if (x !== o) { x.x = o.x + (x.x - o.x) * f; x.y = o.y + (x.y - o.y) * f; }
+    const v = l.find((x) => x.nombre === "Vado Hueco"), q = l.find((x) => x.nombre === "Puente de Orma"); q.x = (o.x + v.x) / 2; q.y = (o.y + v.y) / 2; // y el Puente, siempre a mitad de camino
   }
   const ruta = A.rutaDe(p, e)!;
   const horas = Math.round((ruta.km / 4.8) * 2) / 2;

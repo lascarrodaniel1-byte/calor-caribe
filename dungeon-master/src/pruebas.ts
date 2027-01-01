@@ -119,6 +119,11 @@ export function clave(h: string): string {
   if (!k) throw new Error(`"${h}" no es una habilidad de este juego. Habilidades: ${Object.values(HABILIDADES).map((x) => `${x.nombre} (${ATR_CORTO[x.atributo]})`).join(", ")}.`);
   return k;
 }
+/** La competencia extra del Humano del Faro. Escrita de una forma que no existe (fichas de antes), no cuenta, pero tampoco rompe la ficha. */
+function extraDe(p: Personaje): string | undefined {
+  if (p.raza !== "Humano del Faro" || !p.habilidad_extra) return undefined;
+  try { return clave(p.habilidad_extra); } catch { return undefined; }
+}
 
 export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: string; exito: boolean; margen?: number; automatico?: boolean } {
   const n = sinTildes(d.quien);
@@ -178,7 +183,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
   const modoP = (d.ventaja || ley || ventajaDote) && !hayD ? "ventaja" : hayD && !(d.ventaja || ley || ventajaDote) ? "desventaja" : "normal";
   const m = mod(valor(pj, attr!));
   const comp = competencia(pj);
-  const deClase = hab ? competenciasDe(pj).includes(hab) || competenciasArtificiero(pj).includes(hab) || (pj.raza === "Humano del Faro" && !!pj.habilidad_extra && clave(pj.habilidad_extra) === hab) : false; // el Humano suma una competencia de habilidad a la elección
+  const deClase = hab ? competenciasDe(pj).includes(hab) || competenciasArtificiero(pj).includes(hab) || extraDe(pj) === hab : false; // el Humano suma una competencia de habilidad a la elección
   const competente = d.competente ?? deClase;
   const pericia = tienePericia(pj, hab);
   const aprendiz = !!hab && !competente && esCantor(pj); // Aprendiz de mucho (Cantor de Pira): la mitad de la competencia en las pruebas de habilidad sin competencia
@@ -202,7 +207,7 @@ export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: strin
 export function textoCompetencia(p: Personaje): string {
   const base = 2 + Math.floor((p.nivel - 1) / 4);
   const partes = [`nivel ${p.nivel} ${signo(base)}`, p.don === "fisico" ? "don arcano físico +1" : "", p.leyenda?.coronada ? "leyenda +1" : ""].filter(Boolean).join(", ");
-  const hab = [...competenciasDe(p), ...(p.raza === "Humano del Faro" && p.habilidad_extra ? [clave(p.habilidad_extra)] : [])];
+  const hab = [...competenciasDe(p), ...(extraDe(p) ? [extraDe(p)!] : [])];
   return `  Competencia ${signo(competencia(p))} (${partes}): la suman sus ataques, salvaciones de clase, CD y las habilidades en que es competente${hab.length ? ` (${[...new Set(hab)].join(", ")})` : ""}. prueba, atacar y lanzar ya la aplican: no la sumes a mano.`;
 }
 

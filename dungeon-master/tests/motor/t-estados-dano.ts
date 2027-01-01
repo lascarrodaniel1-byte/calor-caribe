@@ -105,7 +105,7 @@ const NORMAL: Record<string, number> = { con: 8, des: 12, sab: 13, fue: 7 }, GRA
   c.p.estadosDano = [{ nombre: "Aldo", id: "quemado", texto: "quemado (fuego: 3 asaltos)", tipo: "fuego", hasta: 3 }, { nombre: "Aldo", id: "corroido", texto: "corroído (ácido: hasta el descanso)", tipo: "ácido" }, { nombre: "Aldo", id: "paralizado", texto: "paralizado (eléctrico: hasta el final de su siguiente turno)", tipo: "eléctrico", hasta: 1 }];
   limpiarTrasCombate(c.p);
   t(pj.condiciones.length === 1 && /corroído/.test(pj.condiciones[0]) && c.p.estadosDano!.length === 1, "al acabar el combate caducan los estados salvo corroído (que dura hasta el descanso)", pj.condiciones.join("|"));
-  c.E("descanso", { tipo: "corto", quienes: ["Aldo"] }); t(pj.condiciones.length === 0 && !c.p.estadosDano, "el descanso quita también el corroído y vacía el registro");
+  c.E("terminar_combate", {}); c.E("descanso", { tipo: "corto", quienes: ["Aldo"] }); t(pj.condiciones.length === 0 && !c.p.estadosDano, "el descanso quita también el corroído y vacía el registro");
 }
 
 // ---- 5. Quemado: 1d4 de fuego al empezar cada asalto; se apaga con una acción

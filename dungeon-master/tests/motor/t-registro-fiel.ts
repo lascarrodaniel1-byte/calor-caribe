@@ -1,6 +1,6 @@
 // Partida real en modo ahorro: lo que la ficha, el mapa y la trama decían no era lo que había pasado.
 import { conSuEtiqueta } from "../../src/equipo.js";
-import { nuevaPartida } from "../../src/estado.js";
+import { normalizarPartida, nuevaPartida } from "../../src/estado.js";
 import { pistasFuertes } from "../../src/ahorro.js";
 import { ejecutar } from "../../src/navegador.js";
 import { pistasDeRepaso } from "../../src/repaso.js";
@@ -12,6 +12,7 @@ const at = { fue: 12, des: 14, con: 12, int: 10, sab: 10, car: 10 };
 const pj = (nombre: string, clase: string, inventario: string[]) => (p.personajes[nombre] = { nombre, clase, raza: "Humano del Faro", nivel: 2, atributos: at, inventario, condiciones: [], heridas: [], oro: 10, pv: 6, pv_max: 12 } as never);
 pj("Aldo", "Mercenario del Cuervo", ["Espada larga"]);
 pj("Sil", "Degollador", ["Daga", "Cerbatana", "Dardos (20)"]);
+normalizarPartida(p); // fichas completas: con una a medias, la acción se rechaza y no deja nada
 const sil = p.personajes.Sil!;
 const ej = (n: string, d: unknown) => ejecutar(n, d as never, p);
 const total = (n: number) => { p.secuencia = { ...(p.secuencia ?? {}), pasos: p.secuencia?.pasos ?? [], pendientes: [], situacion: {}, total: n } as never; };

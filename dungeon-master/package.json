@@ -15,6 +15,7 @@
     "soak": "tsx tests/auditoria/soak.ts",
     "fuzz": "tsx tests/auditoria/fuzz.ts",
     "interacciones": "tsx tests/auditoria/interacciones.ts",
+    "todo": "tsx tests/auditoria/todo.ts",
     "dead-exports": "node tests/auditoria/exportsMuertos.mjs"
   },
   "dependencies": {

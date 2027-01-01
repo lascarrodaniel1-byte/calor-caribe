@@ -244,7 +244,7 @@ for (const raza of Object.keys(RASGO_RAZA)) {
   const r = m.ini([{ nombre: "Sargento", clase: "Cazador de Brujas" }, { nombre: "A", rango: "tropa" }, { nombre: "B", rango: "tropa" }]);
   t(/lleva 2-3 con clase/.test(r.txt), "recuerda que un grupo organizado lleva 2-3", r.txt);
   const v = mk(false).ini([{ nombre: "Matón", clase: "x" }]);
-  t(v.txt === "Argumentos no válidos: ✖ Invalid input: expected number, received undefined\n  → at pnj[0].bono_ataque\n✖ Invalid input: expected number, received undefined\n  → at pnj[0].ca", "partida antigua: el mismo error de siempre, byte a byte", JSON.stringify(v.txt));
+  t(v.txt === "Argumentos no válidos: ✖ falta (number)\n  → at pnj[0].bono_ataque\n✖ falta (number)\n  → at pnj[0].ca", "partida antigua: pide los mismos datos de siempre", JSON.stringify(v.txt));
   const nuevo = consultaDeEstado(mk().p, "accion", "Iniciativa") ?? "";
   t(["clase", "raza", "rango", "nivel"].every((k) => nuevo.includes(`"${k}"`)), "el DM que consulta la acción ve los campos", nuevo);
 }

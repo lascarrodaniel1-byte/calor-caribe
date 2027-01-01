@@ -146,16 +146,26 @@ export function revisarCaidas(partida: Partida, antes: Record<string, { pv: numb
   for (const p of Object.values(partida.personajes)) {
     const a = antes[p.nombre];
     if (!a) continue;
+    if (!vivo(p)) { // un muerto no tiene PV ni salvaciones pendientes, venga de donde venga la curación
+      if (p.pv > 0 && a.muerto) out.push(`${p.nombre} está muerto: los PV no lo devuelven (para revivirlo hay que quitarle «muerto»).`);
+      p.pv = 0;
+      delete p.muerte;
+      continue;
+    }
+    if (a.muerto) delete p.muerte; // ha vuelto: las salvaciones que lo mataron ya no cuentan
     if (a.pv > 0 && p.pv === 0 && vivo(p) && !a.muerto) {
       const t = caerA0(p);
       if (t) out.push(t);
-    } else if (a.pv === 0 && p.pv > 0 && vivo(p)) {
+    } else if (p.pv > 0 && (a.pv === 0 || p.muerte)) {
       const t = levantarse(p);
       if (t) out.push(t);
     } else if (p.pv === 0 && vivo(p) && !p.muerte) {
       // Llegó a 0 por un camino que no pasó por aquí (p. ej. se guardó ya a 0 PV).
       const t = caerA0(p);
       if (t) out.push(t);
+    } else if (p.pv === 0 && vivo(p) && !p.condiciones.includes("inconsciente")) {
+      p.condiciones.push("inconsciente"); // se le quitó el estado sin curarlo
+      out.push(`${p.nombre} sigue a 0 PV: no despierta hasta recuperar al menos 1 PV.`);
     }
   }
   return out;

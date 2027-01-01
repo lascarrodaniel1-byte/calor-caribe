@@ -647,6 +647,11 @@ export function limpiarTrasCombate(partida: Partida): void {
 /** Criaturas vivas que se conservan en la partida al acabar un combate (las más antiguas se retiran). */
 export const MAX_CRIATURAS_FUERA = 24;
 
+/** ¿Sigue alguien con ese nombre en escena? (Un nombre que encaja con varios cuenta como que sí.) */
+export function estaPresente(partida: Partida, nombre: string): boolean {
+  try { localizar(partida, nombre); return true; } catch (e) { return e instanceof NombreAmbiguo; }
+}
+
 /** Por qué un combatiente no puede actuar ni reaccionar (null = puede). */
 export function puedeActuar(c: Combatiente): string | null {
   const e = efectos(condsDe(c));

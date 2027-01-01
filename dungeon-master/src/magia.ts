@@ -529,6 +529,7 @@ export function lanzar(p: Personaje, d: DatosLanzamiento): string {
     if (p.juramento.roto) return `${p.nombre} tiene el juramento roto (${p.juramento.roto.voto}): su poder calla hasta que expíe.`;
   }
   const h = d.hechizo_nuevo ?? (d.hechizo ? buscarHechizoDe(p, d.hechizo) : undefined);
+  if (!h && !d.hechizo) throw new Error(`Di qué lanza ${p.nombre}: hechizo (uno de los que conoce) o hechizo_nuevo.`);
   if (!h) throw new Error(`No conozco el hechizo "${d.hechizo}". Usa uno de la lista (consultar_reglas magia) o descríbelo con hechizo_nuevo.`);
   const suelto = p.clase === "Hechicero" && !!m.sueltos?.some((x) => x.toLowerCase() === h.nombre.toLowerCase()); // aprendido de un pergamino: no exige dominar su tipo
   if (!suelto && !m.escuelas.includes(h.escuela)) throw new Error(`${p.nombre} no domina la escuela de ${h.escuela} (domina: ${m.escuelas.join(", ") || "ninguna"}).`);

@@ -109,13 +109,14 @@ import { accionTarasca, activa as activaTarasca, avisoDeFase, corazonDe, despert
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { dichoPor, loPuesto, vestir } from "./vestir.js";
+import { fotoDe } from "./reponer.js";
 import { esExplosivo, explosivoDe, lanzaExplosivo, lanzarExplosivo, sinQuitarExplosivos } from "./explosivos.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { cortarCabeza } from "./cabezas.js";
 import { avisarFases } from "./trato.js";
 import { alFallarElCanto, devorar, esDelCanto, filtrarObjetivos, silencio } from "./canto.js";
 import { tragadoPor } from "./condiciones.js";
-import { NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
+import { clave, NOMBRES_HABILIDADES, pareceUnaPrueba, resolverPrueba } from "./pruebas.js";
 import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { juicioDeArmadura } from "./armadura_clase_base.js";
@@ -123,10 +124,12 @@ import { tolerar } from "./tolerar.js";
 import { actualizarTrama, anotarCaidos, caeSiMurio, dejarAtras, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
-import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, meterEnLaPelea, noqueado, sacarDeLaPelea, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
+import { estaPresente, cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, meterEnLaPelea, noqueado, sacarDeLaPelea, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
 import { ATRIBUTOS, competencia, mod, signo, valor } from "./reglas.js";
 import { NOMBRES_VIALES, usarVial } from "./viales.js";
 
+import { avisoLegible } from "./legible.js";
+import { tiempoConPeleaAbierta } from "./turnos.js";
 import { aplicarDanoAPersonaje } from "./rasgos.js";
 import { alientoDeAcido, caducarEstadosFuera, destello, estadoPorDano, pulso, ganchoEstados, pasarAsaltoEstados, purgarEstadosHeredados } from "./estados.js";
 import { notaDano, tipoDanoSchema } from "./danos.js";
@@ -1500,15 +1503,32 @@ export function cerrarAsalto(partida: Partida, desde?: number): { texto: string;
   return { texto: r.contenido, avisos: [`⚔ Asalto ${c.ronda}`, ...estados] };
 }
 
+let nombresDeAcciones: Set<string> | undefined;
+/** Ejecuta una acción del DM. El aviso es lo que lee la mesa: sale sin nombres internos del programa. */
 export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Resultado {
+  const r = ejecutarConCuentas(nombre, entrada, partida);
+  if (r.aviso) r.aviso = avisoLegible(r.aviso, (nombresDeAcciones ??= new Set(herramientas.map((h) => h.name)))) || null;
+  return r;
+}
+
+function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida): Resultado {
   // Quién estaba a 0 PV antes: tras la herramienta, quien cae a 0 se queda inconsciente y empieza sus salvaciones contra muerte.
   fijarPartidaActiva(partida);
   const antes = Object.fromEntries(Object.values(partida.personajes).map((p) => [p.nombre, { pv: p.pv, muerto: p.condiciones.includes("muerto") }]));
   const enEscena = criaturasEnEscena(partida);
   const segAntes = partida.reloj?.segundos;
   const faseTarasca = partida.tarasca?.fase;
-  const r = ejecutarInterno(nombre, entrada, partida);
-  if (!r.error) anotarCaidos(partida);
+  const reponer = fotoDe(partida);
+  const peleaba = !!partida.combate;
+  let r = ejecutarInterno(nombre, entrada, partida);
+  const abierta = !r.error && peleaba ? tiempoConPeleaAbierta(partida, nombre, (partida.reloj?.segundos ?? 0) - (segAntes ?? partida.reloj?.segundos ?? 0)) : "";
+  if (abierta) r = { contenido: abierta, aviso: null, error: true };
+  if (r.error) reponer(); // rechazada: no queda nada a medias
+  else {
+    // Quien cae por un camino que no lo retiró (el autómata, el agua, un veneno…) tampoco sigue en la iniciativa ni a medio robar.
+    for (const j of Object.values(partida.jefes)) if (j.pv <= 0 && !j.definicion.tarasca) { const dev = retirarCaido(partida, j), t = `☠ ${j.nombre} cae y sale de escena.${dev.length ? ` Lo robado vuelve a sus dueños: ${dev.join(" ")}` : ""}`; r.contenido += `\n${t}`; r.aviso = [r.aviso, t].filter(Boolean).join("\n"); }
+    anotarCaidos(partida);
+  }
   registrarFases(partida, nombre); // situaciones vistas y acciones poco frecuentes usadas (fases.ts)
   if (!r.error && segAntes !== undefined && partida.reloj && partida.reloj.segundos !== segAntes) { // cambio de estación o de anomalía al avanzar el reloj
     const cal = avisosDeCalendario(partida, segAntes);
@@ -1628,7 +1648,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
   entrada = tolerar(nombre, entrada);
   const validado = esquema.safeParse(entrada);
   if (!validado.success) {
-    return { contenido: `Argumentos no válidos: ${z.prettifyError(validado.error)}`, aviso: null, error: true };
+    return { contenido: `Argumentos no válidos: ${z.prettifyError(validado.error).replace(/Invalid input: expected (\w+), received undefined/g, "falta ($1)").replace(/, received undefined/g, "")}`, aviso: null, error: true };
   }
 
   try {
@@ -1676,6 +1696,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         let avisoDon = "";
         // Draconiano: sin don mágico, no hay Hechicero (la clase se abre como rechazo aunque tenga linaje noble o rico).
         if (e.clase === "Hechicero" && esDraconiano(e)) throw new Error(`${e.nombre} no puede ser Hechicero: ${SIN_DON_DRACONIANO} Elige otra clase.`);
+        if (e.raza === "Humano del Faro" && e.habilidad_extra) e.habilidad_extra = clave(e.habilidad_extra); // si no existe, se rechaza con la lista (guardada mal, la ficha no se podía mostrar y con ella la partida)
         if (e.pericias) { const mal = errorPericias(e, e.pericias); if (mal) throw new Error(`${e.nombre}: ${mal}`); }
         if (e.clase === CLASE_CANTOR && esDraconiano(e)) throw new Error(`${e.nombre}: ${SIN_CANTOR_DRACONIANO}`);
         if (nuevoPj) {
@@ -2195,7 +2216,12 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const rs: { texto: string; aviso: string }[] = [];
         for (const a of pre.ataques) {
           try { rs.push(ataqueCompleto(partida, { ...a, sin_contar: true })); }
-          catch (err) { if (!rs.length) throw err; rs.push({ texto: `(El segundo rayo no se lanzó: ${(err as Error).message})`, aviso: `(El segundo rayo no se lanzó: ${(err as Error).message})` }); }
+          catch (err) {
+            if (!rs.length) throw err;
+            const cayo = !estaPresente(partida, a.objetivo); // el primer rayo ya acabó con él
+            const t = cayo ? `El segundo rayo se pierde: ${a.objetivo} ya ha caído.` : `(El segundo rayo no se lanzó: ${(err as Error).message})`;
+            rs.push({ texto: t, aviso: t });
+          }
         }
         const nota = pre.gastar();
         const deuda = pre.deuda();

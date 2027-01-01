@@ -464,11 +464,12 @@ const datosExtra = z.object({
   secuela: z.unknown().optional(),
 });
 
+const sinCartel = (id: string | undefined): Error => new Error(id ? `No hay ningún cartel «${id}». Usa buscados {accion: ver}.` : "Di qué cartel (id): buscados {accion: ver} los lista.");
 /** Valida con zod y, si falla, un error legible (campo: motivo) en lugar del volcado de zod. */
 function parsear<T extends z.ZodType>(esquema: T, datos: unknown): z.infer<T> {
   const r = esquema.safeParse(datos ?? {});
   if (r.success) return r.data;
-  throw new Error(`Datos no válidos en «datos»: ${r.error.issues.map((i) => `${i.path.join(".") || "datos"}: ${i.message}`).join("; ")}.`);
+  throw new Error(`Datos no válidos en «datos»: ${r.error.issues.map((i) => `${i.path.join(".") || "datos"}: ${i.code === "invalid_type" && /undefined$/.test(i.message) ? "falta" : i.message.replace(/, received undefined/, "")}`).join("; ")}.`);
 }
 const sumaRep = (b: EstadoBuscados, d: number) => { b.rep = Math.min(REP.max, Math.max(REP.min, b.rep + d)); };
 const pendiente = (p: Partida) => (p.botinPendiente ??= { oro: 0, objetos: [], avisos: 0 });
@@ -531,7 +532,7 @@ function ver(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>): {
 
 function detalle(p: Partida, id: string | undefined): { texto: string; publico: string | null } {
   const x = cartelPorId(p, id);
-  if (!x) throw new Error(`No hay ningún cartel «${id}». Usa buscados {accion: ver}.`);
+  if (!x) throw sinCartel(id);
   const b = estadoDe(p);
   const rev = b.pistas[x.id] ?? 0;
   const per = x.perfil;
@@ -550,7 +551,7 @@ function detalle(p: Partida, id: string | undefined): { texto: string; publico: 
 function aceptar(p: Partida, d: DatosBuscados): { texto: string; publico: string | null } {
   const b = estadoDe(p);
   const x = cartelPorId(p, d.id);
-  if (!x) throw new Error(`No hay ningún cartel «${d.id}».`);
+  if (!x) throw sinCartel(d.id);
   if (!x.visible) throw new Error(`El cartel ${x.id} aún no está publicado para los jugadores: publícalo antes (cartel {id, datos:{visible:true}}).`);
   const pj = pjDe(p, d.quien);
   const e = estadoCartel(p, x.id);
@@ -569,7 +570,7 @@ function aceptar(p: Partida, d: DatosBuscados): { texto: string; publico: string
 function pista(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>): { texto: string; publico: string | null } {
   const b = estadoDe(p);
   const x = cartelPorId(p, d.id);
-  if (!x) throw new Error(`No hay ningún cartel «${d.id}».`);
+  if (!x) throw sinCartel(d.id);
   if (!x.visible) throw new Error(`El cartel ${x.id} está oculto: nadie lo busca todavía.`);
   const pj = pjDe(p, d.quien);
   const n = b.pistas[x.id] ?? 0;
@@ -591,7 +592,7 @@ function pista(p: Partida, d: DatosBuscados, extra: z.infer<typeof datosExtra>):
 function contratoDe(p: Partida, d: DatosBuscados): { b: EstadoBuscados; x: Buscado & { visible: boolean }; c: Contrato } {
   const b = estadoDe(p);
   const x = cartelPorId(p, d.id);
-  if (!x) throw new Error(`No hay ningún cartel «${d.id}».`);
+  if (!x) throw sinCartel(d.id);
   const c = b.contratos[x.id];
   if (!c) throw new Error(`No hay un contrato de ${x.id} en curso: acéptalo primero (buscados {accion: aceptar, id, quien}).`);
   return { b, x, c };
@@ -689,7 +690,7 @@ export function buscados(p: Partida, d: DatosBuscados): { texto: string; publico
       case "retirar": {
         const b = estadoDe(p);
         const x = cartelPorId(p, d.id);
-        if (!x) throw new Error(`No hay ningún cartel «${d.id}».`);
+        if (!x) throw sinCartel(d.id);
         delete b.contratos[x.id]; b.estados[x.id] = "prescrito";
         return { texto: `Cartel ${x.id} (${x.nombre}) retirado: prescrito. Cualquier contrato abierto se cierra sin castigo.`, publico: x.visible ? `📜 Retiran el cartel de ${x.nombre}.` : null };
       }

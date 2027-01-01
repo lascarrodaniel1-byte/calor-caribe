@@ -376,14 +376,36 @@ export function combateResuelto(partida: Partida): boolean {
   const c = partida.combate;
   if (!c || Object.values(partida.personajes).some((p) => p.pv <= 0 && !p.condiciones.includes("muerto") && c.orden.some((o) => igual(o.nombre, p.nombre)))) return false;
   let caidos = partida.px_pendiente?.bajas.length ?? 0; // la criatura que cae sale de la iniciativa: queda anotada su experiencia por repartir
-  for (const o of c.orden) {
-    let x: Combatiente;
-    try { x = localizar(partida, o.nombre, true); } catch { continue; }
-    if (x.tipo === "pj" || (x.tipo === "pnj" && x.n.aliado)) continue;
-    if ((x.tipo === "criatura" ? x.j.pv : x.n.pv ?? 1) > 0 && !(x.tipo === "pnj" && noqueado(x.n))) return false; // un rival noqueado o dormido por horas tampoco pelea
+  for (const r of rivales(partida)) {
+    if (r.enPie) return false;
     caidos++;
   }
   return caidos > 0;
+}
+
+/** Los rivales que constan en la iniciativa y si siguen peleando (uno noqueado o dormido por horas tampoco pelea). */
+function rivales(partida: Partida): { nombre: string; enPie: boolean }[] {
+  const out: { nombre: string; enPie: boolean }[] = [];
+  for (const o of partida.combate?.orden ?? []) {
+    let x: Combatiente;
+    try { x = localizar(partida, o.nombre, true); } catch { continue; }
+    if (x.tipo === "pj" || (x.tipo === "pnj" && x.n.aliado)) continue;
+    out.push({ nombre: o.nombre, enPie: (x.tipo === "criatura" ? x.j.pv : x.n.pv ?? 1) > 0 && !(x.tipo === "pnj" && noqueado(x.n)) });
+  }
+  return out;
+}
+
+/** Lo más largo que cabe en mitad de una pelea sin cerrarla (segundos). */
+const MAX_EN_COMBATE = 600;
+/**
+ * Descansar, viajar o pasar horas con la pelea abierta: el motivo por el que no se puede, o "" si se puede. Sin rivales en pie, o sin ningún
+ * personaje en pie (los capturan, los dejan por muertos), el tiempo sí corre.
+ */
+export function tiempoConPeleaAbierta(partida: Partida, accion: string, segundos: number): string {
+  if (!partida.combate || !(segundos > MAX_EN_COMBATE || ["descanso", "viajar", "pasar_tiempo"].includes(accion))) return "";
+  const quedan = rivales(partida).filter((r) => r.enPie).map((r) => r.nombre);
+  if (!quedan.length || !partida.combate.orden.some((o) => (partida.personajes[o.nombre]?.pv ?? 0) > 0)) return "";
+  return `El combate sigue abierto, con rivales en pie (${quedan.slice(0, 4).join(", ")}${quedan.length > 4 ? "…" : ""}): eso no cabe en mitad de una pelea. No se ha aplicado nada. Si la pelea ya ha acabado (huyen, se rinden, se separan), usa terminar_combate y repítelo.`;
 }
 
 /**

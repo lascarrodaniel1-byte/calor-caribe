@@ -2317,7 +2317,7 @@ export function fichaCriatura(c: Criatura, conDescripcion = true, conPiezas = fa
       : "",
     c.habilidades.length
       ? `Habilidades especiales (resuélvelas con habilidad_criatura): ${c.habilidades
-          .map((h) => `${h.nombre}${h.recarga ? ` [recarga ${h.recarga === 6 ? "6" : `${h.recarga}-6`}]` : ""}: ${h.descripcion}${h.salvacion ? ` ${h.salvacion.toUpperCase()} CD ${h.cd}` : ""}${h.robo ? ` — ROBA ${h.robo} del mejor atributo` : ""}${h.muerte_si_falla_por !== undefined ? ` — MUERTE INSTANTÁNEA si falla${h.muerte_si_falla_por ? ` por ${h.muerte_si_falla_por}+` : ""}` : ""}`)
+          .map((h) => `${h.nombre}${h.recarga ? ` [recarga ${h.recarga === 6 ? "6" : `${h.recarga}-6`}]` : ""}: ${h.descripcion}${h.salvacion ? ` ${h.salvacion.toUpperCase()} CD ${cdDeHabilidad(h, c.peligro)}` : ""}${h.robo ? ` — ROBA ${h.robo} del mejor atributo` : ""}${h.muerte_si_falla_por !== undefined ? ` — MUERTE INSTANTÁNEA si falla${h.muerte_si_falla_por ? ` por ${h.muerte_si_falla_por}+` : ""}` : ""}`)
           .join(" | ")}`
       : "",
     c.presagios ? `Ve el futuro: ${c.presagios} presagios (usa presagio_criatura para verlos, usarlos y renovarlos)` : "",
@@ -2339,9 +2339,17 @@ export function estadoTexto(e: EstadoJefe): string {
   return `al borde de la muerte${cab}`;
 }
 
+/** PV de una ficha: número («180»), dados («8d10+40») o las dos cosas, como en los manuales («45 (6d8+18)»: vale el número). Nunca un valor roto. */
+function pvDe(t: string): number {
+  const fijo = /^\s*(\d+)(?!\s*d?\d*d)/i.exec(t), dado = /\d*d\d+(?:\s*[+-]\s*\d+)?/i.exec(t);
+  const n = fijo && !/^\s*\d+\s*d\d/i.test(t) ? Number(fijo[1]) : dado ? tirar(dado[0]).total : 0;
+  if (!(n > 0)) throw new Error(`Los PV de la criatura no se entienden («${t.slice(0, 40)}»): un número («45») o dados («6d8+18»).`);
+  return n;
+}
+
 export function aparecer(partida: Partida, c: Criatura, alias?: string): string {
   const nombre = alias ?? c.nombre;
-  const pv = pvConDureza(partida, c, /d/.test(c.pv) ? tirar(c.pv).total : Number(c.pv)); // dureza: PV de las criaturas no jefe según el nivel (solo con `reglas_dureza`)
+  const pv = pvConDureza(partida, c, pvDe(c.pv)); // dureza: PV de las criaturas no jefe según el nivel (solo con `reglas_dureza`)
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
   partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
   return `${nombre} entra en escena con ${pv} PV.${presagios.length ? ` Presagios: [${presagios.join(", ")}].` : ""}\n${fichaCriatura(c, true, false, true, ligaEstado(partida))}`;
@@ -2471,6 +2479,9 @@ export function danar(e: EstadoJefe, cantidad: number): string {
 /** Nivel de terror de una criatura: 0 (ninguno), 1 (rival terrible) o 2 (rival terrible y horror). `true` equivale a 1. */
 export const nivelAterrador = (c: Criatura): 0 | 1 | 2 => (c.aterrador === 2 ? 2 : c.aterrador ? 1 : 0);
 
+/** La dificultad de una salvación: la suya o, si el DM improvisa y no la dice, 10 + el peligro (13 sin criatura). Sin esto nadie tiraba y todos fallaban. */
+export const cdDeHabilidad = (h: { cd?: number }, peligro = 3): number => h.cd ?? 10 + peligro;
+
 export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos: Personaje[], cdMenos = 0, esquivan: string[] = [], alFallar?: (p: Personaje, log: string[]) => void, alDanar?: (p: Personaje, info: { tipo: TipoDano; final: number; falla: boolean }, log: string[]) => void, cobertura?: (nombre: string) => number): string {
   const log: string[] = [];
   const quien = e?.nombre ?? "La criatura";
@@ -2494,8 +2505,9 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     }
     let falla = true;
     let margen = -99;
-    if (h.salvacion && h.cd) {
-      const s = salvacion(p, h.salvacion, Math.max(5, h.cd - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), extra: h.salvacion === "des" ? cobertura?.(p.nombre) ?? 0 : 0, de: e?.nombre, contra: `${h.magica ? "efecto mágico " : ""}${h.nombre} ${h.descripcion}${h.condicion ? ` (condición: ${h.condicion})` : ""}` }); // quien esquiva tiene ventaja en las salvaciones de DES
+    if (h.salvacion) {
+      const cdH = cdDeHabilidad(h, e?.definicion.peligro);
+      const s = salvacion(p, h.salvacion, Math.max(5, cdH - cdMenos), { ventaja: h.salvacion === "des" && esquivan.includes(p.nombre.toLowerCase()), extra: h.salvacion === "des" ? cobertura?.(p.nombre) ?? 0 : 0, de: e?.nombre, contra: `${h.magica ? "efecto mágico " : ""}${h.nombre} ${h.descripcion}${h.condicion ? ` (condición: ${h.condicion})` : ""}` }); // quien esquiva tiene ventaja en las salvaciones de DES
       falla = !s.exito;
       margen = s.margen;
       log.push(`· ${p.nombre}: ${s.texto}`);

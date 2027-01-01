@@ -63,7 +63,7 @@ t(TABLA_CESTOS.usos.length === 4 && TABLA_CESTOS.asaltos.length === 4 && TABLA_C
   const r = conjura(m);
   if (TABLA_CESTOS.usos[0] === 1) t(/ERROR/.test(r), "sin usos no hay segunda activación", r.slice(0, 100));
   else t(!/ERROR/.test(r), "queda otro uso");
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t(m.v().gastados?.[NOMBRE_CESTOS] === undefined || m.v().gastados[NOMBRE_CESTOS] === 0 || !JSON.stringify(m.v().gastados).includes(NOMBRE_CESTOS), "el descanso corto recarga los usos", JSON.stringify(m.v().gastados));
   t(!m.v().cestos, "y apaga los cestos");
 }
@@ -181,7 +181,7 @@ for (const [n, nivel] of [[2, N5], [3, N9], [4, N13]] as const) {
   const n = mk({ nivel: N5 }); conjura(n);
   n.E("terminar_combate", {});
   t(!n.v().cestos, "al acabar el combate se disipan");
-  const q = mk({ nivel: N5 }); conjura(q); q.E("descanso", { tipo: "largo" });
+  const q = mk({ nivel: N5 }); conjura(q); q.E("terminar_combate", {}); q.E("descanso", { tipo: "largo" });
   t(!q.v().cestos, "y con un descanso");
   const r = mk({ nivel: N5 }); conjura(r); const dest = r.j; dest.pv = 0;
   t(!!r.v().cestos, "la caída del enemigo no los apaga");

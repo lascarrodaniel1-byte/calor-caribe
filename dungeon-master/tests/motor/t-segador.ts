@@ -133,7 +133,7 @@ const con = (m: ReturnType<typeof mk>, ...invs: string[]) => { m.nix().invocacio
   t(m.lobo().pv < 500 && m.lobo("Lobo 2").pv < 500 && /Siega ancha/.test(r), "la siega alcanza a un segundo enemigo cercano", r.slice(-200));
   t(m.nix().deuda === 1 && m.nix().gastados?.["Siega ancha"] === 1, "gasta su uso y suma Deuda", String(m.nix().deuda));
   t(/ya gastó/.test(txt(m.E("invocacion", { quien: "Nix", accion: "usar", nombre: "Siega ancha" }))), "una vez por descanso corto");
-  m.E("descanso", { tipo: "corto" }); t(!m.nix().gastados?.["Siega ancha"], "el descanso corto la recupera"); }
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" }); t(!m.nix().gastados?.["Siega ancha"], "el descanso corto la recupera"); }
 { const m = mk(); con(m, "Siega ancha"); m.invocar(); m.asalto(); m.E("invocacion", { quien: "Nix", accion: "usar", nombre: "Siega ancha" }); d20(15); m.golpe(); liberarDados();
   t(!m.nix().gastados?.["Siega ancha"] && m.nix().siega !== undefined, "sin segundo enemigo no se gasta"); }
 // Cosecha amarga y PV temporales
@@ -144,7 +144,7 @@ const con = (m: ReturnType<typeof mk>, ...invs: string[]) => { m.nix().invocacio
   m.E("aparecer_criatura", { nombre: "Lobo 9", plantilla: "Lobo de Ceniza" }); m.asalto();
   d20(19); m.E("atacar", { atacante: "Lobo 9", objetivo: "Nix", dano: "1d1", bono: 40 }); liberarDados();
   t(m.nix().pv === antes, "también contra un golpe de atacar", String(m.nix().pv));
-  m.E("descanso", { tipo: "largo" }); t(!m.nix().pv_temp, "el descanso largo los quita"); }
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "largo" }); t(!m.nix().pv_temp, "el descanso largo los quita"); }
 // Paso entre tumbas
 { const m = mk(); con(m, "Paso entre tumbas"); const r = txt(m.E("invocacion", { quien: "Nix", accion: "usar", nombre: "Paso", objetivo: "Aldo" }));
   const a = m.p.plano!.puntos["Aldo"], n = m.p.plano!.puntos["Nix"];

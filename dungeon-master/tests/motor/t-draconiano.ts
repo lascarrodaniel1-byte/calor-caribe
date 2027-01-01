@@ -156,7 +156,7 @@ t(dadosAliento(1) === 2 && dadosAliento(nvl(5)) === 3 && dadosAliento(nvl(9)) ==
   t(b.pv === 500, "la otra criatura, fuera de la línea, no recibe nada");
   const r2 = lanza(() => m.E("usar_recurso", { quien: "Drako", recurso: "Aliento de ácido", objetivos: [b.nombre] }));
   t(/ERROR/.test(r2) && /ya gastó/.test(r2), "no se puede usar dos veces", r2.slice(0, 100));
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t((m.drako().gastados ?? {})["Aliento de ácido"] === undefined && /1\/1/.test(fichaTexto(m.drako())), "el descanso corto lo devuelve");
 }
 { // un PNJ de combate: con PV recibe el daño; con la criatura de su ficha, también su resistencia (Elemental de fuego no resiste ácido; un Golem de piedra sí lo ignora según ficha)

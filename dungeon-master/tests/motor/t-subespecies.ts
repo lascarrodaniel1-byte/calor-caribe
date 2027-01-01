@@ -190,7 +190,7 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t((m.nerea().gastados ?? {})["Aguijón de cola"] === 1 && /0\/1/.test(fichaTexto(m.nerea())) , "gasta su uso (ficha 0/1)");
   const r2 = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Aguijón de cola", ca: 10 }));
   t(/ERROR|ya usó/.test(r2) && /1 por descanso corto/.test(r2), "no se puede usar dos veces", r2.slice(0, 90));
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t((m.nerea().gastados ?? {})["Aguijón de cola"] === undefined, "el descanso corto lo devuelve");
   // un fallo no gasta el uso
   const f = mk("raya");
@@ -278,7 +278,7 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t((m.nerea().gastados ?? {})["Descarga eléctrica"] === 1, "gasta su uso");
   const r2 = lanza(() => m.E("atacar", { atacante: "Nerea", objetivo: ogro.nombre, arma: "Espada larga", dano: "1d8+3", ca: 10, rasgo: "descarga" }));
   t(/ERROR/.test(r2) && /ya usó su Descarga/.test(r2), "una vez por descanso corto", r2.slice(0, 90));
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t(!(m.nerea().gastados ?? {})["Descarga eléctrica"], "el descanso corto la devuelve");
   // la salvación superada: daño sí, parálisis no
   const s = mk("anguila"); fijar(dado(20, 15, 10, 15), dado(8, 5), dado(6, 4)); lanza(() => s.E("atacar", { atacante: "Nerea", objetivo: s.j.nombre, arma: "Espada larga", dano: "1d8+3", ca: 10, rasgo: "descarga" })); liberarDados();
@@ -366,7 +366,7 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
     t(/hasta el final de su siguiente turno/.test(r) && !/daño de/.test(r), "dura hasta el final de su siguiente turno, sin daño");
     t((m.nerea().gastados ?? {}).Pulso === 1 && /Pulso 0\/1/.test(fichaTexto(m.nerea())), "gasta su uso");
     const r2 = pulso(m, [j.nombre]); t(/ERROR/.test(r2) && /ya gastó/.test(r2), "una vez por descanso corto", r2.slice(0, 80));
-    m.E("descanso", { tipo: "corto" }); t(!(m.nerea().gastados ?? {}).Pulso, "el descanso corto lo devuelve");
+    m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" }); t(!(m.nerea().gastados ?? {}).Pulso, "el descanso corto lo devuelve");
     m.E("siguiente_asalto", {});
     t(!j.condiciones.some((x: string) => /aturdido/.test(x)), "al cambiar de asalto el aturdimiento ha terminado (dura un turno)", j.condiciones.join("|")); }
   { const m = ogros(nvl(5)); fijar(dado(20, 15)); const r = pulso(m, [m.js[0].nombre]); liberarDados();
@@ -412,7 +412,7 @@ t(/Subespecies del Tritón/.test(textoSubespecies()) && SUBESPECIES.every((s) =>
   t((m.nerea().gastados ?? {}).Destello === 1 && /Destello 0\/1/.test(fichaTexto(m.nerea())), "gasta su uso");
   const r2 = lanza(() => m.E("usar_recurso", { quien: "Nerea", recurso: "Destello", objetivo: ogro.nombre }));
   t(/ERROR/.test(r2) && /ya gastó/.test(r2), "una vez por descanso corto", r2.slice(0, 80));
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t(!(m.nerea().gastados ?? {}).Destello, "el descanso corto lo devuelve");
   const s = mk("pez_linterna", { enemigo: "Ogro" }); fijar(dado(20, 15)); const rs = lanza(() => s.E("usar_recurso", { quien: "Nerea", recurso: "Destello", objetivo: s.j.nombre })); liberarDados();
   t(!s.j.condiciones.some((x: string) => /cegado/.test(x)) && /aguanta el Destello|aguanta/.test(rs) && (s.nerea().gastados ?? {}).Destello === 1, "si supera la salvación, no se ciega (y el uso se gasta)", rs.slice(0, 100));

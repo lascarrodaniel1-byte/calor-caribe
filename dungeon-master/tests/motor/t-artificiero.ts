@@ -51,7 +51,7 @@ t(maxCompetenciasExtra(1) === 2 && maxCompetenciasExtra(nvl(5)) === 3 && maxPeri
   m.E("artificiero", { quien: "Ilse", accion: "quitar", objeto: "Escudo" });
   t(/Botas|infunde/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "botas_impulso", objeto: "Botas de cuero" }))), "quitar libera cupo");
   t(/va sobre un arma/.test(lanza(() => m.E("artificiero", { quien: "Ilse", accion: "infundir", plano: "arma_ceniza", objeto: "Yelmo de hierro" }))), "el objeto debe encajar con el plano");
-  m.E("descanso", { tipo: "largo" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "largo" });
   t(!(m.o().infusiones?.length) && !(m.i().infusiones?.length), "el descanso largo disuelve las infusiones"); }
 
 // ---- 4. Recursos (artefactos): usos y descanso
@@ -65,7 +65,7 @@ t(maxCompetenciasExtra(1) === 2 && maxCompetenciasExtra(nvl(5)) === 3 && maxPeri
   m.E("siguiente_asalto", {});
   const g3 = lanza(() => m.E("usar_recurso", { quien: "Ilse", recurso: "Granada de ceniza", objetivo: j.nombre }));
   t(!g2.startsWith("ERROR") && g3.startsWith("ERROR"), "2 usos de Granada a nivel 1, el 3.º falla", g3.slice(0, 100));
-  m.E("descanso", { tipo: "corto" });
+  m.E("terminar_combate", {}); m.E("descanso", { tipo: "corto" });
   t(!lanza(() => m.E("usar_recurso", { quien: "Ilse", recurso: "Granada de ceniza", objetivo: j.nombre })).startsWith("ERROR"), "la Granada (recarga corto) vuelve tras un descanso corto"); }
 
 // ---- 5. Autómata, Reparar y Fusión
