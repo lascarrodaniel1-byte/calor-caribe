@@ -366,6 +366,8 @@ export interface Partida {
   botinPendiente?: { oro: number; objetos: string[]; avisos: number };
   /** Estados dejados por el daño elemental en curso (estados.ts): para que acaben a su hora. */
   estadosDano?: import("./estados_base.js").EstadoDano[];
+  /** Condiciones que dicen cuánto duran («asustado 1 minuto»): cuándo acaba cada una (plazos.ts). */
+  plazos?: import("./plazos.js").Plazo[];
   /** Botes, balsas y barcos (ver naves.ts). */
   naves?: Record<string, import("./naves.js").Nave>;
   /** Situaciones cuyas reglas ya se han cargado alguna vez en el prompt del DM (naves, agua, enfermedades…; ver fases.ts): siguen cargadas para no cambiar el prefijo de caché. */

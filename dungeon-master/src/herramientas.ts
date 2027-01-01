@@ -49,6 +49,7 @@ import { cofreFalso } from "./mimico.js";
 import { ACCIONES_BUSCADOS, buscados, cartelPorId } from "./buscados.js";
 import { fichaTexto, normalizar, type Partida, type Personaje } from "./estado.js";
 import { anotarLibre, caducarLibres, cerrarLoPasado } from "./pasado.js";
+import { revisarPlazos } from "./plazos.js";
 import { anotarNota, CALIDADES, cortarHemorragia, detenerHemorragia, ENTORNOS, pasarTiempo, quitarNota, sangra, sangrar } from "./heridas.js";
 import { UBICACIONES } from "./armadura.js";
 import { estudiarPergamino } from "./pergaminos.js";
@@ -93,7 +94,7 @@ import { enfermedad, procesarEnfermedades } from "./enfermedades.js";
 import { agua, entrarEnAgua, estaEnAgua, estaSumergido, pasarAsaltoAgua } from "./agua.js";
 import { montura, revisarMonturas } from "./montura.js";
 import { marcarTiempo, nave, pasarAsaltoNave, procesarTiempo } from "./naves.js";
-import { gastarEn, LLENA_ODRES, revisarSustento, sustento, viajar } from "./sustento.js";
+import { comerCadaDia, gastarEn, LLENA_ODRES, revisarSustento, sustento, viajar } from "./sustento.js";
 import { revisarFuerza } from "./fuerza.js";
 import { mermaFue } from "./fuerza_base.js";
 import { avisosDeCalendario, clima as ejecutarClima } from "./clima.js";
@@ -1441,7 +1442,7 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
   if (!seg || !partida.reloj) return [];
   const antes = partida.reloj.segundos;
   partida.reloj.segundos += seg;
-  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...caducarLibres(partida), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida), ...(reglasManoMundo(partida) ? avanzarMundo(partida) : [])];
+  return [`🕒 ${textoReloj(partida.reloj)} · ⏱ automático`, ...avisosDeCalendario(partida, antes), ...caducarEstadosFuera(partida, seg), ...revisarPlazos(partida, "", null, seg, ""), ...caducarLibres(partida), ...revisarSustento(partida), ...procesarEnfermedades(partida), ...procesarTiempo(partida), ...revisarFuerza(partida), ...procesarTarasca(partida), ...(reglasManoMundo(partida) ? avanzarMundo(partida) : [])];
 }
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
@@ -1523,6 +1524,10 @@ function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida):
   let r = ejecutarInterno(nombre, entrada, partida);
   const abierta = !r.error && peleaba ? tiempoConPeleaAbierta(partida, nombre, (partida.reloj?.segundos ?? 0) - (segAntes ?? partida.reloj?.segundos ?? 0)) : "";
   if (abierta) r = { contenido: abierta, aviso: null, error: true };
+  // Un salto de varios días no es un ayuno: cada día se come y se bebe (en un poblado, allí; fuera, de lo que llevan).
+  const comidas = !r.error && segAntes !== undefined ? comerCadaDia(partida, segAntes, nombre === "tiempo" && !!(entrada as { fijar?: unknown } | null)?.fijar) : { lineas: [], falta: "" };
+  if (comidas.falta) r = { contenido: comidas.falta, aviso: null, error: true };
+  else if (comidas.lineas.length) { r.contenido = `${r.contenido.replace("recuerda que comer y beber corren (sustento): narra", "la comida y la bebida de esos días ya van contadas: narra")}\n${comidas.lineas.join("\n")}`; r.aviso = [r.aviso, ...comidas.lineas].filter(Boolean).join("\n"); }
   if (r.error) reponer(); // rechazada: no queda nada a medias
   else {
     // Quien cae por un camino que no lo retiró (el autómata, el agua, un veneno…) tampoco sigue en la iniciativa ni a medio robar.
@@ -1538,7 +1543,7 @@ function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida):
     const entradaT = entrada as { dias?: number; asaltos?: number } | null;
     const delta = partida.reloj && segAntes !== undefined ? partida.reloj.segundos - segAntes
       : nombre === "pasar_tiempo" ? (entradaT?.dias ?? 0) * 86400 : nombre === "avanzar_asaltos" ? (entradaT?.asaltos ?? 0) * 6 : nombre === "siguiente_asalto" ? 6 : 0;
-    const venc = delta > 0 ? caducarEstadosFuera(partida, delta) : [];
+    const venc = [...(delta > 0 ? caducarEstadosFuera(partida, delta) : []), ...revisarPlazos(partida, nombre, entrada, delta, r.contenido)];
     if (venc.length) { r.contenido += `\n${venc.join("\n")}`; r.aviso = [r.aviso, ...venc].filter(Boolean).join("\n"); }
   }
   if (!r.error && nombre !== "condicion") { const pasa = caducarLibres(partida); if (pasa.length) { r.contenido += `\n${pasa.join("\n")}`; r.aviso = [r.aviso, ...pasa].filter(Boolean).join("\n"); } } // un zumbido de oídos no dura toda la partida
@@ -2321,7 +2326,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       case "artificiero": {
         const e = validado.data as z.infer<typeof esquemas.artificiero>;
         const texto = accionArtificiero(partida, e);
-        return { contenido: texto, aviso: e.accion === "ver" ? null : `⚙ ${texto.split("\n")[0]}` };
+        return { contenido: texto, aviso: e.accion === "ver" ? null : `⚙ ${e.accion === "automata_atacar" ? texto : texto.split("\n")[0]}` }; // un ataque se ve entero: tirada y daño
       }
       case "mascota": {
         const e = validado.data as z.infer<typeof esquemas.mascota>;

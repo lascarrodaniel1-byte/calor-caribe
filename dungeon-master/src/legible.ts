@@ -16,7 +16,7 @@ function grupo(g: string): string {
 
 /** El aviso tal como lo lee la mesa. `herramientas`: los nombres de las acciones del programa. */
 export function avisoLegible(texto: string, herramientas: ReadonlySet<string>): string {
-  let t = texto.replace(/:\s*$/, ".").replace(/(\p{Extended_Pictographic}\uFE0F?)(?:\s+\1)+/gu, "$1").replace(/(^|[^\S\n])#{2,3} [^\n]*/gm, ""); // la primera línea de una lista que solo ve el DM
+  let t = texto.replace(/:\s*$/, ".").replace(/(\p{Extended_Pictographic}\uFE0F?)(?:\s+\1)+/gu, "$1").replace(/^#{2,3} ([^\n:]{1,40})\n(?=\S)/gm, "$1: ").replace(/(^|[^\S\n])#{2,3} [^\n]*/gm, ""); // la primera línea de una lista que solo ve el DM
   if (!/_|\{|=(?:true|false)\b/.test(t)) return t;
   for (const [de, a] of EN_PALABRAS) t = t.replace(de, a);
   for (const r of INSTRUCCIONES) t = t.replace(r, "");

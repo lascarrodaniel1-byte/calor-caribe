@@ -3,7 +3,7 @@
 import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { restarPV } from "./segador_base.js";
 import type { Partida, Personaje } from "./estado.js";
-import { atacar, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
+import { estaPresente, atacar, localizar, retirarCaido, turnoDe, type Combatiente } from "./combate.js";
 import { describir, tirar } from "./dados.js";
 import { danarConTipo, perfilDePnj } from "./bestiario.js";
 import { aplicarDano, notaDano, type FuenteDano, type TipoDano } from "./danos.js";
@@ -320,8 +320,9 @@ export function accionArtificiero(partida: Partida, d: DatosArtificiero): string
       const r = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${a.arma ?? NOMBRE_GOLPE_AUTOMATA}`, atributo: "int", dano: `${dado}${m >= 0 ? "+" : ""}${m}`, tipo_dano: tipoGolpe, adicional_racial: `Autómata de ceniza (${a.nombre})`, sin_contar: true });
       let extra = "";
       if (a.arma && puedeArmarAutomata(p)) { // golpe adicional del arma: un segundo golpe del mismo dado, sin INT (si el blanco ya cayó, no hay más)
-        try { const r2 = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${NOMBRE_GOLPE_ADICIONAL} (${a.arma})`, atributo: "int", dano: arma?.dado ?? dado, tipo_dano: arma?.tipo ?? "contundente", adicional_racial: `Autómata de ceniza (${a.nombre}), golpe adicional`, sin_contar: true }); extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL} del arma:\n${r2.texto}`; }
-        catch { extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL}: el blanco ya no está en pie.`; }
+        const ob = estaPresente(partida, d.objetivo) ? localizar(partida, d.objetivo) : null, pv = ob && (ob.tipo === "pj" ? ob.p.pv : ob.tipo === "criatura" ? ob.j.pv : ob.n.pv);
+        if (!ob || (pv != null && pv <= 0)) extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL}: el blanco ya no está en pie.`;
+        else { const r2 = atacar(partida, { atacante: p.nombre, objetivo: d.objetivo, arma: `${a.nombre}: ${NOMBRE_GOLPE_ADICIONAL} (${a.arma})`, atributo: "int", dano: arma?.dado ?? dado, tipo_dano: arma?.tipo ?? "contundente", sin_contar: true }); extra = `\n⚔ ${NOMBRE_GOLPE_ADICIONAL} del arma:\n${r2.texto}`; }
       }
       return `🤖 ${a.nombre} golpea por orden de ${p.nombre} (acción adicional; ataque con competencia + INT):\n${r.texto}${extra}`;
     }

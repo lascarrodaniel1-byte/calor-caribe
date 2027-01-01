@@ -97,6 +97,13 @@ export function sal(partida: Partida, d: DatosSal, atacar: AtacarFn): { texto: s
   }
   // cadaver
   if (!d.objetivo) throw new Error("cadaver: di el muerto (objetivo).");
+  const ajeno = Object.values(partida.personajes).some((x) => norm(x.nombre) === norm(d.objetivo!) || (x.jugador && norm(x.jugador) === norm(d.objetivo!))) ? null : d.objetivo.trim();
+  if (ajeno) { // un PNJ o una criatura: el cuerpo de quien ya cayó
+    const vivoAun = [...Object.values(partida.jefes), ...Object.values(partida.combate?.pnj ?? {})].find((x) => norm(x.nombre) === norm(ajeno) && (x.pv === undefined || x.pv > 0));
+    if (vivoAun) throw new Error(`${vivoAun.nombre} no está muerto.`);
+    gastar(p, 2);
+    return { texto: `${p.nombre} cubre el cuerpo de ${ajeno} de sal (2 frascos) y le prende fuego: el rito de sal y fuego. Ya no se alzará.`, publico: `🧂 ${p.nombre} da a ${ajeno} el rito de sal y fuego: no se alzará.` };
+  }
   const muerto = pj(partida, d.objetivo);
   if (!muerto.condiciones.includes("muerto")) throw new Error(`${muerto.nombre} no está muerto.`);
   if (muerto.salado) throw new Error(`${muerto.nombre} ya recibió el rito.`);

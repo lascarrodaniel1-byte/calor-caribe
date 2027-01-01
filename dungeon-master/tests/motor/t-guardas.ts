@@ -159,7 +159,7 @@ const estados = (p: any) => Object.values<any>(p.personajes).map((x) => `${x.sus
   r = E("idioma", { accion: "comprobar", idioma: "karak" });
   t(!r.error, "idioma comprobar no pide cita");
   r = E("idioma", { accion: "aprender", quien: "Ana", idioma: "karak", maestro: "el enano", dias: 3, cita: "estudiamos karak con el enano" });
-  t(!r.error && seg(p) === a + 3 * 86400 && /comer y beber corren/.test(txt(r)), "idioma con cita: ok, reloj +3 días y aviso", String(r.error ? r.contenido : ""));
+  t(!r.error && seg(p) === a + 3 * 86400 && /comida y la bebida de esos días ya van contadas/.test(txt(r)), "idioma con cita: ok, reloj +3 días y aviso", String(r.error ? r.contenido : ""));
   const b = seg(p);
   E("nave", { accion: "crear", nave: "Gaviota", tipo: "bote" });
   E("nave", { accion: "abordar", nave: "Gaviota", quienes: ["Ana", "Varok"] });

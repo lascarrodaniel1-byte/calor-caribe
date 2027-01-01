@@ -221,6 +221,8 @@ export function gastarEn(p: Personaje, i: number, vacio?: string): string {
   return nombre;
 }
 
+const COMIDA = /raci[oó]n|raciones|provisi[oó]n|pan\b|carne seca|queso/i, BEBIDA = /\bagua\b(?! (?:bendita|sagrada))|odre|cantimplora/i;
+
 export interface DatosSustento {
   accion: "comer" | "beber" | "ver";
   /** Quién; por defecto, todo el grupo. */
@@ -265,13 +267,13 @@ export function sustento(partida: Partida, d: DatosSustento): string {
       continue;
     }
     if (d.accion === "comer") {
-      const gastado = d.libre ? "lo que encontró" : gastarUnidad(p, /raci[oó]n|raciones|provisi[oó]n|pan\b|carne seca|queso/i);
+      const gastado = d.libre ? "lo que encontró" : gastarUnidad(p, COMIDA);
       if (!gastado) { lineas.push(`${p.nombre}: no tiene qué comer (sin raciones en el inventario; si come de una posada o de la caza, pasa libre=true).`); continue; }
       s.comida = ahora; s.hambre = 0; s.extraHambre = 0;
       p.condiciones = p.condiciones.filter((c) => !ESTADOS_HAMBRE.test(c));
       lineas.push(`${p.nombre} come (${gastado}).`);
     } else {
-      const gastado = d.libre ? "una fuente" : gastarUnidad(p, /agua|odre|cantimplora/i, "Odre vacío");
+      const gastado = d.libre ? "una fuente" : gastarUnidad(p, BEBIDA, "Odre vacío");
       if (!gastado) { lineas.push(`${p.nombre}: no tiene qué beber (sin agua ni odre lleno; si bebe de un río o un pozo, pasa libre=true).`); continue; }
       const llenos = d.libre ? rellenar(p) : 0;
       s.agua = ahora; s.sed = 0; s.seco = 0; s.extraSed = 0;
@@ -289,6 +291,7 @@ export function sustento(partida: Partida, d: DatosSustento): string {
 export function comidaDelRato(partida: Partida, relojAntes: number | undefined, llamadas: string[]): string[] {
   const ahora = partida.reloj?.segundos;
   if (ahora === undefined || relojAntes === undefined || !llamadas.includes("sustento")) return [];
+  if (ahora - relojAntes > 2 * DIA) return []; // un salto de días ya lleva su cuenta (comerCadaDia)
   const rato = (t: number) => t >= relojAntes && ahora - t >= 3600 && ahora - t <= DIA;
   const out: string[] = [];
   for (const p of vivos(partida)) {
@@ -299,6 +302,43 @@ export function comidaDelRato(partida: Partida, relojAntes: number | undefined, 
     if (hechos.length) out.push(`🍖 ${p.nombre} llega ${hechos.join(" y ")}: su barra vuelve a cero.`);
   }
   return out;
+}
+
+const POBLADOS = new Set(["ciudad", "aldea", "posada", "fortaleza", "puerto", "templo"]);
+/** El poblado donde está el grupo (sin contar el camino), o undefined. */
+function pobladoActual(partida: Partida): string | undefined {
+  const l = partida.mapa?.ruta || !partida.mapa?.posicion ? undefined : partida.mapa.lugares?.[partida.mapa.posicion];
+  return l && POBLADOS.has(l.tipo) ? l.nombre : undefined;
+}
+
+/**
+ * Un salto de varios días (reposo, aprender un idioma, un encargo) no es un ayuno: en un poblado comen y beben allí; fuera, gastan una ración y un odre
+ * al día de lo que llevan, y el hambre y la sed corren solo desde que se les acaba. Sin esto, ocho días de descanso en una aldea mataban a todo el grupo.
+ * `fijado`: el DM ha puesto el reloj en otra fecha (no hay días que pasar). `falta`: el salto mataría a alguien de hambre o de sed; no se hace y se dice qué falta.
+ */
+export function comerCadaDia(partida: Partida, antes: number, fijado = false): { lineas: string[]; falta: string } {
+  const ahora = partida.reloj?.segundos ?? antes, dias = Math.floor((ahora - antes) / DIA);
+  const donde = pobladoActual(partida) ?? (fijado ? "el camino" : undefined), lineas: string[] = [], faltan: string[] = [];
+  if (dias < (donde ? 1 : 2)) return { lineas: [], falta: "" }; // un solo día fuera de un poblado: lo lleva el DM con sustento, como siempre
+  for (const p of vivos(partida)) {
+    const s = estado(partida, p);
+    let come = dias, bebe = dias;
+    if (!donde) {
+      come = bebe = 0;
+      while (come < dias && gastarUnidad(p, COMIDA)) come++;
+      while (bebe < dias && gastarUnidad(p, BEBIDA, "Odre vacío")) bebe++;
+    }
+    const hasta = (n: number) => (n >= dias ? ahora : antes + n * DIA);
+    if (come) { s.comida = hasta(come); s.hambre = 0; s.extraHambre = 0; }
+    if (bebe) { s.agua = hasta(bebe); s.sed = 0; s.extraSed = 0; s.seco = 0; s.vistoClima = s.vistoArmadura = s.visto = s.agua; }
+    if (donde && esTriton(p)) s.mojado = ahora;
+    if (!donde) lineas.push(`🍞 ${p.nombre} gasta ${come} ración(es) y ${bebe} de agua en ${dias} días${come < dias || bebe < dias ? " (no le llega para todos)" : ""}.`);
+    const hambre = Math.max(0, Math.floor((ahora - s.comida) / DIA) - diasSinComer(p) - s.hambre), sed = Math.max(0, Math.floor(((ahora - s.agua) * (esTriton(p) ? FACTOR_SED_TRITON : 1)) / DIA) - DIAS_SIN_BEBER - s.sed);
+    if (nivelAgotamiento(p.condiciones) + hambre + sed >= 6) faltan.push(`${p.nombre} (comida para ${come} día(s), agua para ${bebe})`);
+  }
+  if (faltan.length) return { lineas: [], falta: `${dias} días seguidos sin provisiones los matarían de hambre o de sed: ${faltan.join("; ")}. No ha pasado el tiempo. Que consigan comida y agua antes (caza, un pozo, comprar: queda en su inventario), que lo pasen en un poblado (ubicacion) o parte el salto en tramos más cortos y narra lo que les falta.` };
+  if (donde) lineas.push(`🍞 ${dias === 1 ? "Ese día" : `Esos ${dias} días`} comen y beben en ${donde} (el hospedaje, si se cobra, aparte).`);
+  return { lineas, falta: "" };
 }
 
 /** Con comida y bebida en las últimas 24 h, un descanso largo quita un nivel de agotamiento. */

@@ -6,6 +6,7 @@
 // estar malherido) y pesan mucho más en los novatos. Las emboscadas y los planes
 // dan ventaja, pero a un veterano cuesta más sorprenderlo, y la personalidad
 // (arrogancia, prudencia, impulsividad…) cambia lo fácil que es engañar a alguien.
+import { vencerAsalto } from "./plazos.js";
 import { auraSobre } from "./aura.js";
 import { AL_LADO, escudoEnMano, metrosEntre, protectoresDe, type Protege } from "./proteger.js";
 import { errorNegado } from "./negador_base.js";
@@ -614,9 +615,10 @@ export function siguienteAsalto(partida: Partida, sigue?: string): string {
     else turnoNuevo(t);
   }
   if (sigueEl) c.sigue = sigueEl; else delete c.sigue;
+  const pasadas = vencerAsalto(partida);
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
-  return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
+  return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${pasadas.length ? `\n${pasadas.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
 }
 
 /** ¿Actúa el atacante antes que el objetivo en este combate? */
