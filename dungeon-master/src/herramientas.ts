@@ -109,6 +109,7 @@ import { accionTarasca, activa as activaTarasca, avisoDeFase, corazonDe, despert
 import { enMar, registrarEnemigo, repetida, sortearEncuentro } from "./encuentros.js";
 import { avisoAlzadoEnZhal, enZhal, esAlzado } from "./zonas.js";
 import { dichoPor, loPuesto, vestir } from "./vestir.js";
+import { esExplosivo, explosivoDe, lanzaExplosivo, lanzarExplosivo, sinQuitarExplosivos } from "./explosivos.js";
 import { danoDeTragados, presionDeDano, tragarA, validarTragar } from "./tragado.js";
 import { cortarCabeza } from "./cabezas.js";
 import { avisarFases } from "./trato.js";
@@ -119,7 +120,7 @@ import { NOMBRES_CLASES, NOMBRES_RAZAS } from "./mundo.js";
 import { NOMBRES_PIEZAS } from "./armadura.js";
 import { juicioDeArmadura } from "./armadura_clase_base.js";
 import { tolerar } from "./tolerar.js";
-import { actualizarTrama, dejarAtras, registrarPnj } from "./narrativa.js";
+import { actualizarTrama, anotarCaidos, caeSiMurio, dejarAtras, registrarPnj } from "./narrativa.js";
 import { TIPOS_ATADURA, TIPOS_SECUELA, alCobrar } from "./ataduras.js";
 import { TIPOS_GANCHO, anadirGanchos, guardarTrasfondo, reglasTrasfondo } from "./trasfondo.js";
 import { cdSubespecie, localizar as localizarCombatiente, limpiarTrasCombate, agregarAlCombate, meterEnLaPelea, noqueado, sacarDeLaPelea, aplicarCondicion, retirarCaido, type DatosAtaque, type ResultadoAtaque, ALERTAS, atacar, NOMBRES_PERSONALIDADES, NOMBRES_TEMPLES, PLANES, siguienteAsalto, tirarIniciativa, VETERANIAS, exigirHabilidadDisponible, gastarHabilidad, criaturaEnEscena, NombreAmbiguo } from "./combate.js";
@@ -1442,7 +1443,14 @@ export function tiempoDeTurno(partida: Partida, relojAntes?: number, c: { enComb
 
 // Contexto del turno (solo en memoria, fuera de `partida`: no se guarda ni se exporta). null = sin contexto (suites, CLI): sin guardas.
 let contextoTurno: string[] | null = null;
-export function fijarAccionesDelTurno(textos: string[] | null): void {
+/** El personaje cuyo turno de combate se narra en este mensaje (mesa por turnos). */
+let turnoDeCombate: string | undefined;
+/** Quién ha lanzado un explosivo en este turno y a quién se ha pedido ya ficha. */
+const lanzados = new Set<string>(), sinFichaAvisada = new Set<string>();
+/** Si su personaje ya gastó su ataque antes de este mensaje, abrir otro asalto sí le devuelve la acción. */
+export const turnoPorJugar = (partida: Partida, entrada?: string): string | undefined => (entrada && !(partida.combate?.turnos?.[entrada]?.ataques) ? entrada : undefined);
+export function fijarAccionesDelTurno(textos: string[] | null, entrada?: string): void {
+  turnoDeCombate = entrada; lanzados.clear(); sinFichaAvisada.clear();
   contextoTurno = textos && textos.length ? textos.slice() : textos ? [] : null;
 }
 export function accionesDelTurno(): string[] | null {
@@ -1463,6 +1471,13 @@ function exigirCitaDeSalto(cita: string | undefined, cuanto: string): void {
 function exigirCitaDeHueso(cita: string | undefined): void {
   if (contextoTurno && !citaValida(cita)) throw new Error(`Solo se hace si quien juega lo confirma en este turno: pasa en cita sus palabras. Acciones de este turno: ${listaAcciones()}.`);
 }
+/** Los dados de un explosivo que lanza un personaje no van sueltos: atacar hace la puntería, el daño y las salvaciones, y los aplica. */
+function exigirExplosivoEnAtacar(partida: Partida, motivo: string): void {
+  if (!contextoTurno || !(esExplosivo(motivo) || /explosi[oó]n|metralla/i.test(motivo))) return;
+  if (lanzados.size) throw new Error("El explosivo de este turno ya está resuelto por atacar (puntería, daño y salvaciones): no tires nada más por él.");
+  const p = Object.values(partida.personajes).find((x) => explosivoDe(x) && lanzaExplosivo(sinTildes(dichoPor(x, contextoTurno))));
+  if (p) throw new Error(`El explosivo de ${p.nombre} se resuelve con UNA acción: atacar {atacante: «${p.nombre}», objetivo: el punto o la persona, arma: «${explosivoDe(p)!.replace(/\s*\(.*$/, "")}», alcanza: [todos los que estén a 3 m], ca: 10 o más}. Tira, aplica el daño y gasta el explosivo; no uses dados sueltos.`);
+}
 const avisoSustento = (cuanto: string): string => `El reloj avanza ${cuanto}: recuerda que comer y beber corren (sustento): narra el paso del tiempo.`;
 
 /**
@@ -1474,7 +1489,10 @@ const avisoSustento = (cuanto: string): string => `El reloj avanza ${cuanto}: re
 export function cerrarAsalto(partida: Partida, desde?: number): { texto: string; avisos: string[] } | null {
   const c = partida.combate;
   if (!c || (desde !== undefined && c.ronda !== desde)) return null;
+  const suyo = turnoDeCombate;
+  turnoDeCombate = undefined; // aquí el mensaje ya ha terminado: el asalto nuevo es nuevo para todos
   const r = ejecutar("siguiente_asalto", {}, partida);
+  turnoDeCombate = suyo;
   if (r.error) return null;
   c.avisoAsalto = r.contenido;
   // Los jugadores ven por qué bajan los PV: quemaduras y estados que caducan
@@ -1490,6 +1508,7 @@ export function ejecutar(nombre: string, entrada: unknown, partida: Partida): Re
   const segAntes = partida.reloj?.segundos;
   const faseTarasca = partida.tarasca?.fase;
   const r = ejecutarInterno(nombre, entrada, partida);
+  if (!r.error) anotarCaidos(partida);
   registrarFases(partida, nombre); // situaciones vistas y acciones poco frecuentes usadas (fases.ts)
   if (!r.error && segAntes !== undefined && partida.reloj && partida.reloj.segundos !== segAntes) { // cambio de estación o de anomalía al avanzar el reloj
     const cal = avisosDeCalendario(partida, segAntes);
@@ -1629,6 +1648,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
     switch (nombre as Nombre) {
       case "tirar_dados": {
         const e = validado.data as z.infer<typeof esquemas.tirar_dados>;
+        exigirExplosivoEnAtacar(partida, e.motivo ?? "");
         if (pareceUnaPrueba(partida, e.expresion, e.motivo))
           throw new Error("Esto es una prueba de característica, habilidad o salvación de un personaje: hazla con la herramienta prueba (aplica su característica y competencia y comprueba que la habilidad corresponde). tirar_dados es para dados sueltos (daño, tablas, azar).");
         const t = tirar(e.expresion, e.modo ?? "normal");
@@ -1765,8 +1785,9 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         return { contenido: `Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}${txt_trasfondo}`, aviso: `📜 Ficha guardada:\n${fichaTexto(p)}${don_txt}${dote_txt}` };
       }
       case "modificar_personaje": {
-        const e = validado.data as z.infer<typeof esquemas.modificar_personaje>;
+        let e = validado.data as z.infer<typeof esquemas.modificar_personaje>;
         const p = buscar(partida, e.nombre);
+        if (lanzados.has(p.nombre)) e = sinQuitarExplosivos(e);
         const cambios: string[] = [];
         let avisoEstadoMod = "";
         const lineasEstadoMod: string[] = [];
@@ -2421,6 +2442,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "prueba": {
         const e = validado.data as z.infer<typeof esquemas.prueba>;
+        if (/lanz|arroj|punter/i.test(e.motivo ?? "") || e.tipo === "salvacion") exigirExplosivoEnAtacar(partida, e.motivo ?? "");
         const r = resolverPrueba(partida, e);
         if (reglasHuesos(partida)) anotarTirada(partida, e.quien, "prueba", e, !r.exito);
         return { contenido: r.texto, aviso: r.texto };
@@ -2448,6 +2470,15 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "atacar": {
         const e = validado.data as z.infer<typeof esquemas.atacar>;
+        if (esExplosivo(e.arma)) {
+          const alcanza = (entrada as { alcanza?: unknown }).alcanza, clave = JSON.stringify([e.atacante, alcanza]); // fuera del esquema: lo explica avisoExplosivos, solo si alguien los lleva
+          const quien = nombreCompleto(partida, e.atacante);
+          if (lanzados.has(quien) && !/\b(?:dos|ambos|todos|varios|otro)\b/.test(sinTildes((contextoTurno ?? []).join(" ")).replace(/^.*?: /, ""))) throw new Error(`El explosivo de ${quien} ya está resuelto en este turno, con todos los que alcanza: no se lanza otro.`);
+          let r: ReturnType<typeof lanzarExplosivo>;
+          try { r = lanzarExplosivo(partida, { ...e, alcanza }, sinFichaAvisada.has(clave)); } catch (err) { if (contextoTurno && /no tienen ficha/i.test((err as Error).message)) sinFichaAvisada.add(clave); throw err; }
+          if (contextoTurno) lanzados.add(quien);
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         const r = ataqueCompleto(partida, e);
         if (reglasHuesos(partida)) anotarTirada(partida, nombreCompleto(partida, e.atacante), "atacar", e, r.resultado === "fallo" || r.resultado === "torpeza");
         return { contenido: r.texto, aviso: r.aviso };
@@ -2459,7 +2490,8 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "pnj": {
         const e = validado.data as z.infer<typeof esquemas.pnj>;
-        return { contenido: registrarPnj(partida, e), aviso: null };
+        const texto = registrarPnj(partida, e), cae = caeSiMurio(partida, e.nombre, e.estado);
+        return { contenido: cae ? `${texto}\n${cae}` : texto, aviso: null };
       }
       case "trama": {
         const e = validado.data as z.infer<typeof esquemas.trama>;
@@ -2476,7 +2508,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida), ...regenerarCriaturas(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida, turnoDeCombate), ...regenerarCriaturas(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

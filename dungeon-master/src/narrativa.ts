@@ -206,6 +206,32 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   return `${previo ? "PNJ actualizado" : "PNJ nuevo"}${ficha ? " (voz y deseo de su ficha)" : ""}: ${textoPnj(p, false, MAX_DICHO, partida)}`;
 }
 
+/** El estado dice sin rodeos que ha muerto («muerto, caído al fondo»; no «medio muerto» ni «dado por muerto»). */
+const YA_MUERTO = /^\s*(?:muert[oa]|cad[aá]ver|fallecid[oa]|ejecutad[oa]|rematad[oa]|sin vida)\b/i;
+export const constaMuerto = (estado: string | undefined): boolean => YA_MUERTO.test(estado ?? "");
+/** Se registra la muerte de alguien que en la pelea seguía en pie: también cae ahí. Pasó en partida real: el vigía murió en el relato y el combate no se cerró ni dio su experiencia. */
+export function caeSiMurio(partida: Partida, nombre: string, estado: string | undefined): string {
+  const n = Object.values(partida.combate?.pnj ?? {}).find((x) => igual(x.nombre, nombre));
+  if (!n || !constaMuerto(estado) || n.pv === undefined || n.pv <= 0) return "";
+  n.pv = 0;
+  return `${n.nombre} también cae en el combate (0 PV).`;
+}
+/** Quien cae en la pelea no sigue «vivo» en la lista de PNJ. Si luego resulta inconsciente o preso, el DM lo cambia. */
+export function anotarCaidos(partida: Partida): void {
+  for (const n of Object.values(partida.combate?.pnj ?? {})) {
+    if (n.pv === undefined || n.pv > 0) continue;
+    const p = Object.values(partida.pnjs ?? {}).find((x) => igual(x.nombre, n.nombre));
+    if (p && !/muert|ca[ií]d|inconsc|pres[oa]|captur|atad|cad[aá]ver|rematad|ejecutad|sin vida/i.test((p.estado ?? "").replace(/(?:medio|casi|dad[oa] por) muert[oa]/gi, ""))) p.estado = "caído en combate (0 PV)";
+  }
+}
+/** Gente de la pelea que el relato da por muerta y el motor tiene en pie. Solo si su nombre no se confunde con el de otro. */
+export function muertosSoloEnElRelato(partida: Partida, texto: string): { nombre: string; pv: number }[] {
+  const sin = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const vivos = Object.values(partida.combate?.pnj ?? {}).filter((n) => n.pv !== undefined && n.pv > 0), cabeza = (n: string) => sin(n).split(/[^a-zñ]+/).find((w) => w.length > 3) ?? "";
+  const frases = sin(texto).split(/[.;!?\n]+/).filter((f) => /\b(?:ha muerto|esta muert[oa]|muere|cae muert[oa]|sin vida|yace muert[oa]|cadaver|deja de respirar|ya no respira)\b/.test(f) && !/\b(?:si|no|casi|medio|o) (?:\w+ )?(?:muere|ha muerto|esta muert)/.test(f));
+  return vivos.filter((n) => { const c = cabeza(n.nombre); return c && vivos.filter((x) => cabeza(x.nombre) === c).length === 1 && frases.some((f) => new RegExp(`\\b${c}\\b`).test(f)); }).map((n) => ({ nombre: n.nombre, pv: n.pv! }));
+}
+
 /** ¿Ya lleva el bloque de PNJ del estado (en escena y activo) el detalle de este jefe parlante? Entonces su ficha de escena no repite su voz. */
 export function pnjEnDetalle(partida: Partida, c: Criatura): boolean {
   const x = Object.values(partida.pnjs ?? {}).find((n) => tratoDe(n.nombre)?.c === c);

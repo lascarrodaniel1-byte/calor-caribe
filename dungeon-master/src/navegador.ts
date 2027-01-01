@@ -417,5 +417,9 @@ export function resumenConsumo(docs: DocConsumo[]): {
 }
 
 export { avisoVestirse } from "./vestir.js";
+export { avisoExplosivos } from "./explosivos.js";
+export { recogerBotin } from "./botin.js";
+export { acabarTurnoEnCurso } from "./combate.js";
+export { turnoPorJugar } from "./herramientas.js";
 export { accionesActivas, bloqueSituacion, OPTIMIZACION_USO, situacionesDeMesa };
 export { ALTO, ANCHO, dondeQueda, puntoDelGrupo, trazoRuta, TERRITORIOS, territorioEn, catalogoCompacto, comando, consultarReglas, accionesDelTurno, cerrarAsalto, ejecutar, fichaTexto, fijarAccionesDelTurno, normalizarPartida, nuevaPartida, REGIONES, sistemaWeb, SISTEMA_WEB };

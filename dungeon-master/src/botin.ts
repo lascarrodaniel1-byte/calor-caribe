@@ -217,9 +217,29 @@ export function generarBotinDe(partida: Partida, b: PeticionBotinTesoro): { dm: 
   if (!partida.botinPendiente?.oro && !partida.botinPendiente?.objetos.length) delete partida.botinPendiente;
   extrasBotin(partida, b, dm, jug);
   return {
-    dm: `Botín (${b.origen}${cofre ? " cofre" : ""}, P${peligro}${b.criatura ? `, ${b.criatura}` : ""}${region && !b.criatura ? `, ${region}` : ""}). Añade con modificar_personaje lo que se queden (nombre exacto, con su [O#]); el oro, con oro_cambio.\n${dm.join("\n")}`,
+    dm: `Botín (${b.origen}${cofre ? " cofre" : ""}, P${peligro}${b.criatura ? `, ${b.criatura}` : ""}${region && !b.criatura ? `, ${region}` : ""}). Nombra en el relato TODO lo de esta lista (es lo que llevaban; no digas que no había nada más). Añade con modificar_personaje lo que se queden (nombre exacto, con su [O#]); el oro, con oro_cambio.\n${dm.join("\n")}`,
     jugadores: jug.join("\n"),
   };
 }
 
 export const CATEGORIAS_BOTIN: readonly Cat[] = ["equipo", ...CATEGORIAS_TESORO];
+
+/** Saquea sin elegir: «lootear los cuerpos», «registrar a los muertos y llevarme todo». Si nombra piezas o dice que no, decide el DM. */
+const SAQUEA = /\b(?:loot\w*|saque\w+|saquo|despoj\w+|desvalij\w+|expoli\w+)\b|\b(?:registr|revis|recog|recoj|cog|coj|quit|tom|rob)\w*\b[^.;\n]{0,40}\b(?:cuerpos?|cadaver(?:es)?|muertos?|caidos?|botin)\b/;
+const ELIGE = /\b(?:solo|solamente|unicamente|nada mas|no (?:me )?(?:llev|toc|cog|coj|saque|loot|registr))/;
+/**
+ * El botín que acaba de salir pasa a quien lo saquea. Antes solo lo veía la mesa en el aviso: el DM sumaba el oro, no nombraba las piezas y nadie las llevaba
+ * (pasó en partida real). `oroDado`: el DM ya tocó una ficha en este turno, así que el oro no se suma aquí.
+ */
+export function recogerBotin(partida: Partida, acciones: { nombre: string; texto: string }[], oroDado: boolean): string {
+  const pend = partida.botinPendiente;
+  if (!pend?.objetos.length) return "";
+  const sin = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const a = acciones.find((x) => SAQUEA.test(sin(x.texto)) && !ELIGE.test(sin(x.texto)));
+  const p = a && Object.values(partida.personajes).find((x) => [x.jugador, x.nombre].some((n) => n && sin(n) === sin(a.nombre)) && x.pv > 0);
+  if (!p) return "";
+  const nuevos = pend.objetos.filter((o) => !Object.values(partida.personajes).some((x) => x.inventario.includes(o))), oro = oroDado ? 0 : pend.oro;
+  p.inventario.push(...nuevos); p.oro += oro;
+  delete partida.botinPendiente;
+  return nuevos.length || oro ? `🎒 ${p.nombre} se lleva: ${[...nuevos, ...(oro ? [`${oro} po`] : [])].join(", ")}.` : "";
+}

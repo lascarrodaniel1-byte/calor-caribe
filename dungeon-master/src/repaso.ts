@@ -5,7 +5,7 @@
 import type { Partida } from "./estado.js";
 import { conQueAtar, reglasAtaduras } from "./ataduras.js";
 import { textoReloj } from "./espacio.js";
-import { GIRO_FINAL, RITMO } from "./narrativa.js";
+import { constaMuerto, GIRO_FINAL, muertosSoloEnElRelato, RITMO } from "./narrativa.js";
 
 import { fugasDeSaber } from "./saber.js";
 const MAX_SUCESOS = 40; // el libro viaja en cada guardado de la partida: corto
@@ -84,7 +84,7 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
     pistas.push("Alguien gana, da, compra o pierde objetos y no registraste cambios de inventario: modificar_personaje {agregar_objetos|quitar_objetos}.");
   const conocidos = new Set([...Object.values(partida.personajes).flatMap((p) => [p.nombre, p.jugador ?? ""]), ...Object.keys(partida.pnjs ?? {}), ...Object.keys(partida.jefes ?? {})].filter(Boolean).map(norm));
   const nuevos = new Set<string>();
-  for (const m of t.matchAll(/\b(?:llamad[oa]|se llama|responde al nombre de|conocid[oa] como|de nombre)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ'-]+(?:\s+(?:de|del|la|el)?\s*[A-ZÁÉÍÓÚÑ][\wáéíóúñ'-]+)?)/g)) {
+  for (const m of t.matchAll(/(?<![\wáéíóúñÁÉÍÓÚÑ])(?:llamad[oa]|se llama|responde al nombre de|conocid[oa] como|de nombre|[Mm]e llamo|[Mm]i nombre es|(?:[ÉEée]l|[Ee]lla|[ÉEée]ste?|[ÉEée]sta) es)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ'-]+(?:\s+(?:de|del|la|el)?\s*[A-ZÁÉÍÓÚÑ][\wáéíóúñ'-]+)?)/g)) {
     const n = m[1].trim();
     if (!conocidos.has(norm(n)) && ![...conocidos].some((c) => c.includes(norm(n)) || norm(n).includes(c))) nuevos.add(n);
   }
@@ -96,6 +96,7 @@ export function pistasDeRepaso(partida: Partida, d: { texto: string; llamadas: s
     pistas.push("Alguien sale herido, envenenado o inconsciente y no registraste heridas, hemorragia ni condiciones (anotar_herida / condicion «hemorragia»).");
   if (/\b(promete|prometen|jura|juran|acuerdan|se compromete|queda en|te debe|le debe|deuda|trato hecho)\b/i.test(t) && !usa("anotar_mundo", "pnj", "trama"))
     pistas.push("Hay una promesa, una deuda o un trato en la escena que no está anotado: anotar_mundo o la trama (para que no se olvide).");
+  for (const x of muertosSoloEnElRelato(partida, t)) pistas.push(`El motor tiene en pie a «${x.nombre}» (${x.pv} PV) y la narración lo da por muerto: si ha muerto, pnj {nombre: «${x.nombre}», estado: «muerto»}; si no, nada.`);
   pistas.push(...pistasDeAtraso(partida, t, d.llamadas));
   for (const x of fugasDeSaber(partida, t)) pistas.push(`La narración parece soltar un secreto de «${x.nombre}» que el mundo aún no sabe: si ya es público (lo contó un testigo, lo publicaron los jugadores) regístralo con saber {accion: revelar, tema: «${x.nombre}»}; si fue un desliz, que ningún PNJ lo repita.`);
   return pistas;
@@ -131,6 +132,12 @@ function avisoArcoParado(partida: Partida): string {
   return `El arco «${a.nombre}» lleva ${a.turnos_fase} turnos en su ${a.fase} (${a.premisa}${a.hito ? `; último hito: ${a.hito}` : ""}): ${mover}; solo con lo ya narrado. Si no ha pasado, nada.`;
 }
 
+/** De quién habla la amenaza, si consta muerto y nadie vivo en escena se llama igual («el vigía»). */
+function muertoDeLaAmenaza(partida: Partida, amenaza: string): string {
+  const pnjs = Object.values(partida.pnjs ?? {}), a = norm(amenaza), cabeza = (n: string) => norm(n).split(/[^a-zñ]+/).find((w) => w.length > 3) ?? "";
+  return pnjs.find((x) => constaMuerto(x.estado) && cabeza(x.nombre) && new RegExp(`\\b${cabeza(x.nombre)}\\b`).test(a) && !pnjs.some((y) => y.en_escena && !constaMuerto(y.estado) && cabeza(y.nombre) === cabeza(x.nombre)))?.nombre ?? "";
+}
+
 /** Lo que se queda viejo en silencio: un viaje sin cerrar al llegar, la trama parada y una hemorragia que ya atienden. */
 function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): string[] {
   const usa = (n: string) => llamadas.includes(n), out: string[] = [], t = norm(texto);
@@ -143,9 +150,11 @@ function pistasDeAtraso(partida: Partida, texto: string, llamadas: string[]): st
   const tr = partida.trama;
   const parados = (tr?.sin_avance ?? 0) + 1;
   if (tr && (tr.objetivo || tr.situacion) && parados >= TURNOS_TRAMA && parados % TURNOS_TRAMA === 0 && !usa("trama"))
-    out.push(`La trama lleva ${parados} turnos sin tocarse. Dice: objetivo «${tr.objetivo}»${tr.paso ? `; próximo paso «${tr.paso}»` : ""}${tr.situacion ? `; situación «${tr.situacion}»` : ""}. Si ya no es cierto, trama {objetivo?, proximo_paso?, situacion?} con lo de ahora; si sigue igual, nada.`);
+    out.push(`La trama lleva ${parados} turnos sin tocarse. Dice: objetivo «${tr.objetivo}»${tr.paso ? `; próximo paso «${tr.paso}»` : ""}${tr.situacion ? `; situación «${tr.situacion}»` : ""}${tr.amenaza ? `; amenaza «${tr.amenaza}»` : ""}. Si ya no es cierto, trama {objetivo?, proximo_paso?, situacion?, amenaza?} con lo de ahora; si sigue igual, nada.`);
   const seis = tr?.seis_turnos ?? 0;
   if (tr && seis >= TURNOS_TRAMA && seis % TURNOS_TRAMA === 0) out.push(`La amenaza lleva ${seis} turnos a 6/6 («${tr.amenaza}»): si ya golpeó, o la historia la dejó atrás, trama {amenaza: la de ahora, con quién, qué quiere y su plazo}; solo con lo ya narrado.`);
+  const muerto = tr?.amenaza && !usa("trama") && (partida.secuencia?.total ?? 0) % TURNOS_SIN_ARCO === 0 ? muertoDeLaAmenaza(partida, tr.amenaza) : "";
+  if (muerto) out.push(`La amenaza lleva el nombre de ${muerto}, que ya ha muerto («${tr!.amenaza}»): trama {amenaza: la de ahora, con quién, qué quiere y su plazo}; solo con lo ya narrado.`);
   const sinArco = avisoSinArco(partida);
   if (sinArco) out.push(sinArco);
   const parado = usa("trama") ? "" : avisoArcoParado(partida);

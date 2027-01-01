@@ -323,6 +323,15 @@ export function estadoAnomalia(a: Anomalia, hoy: number): string {
   return `${a.nombre} (${a.tipo}: ${rasgo}; ${a.estacion}, ${a.region === "todas" ? "todas las regiones" : a.region}) — causa: ${a.causa}. ${ya ? `Quedan ${Math.max(0, quedan)} día(s) (hasta el día ${a.hasta}).` : `Empieza el día ${a.desde}.`} ${a.publica ? "Pública." : "RUMOR: los jugadores no lo saben."}`;
 }
 
+/** La luz que hay de verdad, junto a la hora. Pasó en partida real: a las dos de la madrugada el relato llevaba diez turnos con «el cielo aclarando». */
+export function luzAhora(p: Partida): string {
+  const l = luzActual(p);
+  if (!l || !p.reloj) return "";
+  if (l.estado !== "noche cerrada") return ` · luz: ${l.estado}`;
+  const h = (p.reloj.segundos % 86400) / 3600, falta = (l.amanecer - 1 - h + 24) % 24, e = Math.floor(falta), m = Math.round((falta - e) * 60);
+  return ` · NOCHE CERRADA: faltan ${m === 60 ? `${e + 1} h` : `${e} h${m ? ` ${m} min` : ""}`} para que empiece a clarear (el cielo no aclara ni amanece antes, aunque lo diga un turno anterior)`;
+}
+
 /** Línea del estado del DM: estación, clima de hoy, temperatura, luz y factores activos. Vacía sin calendario. */
 export function textoEstacion(p: Partida): string {
   const c = condicionesDe(p);

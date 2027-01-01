@@ -59,7 +59,7 @@ RECURSOS_CLASE[CLASE_ARTIFICIERO] = DEFS;
 ALDESCANSAR.push((p, tipo) => { if (tipo === "largo") { delete p.infusiones; delete p.torreta; } });
 
 /** Daño a cualquier combatiente (PJ, criatura o PNJ), con resistencias, y la fusión del Artificiero si la lleva. Devuelve el daño final y las líneas. */
-function danarA(partida: Partida, c: Combatiente, total: number, tipo: TipoDano, o: { mitad?: boolean; magico?: boolean } = {}): { final: number; lineas: string[] } {
+export function danarA(partida: Partida, c: Combatiente, total: number, tipo: TipoDano, o: { mitad?: boolean; magico?: boolean } = {}): { final: number; lineas: string[] } {
   const fuente: FuenteDano = { magico: !!o.magico };
   const lineas: string[] = [];
   if (c.tipo === "pj") {

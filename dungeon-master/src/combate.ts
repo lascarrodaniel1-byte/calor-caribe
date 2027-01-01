@@ -320,6 +320,8 @@ export interface EstadoCombate {
   plan?: { bando: string[]; calidad: CalidadPlan; leido_por: string[] };
   /** Mesa por turnos: lo que dejó el avance automático del asalto (condiciones activas, etc.); el DM lo lee en su siguiente turno y se borra. */
   avisoAsalto?: string;
+  /** De quién es el turno que aún se está contando cuando el asalto ya ha empezado (solo durante ese mensaje). */
+  sigue?: string;
 }
 
 export type Combatiente =
@@ -576,7 +578,24 @@ export function sacarDeLaPelea(partida: Partida, e: { quienes: string[] }): void
 }
 
 /** Pasa al siguiente asalto: la sorpresa y el efecto del plan solo duran el primero. */
-export function siguienteAsalto(partida: Partida): string {
+/** Lo que se recupera al empezar un asalto. */
+function turnoNuevo(t: EstadoTurno): void {
+  delete t.retirada; delete t.corrio; delete t.furtivo; delete t.salto; delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino;
+}
+/** El mensaje de quien actuaba mientras empezaba el asalto ha terminado: ahora sí, lo suyo queda libre para su turno de verdad. */
+export function acabarTurnoEnCurso(partida: Partida): void {
+  const c = partida.combate;
+  if (!c?.sigue) return;
+  const t = Object.entries(c.turnos ?? {}).find(([k]) => igual(k, c.sigue!))?.[1];
+  if (t) { const { reaccion, reaccionAtaques } = t; turnoNuevo(t); if (reaccion) t.reaccion = reaccion; if (reaccionAtaques) t.reaccionAtaques = reaccionAtaques; delete t.corrioRonda; }
+  delete c.sigue;
+}
+
+/**
+ * `sigue`: el personaje cuyo turno se está contando. Si el DM abre el asalto antes de moverlo, lo que haga después aún es de su turno anterior.
+ * Pasó en partida real: la carrera se apuntó al asalto nuevo y en su turno siguiente avanzó 0 m.
+ */
+export function siguienteAsalto(partida: Partida, sigue?: string): string {
   const c = partida.combate;
   if (!c) throw new Error("No hay ningún combate en curso: empieza con iniciativa.");
   c.ronda += 1;
@@ -589,8 +608,12 @@ export function siguienteAsalto(partida: Partida): string {
   // Nuevo asalto: la reacción se recupera y lo que duraba "hasta su próximo turno" caduca.
   // Lo que dura «hasta su próximo turno» (esquivar, ayudar, preparar, paso elusivo) NO caduca aquí: caduca cuando ese combatiente actúa de nuevo.
   // Retirarse y correr solo valen en el turno propio: si no, quien mueve antes de actuar seguiría «retirado».
-  for (const t of Object.values(c.turnos ?? {})) { delete t.retirada; delete t.corrio; }
-  for (const t of Object.values(c.turnos ?? {})) { delete t.furtivo; delete t.salto; delete t.reaccion; delete t.ataques; delete t.subita; delete t.habilidad; delete t.legendarias; delete t.reaccionAtaques; delete t.presa; delete t.atacoLigero; delete t.adicional; delete t.interacciones; delete t.sangre; delete t.piedad; delete t.tambaleo; delete t.heridos; delete t.quemo; delete t.segoFilo; delete t.raices; delete t.distrajo; delete t.traspaso; delete t.movido; delete t.remolino; }
+  const sigueEl = sigue && !c.sigue ? Object.keys(c.turnos ?? {}).find((k) => igual(k, sigue)) ?? sigue : undefined;
+  for (const [k, t] of Object.entries(c.turnos ?? {})) {
+    if (sigueEl && igual(k, sigueEl)) { delete t.reaccion; delete t.reaccionAtaques; if (t.corrioRonda === c.ronda - 1) t.corrioRonda = c.ronda; } // su turno aún no ha acabado: lo que gasta sigue contando
+    else turnoNuevo(t);
+  }
+  if (sigueEl) c.sigue = sigueEl; else delete c.sigue;
   const activas = condicionesActivas(partida);
   const canto = recuperacionesDelAsalto(partida);
   return `Asalto ${c.ronda}.${fin}${sueltos.length ? `\n${sueltos.join("\n")}` : ""}${canto.length ? `\n${canto.join("\n")}` : ""}${activas.length ? `\nCondiciones activas (¿alguna debe terminar?):\n- ${activas.join("\n- ")}` : ""}`;
@@ -634,6 +657,26 @@ export function puedeActuar(c: Combatiente): string | null {
   if (e.incapacitado) return `${c.nombre} está ${e.motivos.join(", ")}: no puede actuar ni reaccionar`;
   if (e.agotamiento >= 6) return `${c.nombre} ha muerto de agotamiento`;
   return null;
+}
+
+/** Gasta un ataque de la acción de quien lanza algo que no es un arma (un explosivo), con los mismos límites que atacar. Lanza el error SIN tocar nada. */
+export function gastarAtaque(partida: Partida, at: Combatiente): void {
+  const c = partida.combate, no = puedeActuar(at);
+  if (no) throw new Error(`${no}: no puede lanzar nada.`);
+  if (at.tipo === "pj" && at.p.negado) throw errorNegado(at.p, "no puede atacar a distancia");
+  if (at.tipo === "pj" && at.p.forma) throw new Error(`${at.nombre} está en forma de ${at.p.forma.nombre}: no puede lanzar objetos.`);
+  if (!c) return;
+  if (c.ronda === 1 && c.sorprendidos?.some((x) => igual(x, at.nombre))) throw new Error(`${at.nombre} está sorprendido: no puede actuar en el primer asalto.`);
+  const t = turnoDe(partida, at.nombre);
+  if ((t.ataques ?? 0) >= ataquesPorAsalto(at, t, acelerado(partida, at.nombre))) throw new Error(`${at.nombre} ya gastó su acción de este asalto: no puede lanzar nada más. Si es un asalto nuevo, usa siguiente_asalto.`);
+  t.ataques = (t.ataques ?? 0) + 1;
+  if (t.adicional !== "esquivar") t.esquiva = false;
+  if (t.adicional !== "retirarse") t.retirada = false;
+  if (t.adicional !== "correr") t.corrio = false;
+  t.pasoElusivo = false; delete t.preparada;
+  if (t.protege && t.protege.ronda !== c.ronda) delete t.protege;
+  const a = cubiertoDe(partida, at.nombre);
+  if (a?.tipo === "total") a.tipo = "tres_cuartos"; // hay que asomarse para lanzar
 }
 
 /** Una criatura que ha muerto sale de escena: se devuelve lo que robó y se quita del orden de iniciativa. */

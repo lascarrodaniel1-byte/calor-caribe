@@ -2114,7 +2114,7 @@
       (aventurasPrevias.length ? `${V.aventuras.textoAventurasPrevias(aventurasPrevias)}\n\n` : "") +
       `# CRÓNICA (tus notas privadas de DM)\n${cronicaDM || "(vacía)"}\n\n`;
     const estadoTxt = `# ESTADO ACTUAL DEL JUEGO\n${V.estadoParaDM(partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa)}\n\n`;
-    const situacionTxt = (() => { try { const b = [V.bloqueSituacion(partida || V.nuevaPartida()), V.avisoVestirse(partida || V.nuevaPartida(), [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
+    const situacionTxt = (() => { try { const b = [V.bloqueSituacion(partida || V.nuevaPartida()), partida ? V.avisoExplosivos(partida) : "", V.avisoVestirse(partida || V.nuevaPartida(), [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); return b ? `${b}\n\n` : ""; } catch { return ""; } })(); // R1: reglas de situación y firmas de acciones activas, solo mientras el estado las pide
     const final = memoriaTxt + situacionTxt + estadoTxt +
       (() => {
         const f = frasesDichas();
@@ -2150,7 +2150,7 @@
       const r = A.partidaRelevante(copia, esc);
       return { r, base: V.estadoParaDM(r.partida, focoDe(infoTurno), sinFichaAhora(), nivelMesa) };
     };
-    const situacion = () => { try { return [V.bloqueSituacion(copia), V.avisoVestirse(copia, [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); } catch { return ""; } };
+    const situacion = () => { try { return [V.bloqueSituacion(copia), V.avisoExplosivos(copia), V.avisoVestirse(copia, [...(V.accionesDelTurno() || []), ...(correccion ? acciones.map((a) => a.nombre + ": " + correccion.texto) : [])])].filter(Boolean).join("\n\n"); } catch { return ""; } };
     const delTurno = () => [infoTurno ? T.bloqueTurnos(infoTurno) : "", ultimoAusentes, correccion ? textoCorreccionDM(correccion).trim() : ""];
     const pedir = async (msgs, extra) => {
       const res = await conCorte(sample(msgs, { modelTier: nivel, signal, ...extra }), signal);
@@ -3006,7 +3006,7 @@
     const vigilante = setInterval(() => { if (Date.now() - ultimaActividad > 180000 && !ctl.signal.aborted) { cortadoPor = "sin_respuesta"; ctl.abort(); } }, 5000);
     try {
       // Guardas del motor: sin combate, heridas y saltos de 6 h o más solo valen si citan lo que los jugadores escribieron en este turno (el repaso es el mismo turno).
-      V.fijarAccionesDelTurno(acciones.map((a) => a.nombre + ": " + a.texto));
+      V.fijarAccionesDelTurno(acciones.map((a) => a.nombre + ": " + a.texto), V.turnoPorJugar(copia, infoTurno?.combate?.entrada));
       const nivelT = await nivelAhora(); // lee mesa/config fresco (nivel y línea de la historia) antes de armar la entrada
       const dichoPorJugadores = correccion ? [...acciones, correccion] : acciones; // una corrección puede preguntar fuera de rol
       const entradaDM = construirEntrada(acciones, infoTurno, correccion);
@@ -3108,6 +3108,8 @@
       for (const t of V.tiempoDeTurno(copia, relojAntes, { enCombate: !!(combateAntes || copia.combate), creando: creandoAntes })) avisos.push({ pos: texto.length, texto: t });
       V.regentes.contarTurno(copia);
       for (const t of V.narrativa.contarTurno(copia) || []) avisos.push({ pos: texto.length, texto: t }); // los arcos envejecen en su fase y los PNJ fuera de escena llevan un turno más sin moverse
+      // Saqueó y el botín no llegó a nadie: se lo lleva quien lo dijo.
+      if (!correccion && llamadasTurno.includes("generar_botin")) { const b = V.recogerBotin(copia, acciones, llamadasTurno.includes("modificar_personaje")); if (b) avisos.push({ pos: texto.length, texto: b }); }
       // Cayó el último rival y el DM no cerró el combate: lo cierra el programa (experiencia y estados que caducan), sin que nadie tenga que pedirlo.
       if (T.combateResuelto(copia)) {
         const fin = V.ejecutar("terminar_combate", {}, copia);
@@ -3120,6 +3122,7 @@
         const cierre = V.cerrarAsalto(copia, asaltoAntes);
         if (cierre) for (const x of cierre.avisos) avisos.push({ pos: texto.length, texto: x });
       }
+      V.acabarTurnoEnCurso(copia); // el DM abrió el asalto a mitad de este turno: lo gastado aquí no cuenta para el siguiente
       // El combate acabó en este turno (el DM llamó a terminar_combate): la palabra sigue la rotación normal de la mesa desde quien actuó,
       // no la iniciativa que se calculó antes de narrar (que podía saltarse o repetir a alguien).
       if (combateAntes && !copia.combate && actuanteJ && siguienteJ) {

@@ -5,6 +5,7 @@
 // ocurrido turno a turno ni lo que quedó abierto). Si el DM no la escribe, el
 // programa anota el turno él mismo.
 import type { Partida } from "./estado.js";
+import { luzAhora } from "./clima.js";
 import { textoReloj } from "./espacio.js";
 
 export interface Paso {
@@ -191,7 +192,7 @@ export function tablero(partida: Partida): string {
     .map(([k, v]) => `- ${k} (PNJ): ${v.ahora}${v.rumbo ? ` · RUMBO: ${v.rumbo}` : ""}`);
   return [
     "## TABLERO (léelo primero: dónde está cada uno)",
-    ...(partida.reloj ? [`AHORA: ${textoReloj(partida.reloj)}`] : ["HORA: sin fijar (fíjala con tiempo fijar)"]),
+    ...(partida.reloj ? [`AHORA: ${textoReloj(partida.reloj)}${luzAhora(partida)}`] : ["HORA: sin fijar (fíjala con tiempo fijar)"]),
     `ESCENA: ${s?.escena ?? (lugar ? `el grupo está en ${lugar}` : "sin fijar: sitúala tú en tu próxima respuesta")}`,
     ...lineas,
     ...otros,

@@ -1,6 +1,7 @@
 import { HIEL, puestoDelVial, untadasDichas } from "./veneno.js";
 import { escudoEnMano, proteccionDicha } from "./proteger.js";
 import { coberturaDicha } from "./cobertura.js";
+import { esExplosivo, explosivoDe, lanzaExplosivo } from "./explosivos.js";
 import type { Personaje } from "./estado.js";
 import { valor } from "./reglas.js";
 import { kmEntre, rumboEntre, travesia } from "./mapa.js";
@@ -93,7 +94,7 @@ export const norm = (t: string) => String(t ?? "").toLowerCase().normalize("NFD"
 
 const RE = {
   // Amplio a propósito: en la partida real, «cargar», «un corte», «espadazo» o «latigazo» sin combate abierto no se reconocían y el golpe se narraba sin tirar.
-  combate: /\b(atac|atiz|golp|dispar|apunal|cort(?:o|ar|arl[eo]s?|es?)\b|clav|embest|embist|arremet|acomet|abalanz|remat|carg\w* (?:contra|hacia)|lanz\w* (?:un|mi|el|la|una|otr[oa]) (?:cuchillo|dardo|hacha|lanza|frasco|daga|punal)|estocada|tajo|flecha|virote|pele(?:o|ar?)\b|luch|combat|me defiendo|defenderme|esquiv|empuj|agarr|derrib|tumb|noque|degoll|decapit|estrangul|mat(?:o|ar|arl[oae]s?)\b|desenfund|desenvain|pate(?:o|ar|arl[eo])\b|patada|punal|punet|(?:latig|espad|hach|maz|sabl|martill|cuchill|cod|rodill|cabez|navaj|garrot|porr|manot|zarp|machet)azos?\b)/,
+  combate: /\b(atac|atiz|golp|dispar|apunal|cort(?:o|ar|arl[eo]s?|es?)\b|clav|embest|embist|arremet|acomet|abalanz|remat|carg\w* (?:contra|hacia)|lanz\w* (?:un|mi|el|la|una|otr[oa]) (?:cuchillo|dardo|explosivo|bomba|petardo|hacha|lanza|frasco|daga|punal)|estocada|tajo|flecha|virote|pele(?:o|ar?)\b|luch|combat|me defiendo|defenderme|esquiv|empuj|agarr|derrib|tumb|noque|degoll|decapit|estrangul|mat(?:o|ar|arl[oae]s?)\b|desenfund|desenvain|pate(?:o|ar|arl[eo])\b|patada|punal|punet|(?:latig|espad|hach|maz|sabl|martill|cuchill|cod|rodill|cabez|navaj|garrot|porr|manot|zarp|machet)azos?\b)/,
   dialogo: /(«|"|—|\bpregunt|\bdigo\b|\ble digo|\brespond|\bhablo|\bhablar|\bconvenz|\bconvencer|\bnegoci|\bsaludo|\bgrito\b|\bpido\b|\binterrog|\bmiento\b|\bamenaz|\bintimid|\bregate|\bofrezco)/,
   exploracion: /\b(miro|mirar|observ|examin|registr|busc|revis|escuch|olfate|rastre|investig|abro|abrir|entro|entrar|subo|trepo|bajo|salto|exploro|leo\b|leer|toco|inspeccion|vigil|me escondo|sigilo|forz)/,
   viaje: /\b(viaj|camino hacia|caminamos|partimos|parto\b|zarp|naveg|cabalg|marcha|ponemos en camino|vamos a|vamos hacia|nos vamos|me dirijo|nos dirigimos|regresamos|volvemos a|ruta)/,
@@ -187,8 +188,9 @@ const DE_CLASE_GENERAL: Record<string, string[]> = {
 };
 /** Lo que el jugador escribe activa la firma de la acción aunque la escena no la traiga. */
 const POR_PALABRA: [RegExp, string[]][] = [
+  [/\b(explosiv|bombas?\b|petardos?\b)/, ["atacar", "iniciativa"]],
   [/\b(compr|vend[eio]|pago|paga|dinero|oro\b|monedas?)/, ["generar_botin", "crear_objeto"]],
-  [/\b(saqu|botin|registro el cadaver|registro los cuerpos|cofre|arcon|baul)/, ["generar_botin", "examinar_objeto"]],
+  [/\b(saqu|loot|despoj|desvalij|botin|registro el cadaver|registro los cuerpos|cofre|arcon|baul)/, ["generar_botin", "examinar_objeto"]],
   [/\b(vial|antidoto|brebaje|pocion|bebo la|sangre de santo|amapola|unt(?:o|ar|e)\b|envenen|veneno|embadurn|hiel\b)/, ["usar_vial"]],
   [/\b(impregn|dardos?\b)/, ["dardos"]],
   [/\b(cae|caigo|salto|trepo|precipicio)/, ["caida"]],
@@ -928,6 +930,7 @@ export function golpesSinTirar(p: Partida, acciones: AccionEscrita[], resueltos:
     if (GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !armas.some((a) => !natural(a))) que.push("su ataque");
     else if (SUJETAR.test(dicho) && !GOLPE.test(dicho.replace(COLA, " ")) && !suyas.some((r) => r.accion !== "atacar") && !resueltos.some((r) => !r.error && r.accion === "prueba" && esDe(r.datos, x.nombre) && /agarr|llave|sujet|torcer|brazo|desarm|derrib|estrangul|inmovil/.test(norm(JSON.stringify(r.datos)))))
       que.push("su agarre (maniobra {tipo: agarrar}, o empujar si lo derriba)");
+    if (lanzaExplosivo(dicho) && explosivoDe(x) && !armas.some(esExplosivo) && !suyas.some((r) => r.accion === "usar_recurso")) que.push(`su explosivo (atacar {arma: «${explosivoDe(x)}», objetivo: el punto, alcanza: [todos los que estén a 3 m]})`);
     if (MORDER.test(dicho) && (x.raza === "Varg" || x.raza === "Nacido Pálido" || esSubespecie(x, "tiburon")) && !armas.some((a) => a.includes("mordisco"))) que.push("su mordisco");
     if (COLA.test(dicho) && esDraconiano(x) && !armas.some((a) => a.includes("cola"))) que.push("su golpe de cola");
     // Pelea con dos armas: el segundo golpe (acción adicional) que declaró y nadie pidió. Si se pidió y el motor lo rechazó, no se insiste.
@@ -1127,7 +1130,7 @@ export const YA_NARRA = "# ESCRIBE YA EL RELATO\nNo puedes pedir más acciones: 
 // ---------------------------------------------------------------- repaso mínimo
 
 /** Solo las pistas que casi nunca son falsa alarma: viaje sin cerrar, trama parada, hemorragia atendida, reloj, botín sin aplicar, dinero con cifra, heridas y PNJ con nombre sin registrar. */
-export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre|El viaje a «|La trama lleva |No hay ningún arco abierto|El arco «|La amenaza lleva |El mapa dice que el grupo|.+ sigue con hemorragia)/.test(x));
+export const pistasFuertes = (pistas: string[]) => pistas.filter((x) => /^(La narración hace pasar tiempo|El botín generado|Se habla de dinero|Alguien sale herido|Aparecen personajes con nombre|El motor tiene en pie a |El viaje a «|La trama lleva |No hay ningún arco abierto|El arco «|La amenaza lleva |El mapa dice que el grupo|.+ sigue con hemorragia)/.test(x));
 
 export function promptRepasoMinimo(p: Partida, d: { acciones: string; texto: string; llamadas: string[]; pistas: string[]; diario?: string }): string {
   const fichas = Object.values(p.personajes ?? {}).map((x) => `- ${x.nombre} (${x.jugador ?? "?"}): PV ${x.pv}/${x.pv_max}, ${x.oro} po, condiciones: ${x.condiciones.join(", ") || "ninguna"}; inventario: ${x.inventario.join(", ")}`).join("\n");
