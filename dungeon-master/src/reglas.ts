@@ -22,6 +22,15 @@ export const ATRIBUTOS = ["fue", "des", "con", "int", "sab", "car"] as const;
 export const signo = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 export const mod = (v: number) => Math.floor((v - 10) / 2);
 
+/** La CON acaba de cambiar (antes valía `antes`): los PV máximos cambian por cada nivel que ya se tiene, como en las reglas. Devuelve cuántos. */
+export function pvPorCon(p: Personaje, antes: number): number {
+  const d = (mod(p.atributos.con) - mod(antes)) * p.nivel;
+  if (!d) return 0;
+  p.pv_max = Math.max(1, p.pv_max + d);
+  if (p.pv > 0) p.pv = Math.max(1, Math.min(p.pv + d, p.pv_max));
+  return d;
+}
+
 /** Atributo efectivo: algunas criaturas roban atributos. */
 export function valor(p: Personaje, a: Atributo): number {
   const pv_ = penalizacionVoto(p, a); // la maldición de un voto roto baja el atributo (mínimo 1); sin ella, la cuenta de siempre (un atributo bajo de una partida antigua no se toca)

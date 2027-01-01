@@ -27,9 +27,9 @@ const untar = { vial: "Veneno", portador: "Dora", via: "arma" };
   const g = [m.hiere(), m.hiere(BUENA), m.hiere("daga")];
   t(/recibe el filo con Hiel.*CD 13/.test(g[0]!) && /para 2 golpes/.test(g[0]!) && /para 1 golpe\./.test(g[1]!) && /ya no le queda/.test(g[2]!), "tres golpes, con salvación y cuenta", g);
   t(!m.D().untadas && !/🧪/.test(m.hiere()), "el cuarto ya no envenena"); }
-{ const m = mesa(); m.ej("usar_vial", untar); m.p.combate!.pnj["Matón"]!.ca = 99; let fallos = 0;
-  for (let i = 0; i < 15; i++) if (/fall/i.test(m.ej("atacar", { atacante: "Dora", objetivo: "Matón", dano: "1d4" }).contenido)) fallos++;
-  t(fallos > 5 && (m.D().untadas?.[0]?.golpes ?? 0) >= 1, "fallar no gasta veneno", m.D().untadas); }
+{ const m = mesa(); m.ej("usar_vial", untar); m.p.combate!.pnj["Matón"]!.ca = 99; let fallos = 0, dan = 0;
+  for (let i = 0; i < 15; i++) { const x = m.ej("atacar", { atacante: "Dora", objetivo: "Matón", dano: "1d4" }).contenido; if (/Daño:/.test(x)) dan++; else if (/fall/i.test(x)) fallos++; }
+  t(fallos > 5 && (m.D().untadas?.[0]?.golpes ?? 0) === Math.max(0, 3 - dan), "fallar no gasta veneno (un 20 natural acierta aun contra CA 99)", [dan, m.D().untadas]); }
 for (let i = 0; i < 8; i++) { const m = mesa(); m.ej("usar_vial", untar); m.p.combate!.pnj["Matón"]!.pv = 1; const r = m.ej("atacar", { atacante: "Dora", objetivo: "Matón", dano: "50" }); t(!r.error && !/salvación de CON/.test(r.contenido), "a quien muere del golpe no se le tira la salvación", r.contenido); }
 { let sano = "", muerto = ""; // criatura viva y no-muerto
   for (const [n, k] of [["Lobo", 0], ["Ghul", 1]] as const) { const m = mesa(); const a = m.ej("aparecer_criatura", { nombre: n }); if (a.error) throw new Error(a.contenido); const j = Object.values(m.p.jefes)[0]!; j.pv = j.pv_max = 900; m.ej("usar_vial", untar);

@@ -4,7 +4,8 @@
 import { describir, tirar } from "./dados.js";
 import { aparecer, buscarCriatura } from "./bestiario.js";
 import type { Partida, Personaje } from "./estado.js";
-import { marcarMuerto, salvacion, signo } from "./reglas.js";
+import { levantarse } from "./muerte.js";
+import { marcarMuerto, pvPorCon, salvacion, signo } from "./reglas.js";
 
 export const RAZONES = [
   "al borde de la muerte",
@@ -28,6 +29,8 @@ export type Circunstancia = keyof typeof CIRCUNSTANCIAS;
 export interface EstadoBehelit {
   /** Solo existe un Behelit Carmesí por campaña. */
   carmesi_creado: boolean;
+  /** El personaje que ascendió como el Quinto: deja de ser de un jugador y su ficha queda aquí para el DM. */
+  quinto?: Personaje;
   /** Quiénes pueden despertar el carmesí (secreto del DM; pueden ser PNJ). */
   destinados: string[];
   oferta?: { portador: string; tipo: "comun" | "carmesi"; pnj: boolean };
@@ -52,6 +55,19 @@ export const APARIENCIA =
 
 const MARCA =
   "marca del sacrificio: sangra cuando hay demonios o apóstoles cerca, y cada noche los espíritus de los muertos vienen a por él (salvación de SAB CD 12 o no descansa)";
+
+const ATRAPADO = "atrapado en el Eclipse: debe sobrevivir a la cacería; si cae a 0 PV allí, muere sin salvaciones";
+
+/** El Quinto ya no es del jugador: su ficha sale del grupo (ni turnos, ni experiencia, ni hambre), se guarda para el DM y queda como PNJ de la historia. */
+function ascender(partida: Partida, p: Personaje): void {
+  delete partida.personajes[p.nombre];
+  partida.behelit.quinto = p;
+  if (partida.combate) {
+    partida.combate.orden = partida.combate.orden.filter((o) => o.nombre.toLowerCase() !== p.nombre.toLowerCase());
+    delete partida.combate.turnos?.[p.nombre];
+  }
+  (partida.pnjs ??= {})[p.nombre] = { nombre: p.nombre, rol: "el Quinto del Coro", voz: "la que tenía, pero ya sin calor", quiere: "lo que pidió al ascender, a cualquier precio", actitud: "antagonista supremo del grupo al que sacrificó", estado: "vivo, ya no es humano", en_escena: false, dicho: [], ficha: `${p.clase} de nivel ${p.nivel}, CA ${p.ca}, ${p.pv_max} PV antes de ascender` };
+}
 
 /** Un objeto del inventario es behelit si su nombre lo dice o si su verdad registrada lo es. */
 function esBehelit(partida: Partida, item: string, carmesi: boolean): boolean {
@@ -124,6 +140,7 @@ export function despertar(
   if (pc && !pc.inventario.some((x) => esBehelit(partida, x, carmesi))) {
     throw new Error(`${nombre} no lleva un ${carmesi ? "Behelit Carmesí" : "behelit"} en el inventario.`);
   }
+  if (pc?.condiciones.includes("muerto")) throw new Error(`${nombre} está muerto: el behelit solo responde a quien aún puede desesperar.`);
   const unicas = [...new Set(razones)];
   const frio = { jugadores: "El behelit permanece frío y en silencio." };
 
@@ -136,7 +153,7 @@ export function despertar(
     if (unicas.length < 3 || !ambicion) {
       return {
         ...frio,
-        dm: `${nombre} está destinado, pero aún no es el momento: hacen falta al menos 3 motivos de desesperación (tiene ${unicas.length}) y una ambición declarada${ambicion ? "" : " (falta)"}. El behelit late una vez, débilmente.`,
+        dm: `${nombre} está destinado, pero aún no es el momento: hacen falta al menos 3 motivos de desesperación (tiene ${unicas.length}) y una ambición declarada (${ambicion ? "la tiene" : "falta"}). El behelit late una vez, débilmente.`,
       };
     }
     partida.behelit.oferta = { portador: nombre, tipo: "carmesi", pnj: !pc };
@@ -209,11 +226,11 @@ function sobrevivir(partida: Partida, s: Sacrificado, pc: Personaje | undefined,
   }
   log.push(`${s.nombre}${extras.length ? ` [${extras.join(", ")}]` : ""}:\n  ${tiradas.join("\n  ")}`);
 
-  if (pc) pc.secuelas.push(MARCA);
+  if (pc && !pc.secuelas.includes(MARCA)) pc.secuelas.push(MARCA);
   if (exitos >= 2) {
     log.push(`  → ESCAPA del sacrificio (${exitos}/3), aunque marcado para siempre.`);
   } else if (exitos === 1 || !carmesi) {
-    if (pc) pc.condiciones.push("atrapado en el Eclipse: debe sobrevivir a la cacería; si cae a 0 PV allí, muere sin salvaciones");
+    if (pc && !pc.condiciones.includes(ATRAPADO)) pc.condiciones.push(ATRAPADO);
     log.push(`  → ATRAPADO (${exitos}/3): sigue dentro, rodeado de apóstoles. Juega la escena; aún puede salvarse con ayuda o un milagro.`);
   } else {
     if (pc) marcarMuerto(pc);
@@ -227,8 +244,12 @@ export function aceptar(partida: Partida, portador: { nombre: string; pc?: Perso
   const carmesi = of.tipo === "carmesi";
   const pcs = Object.values(partida.personajes);
   const esPC = (n: string) => pcs.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+  if (portador.pc?.condiciones.includes("muerto")) throw new Error(`${portador.nombre} ha muerto antes de contestar: la oferta se cierra con rechazar.`);
   if (!sacrificados.length) throw new Error("El Coro no da nada a cambio de nada: indica a quién sacrifica.");
 
+  if (sacrificados.some((s) => s.nombre.toLowerCase() === portador.nombre.toLowerCase())) throw new Error(`${portador.nombre} no puede sacrificarse a sí mismo: el precio es lo que más ama.`);
+  const yaMuerto = sacrificados.find((s) => esPC(s.nombre)?.condiciones.includes("muerto"));
+  if (yaMuerto) throw new Error(`${yaMuerto.nombre} ya está muerto: no se sacrifica lo que ya se ha perdido.`);
   // Para un jugador, el precio son sus compañeros.
   if (portador.pc) {
     const companeros = pcs.filter((x) => x !== portador.pc && !x.condiciones.includes("muerto"));
@@ -253,16 +274,19 @@ export function aceptar(partida: Partida, portador: { nombre: string; pc?: Perso
     const p = portador.pc;
     p.inventario = p.inventario.filter((x) => !esBehelit(partida, x, carmesi));
     if (carmesi) {
-      p.condiciones.push("ascendido como el Quinto del Coro: ya no es un personaje jugador; ahora es un antagonista que controla el DM");
-      log.push(`${p.nombre} acepta. Renace como el Quinto del Coro. Ya no es un personaje jugador.`);
+      ascender(partida, p);
+      log.push(`${p.nombre} acepta. Renace como el Quinto del Coro. Ya no es un personaje jugador: quien lo llevaba crea otro.`);
     } else {
-      p.atributos.fue = Math.min(24, p.atributos.fue + 4);
-      p.atributos.con = Math.min(24, p.atributos.con + 4);
+      const con = p.atributos.con, sube = (v: number) => Math.max(v, Math.min(24, v + 4));
+      p.atributos.fue = sube(p.atributos.fue);
+      p.atributos.con = sube(con);
+      const mas = pvPorCon(p, con), caido = p.pv <= 0;
+      if (caido) { levantarse(p); delete p.muerte; p.pv = p.pv_max; } // renace: quien aceptó agonizando se alza
       p.ceniza += 5;
       p.secuelas.push(
         "Apóstol: puede adoptar una forma demoníaca a voluntad (tamaño Enorme, regeneración 10, +2d8 al daño, inmune a miedo y veneno), pero ya no puede sentir amor; la Inquisición, los cazadores de brujas y los marcados lo persiguen",
       );
-      log.push(`${p.nombre} acepta y renace como Apóstol: +4 FUE, +4 CON, +5 de Ceniza y forma demoníaca. Su humanidad se ha ido.`);
+      log.push(`${p.nombre} acepta y renace como Apóstol: +4 FUE, +4 CON, +5 de Ceniza${mas ? `, +${mas} PV máximos` : ""} y forma demoníaca. Su humanidad se ha ido.${caido ? ` Se alza de la agonía con todos sus PV (${p.pv}/${p.pv_max}).` : ""}`);
     }
   } else if (carmesi) {
     log.push(`${portador.nombre} acepta y asciende como el Quinto del Coro. Es ya uno de los antagonistas supremos de la campaña.`);

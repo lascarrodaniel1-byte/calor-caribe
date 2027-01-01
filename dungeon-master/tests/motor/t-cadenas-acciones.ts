@@ -136,6 +136,37 @@ const hasta = (n: number, f: () => boolean) => { for (let i = 0; i < n; i++) if 
   t(m.E("reabrir_tiradas", { motivo: "la armadura que llevaba era otra" }).e, "sin tiradas fijadas no hay nada que reabrir"); iniciarRegistroDados([{ caras: 20, valor: 5 }]);
   m.bien("reabrir_tiradas", { motivo: "la armadura que llevaba era otra" }); t(!dadosFijados(), "libera los dados"); liberarDados();
 }
+{ // aceptar la oferta del behelit, hasta el final
+  const razones = ["al borde de la muerte", "traicionado por alguien de confianza", "perdió a un ser querido"], trio: [string, string, number][] = [["Mer", "Mercenario del Cuervo", 9], ["Bar", "Barbero-Cirujano", 9], ["Jur", "Caballero Juramentado", 9]];
+  let m = mesa(...trio); const acepta = (sacrificados: D[], x: D = { portador: "Mer" }) => m.E("behelit", { accion: "aceptar", ...x, sacrificados });
+  const abre = (x: D) => t(hasta(80, () => { m.E("behelit", { accion: "despertar", razones, ...x }); return !!m.p.behelit.oferta; }), "oferta abierta");
+  m.pj("Mer").inventario.push("Behelit"); m.E("modificar_personaje", { nombre: "Mer", pv_cambio: -90 }); abre({ portador: "Mer" });
+  for (const [s, por] of [[[], "a nadie"], [[{ nombre: "su hermana" }], "a quien no es compañero"], [[{ nombre: "Bar" }, { nombre: "Mer" }], "a sí mismo"]] as [D[], string][]) t(acepta(s).e && !!m.p.behelit.oferta, `no vale sacrificar ${por}`);
+  let r = acepta([{ nombre: "Bar", circunstancias: ["un aliado lo cubre"] }, { nombre: "su hermana", bono_pnj: 2 }]); const mer = m.pj("Mer");
+  t(!r.e && mer.atributos.fue === 22 && mer.atributos.con === 18 && mer.ceniza === 5 && tiene(mer.secuelas, /^Apóstol/) && !mer.inventario.includes("Behelit") && !m.p.behelit.oferta, "renace como Apóstol", r.t);
+  t(mer.pv_max === 90 + 2 * 9 && mer.pv === mer.pv_max && !mer.condiciones.includes("inconsciente") && !mer.muerte, "y se alza con la CON nueva", [mer.pv, mer.pv_max, mer.condiciones]);
+  t(tiene(m.pj("Bar").secuelas, /marca del sacrificio/) && /(ESCAPA|ATRAPADO)/.test(r.t) && !m.pj("Jur").secuelas.length, "Bar queda marcado; Jur, no");
+  t(acepta([{ nombre: "Bar" }]).e, "la oferta se contesta una vez");
+
+  m = mesa(...trio); m.bien("behelit", { accion: "crear_carmesi", destinado: "Mer" }); const huevo = Object.values(m.p.objetos).at(-1)!.nombre; m.pj("Mer").inventario.push(huevo);
+  t(/falta/.test(m.E("behelit", { accion: "despertar", portador: "Mer", carmesi: true, razones }).t) && !m.p.behelit.oferta, "el carmesí pide ambición"); m.bien("behelit", { accion: "despertar", portador: "Mer", carmesi: true, razones, ambicion: "fundar un reino" });
+  m.bien("iniciativa", { participantes: ["Mer", "Bar", "Jur"], pnj: [{ nombre: "Matón", bono_ataque: 1, ca: 9, pv: 90 }] });
+  t(/falta Jur/.test(acepta([{ nombre: "Bar" }]).t), "el Eclipse los pide a todos"); r = acepta([{ nombre: "Bar", circunstancias: ["fuera del horizonte"] }, { nombre: "Jur" }]);
+  t(!r.e && !m.p.personajes.Mer && m.p.behelit.quinto?.nombre === "Mer" && /Quinto/.test(m.p.pnjs?.Mer?.rol ?? "") && !m.p.combate!.orden.some((o) => o.nombre === "Mer"), "asciende: deja el grupo y queda como antagonista", r.t);
+  t(!m.pj("Bar").secuelas.length && tiene(m.pj("Jur").secuelas, /marca/), "fuera del horizonte, a salvo"); t(!m.E("siguiente_asalto", {}).e && !/Mer/.test(m.bien("experiencia", { accion: "dar", px: 20 }).t), "el combate sigue y ya no reparte con él");
+  if (!m.pj("Jur").condiciones.includes("muerto") && tiene(m.pj("Jur").condiciones, /atrapado/)) { m.E("modificar_personaje", { nombre: "Jur", pv_cambio: -90 }); t(m.pj("Jur").condiciones.includes("muerto"), "caer atrapado es morir"); }
+
+  m = mesa(...trio); abre({ portador_pnj: { nombre: "Sir Aldo" } }); m.pj("Jur").condiciones.push("muerto"); t(acepta([{ nombre: "Jur" }], { portador_pnj: { nombre: "Sir Aldo" } }).e, "a un muerto no se le sacrifica");
+  t(!acepta([{ nombre: "Mer" }], { portador_pnj: { nombre: "Sir Aldo" } }).e && Object.keys(m.p.jefes).some((n) => /Sir Aldo/.test(n)), "un PNJ también, y sale como criatura");
+}
+{ // subir solo y elegir después
+  const m = mesa(["Mer", "Mercenario del Cuervo", 3]), mer = () => m.pj("Mer"), E = (d: D) => m.E("eleccion_nivel", { quien: "Mer", ...d });
+  m.bien("experiencia", { accion: "dar", px: 64000 }); t(mer().nivel === 10 && JSON.stringify(mer().eleccion_pendiente) === "[4,8]", "sube solo y deja dos elecciones", [mer().nivel, mer().eleccion_pendiente]);
+  for (const d of [{}, { aumento: { des: 2 }, dote: "Terco" }, { aumento: { suerte: 2 } }, { aumento: { fue: 1 } }, { aumento: { fue: 3 } }, { dote: "Ninguna" }, { dote: "Lengua de plata" }]) t(E(d).e && mer().eleccion_pendiente?.length === 2, `no vale: ${JSON.stringify(d)}`);
+  const max = mer().pv_max, pv = mer().pv; let r = E({ aumento: { con: 2 } });
+  t(!r.e && mer().atributos.con === 16 && mer().pv_max === max + 10 && mer().pv === pv + 10 && JSON.stringify(mer().eleccion_pendiente) === "[8]" && /nivel 8/.test(r.a), "CON +2: un PV por nivel", r.t);
+  r = E({ dote: "Lengua de plata", opcion: "persuasion" }); t(!r.e && !mer().eleccion_pendiente && mer().atributos.car === 17 && !/\.\./.test(r.a), "y una dote con la otra", r.a); t(E({ aumento: { des: 2 } }).e, "no queda ninguna");
+}
 t(avisoLegible("⏳ 1 día(s)\n## Ana\nTras 1 día: PV 9/9.\n\n## Leo\nTras 1 día: PV 8/8.", new Set()).includes("Ana: Tras 1 día") , "títulos con nombre: se quedan", avisoLegible("## Ana\nTras", new Set()));
 console.log(`${ok} ok, ${mal} fallas`);
 if (mal) process.exit(1);

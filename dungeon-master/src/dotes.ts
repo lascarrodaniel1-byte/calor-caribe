@@ -2,7 +2,7 @@
 // para el Humano del Faro al crearlo. Cada una tiene requisito, un efecto sencillo y, a veces, +1 a una característica.
 import type { Partida, Personaje } from "./estado.js";
 import { ALDESCANSAR } from "./recursos.js";
-import { valor, type Atributo } from "./reglas.js";
+import { valor, type Atributo, pvPorCon } from "./reglas.js";
 import { tiene } from "./dotes_base.js";
 import { CLASE_CANTOR, TOPE_CAR_CANTOR } from "./bardo_base.js";
 
@@ -68,7 +68,10 @@ export function tomarDote(p: Personaje, nombre: string, opcion?: string): string
   if (d.mas1) {
     const antes = p.atributos[d.mas1];
     p.atributos[d.mas1] = Math.min(topeAtributo(p, d.mas1), antes + 1);
-    if (p.atributos[d.mas1] > antes) lineas.push(`${d.mas1.toUpperCase()} +1 (${p.atributos[d.mas1]}).`);
+    if (p.atributos[d.mas1] > antes) {
+      const pv = d.mas1 === "con" ? pvPorCon(p, antes) : 0;
+      lineas.push(`${d.mas1.toUpperCase()} +1 (${p.atributos[d.mas1]})${pv ? `: +${pv} PV máximos` : ""}.`);
+    }
   }
   if (d.id === "duro_de_pelar") {
     const mas = 2 * p.nivel;

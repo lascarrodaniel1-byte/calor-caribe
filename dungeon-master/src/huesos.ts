@@ -9,6 +9,7 @@ import { resolverPrueba } from "./pruebas.js";
 import { gastarUnidad } from "./sustento.js";
 import { ataquesPorAccion } from "./rasgos.js";
 import { levantarse } from "./muerte.js";
+import { pvPorCon } from "./reglas.js";
 import { avanzarSiHay, distanciaPlano } from "./espacio.js";
 import { reconocerArma } from "./armadura.js";
 import { registrarHazana } from "./leyenda.js";
@@ -395,7 +396,7 @@ function deseo(partida: Partida, p: Personaje, d: ExtraHueso, ctx: CtxHuesos): S
   if (tipo === "revivir" && sobre) { sobre.condiciones = sobre.condiciones.filter((x) => x !== "muerto"); delete sobre.muerte; levantarse(sobre); sobre.pv = sobre.pv_max; efecto = `${sobre.nombre} vuelve a la vida con todos sus PV.`; }
   else if (tipo === "curar" && sobre) { sobre.heridas = []; sobre.enfermedades = []; sobre.robado = {}; efecto = `${sobre.nombre} queda sin heridas, mutilaciones, enfermedades ni esencia robada. Cualquier maldición contada en la historia, rota.`; }
   else if (tipo === "juramento" && sobre) { delete sobre.juramento; efecto = `El juramento de ${sobre.nombre} queda roto sin castigo.`; }
-  else if (tipo === "caracteristica") { const antes = q.atributos[atr!]; q.atributos[atr!] = Math.min(20, antes + 2); efecto = `${q.nombre}: ${atr!.toUpperCase()} ${antes} → ${q.atributos[atr!]}.`; }
+  else if (tipo === "caracteristica") { const antes = q.atributos[atr!]; q.atributos[atr!] = Math.max(antes, Math.min(20, antes + 2)); if (atr === "con") pvPorCon(q, antes); efecto = `${q.nombre}: ${atr!.toUpperCase()} ${antes} → ${q.atributos[atr!]}.`; }
   else if (tipo === "objeto") { p.inventario.push(d.sobre?.trim() || "Objeto legendario del deseo"); efecto = `${p.nombre} tiene ahora «${p.inventario.at(-1)}».`; }
   for (const t of TIERRAS) { const x = quienLleva(partida, t)!; x.inventario.splice(x.inventario.indexOf(itemPieza(t)), 1); }
   h.deseo = { quien: p.nombre, tipo, texto, dia: dia(partida), resultado: efecto };

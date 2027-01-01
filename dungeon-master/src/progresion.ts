@@ -14,7 +14,7 @@ import { CLASES } from "./mundo.js";
 import { nvl, NIVEL_ATAQUE_ADICIONAL, NIVEL_PRESA_MARCADA, NIVEL_VETERANO } from "./niveles.js";
 import { CON_ATAQUE_ADICIONAL } from "./rasgos.js";
 import { ajustarPvRuna, resumenCestos } from "./runas_haema_base.js";
-import { ATRIBUTOS, mod, valor, type Atributo } from "./reglas.js";
+import { ATRIBUTOS, mod, valor, type Atributo, pvPorCon } from "./reglas.js";
 
 /** PX necesarios para llegar a cada nivel (índice = nivel − 1). */
 export const PX_NIVEL = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
@@ -310,10 +310,12 @@ function aplicarEleccion(p: Personaje, nivel: number, d: { aumento?: Partial<Rec
     if (p.atributos[k as Atributo] + (v as number) > tope) throw new Error(`${k.toUpperCase()} no puede pasar de ${tope}.`);
   }
   for (const [k, v] of a) {
+    const antes = p.atributos.con;
     p.atributos[k as Atributo] += v as number;
-    cambio.push(`${k.toUpperCase()} +${v}`);
+    const pv = k === "con" ? pvPorCon(p, antes) : 0;
+    cambio.push(`${k.toUpperCase()} +${v}${pv ? ` (+${pv} PV máximos por los niveles que ya tenía)` : ""}`);
   }
-  if (d.dote) cambio.push(tomarDote(p, d.dote, d.opcion));
+  if (d.dote) cambio.push(tomarDote(p, d.dote, d.opcion).replace(/\.$/, ""));
   return cambio;
 }
 
