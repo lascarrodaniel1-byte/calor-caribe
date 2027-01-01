@@ -197,10 +197,11 @@ export function registrarPnj(partida: Partida, d: DatosPnj): string {
   const trato = tratoDe(p.nombre);
   if (d.dijo && trato) marcarSemillasUsadas(trato.t, p, d.dijo);
   partida.pnjs[clave] = p;
-  // Si hay demasiados, se olvida a los que llevan más tiempo fuera de escena.
+  // Si hay demasiados, se olvida primero a los muertos y después a quien lleva más tiempo sin salir (antes, a los primeros apuntados, aunque siguieran vivos).
   const claves = Object.keys(partida.pnjs);
   if (claves.length > MAX_PNJS) {
-    const fuera = claves.filter((k) => !partida.pnjs![k].en_escena);
+    const vivo = (k: string) => Number(!constaMuerto(partida.pnjs![k].estado)), visto = (k: string) => partida.pnjs![k].visto ?? 0;
+    const fuera = claves.filter((k) => !partida.pnjs![k].en_escena).sort((x, y) => vivo(x) - vivo(y) || visto(x) - visto(y));
     for (const k of fuera.slice(0, claves.length - MAX_PNJS)) delete partida.pnjs[k];
   }
   return `${previo ? "PNJ actualizado" : "PNJ nuevo"}${ficha ? " (voz y deseo de su ficha)" : ""}: ${textoPnj(p, false, MAX_DICHO, partida)}`;

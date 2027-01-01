@@ -123,6 +123,13 @@ const cuantos = (p: Partida) => p.personajes.Aldo!.inventario.filter((x) => esEx
   t(pistasDeRepaso(p, { texto: "—Me llamo Irune —dice la chica—. Ella es Selva, mi hermana.", llamadas: [] }).some((x) => /Irune/.test(x)), "«me llamo» cuenta como nombre nuevo");
   t(pistasDeRepaso(p, { texto: "Él es Torvo, el patrón.", llamadas: [] }).some((x) => /Torvo/.test(x)), "«él es», también");
 }
+// 10. Con la lista de PNJ llena se olvida a los muertos y a los más lejanos, no a los primeros
+{
+  const p = mesa(false), base = { rol: "", voz: "v", quiere: "algo", actitud: "", dicho: [] }; p.pnjs = {};
+  for (let i = 0; i < 40; i++) p.pnjs[`N${i}`] = { ...base, nombre: `N${i}`, en_escena: false, visto: i === 0 ? 99 : 10 + i, estado: i === 30 ? "muerto en la lonja" : "vivo" } as never;
+  haz(p, "pnj", { nombre: "Nuevo", voz: "v", quiere: "algo" }); t(!p.pnjs!.N30 && !!p.pnjs!.N0 && !!p.pnjs!.Nuevo, "sale el muerto");
+  haz(p, "pnj", { nombre: "Otra", voz: "v", quiere: "algo" }); t(!p.pnjs!.N1 && !!p.pnjs!.N0, "luego, quien lleva más sin salir");
+}
 libres();
 console.log(`${ok} ok, ${mal} fallas`);
 process.exit(mal ? 1 : 0);
