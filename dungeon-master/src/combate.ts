@@ -64,6 +64,7 @@ import { dadoHaemajitsu } from "./estilos_base.js";
 import { REGLAS_DUREZA, exentaDeDureza, extraDano, mediaDados, paramsDureza } from "./dureza_base.js";
 import { distanciaPlano, numeros, palabras } from "./espacio.js";
 import { bonoClima, luzActual } from "./clima.js";
+import { bajoLaArena, esDelDesierto, fueraDeVista } from "./arena_base.js";
 import { aplicarDano, aVocabularioArmadura, deVocabularioArmadura, esFisico, type FuenteDano, type TipoDano } from "./danos.js";
 import { armaEsMagica } from "./equipo.js";
 import { bajoElCanto, cdCanto, intentarRecuperar, recordar, recuperacionesDelAsalto } from "./canto.js";
@@ -1263,6 +1264,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   }
   if (suFicha && !d.dano) d = { ...d, dano: suFicha.dano, arma: d.arma ?? suFicha.arma, tipo_dano: d.tipo_dano ?? suFicha.tipo_dano, a_distancia: d.a_distancia ?? suFicha.distancia };
   const distancia = !!d.a_distancia;
+  const arena = distancia && bajoLaArena(partida) && !esDelDesierto(at); // tormenta de arena: a más de 9 m no se ve a nadie
+  if (arena) { const x = fueraDeVista(partida, at.nombre, ob.nombre, distanciaPlano(partida, at.nombre, ob.nombre)?.metros); if (x) throw new Error(x); }
   // La Tarasca: el caparazón devuelve los proyectiles mágicos; sus golpes derriban lo que dé cobertura.
   if (ob.tipo === "criatura" && ob.j.definicion.tarasca === "bestia" && at.tipo === "pj" && d.arma && esProyectil(d.arma)) {
     const r = rebote(partida, at.p, d.arma, d.dano);
@@ -1472,6 +1475,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
   if (naval) { ventaja = true; motivos.push(naval); }
   const mar = ajusteMar(partida, at.nombre, distancia);
   if (mar) { desventaja = true; motivos.push(mar); }
+  if (arena) { desventaja = true; motivos.push("desventaja: tormenta de arena"); }
   // Marca del cazador con runas (dispuestas en la escena o clavadas en el marcado): él lo ataca con ventaja y el marcado ataca con desventaja.
   if (marcaCa) motivos.push(`Marca del cazador: +${marcaCa} a la CA de ${ob.nombre}`);
   if (guardiaCa) motivos.push(`Guardia cerrada: +${guardiaCa} a la CA de ${ob.nombre}`);

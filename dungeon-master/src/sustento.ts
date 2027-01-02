@@ -6,6 +6,7 @@ import { salvacion, marcarMuerto, mod, valor } from "./reglas.js";
 import { factorSedArmadura } from "./armadura_clase_base.js";
 import { mermar, tieneReglasFuerza } from "./fuerza_base.js";
 import { textoReloj } from "./espacio.js";
+import { enRefugio } from "./arena_base.js";
 import { alAireLibre, condicionesDe, diaDePartida, factorHambreDe, factorSedDe, factorViajeGrupo, lluviaAbierta, regionActual } from "./clima.js";
 
 const DIA = 86400;
@@ -30,7 +31,7 @@ function acumularClima(partida: Partida, p: Personaje, s: Sustento, ahora: numbe
   const ini = s.vistoClima; s.vistoClima = ahora;
   if (ini === undefined) return;
   const region = regionActual(partida);
-  const cubierto = !alAireLibre(partida) || !!p.sumergido || p.condiciones.some((c) => /^(en el agua|sumergido)/i.test(c)); // en el agua o sumergido (como en agua.ts)
+  const cubierto = !alAireLibre(partida) || enRefugio(partida) || !!p.sumergido || p.condiciones.some((c) => /^(en el agua|sumergido)/i.test(c)); // en el agua o sumergido (como en agua.ts)
   for (const [dia, seg] of tramos(partida, ini, ahora)) {
     const c = condicionesDe(partida, region, dia);
     if (!c) continue;
@@ -366,15 +367,16 @@ export interface DatosViaje {
 }
 
 /** Caminar: avanza el reloj, calcula la distancia y cobra la marcha forzada pasadas las 8 horas del día. */
-export function viajar(partida: Partida, d: DatosViaje): string {
+export function viajar(partida: Partida, d: DatosViaje, rumbo?: { factor: number; texto: string } | null): string {
   if (!partida.reloj) throw new Error("El reloj no está fijado (tiempo fijar): sin él no se puede viajar.");
   const pjs = vivos(partida).filter((p) => p.pv > 0);
   if (!pjs.length) throw new Error("No hay nadie en pie para viajar.");
   const cond = condicionesDe(partida, regionActual(partida), diaDePartida(partida));
   const clima = cond ? factorViajeGrupo(cond, pjs) : { factor: 1, notas: [] as string[] };
-  const km = Math.round(d.horas * KM_H[d.ritmo] * FACTOR[d.terreno] * clima.factor * 10) / 10;
+  const km = Math.round(d.horas * KM_H[d.ritmo] * FACTOR[d.terreno] * clima.factor * (rumbo?.factor ?? 1) * 10) / 10;
   const hora = Math.floor((partida.reloj.segundos % DIA) / 3600);
   const lineas = [`Viaje de ${d.horas} h a ritmo ${d.ritmo} por terreno ${d.terreno}${d.motivo ? ` (${d.motivo})` : ""}: unos ${km} km.`];
+  if (rumbo) lineas.push(rumbo.texto);
   // Marcha forzada: cada hora pasada de las 8 del día exige salvación de CON (CD 10 + horas de más) o un nivel de agotamiento.
   for (let h = 9; h <= d.horas; h++) {
     for (const p of pjs) {

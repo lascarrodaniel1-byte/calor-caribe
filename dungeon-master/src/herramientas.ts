@@ -7,6 +7,8 @@ import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
 import { arteDelNegador, esLavar, lavarSangre, revisarNegados, tomarSangre } from "./negador.js";
 import { accionDemonios, esAccionDeDemonios, esFormaDemoniaca, formaDemoniaca, regenerarApostoles, revisarDemonios, type ExtraDemonio } from "./demonios.js";
 import { almaDevorada, reglasDemonios } from "./demonios_base.js";
+import { accionArena, avisoDePelea, buscarRumbo, esTormentaDeArena, pasarAsaltoArena, revisarArena } from "./arena.js";
+import { bajoLaArena, fueraDeVista, reglasArena } from "./arena_base.js";
 import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
 import { reglasCinco, reglasMano } from "./mano_base.js";
 import { reglasManoMundo } from "./mano_mundo_base.js";
@@ -1502,7 +1504,7 @@ export function cerrarAsalto(partida: Partida, desde?: number): { texto: string;
   if (r.error) return null;
   c.avisoAsalto = r.contenido;
   // Los jugadores ven por qué bajan los PV: quemaduras y estados que caducan
-  const estados = r.contenido.split("\n").filter((l) => /^(🔥 .* arde:|⏱ .* ya no está|🩸 .*: la carne se le cierra)/.test(l.trim())).map((l) => l.trim());
+  const estados = r.contenido.split("\n").filter((l) => /^(🔥 .* arde:|⏱ .* ya no está|🩸 .*: la carne se le cierra|🏜 .*: la arena le entra)/.test(l.trim())).map((l) => l.trim());
   return { texto: r.contenido, avisos: [`⚔ Asalto ${c.ronda}`, ...estados] };
 }
 
@@ -1571,6 +1573,7 @@ function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida):
   if (nombre === "siguiente_asalto" && reglasMano(partida)) { const m = consumirJefa(partida); if (m.length) r.contenido += `\n${m.join("\n")}`; }
   const mundo = reglasManoMundo(partida) ? avanzarMundo(partida) : []; // golpes, carteles y rivales: al cambiar de día
   if (mundo.length) { r.contenido += `\n${mundo.join("\n")}`; r.aviso = [r.aviso, ...mundo].filter(Boolean).join("\n"); }
+  if (reglasArena(partida)) { revisarArena(partida); const x = nombre === "iniciativa" && !r.error ? avisoDePelea(partida) : null; if (x) { r.contenido += `\n${x}`; r.aviso = [r.aviso, x].filter(Boolean).join("\n"); } }
   if (reglasDemonios(partida)) { const x = revisarDemonios(partida, antes, nombre === "siguiente_asalto"); if (x.dm.length) r.contenido += `\n${x.dm.join("\n")}`; if (x.publico.length) r.aviso = [r.aviso, ...x.publico].filter(Boolean).join("\n"); }
   if (reglasForma(partida)) { // Forma salvaje: PV de la forma, olvido y descanso
     const d = entrada as { tipo?: string; quienes?: string[]; dias?: number; personajes?: string[] } | null;
@@ -2156,6 +2159,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.lanzar_hechizo>;
         const p = buscar(partida, e.lanzador);
         const aLaBestia = reglasTarasca(partida) && esNombreTarasca(e.objetivo);
+        if (e.objetivo && bajoLaArena(partida)) for (const o of e.objetivo.split(",")) { const x = fueraDeVista(partida, p.nombre, o.trim(), distanciaPlano(partida, p.nombre, o.trim())?.metros); if (x) throw new Error(x); }
         // Hechizos nuevos (reglas_hechizos): su objetivo puede ser cualquiera (o varios) y el motor resuelve el efecto.
         const nuevo = !e.hechizo_nuevo && e.hechizo && reglasHechizos(p) ? hechizoNuevo(e.hechizo) : undefined;
         if (reglasHechizos(partida) && /^soltar/i.test(e.hechizo ?? "")) { const t = soltar(partida, p); return { contenido: t, aviso: `✨ ${t}` }; }
@@ -2380,6 +2384,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const r = accionMano(partida, { ...e, mano: (entrada as { mano?: ExtraMano }).mano }, { exigirCita: exigirCitaDeHueso });
           return { contenido: r.texto, aviso: r.aviso };
         }
+        if (reglasArena(partida) && esTormentaDeArena(e.recurso)) return ((r) => ({ contenido: r.texto, aviso: r.aviso }))(accionArena(partida, e));
         if (reglasDemonios(partida) && esFormaDemoniaca(e.recurso)) { const r = formaDemoniaca(partida, e.quien, e.accion); return { contenido: r.texto, aviso: r.aviso }; }
         if (reglasDemonios(partida) && esAccionDeDemonios(e.recurso)) { // demonios (guía: consultar_reglas demonios)
           const r = accionDemonios(partida, { ...e, demonio: (entrada as { demonio?: ExtraDemonio }).demonio });
@@ -2549,7 +2554,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida, turnoDeCombate), ...regenerarCriaturas(partida), ...regenerarApostoles(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida, turnoDeCombate), ...regenerarCriaturas(partida), ...pasarAsaltoArena(partida), ...regenerarApostoles(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {
@@ -2591,7 +2596,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
         const e = validado.data as z.infer<typeof esquemas.viajar>;
         const largo = !!contextoTurno && e.horas >= 6; // viajar avanza el reloj exactamente `horas` (ritmo y terreno solo cambian los km)
         if (largo) exigirCitaDeSalto(e.cita, `${e.horas} h`);
-        const texto = viajar(partida, e);
+        const texto = viajar(partida, e, buscarRumbo(partida));
         if (!partida.combate) for (const q of Object.values(partida.personajes)) delete q.en_sala; // de viaje ya no están en la Sala
         return { contenido: largo ? `${texto}\n${avisoSustento(`${e.horas} h`)}` : texto, aviso: `🥾 ${texto.split("\n")[0]}` };
       }

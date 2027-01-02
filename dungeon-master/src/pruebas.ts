@@ -125,6 +125,13 @@ function extraDe(p: Personaje): string | undefined {
   try { return clave(p.habilidad_extra); } catch { return undefined; }
 }
 
+/** El personaje en pie que mejor hace una habilidad (característica, competencia y pericia). */
+export function mejorEn(partida: Partida, habilidad: string): string | undefined {
+  const h = clave(habilidad);
+  const nota = (p: Personaje) => mod(valor(p, HABILIDADES[h]!.atributo)) + (competenciasDe(p).includes(h) || extraDe(p) === h ? competencia(p) * (tienePericia(p, h) ? 2 : 1) : 0);
+  return Object.values(partida.personajes).filter((p) => p.pv > 0 && !p.condiciones.some((c) => /^(muerto|inconsciente)/i.test(c))).sort((a, b) => nota(b) - nota(a))[0]?.nombre;
+}
+
 export function resolverPrueba(partida: Partida, d: DatosPrueba): { texto: string; exito: boolean; margen?: number; automatico?: boolean } {
   const n = sinTildes(d.quien);
   const pj = Object.values(partida.personajes).find((p) => sinTildes(p.nombre) === n || (p.jugador && sinTildes(p.jugador) === n));

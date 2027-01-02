@@ -157,3 +157,18 @@ Aparte del clima, y **haya o no calendario**: el Caballero Juramentado con **cot
 ## Tritones y la lluvia (CONFIRMADA)
 
 «Bendición de la lluvia»: con llovizna, lluvia o tormenta (la niebla no cuenta) y **al aire libre** (no en posada, fortaleza, mazmorra, cueva ni templo; sin dato del lugar se asume exterior), el Tritón no acumula sed (ni el extra por calor ni el ×2 de estar en tierra; la que ya tenía no se la quita: para eso, beber), la piel reseca se renueva (cuenta como mojado) y sale la condición «piel reseca» si la tenía, y gana **+1** (**+2** en tormenta) a ataques, pruebas de habilidad y salvaciones de la herramienta `prueba`, con «lluvia +1» en el desglose. Solo con calendario activo. El aviso «🌧 La lluvia sacia al Tritón» sale una vez al empezar la lluvia.
+
+## Tormenta de arena con reglas (`reglas_arena`; solo partidas nuevas)
+
+Código: `src/arena_base.ts` (lecturas) y `src/arena.ts` (reglas). Pruebas: `t-arena`. Vale en el Califato, al aire libre y sin refugio, cuando es el clima del día, cuando sale el encuentro `tormenta_arena` (2 a 5 h) o cuando la levanta el DM (4 h).
+
+| Qué | Efecto |
+|---|---|
+| Visión | a más de 9 m no se ve: ni disparos ni hechizos contra alguien más lejano (no se gasta nada). Hace falta plano |
+| Disparos | desventaja, también para los enemigos |
+| Ojos | cada asalto, CON CD 12 o «cegado (arena en los ojos)» hasta el siguiente. Taparse la cara (acción adicional) lo evita; los enemigos sin ficha se tapan tras el primer fallo |
+| Viaje | el mejor en Supervivencia tira CD 13; si falla, la mitad de los km |
+| Sed | ×1,25 sobre la del calor |
+| Exentos | gusano de arena, djinn, mantícora y criaturas de arena |
+
+Se maneja con `usar_recurso {recurso: "Tormenta de arena", opcion: cubrirse|descubrirse|refugio|salir|empieza|acaba|ver}`; el DM ve la línea en el estado solo mientras hay tormenta. **No medido:** cuánto cambia las victorias.

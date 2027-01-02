@@ -3,6 +3,7 @@ import { textoUntadas, type ArmaUntada } from "./veneno.js";
 import { VERSION_REGLAS_CRIATURAS, VERSION_REGLAS_ENEMIGOS } from "./enemigos_base.js";
 import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
 import { sortearMano, VERSION_REGLAS_MANO } from "./mano_base.js";
+import { VERSION_REGLAS_ARENA } from "./arena_base.js";
 import { VERSION_REGLAS_DEMONIOS, demoniosVacio } from "./demonios_base.js";
 import { VERSION_REGLAS_HUESOS, sortearHuesos, textoHuesos } from "./huesos_base.js";
 import { IDIOMAS_NOMBRES, idiomasIniciales } from "./idiomas_base.js";
@@ -328,6 +329,10 @@ export interface Partida {
   mano?: import("./mano_base.js").EstadoMano;
   /** Los demonios (demonios.ts). Solo lo escribe `nuevaPartida()`; `demonios` guarda el estado secreto. */
   reglas_demonios?: number;
+  /** Tormentas de arena con reglas (arena.ts); solo lo escribe nuevaPartida(). */
+  reglas_arena?: number;
+  /** La tormenta: hasta qué segundo del reloj sigue, día en que se calmó, refugio del grupo y quién lleva la cara tapada. */
+  arena?: { hasta?: number; calma?: number; refugio?: { dia: number; lugar: string }; cara?: string[] };
   demonios?: import("./demonios_base.js").EstadoDemonios;
   /** Treinta hechizos más (hechizos_base.ts); solo partidas nuevas. */
   reglas_hechizos?: number;
@@ -414,7 +419,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_mano: VERSION_REGLAS_MANO, mano: sortearMano((n) => Math.floor(Math.random() * n)), reglas_demonios: VERSION_REGLAS_DEMONIOS, demonios: demoniosVacio(), reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_arena: VERSION_REGLAS_ARENA, reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_mano: VERSION_REGLAS_MANO, mano: sortearMano((n) => Math.floor(Math.random() * n)), reglas_demonios: VERSION_REGLAS_DEMONIOS, demonios: demoniosVacio(), reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**

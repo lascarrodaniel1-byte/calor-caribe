@@ -5,6 +5,8 @@ import { textoCubierto } from "./cobertura.js";
 import { estadoHuesosDM, guiaHuesos } from "./huesos.js";
 import { reglasHuesos } from "./huesos_base.js";
 import { estadoManoDM, guiaMano } from "./mano.js";
+import { GUIA_ARENA, textoArenaDM } from "./arena.js";
+import { reglasArena } from "./arena_base.js";
 import { estadoDemoniosDM, guiaDemonios } from "./demonios.js";
 import { reglasDemonios } from "./demonios_base.js";
 import { reglasMano } from "./mano_base.js";
@@ -129,6 +131,7 @@ export function consultaDeEstado(p: Partida, tema: unknown, nombre?: unknown): s
   if (reglasHuesos(p) && t === "huesos") return guiaHuesos(p);
   if (reglasMano(p) && (t === "mano" || t === "mano vacia" || t === "mano vacía")) return guiaMano(p);
   if (reglasDemonios(p) && /^demonios?$/.test(t)) return guiaDemonios(p);
+  if (reglasArena(p) && t === "clima") return `${consultarReglas("clima")}${GUIA_ARENA}`;
   if (reglasForma(p) && t === "clase" && n.includes("druida")) return `${consultarReglas("clase", String(nombre))}\n\n${GUIA_FORMA}`;
   if (reglasHechizos(p) && t === "magia") return `${consultarReglas("magia")}\n\n${guiaHechizos()}`;
   if (t === "notas") return p.notas_mundo.length ? p.notas_mundo.map((x) => `- ${x}`).join("\n") : "Sin notas todavía.";
@@ -202,6 +205,8 @@ export function estadoParaDM(p: Partida, foco?: string, sinFicha?: string[], con
   partes.push(`## Mapa\n${textoMapa(p.mapa)}`);
   const est = textoEstacion(p);
   if (est) partes.push(est);
+  const arena = textoArenaDM(p); // solo con `reglas_arena` y tormenta
+  if (arena) partes.push(arena);
   const pjs = Object.values(p.personajes);
   // Por turnos, solo el jugador que actúa lleva la ficha completa; los demás, abreviada (el prompt no crece con cada jugador).
   const f = (foco ?? "").toLowerCase().trim();

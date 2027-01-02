@@ -153,7 +153,7 @@ for (let m = 0; m < mesas; m++) {
     if (r.mal && !/Raza|raza|especie|clase/.test(r.t)) nota(`no se crea ${clase}`, r.t.slice(0, 300));
   });
   if (!pjs().length) continue;
-  X("tiempo", { fijar: { dia: 1, hora: ent(0, 23) } }); X("ubicacion", { lugar: "Aldea de Prueba", region: "Aldenmar", tipo: "aldea" });
+  X("tiempo", { fijar: { dia: 1, hora: ent(0, 23) } }); X("ubicacion", azar() < 0.3 ? { lugar: "Pozo de Prueba", region: "Califato zhalsemenida", tipo: "ruina" } : { lugar: "Aldea de Prueba", region: "Aldenmar", tipo: "aldea" });
   if (azar() < 0.5) activarCalendario(p);
   if (azar() < 0.5) X("plano", { escena: "nave en ruinas", poner: pjs().map((n, i) => (i ? { nombre: n, ref: pjs()[0], direccion: de(["N", "S", "E", "O"]), metros: ent(1, 9) } : { nombre: n })) });
   /** Lo que pide cada acción para tener sentido: con esto se acepta la mayoría y se prueban de verdad. */
@@ -199,7 +199,7 @@ for (let m = 0; m < mesas; m++) {
       case "cadenas": { const x = p.personajes[e.quien]!; if (!x.inventario.some((i) => /cadena/i.test(i))) x.inventario.push("Cadenas de hierro"); x.manos = { principal: "Cadenas de hierro" } as never; } if (a !== "atar") X("cadenas", { quien: e.quien, accion: "atar", objetivo: rival }); e.objetivo = rival; break;
       case "sangre_ajena": e.objetivo = rival; p.personajes[e.quien]!.nivel = ent(1, 3); break;
       case "condicion": { const x = p.personajes[e.objetivo]; if (a === "aplicar") e.condicion ??= de(CATALOGO).id; if (a === "quitar") { e.condicion = x?.condiciones[0] ?? "asustado"; if (x && !x.condiciones.length) X("condicion", { objetivo: x.nombre, accion: "aplicar", condicion: "asustado" }); } break; }
-      case "usar_recurso": if (a === "terminar") { X("usar_recurso", { quien: q.nombre, recurso: "Furia" }); e.recurso = "Furia"; } else if (azar() < 0.35) { // demonios
+      case "usar_recurso": if (a === "terminar") { X("usar_recurso", { quien: q.nombre, recurso: "Furia" }); e.recurso = "Furia"; } else if (azar() < 0.2) { e.recurso = "Tormenta de arena"; e.opcion = ["cubrirse", "descubrirse", "refugio", "salir", "empieza", "empieza", "acaba", "ver"][ent(0, 7)]!; } else if (azar() < 0.35) { // demonios
         const OPS = ["larva", "favor", "huesped", "mascara", "pista", "oler", "exorcizar", "poseer", "desenmascarar", "mostrar", "nombrar", "segar", "coro"], d = p.demonios; e.recurso = azar() < 0.08 ? "Forma demoníaca" : "Demonios"; e.opcion = OPS[ent(0, OPS.length - 1)]!; const l = d?.larvas[0];
         if (l && azar() < 0.5 && !p.personajes[e.quien]!.inventario.includes(l.objeto)) p.personajes[e.quien]!.inventario.push(l.objeto);
         e.objetivo = ({ favor: l?.id, huesped: "Berta", oler: d?.mascara?.nombre ?? "Berta", exorcizar: azar() < 0.5 ? "Berta" : d?.mascara?.nombre, poseer: otro, mostrar: [d?.mascara?.nombre, "Berta", l?.id][ent(0, 2)], coro: ["nhazar", "velith", "orgoth", "tharn"][ent(0, 3)] } as Record<string, string | undefined>)[e.opcion];

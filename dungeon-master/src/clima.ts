@@ -229,6 +229,11 @@ export function pesosClima(region: string, est: number, intensidad: number): Rec
 export function climaDe(p: Partida, region: string, dia: number): { clima: string; etiqueta: string } | null {
   if (!p.calendario) return null;
   const reg = nombreRegion(region);
+  const a = p.arena; // tormenta de arena traída por un encuentro o acabada antes de tiempo (solo con `reglas_arena`)
+  if (a && dia === diaDePartida(p) && /califato/i.test(reg)) {
+    if (a.hasta !== undefined && (p.reloj?.segundos ?? 0) < a.hasta) return { clima: "tormenta_arena", etiqueta: etiquetaClima("tormenta_arena") };
+    if (a.calma === dia) return { clima: "calima", etiqueta: etiquetaClima("calima") };
+  }
   const f = fechaDe(p.calendario, reg, dia);
   const w = pesosClima(reg, f.estacion, intensidadDe(anomaliaEn(p.calendario, reg, dia)));
   const total = Object.values(w).reduce((a, b) => a + b, 0);
@@ -271,7 +276,7 @@ export function condicionesDe(p: Partida, region?: string, dia?: number): Condic
   const c = climaDe(p, reg, d)!;
   const temperatura = n > 0 ? escalon(perfil.temperatura, fecha.estacion) : perfil.temperatura;
   const k = 1 + 0.25 * n;
-  const sed = 1 + ((FACTOR_SED[temperatura] ?? 1) * (c.clima === "calima" ? 1.1 : 1) - 1) * k;
+  const sed = 1 + ((FACTOR_SED[temperatura] ?? 1) * (c.clima === "calima" ? 1.1 : c.clima === "tormenta_arena" && (p.reglas_arena ?? 0) >= 1 ? 1.25 : 1) - 1) * k;
   const hambre = 1 + ((FACTOR_HAMBRE[temperatura] ?? 1) - 1) * k;
   const viaje = Math.max(0.3, 1 - (1 - (FACTOR_VIAJE[c.clima] ?? 1)) * k);
   return { region: reg, fecha, estacion: ESTACIONES[fecha.estacion], nombreLocal: perfil.nombreLocal, clima: c.clima, etiqueta: c.etiqueta, temperatura, factorSed: r2(sed), factorHambre: r2(hambre), factorViaje: r2(viaje), intensidad: n, anomalia: an };

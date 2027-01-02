@@ -14,6 +14,7 @@ import { pesoMundo, plantillasMundo, masMuertos } from "./mano_mundo_base.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
 import { pesoPorInfluencia, regenteCaido, notaSinAmo, reglasCalifaNuevas, CALIFA_ID } from "./regentes.js";
 import { pesoEstacion } from "./clima.js";
+import { empezarTormenta } from "./arena.js";
 import { enZhal, esAlzado } from "./zonas.js";
 import { reglasSkandia } from "./skandia_base.js";
 
@@ -450,7 +451,8 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
   const secuaces = elegido.tipo === "combate" && criatura && !exentaDeDureza(criatura) ? secuacesTexto(partida, elegido.peligro) : ""; // dureza (solo con `reglas_dureza`): secuaces de peligro−1
   // `reglas_enemigos`: la gente viene con raza, oficio y composición hechos (menos cabezas si hay profesionales).
   const conOficio = reglasEnemigos(partida) && !elegido.bestiario && FAMILIAS_DE_GENTE.includes(elegido.familia) && !!elegido.stats;
-  const uso = conOficio
+  const arena = elegido.id === "tormenta_arena" ? empezarTormenta(partida, 2 + (tirada % 4)) : null; // solo con `reglas_arena`
+  const uso = arena ? arena : conOficio
     ? `${elegido.tipo === "combate" ? "" : "no es necesariamente un combate; si lo es: "}${usoEncuentro(elegido.id, n, elegido.peligro, `${partida.encuentros.length}|${partida.secuencia?.total ?? 0}`)}`
     : elegido.bestiario
     ? `aparecer_criatura con plantilla «${elegido.bestiario}» (${n}; nómbralas «${elegido.bestiario} 1», «${elegido.bestiario} 2»…) y luego iniciativa${secuaces ? `. ${secuaces}` : ""}`
