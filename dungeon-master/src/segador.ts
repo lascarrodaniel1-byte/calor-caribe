@@ -2,6 +2,7 @@
 // trasladar su esencia a ellos. El Segador blande una guadaña de los huesos del dios, descarga fuerza sobrenatural, habla con
 // los muertos y sella las almas de los vivos a los que hiere (les quita su habilidad firma). Todo poder suma Deuda con
 // Neter, que pesa más cuanto más poder tiene y se paga con almas.
+import { exigirAlma } from "./demonios_base.js";
 import { HABILIDADES } from "./enemigos_base.js";
 import type { Partida, Personaje } from "./estado.js";
 import { localizar, NombreAmbiguo, turnoDe, type Combatiente, type DatosAtaque, type ResultadoAtaque } from "./combate.js";
@@ -367,6 +368,7 @@ export function entregarAlmas(partida: Partida, d: { quien: string; en_tumba: bo
 export function hablarConMuertos(partida: Partida, d: { quien: string; objetivo: string; preguntas?: number }): string {
   const p = segador(partida, d.quien);
   vivo(p);
+  exigirAlma(partida, d.objetivo, "responda");
   const n = Math.min(3, Math.max(1, d.preguntas ?? 3));
   const gratis = (p.invocaciones ?? []).includes("Voz de los muertos") && /esp[ií]ritu|fantasma|sombra/i.test(d.objetivo);
   const coste = gratis ? "La Voz de los muertos hace que no le cueste Deuda." : sumarDeuda(p, 1, "hablar con los muertos");

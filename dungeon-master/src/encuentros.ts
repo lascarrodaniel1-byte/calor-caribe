@@ -9,6 +9,7 @@ import { tirar } from "./dados.js";
 import { exentaDeDureza, humanosDeMas, secuacesTexto, statsConDureza } from "./dureza_base.js";
 import { buscarCriatura } from "./bestiario.js";
 import type { Partida } from "./estado.js";
+import { pesoProscrito } from "./demonios_base.js";
 import { pesoMundo, plantillasMundo, masMuertos } from "./mano_mundo_base.js";
 import { famaDelGrupo, pesoPorFama, cantidadPorFama, bonusJefePorFama, topeConFama, porQueVienen, porQueJefe, type FamaGrupo } from "./notoriedad.js";
 import { pesoPorInfluencia, regenteCaido, notaSinAmo, reglasCalifaNuevas, CALIFA_ID } from "./regentes.js";
@@ -417,6 +418,7 @@ export function sortearEncuentro(partida: Partida, d: DatosEncuentro = {}): stri
     w *= pesoEstacion(partida, region, t.estaciones); // la estación (solo con calendario)
     w *= pesoInf[t.familia] ?? 1; // la política de los regentes empuja a sus familias
     w *= pesoPorFama(t.id, fama); // la fama atrae perseguidores (solo con `reglas_fama`)
+    w *= pesoProscrito(partida, region, t.id); // acusar a un poderoso sin pruebas (solo `reglas_demonios`)
     w *= pesoMundo(partida, region, t); // golpes de la palma de ceniza (solo `reglas_mano` 2)
     if (rastro && BUSCAN_HUESOS.includes(t.id)) w *= 1 + rastro * EMPUJE_RASTRO; // huesos usados y encima atraen a quien los busca
     if (t.peligro > techo) w *= 1e-9; // tope firme de peligro por nivel (solo la dificultad «mortal» lo sube un punto: la emboscada excepcional); solo sale si no queda otra cosa

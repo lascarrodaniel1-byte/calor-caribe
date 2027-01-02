@@ -16,6 +16,7 @@ import { gastarUnidad } from "./sustento.js";
 import { ajustesDeAtaque, criticoEnemigo, defensaEnemigo, exigirRemate, extrasDeDano, retirarPuestas, furiaAlAtacar, seVe, tieneHab, toparGolpe, type FichaEnemigo } from "./enemigos.js";
 import { reglasCriaturas, reglasEnemigos } from "./enemigos_base.js";
 import { materialDelArma } from "./regeneracion.js";
+import { DANO_APOSTOL, anotarCaida, enFormaDemoniaca } from "./demonios_base.js";
 import { BONO_GUARDIA, BONO_MARCA, cazadorNuevo, DANO_FILOS, esFilo, filosValen, marcaA } from "./marca_caza_base.js";
 import { corazonDe, esProyectil, exigirAlCorazon, rebote, tarascaCae } from "./tarasca.js";
 import { tiene } from "./dotes_base.js";
@@ -634,7 +635,7 @@ const CONDICIONES_DESVENTAJA = /jadeando/i; // condición propia de la magia; el
 /** Al acabar el combate caducan las condiciones pasajeras (agarrado, derribado, aturdido…); las que duran (veneno, petrificado, agotamiento…) se quedan. */
 export function limpiarTrasCombate(partida: Partida): void {
   const pasajeras = new Set(["agarrado", "derribado", "retenido", "tragado", "aturdido", "incapacitado", "asustado", "cegado", "ensordecido", "invisible", "hechizado"]);
-  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "")); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; delete p.hueso_golpe; delete p.hueso_repetir; delete p.marca; delete p.traspasado; delete p.cobro_marca; delete p.savia; delete p.alma_gastada; } // el ungüento del Barbero dura hasta el fin del combate siguiente
+  for (const p of Object.values(partida.personajes)) { p.condiciones = p.condiciones.filter((x) => !pasajeras.has(reconocer(x)?.id ?? "") && !/^marcado por runas/i.test(x)); delete p.unguento; delete p.himno; delete p.cestos; delete p.avatar; delete p.siega; delete p.guardia; delete p.quema_golpe; delete p.quema_salv; delete p.hueso_golpe; delete p.hueso_repetir; delete p.marca; delete p.traspasado; delete p.cobro_marca; delete p.savia; delete p.alma_gastada; } // el ungüento del Barbero dura hasta el fin del combate siguiente
   for (const j of Object.values(partida.jefes)) j.condiciones = [];
   limpiarEstados(partida, {}); // los estados por tipo de daño acaban con el combate (salvo corroído, hasta el descanso)
   // Tope: las criaturas que sobreviven (huyeron, se perdonaron…) se quedaban para siempre en `jefes` y en el estado del DM.
@@ -695,6 +696,7 @@ export function retirarCaido(partida: Partida, j: EstadoJefe): string[] {
   for (const pj of Object.values(partida.personajes)) if (segadorNuevo(pj)) for (const a of pj.almas ?? []) if (igual(a.nombre, j.nombre)) a.muerto = true; // Segador: su alma pasa a ser «segada»
   for (const pj of Object.values(partida.personajes)) if (pj.marca && igual(pj.marca.nombre, j.nombre)) pj.marca.muerta = true; // Acreedor: su marca ha muerto (paga al cerrar la acción)
   if (j.definicion.negador && partida.mano && !partida.mano.caidos?.includes("cirujano")) (partida.mano.caidos ??= []).push("cirujano"); // uno de los Cinco menos
+  anotarCaida(partida, j.definicion); // demonios: se atiende al cerrar la acción
   delete partida.jefes[j.nombre];
   if (partida.combate) partida.combate.orden = partida.combate.orden.filter((o) => !igual(o.nombre, j.nombre));
   return devueltos;
@@ -828,6 +830,7 @@ export function aplicarCondicion(
     if (esCegueraDeHumo(`${d.condicion} ${d.nota ?? ""}`)) return `${c.nombre} es Cenizo: sus Ojos de brasa ven a través del humo y la ceniza (visión en la oscuridad de 18 m). No se aplica «${d.condicion}»; no lo narres como efecto.`;
   }
   const cat = reconocer(d.condicion);
+  if (c.tipo === "pj" && enFormaDemoniaca(c.p) && (cat?.id === "asustado" || cat?.id === "envenenado")) return `${c.nombre} está en su forma demoníaca: es inmune al miedo y al veneno. No se aplica «${d.condicion}».`;
   const esAgot = /agotamiento/i.test(d.condicion);
   let texto = d.condicion;
   if (esAgot) {
@@ -1645,6 +1648,8 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const fuerzaAesir = at.tipo === "pj" && at.p.sin_furia && !distancia ? 2 : 0; // Mano Vacía: devolvió el fuego, la fuerza se quedó
     const furiaMas = (at.tipo === "pj" && at.p.furia?.activa && !distancia ? 2 : 0) + lunaMas;
     const salaStr = at.tipo === "pj" && at.p.en_sala && at.p.furia?.activa && !distancia ? "+1d6" : ""; // la furia dentro del cadáver de Æsir
+    const aposStr = at.tipo === "pj" && enFormaDemoniaca(at.p) && !distancia ? `+${DANO_APOSTOL}` : "";
+    if (aposStr) lineas.push(`🩸 Forma demoníaca: +${DANO_APOSTOL}.`);
     if (salaStr) lineas.push("🔥 El fuego de Æsir arde más aquí: +1d6.");
     if (fuerzaAesir) lineas.push("🔥 Fuerza de Æsir: +2 al daño cuerpo a cuerpo.");
     // Castigo divino: dados de daño radiante (más contra no-muertos y malditos); gasta 5 PV de la reserva al impactar.
@@ -1690,7 +1695,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const embStr = embestida ? `+${DANO_EMBESTIDA}` : "";
     if (embestida) lineas.push(`🔱 Embestida (Pez espada): ${embestida} hacia ${ob.nombre}; el primer golpe del asalto lleva +${DANO_EMBESTIDA} de daño perforante.`);
     else if (embestidaNota) lineas.push(`🔱 ${embestidaNota}`);
-    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr + salaStr) : d.dano + presaStr + embStr + salaStr) + (furiaMas + votoMas + fuerzaAesir + filosMas ? `+${furiaMas + votoMas + fuerzaAesir + filosMas}` : ""), !!d.repetir_bajos);
+    const r = tirarDano((resultado === "critico" ? doblarDados(d.dano + presaStr + embStr + salaStr + aposStr) : d.dano + presaStr + embStr + salaStr + aposStr) + (furiaMas + votoMas + fuerzaAesir + filosMas ? `+${furiaMas + votoMas + fuerzaAesir + filosMas}` : ""), !!d.repetir_bajos);
     if (votoMas) lineas.push(`⛓ Voto: +${votoMas} al daño.`);
     // El radiante del Castigo NO es físico: se tira aparte y se suma al final, sin pasar por la armadura ni la resistencia de la Furia.
     const rad = castigoStr ? tirarDano(resultado === "critico" ? doblarDados(castigoStr.slice(1)) : castigoStr.slice(1)) : undefined;
@@ -1739,6 +1744,7 @@ export function atacar(partida: Partida, d: DatosAtaque): ResultadoAtaque {
     const astilla = at.tipo === "pj" && at.p.hueso_golpe; // huesos (quemar): este golpe cuenta como mágico
     if (astilla) { fuente.magico = true; delete at.p.hueso_golpe; gastarUnidad(at.p, PATRON_ASTILLA); sumarRastro(partida, 2); } // se gasta al acertar
     if (fuente.material === "plata" && ob.tipo === "criatura" && reglasCriaturas(partida) && ob.j.definicion.rasgos.some((x) => /regenera.*plata/i.test(x))) lineas.push(`⚪ El arma es de plata: ${ob.nombre} no se regenera en su próximo turno.`);
+    if (ob.tipo === "criatura" && ob.j.definicion.demonio && combate && (fuente.material === "plata" || (at.tipo === "pj" && !fuente.material && cazadorNuevo(at.p) && esFilo(armaFilo)))) ob.j.fuegoEn = combate.ronda; // la plata le corta la regeneración
     if (at.tipo === "pj" && !fuente.material && cazadorNuevo(at.p) && esFilo(armaFilo)) fuente.material = "plata"; // sus filos van ribeteados de plata
     danoVisible = (resultado === "roce" ? bruto : r.total) + (rad ? rad.total : 0);
     danoTirado = `${r.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")}${tipoCanon ? ` ${tipoCanon}` : ""}${resultado === "roce" ? ` (mitad: ${bruto})` : ""}${rad ? ` + ${rad.texto.replace(/ \+ -/g, "-").replace(/ \+ /g, "+")} radiante` : ""}`;

@@ -2034,3 +2034,37 @@ Sin el +1d8+1 la forma apenas mejoraba sobre no hacer nada (lobo 91 %). Con él 
 - Negar le vale 7-16 puntos contra guerreros. La primera ficha (dos golpes, 2d6, menos PV) perdía siempre.
 - Lavar costaba la acción entera y salía peor que aguantar negado: ahora cuesta un ataque, le quita las muestras y lo deja un asalto sin poder frotarse otra. Entre guerreros sigue quedando a la par; lavar por sistema (también cuando el negado es quien menos pierde) no compensa.
 - **No medido:** grupos con Hechicero, Druida, Artificiero o Barbero, que negados pierden casi todo y a quienes el agua debería valer mucho más; grupos de 5-6; Sin rastro.
+
+## 64. Los demonios (`reglas_demonios`)
+
+`npx tsx tests/balance/demonios.ts --que mascara|coro|menores --n 100 [--sin-nombre]`: motor real, nadie cura ni huye, armas corrientes. Victorias / caídos (asaltos). «--sin-nombre»: nadie pronuncia su nombre verdadero. `mascara:3` y `mascara:7` son las almas que lleva.
+
+| coro --sin-nombre | 3 PJ | coro:nhazar | nv 13: 61 % / 48 % (8.6) | nv 15: 60 % / 49 % (9.8) | nv 17: 22 % / 82 % (10.5) | nv 20: 32 % / 73 % (12.2) |
+| coro --sin-nombre | 3 PJ | coro:orgoth | nv 13: 24 % / 79 % (8.1) | nv 15: 33 % / 73 % (9.1) | nv 17: 12 % / 90 % (9.3) | nv 20: 13 % / 89 % (10.9) |
+| coro --sin-nombre | 3 PJ | coro:tharn | nv 13: 33 % / 74 % (9.7) | nv 15: 38 % / 70 % (10.9) | nv 17: 16 % / 89 % (11.3) | nv 20: 20 % / 85 % (13.2) |
+| coro --sin-nombre | 3 PJ | coro:velith | nv 13: 18 % / 86 % (9.9) | nv 15: 16 % / 88 % (11.0) | nv 17: 4 % / 97 % (11.2) | nv 20: 2 % / 99 % (12.8) |
+| coro --sin-nombre | 4 PJ | coro:nhazar | nv 13: 69 % / 45 % (7.3) | nv 15: 81 % / 34 % (7.9) | nv 17: 45 % / 65 % (9.0) | nv 20: 48 % / 65 % (10.3) |
+| coro --sin-nombre | 4 PJ | coro:orgoth | nv 13: 71 % / 47 % (6.7) | nv 15: 69 % / 47 % (7.6) | nv 17: 52 % / 64 % (8.2) | nv 20: 48 % / 66 % (9.3) |
+| coro --sin-nombre | 4 PJ | coro:tharn | nv 13: 65 % / 55 % (8.6) | nv 15: 66 % / 55 % (9.3) | nv 17: 41 % / 75 % (10.2) | nv 20: 44 % / 75 % (11.5) |
+| coro --sin-nombre | 4 PJ | coro:velith | nv 13: 36 % / 76 % (8.9) | nv 15: 43 % / 69 % (9.8) | nv 17: 31 % / 80 % (10.3) | nv 20: 30 % / 81 % (12.0) |
+| coro | 3 PJ | coro:nhazar | nv 13: 83 % / 26 % (7.1) | nv 15: 91 % / 18 % (7.9) | nv 17: 79 % / 34 % (8.8) | nv 20: 84 % / 32 % (10.1) |
+| coro | 3 PJ | coro:orgoth | nv 13: 78 % / 33 % (6.4) | nv 15: 86 % / 24 % (7.2) | nv 17: 75 % / 38 % (7.8) | nv 20: 84 % / 30 % (8.8) |
+| coro | 3 PJ | coro:tharn | nv 13: 66 % / 52 % (8.2) | nv 15: 89 % / 34 % (8.7) | nv 17: 62 % / 57 % (9.6) | nv 20: 56 % / 62 % (11.5) |
+| coro | 3 PJ | coro:velith | nv 13: 58 % / 54 % (8.8) | nv 15: 64 % / 52 % (9.6) | nv 17: 49 % / 63 % (10.3) | nv 20: 62 % / 58 % (11.7) |
+| coro | 4 PJ | coro:nhazar | nv 13: 84 % / 35 % (6.9) | nv 15: 91 % / 23 % (7.4) | nv 17: 61 % / 57 % (8.6) | nv 20: 74 % / 44 % (9.5) |
+| coro | 4 PJ | coro:orgoth | nv 13: 79 % / 41 % (6.3) | nv 15: 88 % / 28 % (6.7) | nv 17: 76 % / 45 % (7.6) | nv 20: 79 % / 41 % (8.5) |
+| coro | 4 PJ | coro:tharn | nv 13: 80 % / 45 % (7.9) | nv 15: 84 % / 40 % (8.6) | nv 17: 51 % / 67 % (9.7) | nv 20: 62 % / 61 % (11.0) |
+| coro | 4 PJ | coro:velith | nv 13: 62 % / 60 % (8.4) | nv 15: 74 % / 47 % (9.1) | nv 17: 53 % / 65 % (10.0) | nv 20: 54 % / 61 % (11.4) |
+| mascara --sin-nombre | 3 PJ | mascara:3 | nv 3: 56 % / 49 % (6.5) | nv 5: 46 % / 63 % (5.4) | nv 9: 56 % / 52 % (6.6) | nv 13: 62 % / 49 % (7.0) | nv 17: 49 % / 60 % (8.9) |
+| mascara --sin-nombre | 3 PJ | mascara:7 | nv 3: 42 % / 66 % (7.4) | nv 5: 32 % / 75 % (5.8) | nv 9: 37 % / 67 % (7.1) | nv 13: 45 % / 63 % (7.6) | nv 17: 29 % / 79 % (9.3) |
+| mascara --sin-nombre | 4 PJ | mascara:3 | nv 3: 25 % / 82 % (8.0) | nv 5: 79 % / 37 % (4.2) | nv 9: 69 % / 47 % (5.5) | nv 13: 73 % / 44 % (6.1) | nv 17: 66 % / 46 % (7.7) |
+| mascara --sin-nombre | 4 PJ | mascara:7 | nv 3: 11 % / 92 % (8.4) | nv 5: 51 % / 63 % (5.0) | nv 9: 52 % / 60 % (5.9) | nv 13: 57 % / 57 % (6.6) | nv 17: 38 % / 74 % (8.4) |
+| mascara | 3 PJ | mascara:3 | nv 3: 88 % / 25 % (5.0) | nv 5: 78 % / 33 % (4.6) | nv 9: 86 % / 27 % (5.2) | nv 13: 83 % / 28 % (5.9) | nv 17: 82 % / 28 % (7.3) |
+| mascara | 3 PJ | mascara:7 | nv 3: 79 % / 34 % (5.6) | nv 5: 67 % / 49 % (5.2) | nv 9: 72 % / 40 % (5.9) | nv 13: 78 % / 39 % (6.7) | nv 17: 70 % / 46 % (8.5) |
+| mascara | 4 PJ | mascara:3 | nv 3: 67 % / 54 % (6.4) | nv 5: 84 % / 35 % (4.0) | nv 9: 85 % / 34 % (5.0) | nv 13: 87 % / 31 % (5.7) | nv 17: 83 % / 38 % (7.2) |
+| mascara | 4 PJ | mascara:7 | nv 3: 49 % / 68 % (7.2) | nv 5: 71 % / 46 % (4.5) | nv 9: 65 % / 51 % (5.5) | nv 13: 68 % / 50 % (6.4) | nv 17: 49 % / 69 % (8.3) |
+
+- La primera versión resistía los golpes no mágicos: sin su nombre se perdía siempre. Ahora el nombre es una ventaja grande, no una llave.
+- La Máscara con siete almas a nivel 3 contra cuatro: 11 % sin su nombre, 49 % con él. Dejarla comer se paga.
+- Larva y Huésped quedan por encima del 85 % desde el nivel 2.
+- **No medido:** grupos con magos, curación, el Segador arrancando almas, grupos de 1, 2, 5 y 6, y la forma demoníaca de un jugador.

@@ -4,6 +4,7 @@
 import { describir, tirar } from "./dados.js";
 import { aparecer, buscarCriatura } from "./bestiario.js";
 import type { Partida, Personaje } from "./estado.js";
+import { frioDelCoro, reglasDemonios } from "./demonios_base.js";
 import { levantarse } from "./muerte.js";
 import { marcarMuerto, pvPorCon, salvacion, signo } from "./reglas.js";
 
@@ -167,7 +168,8 @@ export function despertar(
   }
 
   if (unicas.length < 2) return { ...frio, dm: `Hacen falta al menos 2 motivos de desesperación (tiene ${unicas.length}).` };
-  const prob = 15 * unicas.length + (pc && pc.ceniza >= 3 ? 10 : 0);
+  const prob = Math.max(0, 15 * unicas.length + (pc && pc.ceniza >= 3 ? 10 : 0) - frioDelCoro(partida)); // cada señor del Coro caído los enfría
+  if (!prob) return { ...frio, dm: "Ya no queda nadie en el Coro que lo oiga: el behelit no despertará." };
   const d = tirar("1d100").total;
   if (d > prob) return { ...frio, dm: `El behelit no despierta (d100 = ${d} vs ${prob}%). Quizá la próxima vez.` };
   partida.behelit.oferta = { portador: nombre, tipo: "comun", pnj: !pc };
@@ -286,7 +288,7 @@ export function aceptar(partida: Partida, portador: { nombre: string; pc?: Perso
       p.secuelas.push(
         "Apóstol: puede adoptar una forma demoníaca a voluntad (tamaño Enorme, regeneración 10, +2d8 al daño, inmune a miedo y veneno), pero ya no puede sentir amor; la Inquisición, los cazadores de brujas y los marcados lo persiguen",
       );
-      log.push(`${p.nombre} acepta y renace como Apóstol: +4 FUE, +4 CON, +5 de Ceniza${mas ? `, +${mas} PV máximos` : ""} y forma demoníaca. Su humanidad se ha ido.${caido ? ` Se alza de la agonía con todos sus PV (${p.pv}/${p.pv_max}).` : ""}`);
+      log.push(`${p.nombre} acepta y renace como Apóstol: +4 FUE, +4 CON, +5 de Ceniza${mas ? `, +${mas} PV máximos` : ""} y forma demoníaca${reglasDemonios(partida) ? " (usar_recurso {recurso: \"Forma demoníaca\"}: la aplica el programa)" : ""}. Su humanidad se ha ido.${caido ? ` Se alza de la agonía con todos sus PV (${p.pv}/${p.pv_max}).` : ""}`);
     }
   } else if (carmesi) {
     log.push(`${portador.nombre} acepta y asciende como el Quinto del Coro. Es ya uno de los antagonistas supremos de la campaña.`);

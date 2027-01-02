@@ -12,6 +12,8 @@ import { nvl } from "./niveles.js";
 import { restarPV } from "./segador_base.js";
 import { terminarFuria } from "./furia.js";
 import { anotarSuceso } from "./repaso.js";
+import { reglasDemonios } from "./demonios_base.js";
+import { crearLarva } from "./demonios.js";
 import {
   CELULAS, DIA_CENTENARIO, LOS_CINCO, PLAZO_APAGON, RECUERDOS, RESPUESTAS, RUMOR, SALAS, SIGNO, etapaPlazo, reglasCinco, reglasMano, sortearMano, tramoDeNivel,
   type Celula, type EstadoMano, type TierraMano,
@@ -90,7 +92,9 @@ function senal(partida: Partida, h: EstadoMano): Salida {
 function atentado(partida: Partida, h: EstadoMano): Salida {
   marcarSenal(partida, h);
   const l = ATENTADOS[tierraDe(regionAqui(partida))];
-  return { texto: `Cuenta solo las consecuencias, nunca cómo se hizo: ${l[azar(l.length)]} Deja que investiguen, ayuden o sigan su camino.`, aviso: palma };
+  let suelta = "";
+  if (reglasDemonios(partida) && azar(3) === 0) try { suelta = `\nAl romper las reliquias soltaron algo, y no lo saben: ${crearLarva(partida, undefined, true).texto}`; } catch { /* ya hay dos */ }
+  return { texto: `Cuenta solo las consecuencias, nunca cómo se hizo: ${l[azar(l.length)]} Deja que investiguen, ayuden o sigan su camino.${suelta}`, aviso: palma };
 }
 
 // ---------------------------------------------------------------- células, pistas, los Cinco
@@ -330,7 +334,7 @@ El plan (solo la cúpula): en el Centenario, apagar con el cuerpo de Æsir lo ú
 ${textoPlazo(partida)}
 No escribas el plan, lo de Æsir ni quién es de la Mano en premisas, objetivos, roles de PNJ ni nada que vea la mesa hasta que lo hayan oído en escena.
 Ritmo: como mucho una señal por tramo (niveles 1-4, 5-8, 9-12, 13-14, 15+). No compite con arcos ni huesos. Se puede combatir, infiltrarse, dividirlos contando el plan o unirse. Chocan con la Inquisición, los Juramentados, los Segadores y quien busque el Hueso Mayor (quieren destruirlo).
-Acciones (usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}): senal, atentado, celula (objetivo: id), infiltrar (objetivo: PNJ querido; mano.celula), romper (objetivo: id; mano.como), pista, convencer (objetivo: ${LOS_CINCO.map((c) => c.id).join("/")}; mano.como), sala, salir, jefa, apagar (objetivo: PJ), sacar (mano.como: exige maniobras), regresa, dudar (mano.como), devolver (objetivo: Berserker; mano.confirmar y cita), fin (mano.como).
+Acciones (usar_recurso {quien, recurso: "Mano Vacía", opcion, objetivo, mano}): senal, atentado, celula (objetivo: id), infiltrar (objetivo: PNJ querido; mano.celula), romper (objetivo: id; mano.como), pista, convencer (objetivo: ${LOS_CINCO.map((c) => c.id).join("/")}; mano.como), sala, salir, jefa, apagar (objetivo: PJ), sacar (mano.como: exige maniobras), regresa, dudar (mano.como), devolver (objetivo: Berserker; mano.confirmar y cita), fin (mano.como).${reglasDemonios(partida) ? "\nLo que no saben: los demonios les susurran y se alimentan de lo que rompen (consultar_reglas demonios). Creen de buena fe que liberan al mundo; si se lo demuestran a uno, duda de verdad." : ""}
 
 ## Quién mató a los dioses, ESTA partida (no lo digas; que las pistas lleven)
 ${respuesta(h).verdad}

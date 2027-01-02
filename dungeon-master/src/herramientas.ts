@@ -5,6 +5,8 @@ import { revisarAura } from "./aura.js";
 import { bonoCobertura, coberturaFrente } from "./cobertura.js";
 import { exigirSinNegar, SIN_CLASE, sinPoderes } from "./negador_base.js";
 import { arteDelNegador, esLavar, lavarSangre, revisarNegados, tomarSangre } from "./negador.js";
+import { accionDemonios, esAccionDeDemonios, esFormaDemoniaca, formaDemoniaca, regenerarApostoles, revisarDemonios, type ExtraDemonio } from "./demonios.js";
+import { almaDevorada, reglasDemonios } from "./demonios_base.js";
 import { accionMano, consumirJefa, esAccionDeMano, type ExtraMano } from "./mano.js";
 import { reglasCinco, reglasMano } from "./mano_base.js";
 import { reglasManoMundo } from "./mano_mundo_base.js";
@@ -1500,7 +1502,7 @@ export function cerrarAsalto(partida: Partida, desde?: number): { texto: string;
   if (r.error) return null;
   c.avisoAsalto = r.contenido;
   // Los jugadores ven por qué bajan los PV: quemaduras y estados que caducan
-  const estados = r.contenido.split("\n").filter((l) => /^(🔥 .* arde:|⏱ .* ya no está)/.test(l.trim())).map((l) => l.trim());
+  const estados = r.contenido.split("\n").filter((l) => /^(🔥 .* arde:|⏱ .* ya no está|🩸 .*: la carne se le cierra)/.test(l.trim())).map((l) => l.trim());
   return { texto: r.contenido, avisos: [`⚔ Asalto ${c.ronda}`, ...estados] };
 }
 
@@ -1524,6 +1526,8 @@ function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida):
   let r = ejecutarInterno(nombre, entrada, partida);
   const abierta = !r.error && peleaba ? tiempoConPeleaAbierta(partida, nombre, (partida.reloj?.segundos ?? 0) - (segAntes ?? partida.reloj?.segundos ?? 0)) : "";
   if (abierta) r = { contenido: abierta, aviso: null, error: true };
+  const robada = !r.error && reglasDemonios(partida) ? Object.keys(antes).find((n) => antes[n]!.muerto && partida.personajes[n] && !partida.personajes[n]!.condiciones.includes("muerto") && almaDevorada(partida, n)) : undefined;
+  if (robada && nombre !== "guardar_personaje") r = { contenido: `${robada} no puede volver: ${almaDevorada(partida, robada)} le devoró el alma. Hay que acabar antes con ese demonio.`, aviso: null, error: true };
   // Un salto de varios días no es un ayuno: cada día se come y se bebe (en un poblado, allí; fuera, de lo que llevan).
   const comidas = !r.error && segAntes !== undefined ? comerCadaDia(partida, segAntes, nombre === "tiempo" && !!(entrada as { fijar?: unknown } | null)?.fijar) : { lineas: [], falta: "" };
   if (comidas.falta) r = { contenido: comidas.falta, aviso: null, error: true };
@@ -1567,6 +1571,7 @@ function ejecutarConCuentas(nombre: string, entrada: unknown, partida: Partida):
   if (nombre === "siguiente_asalto" && reglasMano(partida)) { const m = consumirJefa(partida); if (m.length) r.contenido += `\n${m.join("\n")}`; }
   const mundo = reglasManoMundo(partida) ? avanzarMundo(partida) : []; // golpes, carteles y rivales: al cambiar de día
   if (mundo.length) { r.contenido += `\n${mundo.join("\n")}`; r.aviso = [r.aviso, ...mundo].filter(Boolean).join("\n"); }
+  if (reglasDemonios(partida)) { const x = revisarDemonios(partida, antes, nombre === "siguiente_asalto"); if (x.dm.length) r.contenido += `\n${x.dm.join("\n")}`; if (x.publico.length) r.aviso = [r.aviso, ...x.publico].filter(Boolean).join("\n"); }
   if (reglasForma(partida)) { // Forma salvaje: PV de la forma, olvido y descanso
     const d = entrada as { tipo?: string; quienes?: string[]; dias?: number; personajes?: string[] } | null;
     const descansa = nombre === "descanso" ? { largo: d?.tipo === "largo", quienes: d?.quienes } : nombre === "pasar_tiempo" ? { largo: true, quienes: d?.personajes } : undefined;
@@ -2375,6 +2380,11 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
           const r = accionMano(partida, { ...e, mano: (entrada as { mano?: ExtraMano }).mano }, { exigirCita: exigirCitaDeHueso });
           return { contenido: r.texto, aviso: r.aviso };
         }
+        if (reglasDemonios(partida) && esFormaDemoniaca(e.recurso)) { const r = formaDemoniaca(partida, e.quien, e.accion); return { contenido: r.texto, aviso: r.aviso }; }
+        if (reglasDemonios(partida) && esAccionDeDemonios(e.recurso)) { // demonios (guía: consultar_reglas demonios)
+          const r = accionDemonios(partida, { ...e, demonio: (entrada as { demonio?: ExtraDemonio }).demonio });
+          return { contenido: r.texto, aviso: r.aviso };
+        }
         if (reglasHuesos(partida) && esAccionDeHuesos(e.recurso)) { // huesos: fuera del esquema (guía: consultar_reglas huesos)
           const r = accionHuesos(partida, { ...e, hueso: (entrada as { hueso?: ExtraHueso }).hueso }, { atacar: (d) => ataqueCompleto(partida, d), exigirCita: exigirCitaDeHueso });
           return { contenido: r.texto, aviso: r.aviso };
@@ -2539,7 +2549,7 @@ function ejecutarInterno(nombre: string, entrada: unknown, partida: Partida): Re
       }
       case "siguiente_asalto": {
         avanzarSiHay(partida, 6);
-        const texto = [siguienteAsalto(partida, turnoDeCombate), ...regenerarCriaturas(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
+        const texto = [siguienteAsalto(partida, turnoDeCombate), ...regenerarCriaturas(partida), ...regenerarApostoles(partida), ...pasarAsaltoFuria(partida), ...pasarAsaltoHaema(partida), ...danoDeTragados(partida), ...pasarAsaltoTorreta(partida), ...pasarAsaltoSegador(partida), ...pasarAsaltoEstados(partida), ...curarConRunas(partida), ...pasarAsaltoAgua(partida), ...pasarAsaltoNave(partida), ...avisoGuaridas(partida)].join("\n");
         return { contenido: texto, aviso: `⏳ ${texto}` };
       }
       case "montura": {

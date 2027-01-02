@@ -9,6 +9,7 @@ import { resolverPrueba } from "./pruebas.js";
 import { gastarUnidad } from "./sustento.js";
 import { ataquesPorAccion } from "./rasgos.js";
 import { levantarse } from "./muerte.js";
+import { exigirAlma } from "./demonios_base.js";
 import { pvPorCon } from "./reglas.js";
 import { avanzarSiHay, distanciaPlano } from "./espacio.js";
 import { reconocerArma } from "./armadura.js";
@@ -382,6 +383,7 @@ function deseo(partida: Partida, p: Personaje, d: ExtraHueso, ctx: CtxHuesos): S
     if (!atr || q.atributos[atr] === undefined) throw new Error("Di qué característica sube (atributo: fue, des, con, int, sab o car).");
     if (q.atributos[atr] >= 20) throw new Error(`${q.nombre} ya tiene ${atr.toUpperCase()} ${q.atributos[atr]}: está en el tope. El hueso no se ha gastado.`);
   }
+  if (tipo === "revivir") exigirAlma(partida, sobre?.nombre ?? d.sobre, "devolver");
   if (tipo === "revivir" && sobre && !sobre.condiciones.includes("muerto")) throw new Error(`${sobre.nombre} no está muerto. El hueso no se ha gastado.`);
   if (tipo === "juramento" && sobre && !sobre.juramento) throw new Error(`${sobre.nombre} no tiene juramento que romper. El hueso no se ha gastado.`);
   const pend = h.pendiente;

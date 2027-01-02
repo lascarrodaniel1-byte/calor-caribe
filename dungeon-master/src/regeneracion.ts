@@ -18,6 +18,7 @@ export function regenerarCriaturas(partida: Partida): string[] {
     if (mitigacion(partida, j)?.sinRegeneracion || j.sellos?.some((s) => /regenera/i.test(s.habilidad))) { out.push(`${j.nombre}: algo le impide cerrar las heridas; este asalto no recupera nada.`); continue; }
     const antes = j.pv;
     j.pv = Math.min(j.pv_max, j.pv + r);
+    if (j.definicion.demonio) { out.push(`🩸 ${j.nombre}: la carne se le cierra con las almas que lleva dentro (+${j.pv - antes} PV).`); continue; }
     out.push(`❄ ${j.nombre}: las heridas se le cierran bajo una costra de escarcha (+${j.pv - antes} PV).`);
   }
   return out;

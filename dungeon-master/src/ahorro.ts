@@ -7,6 +7,8 @@ import { valor } from "./reglas.js";
 import { kmEntre, rumboEntre, travesia } from "./mapa.js";
 import { estadoHuesosDM } from "./huesos.js";
 import { estadoManoDM } from "./mano.js";
+import { estadoDemoniosDM } from "./demonios.js";
+import { ES_APOSTOL, LINEA_CATALOGO_DEMONIOS, reglasDemonios } from "./demonios_base.js";
 import { LINEA_CATALOGO_MANO, reglasMano } from "./mano_base.js";
 import { reglasManoMundo } from "./mano_mundo_base.js";
 import { LINEA_CATALOGO_FORMA, reglasForma } from "./forma_base.js";
@@ -239,6 +241,7 @@ export function accionesDeEscena(p: Partida, e: Escena): string[] {
   if (tarascaActiva(p)) s.add("encuentro"); // la Tarasca despierta se maneja con encuentro
   if (reglasForma(p) && Object.values(p.personajes ?? {}).some((x) => x.forma || x.forma_seg)) s.add("usar_recurso"); // Forma salvaje en curso
   if (estadoManoDM(p) || Object.values(p.jefes ?? {}).some((j) => j.definicion.negador)) s.add("usar_recurso"); // Mano Vacía
+  if (estadoDemoniosDM(p) || Object.values(p.personajes ?? {}).some((x) => x.secuelas?.some((y) => ES_APOSTOL.test(y)))) s.add("usar_recurso"); // demonios
   if (reglasManoMundo(p) && /\b(palma|cartel)/.test(e.dicho)) { s.add("usar_recurso"); s.add("buscados"); }
   if (reglasHuesos(p) && (rastroActual(p) > 0 || estadoHuesosDM(p))) s.add("usar_recurso"); // huesos
   if (pendienteDeNivel(p, e)) for (const a of ["eleccion_nivel", "subir_nivel", "dote"]) s.add(a);
@@ -259,6 +262,7 @@ export function catalogoDeEscena(p: Partida, e: Escena): string {
   const resto = herramientas.map((h) => h.name).filter((n) => !con.has(n) && !enBloque.has(n));
   if (reglasHuesos(p)) lineas.push(LINEA_CATALOGO_HUESOS);
   if (reglasMano(p)) lineas.push(LINEA_CATALOGO_MANO);
+  if (reglasDemonios(p)) lineas.push(LINEA_CATALOGO_DEMONIOS);
   if (reglasForma(p) && Object.values(p.personajes ?? {}).some((x) => x.clase === "Druida")) lineas.push(LINEA_CATALOGO_FORMA);
   if (reglasHechizos(p) && con.has("lanzar_hechizo")) lineas.push(LINEA_CATALOGO_HECHIZOS);
   return `## Acciones del motor\n${lineas.join("\n")}\n${EXTRA_CATALOGO}\n- Otras acciones, sin firma en este turno (si necesitas una: consultar_reglas {tema: "accion", nombre} y repite): ${resto.join(", ")}.`;

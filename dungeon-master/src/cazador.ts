@@ -27,6 +27,7 @@ function cazador(partida: Partida, quien: string): Personaje {
 
 /** ¿Es de los seres contra los que valen las runas? No-muertos, brujas, hechiceros, cultistas, y todo lo que regenera. */
 export function esObjetivoRunas(c: Criatura): boolean {
+  if (c.demonio) return true;
   const t = `${c.temple ?? ""} ${c.nombre} ${c.descripcion}`;
   return /no-muerto|vampiro|espectro|ghul|hambriento/i.test(t) || /hechic|brujo|bruja|mago|nigromante|cultista|sacerdote oscuro/i.test(t) || c.rasgos.some((r) => /regenera/i.test(r));
 }

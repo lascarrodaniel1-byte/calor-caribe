@@ -3,6 +3,7 @@ import { textoUntadas, type ArmaUntada } from "./veneno.js";
 import { VERSION_REGLAS_CRIATURAS, VERSION_REGLAS_ENEMIGOS } from "./enemigos_base.js";
 import { VERSION_REGLAS_TARASCA } from "./tarasca.js";
 import { sortearMano, VERSION_REGLAS_MANO } from "./mano_base.js";
+import { VERSION_REGLAS_DEMONIOS, demoniosVacio } from "./demonios_base.js";
 import { VERSION_REGLAS_HUESOS, sortearHuesos, textoHuesos } from "./huesos_base.js";
 import { IDIOMAS_NOMBRES, idiomasIniciales } from "./idiomas_base.js";
 import { rotuloDote } from "./dotes_base.js";
@@ -81,6 +82,8 @@ export interface Personaje {
   forma?: FormaActiva;
   /** Mano Vacía: dentro de la Sala Sin Cielo, y el Berserker que devolvió el fuego. */
   en_sala?: boolean;
+  /** Apóstol en su forma demoníaca (demonios.ts). */
+  forma_demoniaca?: boolean;
   sin_furia?: boolean;
   forma_seg?: number;
   dano_forma?: number;
@@ -323,6 +326,9 @@ export interface Partida {
   /** La Mano Vacía (mano.ts). Solo lo escribe `nuevaPartida()`; `mano` guarda el sorteo secreto. */
   reglas_mano?: number;
   mano?: import("./mano_base.js").EstadoMano;
+  /** Los demonios (demonios.ts). Solo lo escribe `nuevaPartida()`; `demonios` guarda el estado secreto. */
+  reglas_demonios?: number;
+  demonios?: import("./demonios_base.js").EstadoDemonios;
   /** Treinta hechizos más (hechizos_base.ts); solo partidas nuevas. */
   reglas_hechizos?: number;
   /** Forma salvaje del Druida (forma_base.ts); solo partidas nuevas. */
@@ -408,7 +414,7 @@ export interface Partida {
 export function nuevaPartida(): Partida {
   const mapa = mapaVacio();
   mapa.lugares.L1 = lugarMansion("L1"); // la mansión de la Casa Llamabrillante (partidas nuevas)
-  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_mano: VERSION_REGLAS_MANO, mano: sortearMano((n) => Math.floor(Math.random() * n)), reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
+  return { creada: new Date().toISOString(), reglas_armadura: VERSION_REGLAS_ARMADURA, reglas_dureza: VERSION_REGLAS_DUREZA, reglas_pergaminos: VERSION_REGLAS_PERGAMINOS, reglas_votos: VERSION_REGLAS_VOTOS, reglas_clases: VERSION_REGLAS_CLASES, reglas_fama: VERSION_REGLAS_FAMA, reglas_caida: VERSION_REGLAS_CAIDA, reglas_califa: VERSION_REGLAS_CALIFA, reglas_razas: VERSION_REGLAS_RAZAS, reglas_trasfondo: VERSION_REGLAS_TRASFONDO, reglas_ataduras: VERSION_REGLAS_ATADURAS, reglas_hechizos: VERSION_REGLAS_HECHIZOS, reglas_forma: VERSION_REGLAS_FORMA, reglas_subclases: VERSION_REGLAS_SUBCLASES, reglas_segador: VERSION_REGLAS_SEGADOR, reglas_fuerza: VERSION_REGLAS_FUERZA, reglas_skandia: VERSION_REGLAS_SKANDIA, reglas_tarasca: VERSION_REGLAS_TARASCA, reglas_enemigos: VERSION_REGLAS_ENEMIGOS, reglas_criaturas: VERSION_REGLAS_CRIATURAS, reglas_mano: VERSION_REGLAS_MANO, mano: sortearMano((n) => Math.floor(Math.random() * n)), reglas_demonios: VERSION_REGLAS_DEMONIOS, demonios: demoniosVacio(), reglas_huesos: VERSION_REGLAS_HUESOS, huesos: sortearHuesos((n) => Math.floor(Math.random() * n)), historial: [], personajes: {}, notas_mundo: [], objetos: {}, jefes: {}, behelit: { carmesi_creado: false, destinados: [] }, mapa, pnjs: pnjsRetirados() };
 }
 
 /**
@@ -549,6 +555,7 @@ export function fichaTexto(p: Personaje): string {
     textoArtificiero(p),
     textoDruida(p),
     textoForma(p),
+    p.forma_demoniaca ? "  🩸 FORMA DEMONÍACA (la aplica el programa): +2d8 a cada golpe cuerpo a cuerpo, recupera 10 PV por asalto, inmune al miedo y al veneno" : "",
     p.sin_furia ? "  🔥 Fuerza de Æsir (devolvió el fuego: sin furia): +2 al daño cuerpo a cuerpo y resistencia al daño contundente, cortante y perforante" : "",
     p.furia?.activa ? `  🔥 EN FURIA (pelo cenizo, ${p.furia.asaltos} asalto(s)) · INT y CAR a la mitad, +2 al modificador de FUE${p.nivel < nvl(3) ? " · EN TRANCE: no distingue aliados de enemigos" : ""}${p.nivel >= nvl(5) ? "" : ""}` : "",
     (() => { const a = avisoArmaduraNoCuenta(p, p.ca, caEfectiva(p)); return a ? `  ${a}` : ""; })(),

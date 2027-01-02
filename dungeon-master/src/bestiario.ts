@@ -1,5 +1,6 @@
 // Bestiario: criaturas de referencia y jefes. Es una BASE: el DM puede crear
 // criaturas y habilidades nuevas con la misma estructura en cualquier momento.
+import { enFormaDemoniaca, reglasDemonios } from "./demonios_base.js";
 import { restarPV } from "./segador_base.js";
 import { pvConDureza } from "./dureza_base.js";
 import { tesoroPorId } from "./tesoro.js";
@@ -155,6 +156,8 @@ export interface Criatura {
   mano_vacia?: boolean;
   /** Toma sangre al herir y niega los poderes de su dueño (negador.ts). */
   negador?: boolean;
+  /** Demonio (demonios.ts): `larva:<id>`, `huesped:<nombre>`, `mascara` o `coro:<id>`. */
+  demonio?: string;
   /** 1 (peligro común) a 5 (mata a un grupo entero si se descuida). */
   peligro: 1 | 2 | 3 | 4 | 5;
   /** Valor de desafío (VD) orientativo, derivado del peligro. Es informativo: las reglas siguen usando el peligro. */
@@ -229,6 +232,9 @@ export interface EstadoJefe {
   sellos?: import("./segador_base.js").Sello[];
   /** El Cirujano: de quién guarda sangre (una muestra por personaje). */
   sangre?: string[];
+  /** Demonios: ya oyó su nombre verdadero, y almas que le ha arrancado un Segador. */
+  nombrado?: boolean;
+  segadas?: number;
   /** El Cirujano: asalto en que lo empaparon. */
   mojado?: number;
   /** Ya pagó la Deuda de un Segador (partidas nuevas): una muerte paga una sola vez. */
@@ -2349,6 +2355,7 @@ function pvDe(t: string): number {
 
 export function aparecer(partida: Partida, c: Criatura, alias?: string): string {
   const nombre = alias ?? c.nombre;
+  if (c.nombre === "Apóstol" && reglasDemonios(partida) && !c.regenera) c = { ...c, regenera: 10, demonio: "apostol" }; // su regeneración la aplica el programa; la plata y el fuego la cortan
   const pv = pvConDureza(partida, c, pvDe(c.pv)); // dureza: PV de las criaturas no jefe según el nivel (solo con `reglas_dureza`)
   const presagios = Array.from({ length: c.presagios ?? 0 }, () => tirar("1d20").total);
   partida.jefes[nombre] = { nombre, pv, pv_max: pv, gastadas: [], definicion: c, presagios, robos: [], descritaEn: partida.combate?.ronda ?? 0, ...(c.cabezas ? { cabezas: c.cabezas.max } : {}) };
@@ -2536,7 +2543,8 @@ export function usarHabilidad(e: EstadoJefe | undefined, h: Habilidad, objetivos
     }
     if (falla) {
       if (alFallar) alFallar(p, log);
-      if (h.condicion) {
+      if (h.condicion && enFormaDemoniaca(p) && /^(asustad|envenenad)/i.test(h.condicion)) log.push(`  ${p.nombre} está en su forma demoníaca: es inmune al miedo y al veneno.`);
+      else if (h.condicion) {
         if (/^debilitad[oa]/i.test(h.condicion) && p.condiciones.some((c) => /^debilitad[oa]/i.test(c))) delete p.debil_activo; // «se sufre de nuevo»: la revisión de Fuerza lo cobra (una vez por instante)
         // Quien ya está en el agua (herramientas.ts lo mete antes con agua.ts) no la recibe dos veces.
         if (h.condicion !== "en el agua" || !p.condiciones.some((c) => /^(en el agua|sumergido)/i.test(c))) {
